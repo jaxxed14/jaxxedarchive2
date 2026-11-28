@@ -154,9 +154,44 @@
     box-shadow: 0 0 14px rgba(153, 0, 255, .55);
   }
   .games {
-    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 44px 0 100px;
+    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 44px 0 44px;
     display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px;
   }
+
+  /* ───────────────────────── "submit a game" box (below the games) ───────────────────────── */
+  .suggest-wrap {
+    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 0 0 100px;
+    display: flex; justify-content: center;
+  }
+  .suggest {
+    display: flex; align-items: center; gap: 16px; width: 100%; max-width: 540px;
+    padding: 14px 16px 14px 14px; text-align: left; border-radius: 18px;
+    color: var(--lavender); text-decoration: none; background: var(--card);
+    box-shadow: 0 0 0 1px rgba(153, 0, 255, .3), 0 12px 30px -14px rgba(0, 0, 0, .95);
+    transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease, color .25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .suggest-icon {
+    flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+    color: var(--violet); background: rgba(153, 0, 255, .16); box-shadow: inset 0 0 0 1px rgba(178, 102, 255, .4);
+  }
+  .suggest-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .suggest-title { font-size: .95rem; font-weight: 600; color: #fff; }
+  .suggest-sub { font-size: .8rem; font-weight: 400; opacity: .8; text-wrap: balance; }
+  .suggest-btn {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 999px;
+    font-size: .82rem; font-weight: 600; color: #fff; background: var(--purple);
+    box-shadow: 0 0 16px rgba(153, 0, 255, .5); transition: box-shadow .3s ease, background .3s ease;
+  }
+  @media (hover: hover) {
+    .suggest:hover {
+      transform: translateY(-4px); color: #fff;
+      box-shadow: 0 0 0 1px rgba(178, 102, 255, .55), 0 22px 44px -18px rgba(153, 0, 255, .65), 0 0 36px -8px rgba(153, 0, 255, .35);
+    }
+    .suggest:hover .suggest-btn { background: #a81fff; box-shadow: 0 0 22px rgba(153, 0, 255, .85); }
+  }
+  .suggest:focus-visible { outline: 2px solid var(--violet); outline-offset: 5px; color: #fff; }
+  .suggest:active { transform: translateY(-1px) scale(.985); transition-duration: .1s; }
 
   @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
@@ -268,7 +303,13 @@
 
   @media (max-width: 560px) {
     .brand { font-size: 17px; top: 12px; left: 14px; }
-    .games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 28px 0 90px; }
+    .games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 28px 0 26px; }
+    .suggest-wrap { padding-bottom: 90px; }
+    .suggest { gap: 12px; padding: 12px; border-radius: 14px; }
+    .suggest-icon { width: 36px; height: 36px; border-radius: 10px; }
+    .suggest-title { font-size: .9rem; }
+    .suggest-sub { font-size: .74rem; }
+    .suggest-btn { padding: 7px 12px; font-size: .78rem; }
     :root { --side: 14px; }
     .card { border-radius: 14px; }
     .card::before { border-radius: 15px; }
@@ -767,6 +808,20 @@
   </a>
 </main>
 
+<!-- submit a game / idea: opens the Google Form in a new tab -->
+<div class="suggest-wrap">
+  <a class="suggest" href="https://forms.gle/au6NnWQqD6bLYrmw7" target="_blank" rel="noopener noreferrer">
+    <span class="suggest-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+    </span>
+    <span class="suggest-text">
+      <span class="suggest-title">Got a game idea?</span>
+      <span class="suggest-sub">Submit a game or idea for the site</span>
+    </span>
+    <span class="suggest-btn">Submit <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></span>
+  </a>
+</div>
+
 <script>
 (() => {
   'use strict';
@@ -1044,7 +1099,7 @@
   var MAX_PER_BUTTON = 14;           // most snow dots sitting on one button at once
   var HOLD_MIN = 5, HOLD_MAX = 10;   // seconds a dot sits there before it starts to melt
   var MELT_S = 2.4;                  // seconds the melting (fade away) takes
-  var TARGETS = '.card, .brand, .aiinfo-btn';   // what snow can land on
+  var TARGETS = '.card, .brand, .aiinfo-btn, .suggest';   // what snow can land on
 
   var canvas = document.createElement('canvas');
   canvas.id = 'jx-snow';
