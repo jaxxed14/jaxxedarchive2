@@ -322,6 +322,18 @@
   #visitsList .vrow.menuRow { background: #faf8ff; color: #5b4a78; }
   #visitsList .vrow.menuRow .vtop b { color: #5b4a78; }
 
+  /* Clear traffic: deletes whatever range is selected above (admin only) */
+  #clearTraffic { margin-top: 10px; }
+  #clearTraffic .row { margin-top: 0; }
+  #clearTraffic .btn:disabled { opacity: .6; cursor: default; }
+  .btn.danger { border-color: #7f1d1d; color: #7f1d1d; }
+  .btn.danger:hover:not(:disabled) { background: #fee2e2; }
+  .btn.danger.armed { background: #dc2626; border-color: #7f1d1d; color: #fff; }
+  .btn.danger.armed:hover:not(:disabled) { background: #b91c1c; }
+  #clearMsg { min-height: 18px; margin-top: 8px; font-size: 13px; font-weight: 600; }
+  #clearMsg.err { color: #fecaca; }
+  #clearMsg.ok  { color: #bbf7d0; }
+
   /* ---------- Poll card (everyone sees this while a poll is running) ---------- */
   #pollCard {
     padding: 10px 14px 12px;
@@ -621,7 +633,14 @@
             <input id="visitsSlider" type="range" min="1" max="24" step="1" value="24" aria-label="Hours to look back">
             <div id="visitsLabel"></div>
             <div id="visitsList"></div>
-            <div class="hint">Every time a game is opened counts as one visit. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per game that only grows, and it started counting when this feature was added.</div>
+            <div id="clearTraffic" class="hidden">
+              <div class="row">
+                <button id="clearTrafficBtn" class="btn danger" type="button" disabled>Clear traffic</button>
+                <button id="clearCancelBtn" class="btn hidden" type="button">Cancel</button>
+              </div>
+              <div id="clearMsg" role="status"></div>
+            </div>
+            <div class="hint">Every time a game is opened counts as one visit. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per game that only grows (until you clear it), and it started counting when this feature was added. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
           </div>
         </div>
 
@@ -1634,6 +1653,7 @@
       $("soundCol").classList.toggle("hidden", !isAdmin);
       $("lockSection").classList.toggle("hidden", !isAdmin);
       $("loadingSection").classList.toggle("hidden", !isAdmin);
+      $("clearTraffic").classList.toggle("hidden", !isAdmin);   // moderators can't clear traffic
       $("roleBadge").classList.toggle("hidden", role !== "mod");
     }
 
@@ -1662,6 +1682,7 @@
       $("trafficTotal").textContent = "";
       $("visitsList").textContent = "";
       $("visitsTotal").textContent = "";
+      resetClear();
       goOffline(db); // free the connection slot
       window.scrollTo(0, 0);
       codeInput.focus();
@@ -2162,6 +2183,7 @@
     } catch (e) {}
 
     function renderVisits() {
+      renderClear();   // keeps the Clear button's label and count up to date
       const list = $("visitsList"), total = $("visitsTotal"), label = $("visitsLabel");
       $("visitsSlider").value = String(visitHours);
       $("visitsSlider").classList.toggle("dim", visitAll);
@@ -2362,6 +2384,147 @@
       else setVisitHours(Number(b.dataset.h));
     });
     $("visitsSlider").addEventListener("input", (e) => setVisitHours(Number(e.target.value)));
+
+    // ----- clear traffic: deletes the range that is selected above (admin only) -----
+    // The database only lets this page delete visits older than 24 hours, and a delete can't carry the
+    // admin code the way the other admin buttons do. So pressing Clear first writes a stamp to
+    // trafficClear ({ key, t: server time }), which only the real code can write, and the database
+    // rules let visits / visitTotals be changed for 30 seconds after the newest stamp. These are the
+    // rules to add (Firebase console > Realtime Database > Rules), then Publish:
+    //
+    //   "trafficClear": {                       <- copy your "ping" block, paste it next to it, rename it
+    //     ".read": false,
+    //     ".write": ...same .write as your "ping" block...,
+    //     ".validate": "newData.hasChildren(['key', 't'])"
+    //   },
+    //   "visits":      { ...keep what is there...,  ".write": "root.child('trafficClear/t').val() > now - 30000" },
+    //   "visitTotals": { ...keep what is there...,  ".write": "root.child('trafficClear/t').val() > now - 30000" }
+    //
+    // (If "visits" or "visitTotals" already has a ".write" on that same line level, join the two with ||.)
+    const CLEAR_DENIED = "Rejected. Add the traffic-clear rules to your Firebase database rules and publish them "
+      + "(a \"trafficClear\" node, plus a write rule on \"visits\" and \"visitTotals\"). Until then you can delete "
+      + "those two nodes in the Firebase console.";
+    const isMenuName = (s) => /^(game[ _-]?)?menu$/i.test(s);
+    let clearArmed = null;    // the range that was armed ("all" or the hours), null = not armed
+    let clearBusy = false;
+    let clearTimer = null;    // un-arms the button after a few seconds
+
+    const rangeKey = () => (visitAll ? "all" : String(visitHours));
+    const rangeWords = () => (visitAll ? "all time" : visitHours === 1 ? "the last hour" : "the last " + visitHours + " hours");
+    const visitsWord = (n) => n.toLocaleString() + (n === 1 ? " visit" : " visits");
+
+    // What would be deleted for the selected range, worked out from what is already on screen
+    function clearPlan() {
+      let count = 0, menu = 0;
+      if (visitAll) {
+        if (!totalsData && !totalsError) return { ready: false, all: true, count: 0, menu: 0 };
+        for (const g of Object.keys(totalsData || {})) { count += totalsData[g]; if (isMenuName(g)) menu += totalsData[g]; }
+        return { ready: true, all: true, count, menu };
+      }
+      if (!visitData) return { ready: false, all: false, count: 0, menu: 0 };
+      const cutoff = serverNow() - visitHours * 3600 * 1000;
+      const paths = [], perGame = {};
+      for (const g of Object.keys(visitData)) {
+        for (const v of visitData[g]) {
+          if (v.t < cutoff) continue;
+          paths.push(g + "/" + v.id);
+          perGame[g] = (perGame[g] || 0) + 1;
+          count++;
+          if (isMenuName(g)) menu++;
+        }
+      }
+      return { ready: true, all: false, count, menu, paths, perGame };
+    }
+
+    function setClearMsg(text, kind) { const m = $("clearMsg"); m.textContent = text || ""; m.className = kind || ""; }
+
+    function disarmClear() {
+      clearArmed = null;
+      if (clearTimer) { clearTimeout(clearTimer); clearTimer = null; }
+    }
+
+    function renderClear() {
+      const box = $("clearTraffic");
+      if (role !== "admin" || box.classList.contains("hidden")) return;
+      if (clearArmed !== null && clearArmed !== rangeKey()) disarmClear();   // they picked another range
+      const plan = clearPlan(), btn = $("clearTrafficBtn"), cancel = $("clearCancelBtn");
+      const armed = clearArmed !== null && plan.count > 0;
+      btn.classList.toggle("armed", armed);
+      cancel.classList.toggle("hidden", !armed);
+      btn.disabled = clearBusy || !plan.ready || plan.count === 0;
+      if (clearBusy) btn.textContent = "Clearing...";
+      else if (!plan.ready) btn.textContent = "Clear traffic";
+      else if (plan.count === 0) btn.textContent = "Nothing to clear in this range";
+      else {
+        // the total above leaves out the menu row but Clear removes it too, so say how much of the number is menu
+        const menuNote = plan.menu ? ", incl. " + plan.menu.toLocaleString() + " menu" : "";
+        btn.textContent = armed
+          ? "Yes, delete " + visitsWord(plan.count) + (plan.menu ? " (incl. " + plan.menu.toLocaleString() + " menu)" : "")
+          : "Clear " + rangeWords() + " (" + visitsWord(plan.count) + menuNote + ")";
+      }
+    }
+
+    // Writes the stamp the database rules look for (see above)
+    const stampClear = () => withTimeout(set(ref(db, "trafficClear"), { key, t: serverTimestamp() }), 8000);
+
+    async function doClear() {
+      if (role !== "admin" || clearBusy) return;
+      const plan = clearPlan();
+      if (!plan.ready || plan.count === 0) return;
+      const words = rangeWords();
+      disarmClear();
+      clearBusy = true;
+      setClearMsg("Clearing...", "");
+      renderClear();
+      try {
+        if (plan.all) {
+          await stampClear();
+          await withTimeout(set(ref(db, "visits"), null), 15000);
+          await stampClear();
+          await withTimeout(set(ref(db, "visitTotals"), null), 15000);
+        } else {
+          for (let i = 0; i < plan.paths.length; i += 300) {
+            const part = {};
+            for (const p of plan.paths.slice(i, i + 300)) part[p] = null;
+            await stampClear();   // a fresh 30 seconds for every batch
+            await withTimeout(update(ref(db, "visits"), part), 15000);
+          }
+          // every deleted visit was also added to its game's all-time total, so take those off again
+          const fix = {};
+          for (const g of Object.keys(plan.perGame)) {
+            const next = Math.max(0, ((totalsData && totalsData[g]) || 0) - plan.perGame[g]);
+            fix[g] = next > 0 ? next : null;
+          }
+          await stampClear();
+          await withTimeout(update(ref(db, "visitTotals"), fix), 15000);
+        }
+        setClearMsg("Deleted " + visitsWord(plan.count) + " (" + words + ").", "ok");
+        dbg("traffic clear", "deleted " + plan.count + " (" + words + ")");
+      } catch (e) {
+        console.error(e);
+        dbg("traffic clear", "failed: " + ((e && (e.code || e.message)) || e));
+        setClearMsg(isDenied(e) ? CLEAR_DENIED : "Couldn't clear the traffic. Check your connection and try again.", "err");
+      } finally {
+        clearBusy = false;
+        renderClear();
+      }
+    }
+
+    // First press arms the button ("Yes, delete 12 visits"), second press deletes. It un-arms after 8 seconds.
+    $("clearTrafficBtn").addEventListener("click", () => {
+      if (clearBusy) return;
+      if (clearArmed === null) {
+        clearArmed = rangeKey();
+        setClearMsg("");
+        if (clearTimer) clearTimeout(clearTimer);
+        clearTimer = setTimeout(() => { disarmClear(); renderClear(); }, 8000);
+        renderClear();
+      } else {
+        doClear();
+      }
+    });
+    $("clearCancelBtn").addEventListener("click", () => { disarmClear(); renderClear(); });
+    function resetClear() { disarmClear(); clearBusy = false; setClearMsg(""); }
 
     $("refreshBtn").addEventListener("click", loadSounds);
     soundSearch.addEventListener("input", renderSounds);
