@@ -15,6 +15,7 @@
 <style>
   :root {
     --bg: #000;
+    --side: clamp(20px, 7vw, 140px);   /* empty room left and right of the games */
     --purple: #9900ff;
     --violet: #b266ff;
     --lavender: #dcbcff;
@@ -130,13 +131,13 @@
 
   /* ───────────────────────── games ───────────────────────── */
   .rule {
-    max-width: 1154px; height: 2px; margin: 8px auto 0;
+    width: min(100% - 2 * var(--side), 1500px); height: 2px; margin: 8px auto 0;
     background: linear-gradient(90deg, transparent, var(--purple) 10%, var(--purple) 90%, transparent);
     box-shadow: 0 0 14px rgba(153, 0, 255, .55);
   }
   .games {
-    max-width: 1154px; margin: 0 auto; padding: 44px 20px 90px;
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 28px;
+    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 44px 0 100px;
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px;
   }
 
   @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
@@ -211,10 +212,10 @@
 
   .card-body {
     position: relative; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 14px 16px 16px; font-size: 1.02rem; font-weight: 600; letter-spacing: .01em;
+    padding: 12px 12px 14px; font-size: .9rem; font-weight: 600; letter-spacing: .01em;
   }
   .card-go {
-    flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+    flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
     color: var(--lavender); background: rgba(153, 0, 255, .16); box-shadow: inset 0 0 0 1px rgba(178, 102, 255, .4);
     opacity: .65; transform: translateX(-6px);
     transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .3s ease, background .3s ease, box-shadow .3s ease, color .3s ease;
@@ -243,9 +244,14 @@
   .card.in { animation: card-in .85s cubic-bezier(.16, 1, .3, 1) var(--d, 0ms) backwards; }
   @keyframes card-in { from { opacity: 0; transform: translateY(30px) scale(.95); } }
 
+  /* fewer per row on smaller screens */
+  @media (max-width: 1100px) { .games { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 800px)  { .games { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
   @media (max-width: 560px) {
     .brand { font-size: 17px; top: 12px; left: 14px; }
-    .games { grid-template-columns: repeat(2, 1fr); gap: 14px; padding: 28px 14px 70px; }
+    .games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 28px 0 90px; }
+    :root { --side: 14px; }
     .card { border-radius: 14px; }
     .card::before { border-radius: 15px; }
     .card-media { border-radius: 14px 14px 0 0; }
@@ -731,6 +737,13 @@
     </span>
     <span class="card-body"><span class="card-title">Duel Wordle</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
+  <a class="card" href="walking-simulator/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>WS</span></span>
+      <img src="images/walking-simulator.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Walking Simulator</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
 </main>
 
 <script>
@@ -776,6 +789,214 @@
 
 <!-- notifications: same script the games use. "Menu" is never locked or jumpscared -->
 <script src="shared/lock.js" data-game="Menu" data-style="site"></script>
+
+<!-- ===== AI Info Button Embed: paste anywhere in your page's HTML ===== -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  .aiinfo-root {
+    --p1: #a855f7;
+    --p2: #7c3aed;
+    --size: 56px;
+    --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: fixed;
+    left: 24px;
+    bottom: 24px;
+    z-index: 99999;
+    font-family: 'Montserrat', sans-serif;
+  }
+  .aiinfo-root *, .aiinfo-root *::before, .aiinfo-root *::after { box-sizing: border-box; font-family: inherit; }
+
+  /* ---------- Button ---------- */
+  .aiinfo-btn {
+    position: relative;
+    width: var(--size); height: var(--size);
+    border: 0; border-radius: 50%;
+    cursor: pointer;
+    padding: 0;
+    color: #fff;
+    background: linear-gradient(135deg, var(--p1), var(--p2));
+    box-shadow: 0 8px 24px rgba(124, 58, 237, 0.5), inset 0 1px 0 rgba(255,255,255,0.3);
+    transition: transform 0.3s var(--bounce), box-shadow 0.3s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .aiinfo-btn::before {
+    content: "";
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 2px solid var(--p1);
+    opacity: 0;
+    animation: aiinfo-pulse 2.2s ease-out infinite;
+  }
+  .aiinfo-btn:hover  { transform: scale(1.12) rotate(-8deg); box-shadow: 0 14px 34px rgba(124, 58, 237, 0.65), inset 0 1px 0 rgba(255,255,255,0.3); }
+  .aiinfo-btn:active { transform: scale(0.9); }
+  .aiinfo-btn:focus-visible { outline: 3px solid #e9d5ff; outline-offset: 3px; }
+
+  /* the spinning part */
+  .aiinfo-spinner { position: absolute; inset: 0; display: grid; place-items: center; }
+  .aiinfo-btn.aiinfo-spin .aiinfo-spinner { animation: aiinfo-spin 0.5s var(--bounce); }
+  @keyframes aiinfo-spin {
+    0%   { transform: rotate(0) scale(1); }
+    40%  { transform: rotate(200deg) scale(0.7); }
+    100% { transform: rotate(360deg) scale(1); }
+  }
+  @keyframes aiinfo-pulse {
+    0%   { transform: scale(1);   opacity: 0.6; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+
+  .aiinfo-icon {
+    position: absolute;
+    font-size: 26px; font-weight: 800; line-height: 1;
+    transition: opacity 0.2s ease 0.08s, transform 0.4s var(--bounce);
+  }
+  .aiinfo-icon.aiinfo-x { opacity: 0; transform: scale(0.3) rotate(-120deg); }
+  .aiinfo-root.aiinfo-open .aiinfo-icon.aiinfo-i { opacity: 0; transform: scale(0.3) rotate(120deg); }
+  .aiinfo-root.aiinfo-open .aiinfo-icon.aiinfo-x { opacity: 1; transform: scale(1) rotate(0); }
+  .aiinfo-root.aiinfo-open .aiinfo-btn::before { animation: none; }
+
+  /* ---------- Panel (same height as the button) ---------- */
+  .aiinfo-panel {
+    position: absolute;
+    left: calc(var(--size) + 18px);
+    bottom: 0;
+    height: var(--size);
+    width: max-content;
+    max-width: calc(100vw - 120px);
+    padding: 0 26px;
+    border-radius: calc(var(--size) / 2);
+    display: flex; flex-direction: column; justify-content: center;
+    color: #fff;
+    background: linear-gradient(135deg, #6d28d9, #3b0f7a);
+    border: 1px solid rgba(216, 180, 254, 0.35);
+    box-shadow: 0 12px 32px rgba(40, 10, 80, 0.5);
+    overflow: hidden;
+    white-space: nowrap;
+
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-40px) scale(0.5);
+    transform-origin: -46px 50%;
+    /* closing: let text leave, then shrink + fade */
+    transition:
+      opacity 0.2s ease 0.12s,
+      transform 0.3s cubic-bezier(0.6, -0.4, 0.74, 0.05) 0.1s,
+      visibility 0s linear 0.4s;
+  }
+  .aiinfo-panel::before {
+    content: "";
+    position: absolute; top: -40px; left: -30px;
+    width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(192, 132, 252, 0.55), transparent 70%);
+    pointer-events: none;
+  }
+  .aiinfo-root.aiinfo-open .aiinfo-panel {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(0) scale(1);
+    transition:
+      opacity 0.2s ease,
+      transform 0.45s var(--bounce),
+      visibility 0s;
+  }
+
+  /* ---------- Word-by-word text reveal ---------- */
+  .aiinfo-title { font-size: 14px; font-weight: 800; line-height: 1.25; margin: 0; position: relative; }
+  .aiinfo-text  { font-size: 11.5px; font-weight: 400; line-height: 1.3; margin: 0; color: #eadcff; position: relative; }
+
+  .aiinfo-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 2px; margin-right: 0.28em; }
+  .aiinfo-w > span {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(110%) rotate(8deg);
+    /* closing: words drop out, last word first */
+    transition:
+      transform 0.2s ease calc((var(--n) - var(--w)) * 12ms),
+      opacity 0.15s ease calc((var(--n) - var(--w)) * 12ms);
+  }
+  .aiinfo-root.aiinfo-open .aiinfo-w > span {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+    transition:
+      transform 0.4s var(--bounce) calc(0.1s + var(--w) * 35ms),
+      opacity 0.25s ease calc(0.1s + var(--w) * 35ms);
+  }
+
+  @media (max-width: 480px) {
+    .aiinfo-root { left: 16px; bottom: 16px; }
+    .aiinfo-panel { padding: 0 18px; }
+    .aiinfo-title { font-size: 13px; }
+    .aiinfo-text  { font-size: 10.5px; }
+  }
+</style>
+
+<div class="aiinfo-root" id="aiinfo-root">
+  <div class="aiinfo-panel" id="aiinfo-panel" role="dialog" aria-label="About the games" aria-hidden="true">
+    <h3 class="aiinfo-title" data-reveal>Made with AI</h3>
+    <p class="aiinfo-text" data-reveal>Most of these games are made by AI.</p>
+  </div>
+
+  <button class="aiinfo-btn" id="aiinfo-btn" type="button" aria-expanded="false" aria-controls="aiinfo-panel" aria-label="Info about how these games are made">
+    <span class="aiinfo-spinner">
+      <span class="aiinfo-icon aiinfo-i">i</span>
+      <span class="aiinfo-icon aiinfo-x">&times;</span>
+    </span>
+  </button>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById('aiinfo-root');
+  var btn = document.getElementById('aiinfo-btn');
+  var panel = document.getElementById('aiinfo-panel');
+
+  // Split text into words so each one can animate on its own
+  var words = [];
+  panel.querySelectorAll('[data-reveal]').forEach(function (el) {
+    var parts = el.textContent.trim().split(/\s+/);
+    el.textContent = '';
+    parts.forEach(function (word) {
+      var outer = document.createElement('span');
+      outer.className = 'aiinfo-w';
+      var inner = document.createElement('span');
+      inner.textContent = word;
+      outer.appendChild(inner);
+      el.appendChild(outer);
+      words.push(inner);
+    });
+  });
+  words.forEach(function (w, i) {
+    w.style.setProperty('--w', i);
+    w.style.setProperty('--n', words.length);
+  });
+
+  function setOpen(open) {
+    root.classList.toggle('aiinfo-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    panel.setAttribute('aria-hidden', String(!open));
+  }
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    // restart the spin animation on every click
+    btn.classList.remove('aiinfo-spin');
+    void btn.offsetWidth;
+    btn.classList.add('aiinfo-spin');
+    setOpen(!root.classList.contains('aiinfo-open'));
+  });
+  btn.addEventListener('animationend', function (e) {
+    if (e.animationName === 'aiinfo-spin') btn.classList.remove('aiinfo-spin');
+  });
+  document.addEventListener('click', function (e) {
+    if (!root.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setOpen(false);
+  });
+})();
+</script>
+<!-- ===== End AI Info Button Embed ===== -->
 
 </body>
 </html>
