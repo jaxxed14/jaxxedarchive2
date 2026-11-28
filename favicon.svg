@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 290 290">
+  <defs><clipPath id="top"><polygon points="0,0 400,0 400,70 285,115 50,195 0,215"/></clipPath></defs>
+  <path id="s" d="M125,45 Q170,130 285,115 Q205,185 220,275 Q165,205 50,195 Q140,150 125,45 Z" fill="#c78bff"/>
+  <path d="M125,45 Q170,130 285,115 Q205,185 220,275 Q165,205 50,195 Q140,150 125,45 Z" fill="#a24bff" clip-path="url(#top)"/>
+</svg>

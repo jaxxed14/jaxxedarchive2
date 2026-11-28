@@ -22,8 +22,32 @@
       border: none;
     }
   </style>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
 </head>
 <body>
   <iframe src="https://jaxxedarchive.netlify.app/creepyguyclicker/" allowfullscreen></iframe>
+<style>
+.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;border-radius:10px;border:0;padding:0;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
+.jx-btn:hover{opacity:1}
+#jx-home{left:10px}
+#jx-fs{left:56px}
+.jx-btn img{width:24px;height:24px;display:block}
+.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<a id="jx-home" class="jx-btn" href="../" tabindex="-1" title="Back to main page"><img src="../favicon.svg" alt="Home"></a>
+<button id="jx-fs" class="jx-btn" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<script>
+(function(){
+var b=document.getElementById('jx-fs'),d=document;
+if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
+b.addEventListener('mousedown',function(e){e.preventDefault()});
+b.addEventListener('click',function(){
+  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
+  b.blur();
+});
+})();
+</script>
 </body>
 </html>
