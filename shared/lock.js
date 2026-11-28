@@ -1,10 +1,11 @@
 /*
- * lock.js  -  build 2026-11-28-d
+ * lock.js  -  build 2026-11-28-e
  *
  * ONE script that does everything on a game page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch and the black lock screen.
  * It also reports the game's name to the "Live traffic" list in the admin panel, and saves one
- * "visit" every time the page is opened (shown in the admin's "Recent traffic" list).
+ * "visit" per person per game (shown in the admin's "Recent traffic" list). Refreshing or switching
+ * games doesn't count again until the person has been away from the site for 30 minutes.
  *
  * This file lives in the site's "shared" folder. Each game only needs ONE line,
  * anywhere in the page (as near the top as you can, so the loading screen appears right away). Change "Crates" to the name you want to see in Live traffic:
@@ -38,7 +39,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-28-d";
+  var BUILD = "2026-11-28-e";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -1397,23 +1398,46 @@
   }
 
   // ===========================================================================
-  // RECENT TRAFFIC: saves one visit (the game's name + the server's time) every time this page
-  // is opened. The admin panel adds them up for the last 1 to 24 hours; anything older than 24
-  // hours is deleted from there. It also adds 1 to visitTotals/<game> for the All time view. Uses a plain web request, so it works even when the live
-  // connection is blocked. Reloading within VISIT_GUARD_MS doesn't count twice.
+  // RECENT TRAFFIC: counts one visit per game for each person's trip to the site. Refreshing, or
+  // going back and forth between games and the menu, doesn't count again. The same game only counts
+  // again after the person has been away from the whole site for VISIT_GAP_MS. All pages share
+  // localStorage, so that's where each browser keeps its random id and what it has already counted.
+  // The id is part of the saved entry's name (visits/<game>/-v<id>-<start>), which lets the admin
+  // panel say how many different people visited. The entry's value is the server's time. The admin
+  // panel adds them up for the last 1 to 24 hours; anything older than 24 hours is deleted from
+  // there. It also adds 1 to visitTotals/<game> for the All time view. Uses a plain web request, so
+  // it works even when the live connection is blocked.
   // ===========================================================================
-  var VISIT_GUARD_MS = 30000;
-  var visitLogged = false;
+  var VISIT_GAP_MS = 30 * 60 * 1000;   // away this long = the next page opened is a new visit
+  var VISIT_BEAT_MS = 30000;           // how often an open, visible page notes "still here"
+  var VISIT_STORE = "siteVisit";       // same name and format as in index.html
+  var visitMemory = null;              // used if the browser blocks storage
+
+  function newVisitorId() {
+    var s = "";
+    while (s.length < 12) s += Math.random().toString(36).slice(2);
+    return s.slice(0, 12);
+  }
+  // Runs when the page opens, then keeps running while it is looked at. Only saves something the
+  // first time this game is seen during the current visit.
   function logVisit() {
-    if (visitLogged) return;
-    visitLogged = true;
-    var name = gameName(), key = "siteVisitAt:" + name, now = Date.now(), last = 0;
-    try { last = Number(sessionStorage.getItem(key)) || 0; } catch (e) {}
-    if (last && now - last >= 0 && now - last < VISIT_GUARD_MS) { dbg("visit", "not saved again (opened less than 30s ago)"); return; }
-    try { sessionStorage.setItem(key, String(now)); } catch (e) {}
+    if (document.hidden) return;       // a tab nobody is looking at doesn't count or keep a visit going
+    var name = gameName(), now = Date.now(), v = null;
+    try { v = JSON.parse(localStorage.getItem(VISIT_STORE)); } catch (e) {}
+    v = v || visitMemory;
+    var id = v && /^[a-z0-9]{12}$/.test(v.id) ? v.id : newVisitorId();
+    if (!v || !v.games || !(Math.abs(now - v.seen) < VISIT_GAP_MS)) v = { start: now, games: {} };
+    v.id = id;
+    v.seen = now;
+    var counted = Object.prototype.hasOwnProperty.call(v.games, name);
+    v.games[name] = 1;
+    visitMemory = v;
+    try { localStorage.setItem(VISIT_STORE, JSON.stringify(v)); } catch (e) {}
+    if (counted) return;
+    var entry = "-v" + id + "-" + Number(v.start).toString(36);
     try {
-      fetch(DB_URL + "/visits/" + encodeURIComponent(name) + ".json", {
-        method: "POST",
+      fetch(DB_URL + "/visits/" + encodeURIComponent(name) + "/" + entry + ".json", {
+        method: "PUT",
         body: JSON.stringify({ ".sv": "timestamp" }),   // the server writes its own clock, so a wrong device clock can't skew the numbers
         keepalive: true
       }).then(function (r) {
@@ -1491,6 +1515,8 @@
   loadLive();
   onReady(function () {
     logVisit();
+    setInterval(logVisit, VISIT_BEAT_MS);
+    document.addEventListener("visibilitychange", logVisit);
     dbg("traffic name", gameName());
     dbg("page counts as", isExempt() ? "exempt (never locked or jumpscared)" : "a game");
     buildUi();
