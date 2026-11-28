@@ -1,0 +1,559 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Ballhog Fit Check</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: mannequin stage left, wardrobe listing grid right, 2K-style rating card below. Orange = Ball Hog team, blue = Archive team. */
+:root{
+  --bg:#e9ecf1; --panel:#f8f9fb; --ink:#14171c; --ink2:#4a5260; --line:#cdd2db;
+  --accent:#c9480f; --on-accent:#ffffff; --hot:#ff7a3d; --court:#2b4a7a;
+  --stage:#dde2ea; --mq:#bfc5cf; --mq-shade:#a2a9b6; --gline:rgba(12,16,24,.4);
+  --card:#12151b; --card-ink:#f2f4f7; --card-dim:#9aa3b2; --card-line:#2a313c; --card-blue:#8fb0e3;
+  --warn:#c0392b;
+  --f-display:'Archivo','Arial Black',Impact,sans-serif;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1015; --panel:#161a21; --ink:#eef1f5; --ink2:#a2abb9; --line:#2a313c;
+  --accent:#ff7a3d; --on-accent:#14171c; --court:#8fb0e3;
+  --stage:#232932; --mq:#5d6675; --mq-shade:#444c59; --gline:rgba(255,255,255,.34);
+  --card:#1c212a; --warn:#ff6b5b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1015; --panel:#161a21; --ink:#eef1f5; --ink2:#a2abb9; --line:#2a313c;
+  --accent:#ff7a3d; --on-accent:#14171c; --court:#8fb0e3;
+  --stage:#232932; --mq:#5d6675; --mq-shade:#444c59; --gline:rgba(255,255,255,.34);
+  --card:#1c212a; --warn:#ff6b5b; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.app{max-width:1180px;margin:0 auto;padding-block:20px 56px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono)}
+.disp{font-family:var(--f-display);font-stretch:125%;font-weight:800;letter-spacing:-.01em;text-transform:uppercase}
+
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.top h1{font-size:clamp(28px,6.4vw,52px);line-height:1;text-wrap:balance}
+.lede{max-width:56ch;color:var(--ink2);margin-top:10px}
+.best{font:500 12px var(--f-mono);color:var(--ink2);text-align:right}
+details.about{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:18px}
+details.about summary{cursor:pointer;font-weight:600}
+details.about .abt{display:grid;gap:10px;margin-top:10px;max-width:74ch;color:var(--ink2)}
+details.about ul{margin:0;padding-left:18px;display:grid;gap:4px}
+
+.main{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.bar-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.lbl{font:500 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.pill{border:1px solid var(--line);background:transparent;border-radius:99px;padding:4px 10px;font:500 12px var(--f-mono)}
+.pill[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.budget{margin-top:10px}
+.budget .row{display:flex;justify-content:space-between;gap:8px;font:500 13px var(--f-mono)}
+.track{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
+.track>i{display:block;height:100%;background:var(--ink);border-radius:99px;transition:width .25s}
+.track>i.over{background:var(--warn)}
+.stage{background:var(--stage);border-radius:10px;margin-top:12px;display:flex;justify-content:center;padding:8px 0 0;overflow:hidden}
+svg.mq{height:clamp(300px,54vh,500px);width:auto;max-width:100%;display:block}
+.meters{display:grid;gap:8px;margin-top:12px}
+.meter{display:grid;grid-template-columns:78px minmax(0,1fr) 38px;gap:10px;align-items:center}
+.meter .v{font:800 20px var(--f-display);font-stretch:125%;text-align:right;font-variant-numeric:tabular-nums}
+.meter .track{margin:0;height:10px}
+.meter.bh .track>i{background:var(--accent)}
+.meter.ar .track>i{background:var(--court)}
+.meter.lead .lbl{color:var(--ink);font-weight:500}
+.pairs{margin-top:12px;display:grid;gap:6px;padding:0;list-style:none}
+.pairs li{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--ink2)}
+.pairs li::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink2);transform:translateY(1px)}
+.pairs li.found{color:var(--ink);font-weight:600}
+.pairs li.found::before{background:var(--accent);border-color:var(--accent)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 14px;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:16px;padding:10px 20px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.msg{font-size:13px;color:var(--ink2);min-height:1.4em;margin-top:8px}
+.msg.bad{color:var(--warn)}
+
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:12px}
+@media (max-width:620px){.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tab{text-align:left;border:1px solid var(--line);background:transparent;border-radius:8px;padding:7px 9px;min-width:0}
+.tab b{display:block;font-size:13px}
+.tab small{display:block;font:400 11px var(--f-mono);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab[aria-selected="true"] small{color:inherit;opacity:.8}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.item{display:flex;flex-direction:column;gap:5px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;min-width:0}
+.item[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.thumb{position:relative;display:block;aspect-ratio:1;background:var(--stage);border-radius:6px;overflow:hidden}
+.thumb svg{width:100%;height:100%;display:block}
+.price{position:absolute;right:5px;bottom:5px;background:var(--ink);color:var(--bg);font:500 11px var(--f-mono);padding:2px 6px;border-radius:4px}
+.worn{display:none;position:absolute;left:5px;top:5px;background:var(--accent);color:var(--on-accent);font:500 10px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:4px}
+.item[aria-pressed="true"] .worn{display:block}
+.item .brand{font:500 10px var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);overflow-wrap:anywhere}
+.item .name{font-weight:600;font-size:14px;line-height:1.25}
+.stat{display:flex;justify-content:space-between;align-items:center;font:400 11px var(--f-mono);color:var(--ink2)}
+.dots{display:inline-flex;gap:3px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--ink)}
+.era{align-self:flex-start;font:500 10px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--ink2)}
+.none-card{justify-content:center;align-items:center;min-height:120px;color:var(--ink2);font-weight:600}
+
+.cardwrap{margin-top:22px}
+.fitcard{background:var(--card);color:var(--card-ink);border:1px solid var(--card-line);border-radius:16px;padding:clamp(16px,3vw,28px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 32px}
+@media (max-width:760px){.fitcard{grid-template-columns:minmax(0,1fr)}}
+.fc-rate{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.fc-num{font:900 clamp(84px,16vw,136px)/.85 var(--f-display);font-stretch:125%;color:var(--hot);font-variant-numeric:tabular-nums}
+.fc-num small{display:block;font:500 12px var(--f-mono);letter-spacing:.1em;color:var(--card-dim);margin-top:8px}
+.fc-team{font:500 12px var(--f-mono);letter-spacing:.1em;text-transform:uppercase}
+.fc-team.bh{color:var(--hot)} .fc-team.ar{color:var(--card-blue)}
+.fc-tier{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:6px 0;text-wrap:balance}
+.fc-line{color:var(--card-dim);max-width:44ch}
+.fc-bars{display:grid;gap:9px;margin-top:18px;grid-column:1}
+.bar{display:grid;grid-template-columns:104px minmax(0,1fr) 30px;gap:10px;align-items:center;font:500 11px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--card-dim)}
+.bar .t{height:8px;background:var(--card-line);border-radius:99px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--card-ink);border-radius:99px}
+.bar b{color:var(--card-ink);text-align:right;font-variant-numeric:tabular-nums}
+.fc-right{display:grid;gap:16px;align-content:start;min-width:0}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.badge{font:500 11px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--card-dim);border-radius:99px;padding:3px 9px}
+.pieces{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pieces li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;font-size:14px;border-top:1px solid var(--card-line);padding-top:10px}
+.pieces .s{font:500 11px var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--card-dim);padding-top:2px}
+.pieces .n{font-weight:600}
+.pieces .d{color:var(--card-dim)}
+.fc-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fc-actions .btn{background:transparent;color:var(--card-ink);border-color:var(--card-dim)}
+.fc-actions textarea{width:100%;min-height:120px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px var(--f-mono)}
+.fc-both{font:500 12px var(--f-mono);color:var(--card-dim);margin-left:auto}
+footer{margin-top:26px;color:var(--ink2);font-size:13px;display:grid;gap:6px;max-width:80ch}
+footer a{color:var(--ink)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<pattern id="plaidPink" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#e8a2b9"/><rect width="7" height="26" fill="#c23f6d" opacity=".5"/><rect width="26" height="7" fill="#c23f6d" opacity=".5"/><rect x="15" width="1.5" height="26" fill="#fff" opacity=".6"/><rect y="15" width="26" height="1.5" fill="#fff" opacity=".6"/></pattern>
+<pattern id="stripeNavy" width="20" height="14" patternUnits="userSpaceOnUse"><rect width="20" height="14" fill="#eceef2"/><rect width="20" height="6" fill="#2a3f66"/></pattern>
+<pattern id="patch" width="30" height="24" patternUnits="userSpaceOnUse"><rect width="30" height="24" fill="#5a7ba6"/><rect width="15" height="12" fill="#37507a"/><rect x="15" y="12" width="15" height="12" fill="#8aa6c8"/><rect x="15" width="15" height="12" fill="#6c5a4a" opacity=".6"/></pattern>
+</defs></svg>
+
+<div class="app">
+  <header class="top">
+    <div>
+      <h1 class="disp">Ballhog Fit Check</h1>
+      <p class="lede">Build a fit that looks normal and isn't. Pick one piece per slot, stay inside the budget, then post it and see which team claims you.</p>
+    </div>
+    <p class="best" id="best" aria-live="polite">No fits posted yet</p>
+  </header>
+
+  <details class="about">
+    <summary>What is Ballhog, and how does this score?</summary>
+    <div class="abt">
+      <p>Ballhog started as an online fashion joke and became a real way of dressing. The name comes from the Ball Hog Collective, a friend group that met on Discord over clothes and basketball video games. Bradygoo is the best-known face of the look. It mixes archive designer pieces, 2010s swag and the gaudier side of 2000s luxury into outfits that look ordinary until someone checks the tags.</p>
+      <ul>
+        <li><b>Ball Hog team:</b> deep archive pieces that look plain, some crust, and a mix of eras. More than one loud piece costs you.</li>
+        <li><b>Archive team:</b> deep pieces from one coherent era, kept clean. Loud runway pieces help here.</li>
+        <li><b>Pairings:</b> three combinations from the press coverage give bonus points. The wardrobe hides which ones.</li>
+        <li><b>Budget:</b> $1,500 in game prices. Switch on Rich parents to lift it.</li>
+      </ul>
+      <p>The mannequin is a generic stand-in and is not a likeness of Bradygoo or anyone else. Prices and item notes are made up for the game.</p>
+    </div>
+  </details>
+
+  <div class="main">
+    <section class="panel" aria-label="Mannequin">
+      <div class="bar-top">
+        <span class="lbl">Budget</span>
+        <span>
+          <button class="pill" id="richBtn" aria-pressed="false">Rich parents</button>
+          <button class="pill" id="soundBtn" aria-pressed="true">Sound</button>
+        </span>
+      </div>
+      <div class="budget">
+        <div class="row"><span id="spent">$0</span><span id="limit">of $1,500</span></div>
+        <div class="track"><i id="spentBar" style="width:0%"></i></div>
+      </div>
+      <div class="stage" id="stage"></div>
+      <div class="meters" aria-live="polite">
+        <div class="meter bh" id="mBH"><span class="lbl">Ball Hog</span><div class="track"><i></i></div><span class="v">0</span></div>
+        <div class="meter ar" id="mAR"><span class="lbl">Archive</span><div class="track"><i></i></div><span class="v">0</span></div>
+      </div>
+      <ul class="pairs" id="pairs"></ul>
+      <div class="actions">
+        <button class="btn primary" id="postBtn">Post fit</button>
+        <button class="btn" id="resetBtn">Reset</button>
+      </div>
+      <p class="msg" id="postMsg" role="status"></p>
+    </section>
+
+    <section class="panel" aria-label="Wardrobe">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Wardrobe slots"></div>
+      <div class="grid" id="grid" role="tabpanel"></div>
+    </section>
+  </div>
+
+  <div class="cardwrap" id="card" aria-live="polite"></div>
+
+  <footer>
+    <p>Research: <a href="https://www.dazeddigital.com/fashion/article/71240/1/wtf-ballhog-fashion-most-unserious-aesthetic-archive-algorithm" target="_blank" rel="noopener">Dazed, "WTF is Ballhog, fashion's most unserious aesthetic?"</a> and <a href="https://milled.com/the-cut/out-hypebeasts-in-ball-hogs-9MVyx3krXLFxz1Pg" target="_blank" rel="noopener">The Cut on the Ball Hog look</a>. Brand names are used for flavor only. No logos are drawn.</p>
+  </footer>
+</div>
+<script>
+(function(){
+'use strict';
+var SLOTS=[
+ {id:'head',label:'Head',req:false},{id:'top',label:'Top',req:true},{id:'layer',label:'Layer',req:false},
+ {id:'bottoms',label:'Bottoms',req:true},{id:'shoes',label:'Shoes',req:true},{id:'extra',label:'Extra',req:false}
+];
+var ERA={A:'Archive',S:'2010s swag',L:'2000s luxe'};
+var I=function(id,slot,kind,brand,name,era,arch,norm,crust,loud,price,st,note,x){
+  return Object.assign({id:id,slot:slot,kind:kind,brand:brand,name:name,era:era,arch:arch,norm:norm,crust:crust,loud:loud,price:price,st:st,note:note},x||{});};
+var DK='rgba(255,255,255,.45)', LT='rgba(70,55,40,.4)';
+var ITEMS=[
+ I('h_fit','head','cap',"Unlabeled","Plain fitted cap",'S',1,5,0,0,35,{c:'#22304a'},"Flat bill, no questions asked."),
+ I('h_uc','head','beanie',"Undercover","Knit beanie",'A',4,4,0,0,210,{c:'#7c8089',c2:'#5e626b'},"A grey beanie like any other, until the tag."),
+ I('h_n9','head','trucker',"Number (N)ine","Trucker cap",'A',4,4,1,0,260,{c:'#17181c',c2:'#d6d9de'},"Looks like merch. Isn't."),
+ I('h_hys','head','bucket',"Hysteric Glamour","Bucket hat",'A',3,3,1,0,190,{c:'#5a5f48'},"Slouchy olive bucket with a deep catalogue behind it."),
+
+ I('t_blank','top','tee',"Unlabeled","Blank heavyweight tee",'S',1,5,0,0,40,{c:'#b9bec7',sc:LT},"Does the job. Nobody asks what it is, which is the problem."),
+ I('t_hys','top','tee',"Hysteric Glamour","Graphic tee",'A',4,4,1,0,320,{c:'#1c1c20',c2:'#e9e9ee',gfx:1,sc:DK},"Reads as a normal printed tee until someone checks the tag."),
+ I('t_n9','top','hoodie',"Number (N)ine","Hoodie",'A',5,4,1,0,650,{c:'#8a8f98',c2:'#e7e9ee',sc:LT},"Looks like any grey hoodie. It isn't."),
+ I('t_kap','top','stripe',"Kapital","Striped long-sleeve",'A',4,4,0,0,380,{},"Japanese label, quiet stripes, easy to walk past."),
+ I('t_alyx','top','tee',"1017 ALYX 9SM","Clean white tee",'S',3,4,0,0,290,{c:'#f3f4f6',sc:LT},"A white tee with a price you don't mention."),
+ I('t_rick','top','longtee',"Rick Owens","Long tee",'L',5,2,0,1,540,{c:'#121316'},"Dropped shoulders, long hem. This one gets noticed."),
+
+ I('l_plaid','layer','plaid',"Thrifted","Pink plaid shirt",'S',2,5,1,0,90,{},"Worn open over a tee. Nothing to see here."),
+ I('l_levi','layer','denimjacket',"Levi's","Archive denim jacket",'A',3,5,2,0,180,{c:'#5b7aa6',c2:'#8fa9cc',sc:DK},"Plain on purpose. The fades do the talking."),
+ I('l_arc','layer','shell',"Arc'teryx","Shell jacket",'S',3,4,0,0,420,{c:'#2f7f8f',c2:'#dfe6ea'},"A technical shell that passes for a rain jacket."),
+ I('l_sl','layer','leather',"Saint Laurent","Slimane-era leather jacket",'L',5,3,1,0,2800,{c:'#0e0f12',c2:'#b6bcc6',sc:DK},"Slim black leather from the Slimane years."),
+ I('l_uc','layer','track',"Undercover","Zip track jacket",'A',4,4,1,0,480,{c:'#7b2d3b',c2:'#e7eaee',sc:DK},"Looks like gym class, tagged like a gallery."),
+
+ I('b_black','bottoms','straight',"Unlabeled","Basic black jeans",'S',0,5,0,0,50,{c:'#1b1c20'},"Plain on purpose. Maybe too plain."),
+ I('b_levi','bottoms','straight',"Levi's","Archive straight jeans",'A',3,5,2,0,110,{c:'#6f8fb8',sc:DK},"Faded straight leg that passes for thrift-store denim."),
+ I('b_uc','bottoms','baggy',"Undercover","'85 baggy jeans",'A',5,4,1,0,520,{c:'#3e4c63',sc:DK},"Wide, washed, forgettable to anyone who doesn't know."),
+ I('b_dior','bottoms','skinny',"Dior Homme","Skinny jeans",'L',5,3,0,0,780,{c:'#0f1013'},"Razor-thin black denim from the Slimane years."),
+ I('b_kap','bottoms','shorts',"Kapital","Patchwork jorts",'A',4,2,1,1,360,{},"Patchwork shorts. You will be asked about them."),
+ I('b_n9','bottoms','cargo',"Number (N)ine","Cargo pants",'A',5,3,2,0,700,{c:'#5b5f4a',sc:DK},"Cargo pants with a lot of back story."),
+ I('b_hys','bottoms','crusty',"Hysteric Glamour","Crusty denim",'A',4,3,3,0,460,{c:'#4a5568',sc:DK},"Distressed past the point of clean. The price says otherwise."),
+
+ I('s_js','shoes','lowshoe',"Jeremy Scott","Beat-up trainers",'S',4,3,3,0,340,{c:'#e4e4e8',c2:'#e0603a',sole:'#c9cad1',sc:'rgba(60,50,40,.5)'},"Loud when new. Scuffed enough to pass as normal."),
+ I('s_hc','shoes','lowshoe',"Vans","Half Cab skate shoes",'S',2,5,2,0,90,{c:'#2b2d33',c2:'#f0f1f4',sole:'#f0f1f4',sc:DK},"Skate shoes. Cheap, safe, and nobody questions them."),
+ I('s_rick','shoes','hightop',"Rick Owens","Ramones high-tops",'L',5,2,1,1,690,{c:'#121316',c2:'#f0f1f4',sole:'#f0f1f4',sc:DK},"Unmistakable. The loudest thing in the room."),
+ I('s_sl','shoes','boot',"Saint Laurent","Biker boots",'L',4,3,1,0,950,{c:'#101114',c2:'#b6bcc6',sole:'#2a2b30',sc:DK},"Black boots with a Paris pedigree."),
+ I('s_white','shoes','lowshoe',"Unlabeled","Beat-up white trainers",'S',1,5,3,0,60,{c:'#ececef',c2:'#c9cad1',sole:'#c9cad1',sc:'rgba(60,50,40,.5)'},"Scuffed to the point of invisibility."),
+
+ I('x_chain','extra','chain',"Chrome Hearts","Silver chain",'L',3,3,0,0,600,{c:'#c9ced6',vb:'96 96 108 96'},"Heavy silver that hangs like jewelry from a different decade."),
+ I('x_shades','extra','shades',"Dior Homme","Slimane-era shades",'L',4,3,0,0,480,{c:'#0f1013',vb:'96 40 108 76'},"Small dark lenses. Face does the rest."),
+ I('x_belt','extra','belt',"Unlabeled","Canvas belt",'S',1,5,0,0,25,{c:'#6f6a58',c2:'#b6bcc6',vb:'80 236 140 64'},"Holds pants up. That's all."),
+ I('x_tote','extra','tote',"Unlabeled","Crusty tote bag",'S',2,4,2,0,45,{c:'#b9a37e',sc:LT,vb:'120 100 150 250'},"Canvas, stained, carries everything."),
+ I('x_spk','extra','speaker',"Fit-check","Belt-loop speaker",null,0,2,0,0,30,{c:'#2a2c31',c2:'#8a8f98',vb:'130 226 100 90'},"Clipped on for the soundtrack. Hits the fart noise.",{bonus:3})
+];
+var BY={};ITEMS.forEach(function(i){BY[i.id]=i});
+var COMBOS=[
+ {id:'n9uc',name:'Number (N)ine x Undercover',hint:'A hoodie and baggy denim from the same Japanese scene.',items:['t_n9','b_uc'],bh:7,ar:5},
+ {id:'hyst',name:'Hysteric tee, pink plaid, scuffed trainers',hint:'A graphic tee, a pink shirt left open, trainers that have lived.',items:['t_hys','l_plaid','s_js'],bh:9,ar:3},
+ {id:'hedi',name:'Slimane-era black',hint:'Slim, black, and straight out of 2000s Paris.',items:['l_sl','b_dior'],bh:3,ar:8}
+];
+function clamp(v){return Math.max(0,Math.min(99,Math.round(v)))}
+function score(sel){
+  var E=[];SLOTS.forEach(function(s){var it=BY[sel[s.id]];if(it)E.push(it)});
+  var n=E.length, z={n:0,arch:0,plain:0,crust:0,mix:0,coh:0,loud:0,eras:0,bh:0,ar:0,combos:[],total:0};
+  if(!n)return z;
+  var sum=function(k){return E.reduce(function(a,i){return a+i[k]},0)};
+  var arch=sum('arch')/n/5*100, plain=sum('norm')/n/5*100, crust=Math.min(100,sum('crust')*20);
+  var es={};E.forEach(function(i){if(i.era)es[i.era]=1});var eras=Object.keys(es).length;
+  var mix=[0,35,75,100][eras], coh=[0,100,65,35][eras], loud=sum('loud');
+  var ids=E.map(function(i){return i.id});
+  var combos=COMBOS.filter(function(c){return c.items.every(function(id){return ids.indexOf(id)>-1})});
+  var cb=function(k){return combos.reduce(function(a,c){return a+c[k]},0)};
+  var bonus=E.reduce(function(a,i){return a+(i.bonus||0)},0);
+  var core=Math.min(100,arch*plain/100);
+  var bh=.62*core+.15*crust+.15*mix-Math.max(0,loud-1)*12+cb('bh')+bonus;
+  var ar=arch*(.5+.3*coh/100+.2*(100-crust)/100)+Math.min(15,loud*7)*arch/100+cb('ar');
+  return {n:n,arch:arch,plain:plain,crust:crust,mix:mix,coh:coh,loud:loud,eras:eras,combos:combos,
+    bh:clamp(bh),ar:clamp(ar),total:sum('price')};
+}
+var TIERS={
+ bh:[[30,'Just clothes','Nothing wrong here, and nothing to explain. That is the problem.'],
+     [45,'Looks normal, is normal','A few good pieces buried under basics.'],
+     [58,'Archive tourist','You know the names. The fit has not caught up yet.'],
+     [66,'Ballhog-adjacent','Close. People will ask for the fit breakdown.'],
+     [74,'Blassic','Plain on the surface, deep in the tags. This is the look.'],
+     [100,'Certified Ballhog','Normal to the untrained eye. Everyone else is already typing brand names in the comments.']],
+ ar:[[25,'Mall run','Nothing here would survive a Grailed search.'],
+     [45,'Browsing, not buying','A couple of real pieces. Keep the saved searches going.'],
+     [62,'Saved-search energy','Right labels, loose story.'],
+     [78,'Archive pull','A solid pull. The era story mostly holds.'],
+     [90,'Museum-grade','Deep pieces and a clear era. Hard to argue with.'],
+     [100,'The Archive','Every piece has a season and a story, and they agree.']]
+};
+function tier(team,v){var t=TIERS[team];for(var i=0;i<t.length;i++){if(v<t[i][0])return {name:t[i][1],line:t[i][2]}}return {name:t[5][1],line:t[5][2]}}
+/* ---- drawing: every garment is plain SVG shapes, no logos ---- */
+var GL='var(--gline)';
+var sp=function(w){return 'stroke="'+GL+'" stroke-width="'+(w||1.6)+'" stroke-linejoin="round" stroke-linecap="round"'};
+var P=function(d,f,x){return '<path d="'+d+'" fill="'+f+'" '+sp()+' '+(x||'')+'/>'};
+var R=function(x,y,w,h,f,rx){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(rx||0)+'" fill="'+f+'" '+sp()+'/>'};
+var Ln=function(x1,y1,x2,y2,c,w){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+(w||2)+'" stroke-linecap="round"/>'};
+var CI=function(x,y,r,f){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" '+sp()+'/>'};
+var MIR=function(s){return '<g transform="translate(300 0) scale(-1 1)">'+s+'</g>'};
+function SL(side,t,w,col){
+  var sx=side<0?102:198, ex=side<0?86:214, x2=(sx+(ex-sx)*t).toFixed(1), y2=(144+178*t).toFixed(1);
+  var a='x1="'+sx+'" y1="144" x2="'+x2+'" y2="'+y2+'" stroke-linecap="round"';
+  return '<line '+a+' stroke="'+GL+'" stroke-width="'+(w+3.2)+'"/><line '+a+' stroke="'+col+'" stroke-width="'+w+'"/>';
+}
+var SLV=function(t,w,c){return SL(-1,t,w,c)+SL(1,t,w,c)};
+function SC(x,y,w,h,n,seed,col){
+  var s=seed,o='',r=function(){s=(s*9301+49297)%233280;return s/233280};
+  for(var i=0;i<n;i++){var px=x+r()*w,py=y+r()*h,l=4+r()*8,a=r()*3.14;
+    o+=Ln(px.toFixed(1),py.toFixed(1),(px+Math.cos(a)*l).toFixed(1),(py+Math.sin(a)*l).toFixed(1),col||'rgba(255,255,255,.4)',1.4)}
+  return o;
+}
+function mannequin(){
+  var lg=function(x1,x2){return '<line x1="'+x1+'" y1="274" x2="'+x2+'" y2="508" stroke="var(--mq-shade)" stroke-width="40" stroke-linecap="round"/><line x1="'+x1+'" y1="274" x2="'+x2+'" y2="508" stroke="var(--mq)" stroke-width="37" stroke-linecap="round"/>'};
+  var arm=function(x1,x2){return '<line x1="'+x1+'" y1="144" x2="'+x2+'" y2="322" stroke="var(--mq-shade)" stroke-width="26" stroke-linecap="round"/><line x1="'+x1+'" y1="144" x2="'+x2+'" y2="322" stroke="var(--mq)" stroke-width="23" stroke-linecap="round"/>'};
+  var M='fill="var(--mq)" stroke="var(--mq-shade)" stroke-width="1.5" stroke-linejoin="round"';
+  return lg(128,124)+lg(172,176)+arm(102,86)+arm(198,214)+
+    '<path d="M96 142 Q96 126 114 126 L186 126 Q204 126 204 142 L196 274 L104 274 Z" '+M+'/>'+
+    '<rect x="140" y="104" width="20" height="26" '+M+'/><ellipse cx="150" cy="72" rx="30" ry="36" '+M+'/>';
+}
+var NECK='<path d="M133 126 Q150 146 167 126 Z" fill="var(--mq)" '+sp()+'/>';
+var DRAW={};
+/* tops */
+DRAW.tee=function(i){var s=i.st,o=SLV(.38,30,s.c)+P('M98 138 Q100 126 114 126 L186 126 Q200 126 202 138 L198 278 L102 278 Z',s.c);
+  if(s.gfx)o+=R(124,168,52,44,s.c2,3)+CI(150,190,12,s.c)+Ln(130,226,170,226,s.c2,3);
+  if(i.crust)o+=SC(108,150,84,120,i.crust*3,7,s.sc);return o+NECK};
+DRAW.hoodie=function(i){var s=i.st,o=SLV(.92,32,s.c)+P('M92 140 Q94 126 114 126 L186 126 Q206 126 208 140 L204 296 L96 296 Z',s.c)+
+  P('M118 238 L182 238 L190 284 L110 284 Z','rgba(0,0,0,.1)')+
+  P('M112 128 Q116 104 150 104 Q184 104 188 128 Q170 148 150 148 Q130 148 112 128 Z',s.c)+
+  P('M132 122 Q150 140 168 122 Q166 110 150 108 Q134 110 132 122 Z','var(--mq)')+Ln(142,146,140,186,s.c2,2.5)+Ln(158,146,160,186,s.c2,2.5);
+  if(i.crust)o+=SC(104,170,92,110,i.crust*3,11,s.sc);return o};
+DRAW.stripe=function(){return SLV(.92,27,'url(#stripeNavy)')+P('M98 138 Q100 126 114 126 L186 126 Q200 126 202 138 L198 278 L102 278 Z','url(#stripeNavy)')+NECK};
+DRAW.longtee=function(i){var s=i.st;return SLV(.8,34,s.c)+P('M90 138 Q94 126 114 126 L186 126 Q206 126 210 138 L206 334 L94 334 Z',s.c)+
+  '<path d="M128 126 Q150 152 172 126 Z" fill="var(--mq)" '+sp()+'/>'};
+/* layers (worn open) */
+function JK(i,hem,sw,extra,fill){var s=i.st,c=fill||s.c,o=SLV(.92,sw,c)+
+  P('M92 140 Q94 126 112 126 L134 126 L130 '+hem+' L92 '+hem+' Z',c)+P('M208 140 Q206 126 188 126 L166 126 L170 '+hem+' L208 '+hem+' Z',c)+
+  P('M134 126 L148 156 L128 148 Z',s.c2||c)+P('M166 126 L152 156 L172 148 Z',s.c2||c);
+  if(i.crust)o+=SC(98,160,30,hem-175,i.crust*2,5,s.sc)+SC(172,160,30,hem-175,i.crust*2,9,s.sc);
+  return o+(extra||'')}
+DRAW.plaid=function(i){return JK(i,272,28,'','url(#plaidPink)')};
+DRAW.denimjacket=function(i){var c=i.st.c2;return JK(i,274,32,R(100,178,22,20,'none',2)+R(178,178,22,20,'none',2)+Ln(130,150,130,274,c,1.6)+Ln(170,150,170,274,c,1.6))};
+DRAW.shell=function(i){var c=i.st.c2;return JK(i,292,34,Ln(132,150,128,292,c,2.5)+Ln(168,150,172,292,c,2.5)+P('M126 126 Q150 112 174 126 L174 136 Q150 124 126 136 Z',i.st.c))};
+DRAW.leather=function(i){var c=i.st.c2;return JK(i,270,30,Ln(131,150,131,270,c,2)+Ln(169,150,169,270,c,2)+Ln(104,162,106,250,'rgba(255,255,255,.14)',3)+Ln(196,162,194,250,'rgba(255,255,255,.14)',3))};
+DRAW.track=function(i){var c=i.st.c2;return JK(i,280,32,R(94,164,36,8,c,0)+R(170,164,36,8,c,0)+Ln(131,150,131,280,c,2)+Ln(169,150,169,280,c,2))};
+/* bottoms */
+function BT(d,i,fill,extra){var s=i.st,o=P(d,fill||s.c)+Ln(150,278,150,338,GL,1.4)+R(100,266,100,10,'rgba(0,0,0,.14)',0);
+  if(i.crust)o+=SC(104,330,38,160,i.crust*3,3,s.sc)+SC(158,330,38,160,i.crust*3,8,s.sc);return o+(extra||'')}
+DRAW.straight=function(i){return BT('M102 266 L198 266 L200 508 L154 508 L150 340 L146 508 L100 508 Z',i)};
+DRAW.baggy=function(i){return BT('M94 266 L206 266 L212 512 L156 512 L150 344 L144 512 L88 512 Z',i)};
+DRAW.skinny=function(i){return BT('M106 266 L194 266 L192 508 L156 508 L150 338 L144 508 L108 508 Z',i)};
+DRAW.shorts=function(i){return BT('M100 266 L200 266 L206 384 L154 384 L150 326 L146 384 L94 384 Z',i,'url(#patch)',Ln(98,376,144,376,GL,1.2)+Ln(156,376,202,376,GL,1.2))};
+DRAW.cargo=function(i){return BT('M100 266 L200 266 L202 508 L154 508 L150 340 L146 508 L98 508 Z',i,null,R(102,324,24,44,'rgba(0,0,0,.14)',2)+R(174,324,24,44,'rgba(0,0,0,.14)',2))};
+DRAW.crusty=function(i){return BT('M96 266 L204 266 L208 510 L156 510 L150 342 L144 510 L92 510 Z',i,null,
+  R(104,396,34,26,'rgba(255,255,255,.28)',2)+R(162,396,34,26,'rgba(255,255,255,.28)',2)+Ln(108,402,134,402,'rgba(255,255,255,.6)',1.2)+Ln(166,410,192,410,'rgba(255,255,255,.6)',1.2))};
+/* shoes: drawn as a left shoe, mirrored for the right */
+function PAIR(l){return l+MIR(l)}
+var SOLE=function(s,h){return P('M78 '+(540-h)+' L148 '+(540-h)+' L148 541 L82 541 Q76 541 78 '+(540-h)+' Z',s.sole||'#f0f1f4')};
+DRAW.lowshoe=function(i){var s=i.st;return PAIR(P('M97 502 L148 502 L148 524 Q149 533 140 533 L90 533 Q78 533 81 522 Q87 509 97 502 Z',s.c)+SOLE(s,10)+
+  P('M81 522 Q86 513 96 512 L100 526 L84 528 Z',s.c2||s.c)+Ln(114,507,128,513,s.c2||'#fff',1.8)+Ln(112,512,126,518,s.c2||'#fff',1.8)+
+  (i.crust?SC(84,505,60,26,i.crust*3,4,s.sc):''))};
+DRAW.hightop=function(i){var s=i.st;return PAIR(P('M98 468 L148 468 L148 524 Q149 533 140 533 L90 533 Q78 533 81 522 Q87 509 98 500 Z',s.c)+SOLE(s,10)+
+  Ln(98,476,148,476,s.c2,2)+Ln(116,488,130,494,s.c2,1.8)+Ln(114,496,128,502,s.c2,1.8)+(i.crust?SC(84,490,60,40,i.crust*3,6,s.sc):''))};
+DRAW.boot=function(i){var s=i.st;return PAIR(P('M98 456 L148 456 L148 524 Q150 534 142 534 L90 534 Q78 534 81 522 Q86 510 98 504 Z',s.c)+SOLE(s,13)+
+  Ln(98,486,148,486,s.c2,2.5)+(i.crust?SC(84,480,60,50,i.crust*3,2,s.sc):''))};
+/* head */
+DRAW.cap=function(i){var c=i.st.c;return P('M118 66 Q116 30 150 29 Q184 30 182 66 Z',c)+P('M104 66 Q150 84 196 66 Q192 80 150 84 Q108 80 104 66 Z',c)+CI(150,29,3,c)};
+DRAW.beanie=function(i){var s=i.st,o=P('M116 70 Q112 24 150 22 Q188 24 184 70 Z',s.c)+P('M114 58 L186 58 L188 76 Q150 84 112 76 Z',s.c2);
+  for(var x=124;x<=178;x+=9)o+=Ln(x,60,x,79,'rgba(0,0,0,.22)',1.3);return o};
+DRAW.trucker=function(i){var s=i.st;return P('M118 66 Q116 30 150 29 Q184 30 182 66 Z',s.c2)+P('M128 66 Q128 34 150 33 Q172 34 172 66 Z',s.c)+P('M106 66 Q150 80 194 66 Q192 80 150 83 Q108 80 106 66 Z',s.c)};
+DRAW.bucket=function(i){var c=i.st.c;return P('M118 70 Q118 38 150 36 Q182 38 182 70 Z',c)+P('M96 70 Q150 82 204 70 Q206 84 150 90 Q94 84 96 70 Z',c)};
+/* extras */
+DRAW.chain=function(i){var c=i.st.c;return '<path d="M137 128 Q150 178 163 128" fill="none" stroke="'+GL+'" stroke-width="6" stroke-linecap="round"/><path d="M137 128 Q150 178 163 128" fill="none" stroke="'+c+'" stroke-width="3.2" stroke-linecap="round"/>'+CI(150,166,7,c)};
+DRAW.shades=function(i){var c=i.st.c;return R(122,76,24,14,c,5)+R(154,76,24,14,c,5)+Ln(146,82,154,82,c,3)};
+DRAW.belt=function(i){var s=i.st;return R(100,264,100,12,s.c,1)+R(143,262,14,16,s.c2,2)};
+DRAW.tote=function(i){var s=i.st;return Ln(200,132,226,272,GL,7)+Ln(200,132,226,272,s.c,4.5)+R(206,268,56,64,s.c,4)+Ln(212,282,256,282,GL,1.2)+SC(208,272,50,56,6,12,s.sc)};
+DRAW.speaker=function(i){var s=i.st;return R(184,260,22,34,s.c,6)+CI(195,277,6,s.c2)};
+
+var COURT='<g fill="none" stroke="var(--court)" stroke-width="1.5"><ellipse cx="150" cy="538" rx="118" ry="16" stroke-opacity=".4"/><ellipse cx="150" cy="538" rx="190" ry="30" stroke-opacity=".2"/></g>';
+var ORDER=['shoes','bottoms','top','layer','head','extra'];
+function outfitSVG(sel){
+  var o=COURT+mannequin();
+  ORDER.forEach(function(k){var it=BY[sel[k]];if(it)o+=DRAW[it.kind](it)});
+  return o;
+}
+var VB={head:'86 14 128 128',top:'56 104 188 200',layer:'56 104 188 200',bottoms:'52 254 196 268',shoes:'56 440 188 110'};
+function thumbSVG(it){
+  var vb=it.st.vb||VB[it.slot];
+  return '<svg viewBox="'+vb+'" aria-hidden="true">'+mannequin()+DRAW[it.kind](it)+'</svg>';
+}
+window.BH={SLOTS:SLOTS,ERA:ERA,ITEMS:ITEMS,BY:BY,COMBOS:COMBOS,score:score,tier:tier,outfitSVG:outfitSVG,thumbSVG:thumbSVG};
+})();
+</script>
+<script>
+(function(){
+'use strict';
+var B=window.BH, SLOTS=B.SLOTS, BY=B.BY, LIMIT=1500;
+var START={head:null,top:'t_blank',layer:null,bottoms:'b_levi',shoes:'s_hc',extra:null};
+var S={sel:Object.assign({},START),tab:'top',rich:false,sound:true,card:null,text:''};
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var money=function(n){return '$'+n.toLocaleString('en-US')};
+var dots=function(n){var o='';for(var i=0;i<5;i++)o+='<i'+(i<n?' class="on"':'')+'></i>';return '<span class="dots" role="img" aria-label="'+n+' of 5">'+o+'</span>'};
+var thumbs={};
+var thumb=function(it){return thumbs[it.id]||(thumbs[it.id]=B.thumbSVG(it))};
+var slotOf=function(id){return SLOTS.filter(function(s){return s.id===id})[0]};
+
+function issue(){
+  var miss=SLOTS.filter(function(s){return s.req&&!S.sel[s.id]}).map(function(s){return s.label.toLowerCase()});
+  if(miss.length)return 'Add a piece for: '+miss.join(', ')+'.';
+  var t=B.score(S.sel).total;
+  if(!S.rich&&t>LIMIT)return 'Over budget by '+money(t-LIMIT)+'. Swap a piece or switch on Rich parents.';
+  return '';
+}
+
+function renderTabs(){
+  $('#tabs').innerHTML=SLOTS.map(function(s){
+    var it=BY[S.sel[s.id]];
+    return '<button class="tab" role="tab" id="tab-'+s.id+'" data-tab="'+s.id+'" aria-selected="'+(S.tab===s.id)+'" tabindex="'+(S.tab===s.id?0:-1)+'"><b>'+s.label+(s.req?'':'')+'</b><small>'+(it?esc(it.name):'None')+'</small></button>';
+  }).join('');
+}
+function renderGrid(){
+  var s=slotOf(S.tab), g=$('#grid'), cur=S.sel[S.tab];
+  g.setAttribute('aria-labelledby','tab-'+S.tab);
+  var h=s.req?'':'<button class="item none-card" data-id="" aria-pressed="'+(!cur)+'">No '+s.label.toLowerCase()+' piece</button>';
+  h+=B.ITEMS.filter(function(i){return i.slot===S.tab}).map(function(it){
+    return '<button class="item" data-id="'+it.id+'" aria-pressed="'+(cur===it.id)+'">'+
+      '<span class="thumb">'+thumb(it)+'<span class="worn">Worn</span><span class="price">'+money(it.price)+'</span></span>'+
+      '<span class="brand">'+esc(it.brand)+'</span><span class="name">'+esc(it.name)+'</span>'+
+      '<span class="stat"><span>Archive</span>'+dots(it.arch)+'</span><span class="stat"><span>Plain</span>'+dots(it.norm)+'</span>'+
+      '<span class="era">'+(it.era?B.ERA[it.era]:'No era')+'</span></button>';
+  }).join('');
+  g.innerHTML=h;
+}
+function renderStage(){
+  var worn=SLOTS.map(function(s){var it=BY[S.sel[s.id]];return it?it.brand+' '+it.name:null}).filter(Boolean).join(', ');
+  $('#stage').innerHTML='<svg class="mq" viewBox="0 0 300 560" role="img" aria-label="Mannequin wearing '+esc(worn||'nothing')+'">'+B.outfitSVG(S.sel)+'</svg>';
+}
+function renderMeters(sc){
+  [['#mBH',sc.bh,sc.bh>=sc.ar],['#mAR',sc.ar,sc.ar>sc.bh]].forEach(function(m){
+    var e=$(m[0]);e.querySelector('i').style.width=m[1]+'%';e.querySelector('.v').textContent=m[1];e.classList.toggle('lead',m[2]&&sc.n>0);
+  });
+  var found={};sc.combos.forEach(function(c){found[c.id]=1});
+  $('#pairs').innerHTML=B.COMBOS.map(function(c){
+    return '<li class="'+(found[c.id]?'found':'')+'">'+(found[c.id]?esc(c.name):'Pairing hidden: '+esc(c.hint))+'</li>';
+  }).join('');
+}
+function renderBudget(sc){
+  var t=sc.total, over=!S.rich&&t>LIMIT;
+  $('#spent').textContent=money(t);
+  $('#limit').textContent=S.rich?'No limit':'of '+money(LIMIT);
+  var bar=$('#spentBar');bar.style.width=Math.min(100,t/LIMIT*100)+'%';bar.className=over?'over':'';
+}
+function update(){
+  var sc=B.score(S.sel);
+  renderStage();renderTabs();renderGrid();renderBudget(sc);renderMeters(sc);
+  var m=issue();$('#postBtn').disabled=!!m;
+  var pm=$('#postMsg');pm.textContent=m;pm.className='msg'+(m?' bad':'');
+  $('#richBtn').setAttribute('aria-pressed',S.rich);$('#soundBtn').setAttribute('aria-pressed',S.sound);
+}
+
+/* sound: a short, rude trombone of a noise */
+var AC=null;
+function fart(){
+  if(!S.sound)return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.resume)AC.resume();
+    var t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain(),f=AC.createBiquadFilter();
+    o.type='sawtooth';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(48,t+.5);
+    l.type='square';l.frequency.setValueAtTime(34,t);l.frequency.linearRampToValueAtTime(18,t+.5);lg.gain.value=.4;
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.03);g.gain.setValueAtTime(.3,t+.4);g.gain.exponentialRampToValueAtTime(.0001,t+.6);
+    f.type='lowpass';f.frequency.value=420;
+    l.connect(lg);lg.connect(g.gain);o.connect(f);f.connect(g);g.connect(AC.destination);
+    o.start(t);l.start(t);o.stop(t+.65);l.stop(t+.65);
+  }catch(e){}
+}
+
+/* best scores, per viewer only */
+function getBest(){try{return JSON.parse(localStorage.getItem('ballhog-fitcheck-best'))||{bh:0,ar:0}}catch(e){return {bh:0,ar:0}}}
+function showBest(b){$('#best').textContent=(b.bh||b.ar)?'Best posted: Ball Hog '+b.bh+' / Archive '+b.ar:'No fits posted yet'}
+
+function buildCard(sc){
+  var team=sc.bh>=sc.ar?'bh':'ar', val=team==='bh'?sc.bh:sc.ar, t=B.tier(team,val);
+  var teamName=team==='bh'?'Team Ball Hog':'Team Archive';
+  var badges=[];
+  if(sc.arch>=75)badges.push('Niche');
+  if(sc.plain>=70&&sc.arch>=60)badges.push('Blassic');
+  if(sc.crust>=60)badges.push('Crusty');
+  if(sc.eras===3)badges.push('Three eras');
+  if(sc.loud>=2)badges.push('Too loud');
+  sc.combos.forEach(function(c){badges.push('Pairing: '+c.name)});
+  if(S.rich&&sc.total>LIMIT)badges.push('Rich parents');
+  if(S.sel.extra==='x_spk')badges.push('Fart noise');
+  var bars=[['Archive depth',sc.arch],['Looks normal',sc.plain],['Crust',sc.crust],['Era mix',sc.mix],['Loudness',Math.min(100,sc.loud*50)]];
+  var pieces=SLOTS.map(function(s){var it=BY[S.sel[s.id]];return it?{s:s.label,it:it}:null}).filter(Boolean);
+  var txt='FIT CHECK: '+teamName+' '+val+' ('+t.name+')\n'+pieces.map(function(p){return p.s+': '+p.it.brand+' '+p.it.name}).join('\n')+
+    '\nBall Hog '+sc.bh+' / Archive '+sc.ar+' / '+money(sc.total);
+  var html='<article class="fitcard" aria-label="Posted fit">'+
+    '<div><div class="fc-rate"><div class="fc-num">'+val+'<small>OVR</small></div><div><p class="fc-team '+team+'">'+teamName+'</p>'+
+    '<h2 class="fc-tier disp">'+esc(t.name)+'</h2><p class="fc-line">'+esc(t.line)+'</p></div></div>'+
+    '<div class="fc-bars">'+bars.map(function(b){var v=Math.round(b[1]);return '<div class="bar"><span>'+b[0]+'</span><span class="t"><i style="width:'+v+'%"></i></span><b>'+v+'</b></div>'}).join('')+'</div></div>'+
+    '<div class="fc-right"><div class="badges">'+(badges.length?badges.map(function(b){return '<span class="badge">'+esc(b)+'</span>'}).join(''):'<span class="badge">No badges yet</span>')+'</div>'+
+    '<ol class="pieces">'+pieces.map(function(p){return '<li><span class="s">'+p.s+'</span><span><span class="n">'+esc(p.it.brand)+' '+esc(p.it.name)+'</span><br><span class="d">'+esc(p.it.note)+'</span></span></li>'}).join('')+'</ol></div>'+
+    '<div class="fc-actions"><button class="btn" data-act="copy">Copy fit breakdown</button><button class="btn" data-act="up">Back to the mannequin</button>'+
+    '<span class="fc-both">Ball Hog '+sc.bh+' / Archive '+sc.ar+' / '+money(sc.total)+'</span><textarea id="copyBox" hidden readonly aria-label="Fit breakdown text"></textarea></div></article>';
+  return {html:html,text:txt};
+}
+function post(){
+  var m=issue();if(m){update();return}
+  var sc=B.score(S.sel), c=buildCard(sc);S.card=c.html;S.text=c.text;
+  $('#card').innerHTML=c.html;
+  var b=getBest();b.bh=Math.max(b.bh,sc.bh);b.ar=Math.max(b.ar,sc.ar);
+  try{localStorage.setItem('ballhog-fitcheck-best',JSON.stringify(b))}catch(e){}
+  showBest(b);fart();
+  var rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('#card').scrollIntoView({behavior:rm?'auto':'smooth',block:'start'});
+}
+function copyText(btn){
+  var done=function(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy fit breakdown'},1600)};
+  var fb=function(){var ta=$('#copyBox');ta.hidden=false;ta.value=S.text;ta.focus();ta.select()};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(S.text).then(done,fb);return}}catch(e){}
+  fb();
+}
+
+document.addEventListener('click',function(e){
+  var el=e.target.closest('button');if(!el)return;
+  if(el.dataset.tab){S.tab=el.dataset.tab;renderTabs();renderGrid();return}
+  if(el.classList.contains('item')){
+    var slot=S.tab, id=el.dataset.id||null;
+    S.sel[slot]=(S.sel[slot]===id)?null:id;update();return}
+  if(el.id==='richBtn'){S.rich=!S.rich;update();return}
+  if(el.id==='soundBtn'){S.sound=!S.sound;update();return}
+  if(el.id==='postBtn'){post();return}
+  if(el.id==='resetBtn'){S.sel=Object.assign({},START);S.tab='top';update();return}
+  if(el.dataset.act==='copy'){copyText(el);return}
+  if(el.dataset.act==='up'){window.scrollTo({top:0,behavior:'auto'});return}
+});
+$('#tabs').addEventListener('keydown',function(e){
+  if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+  var ids=SLOTS.map(function(s){return s.id}),i=ids.indexOf(S.tab);
+  i=(i+(e.key==='ArrowRight'?1:ids.length-1))%ids.length;S.tab=ids[i];renderTabs();renderGrid();
+  var t=$('#tab-'+S.tab);if(t)t.focus();e.preventDefault();
+});
+
+var hot=window.claude&&window.claude.hot;
+try{if(hot&&typeof hot.snapshot==='function')hot.snapshot(function(){return {sel:S.sel,tab:S.tab,rich:S.rich,sound:S.sound,card:S.card,text:S.text}})}catch(e){}
+function start(d){
+  d=d||{};
+  if(d.sel)S.sel=Object.assign({},START,d.sel);
+  if(d.tab)S.tab=d.tab; S.rich=!!d.rich; if(d.sound===false)S.sound=false;
+  if(d.card){S.card=d.card;S.text=d.text||'';$('#card').innerHTML=d.card}
+  showBest(getBest());update();
+}
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data?hot.data:{});
+})();
+</script>
+
+</body></html>
+
+<script src="https://jaxxedarchive.netlify.app/lock.js" data-game="Ballhog Fit Check"></script>
