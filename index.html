@@ -243,15 +243,6 @@
   .card.in { animation: card-in .85s cubic-bezier(.16, 1, .3, 1) var(--d, 0ms) backwards; }
   @keyframes card-in { from { opacity: 0; transform: translateY(30px) scale(.95); } }
 
-  /* ───────────────────────── notification overlay ─────────────────────────
-     Full-screen embed that sits over the whole page. It starts click-through so the games stay usable;
-     see the script at the bottom for how it starts catching clicks when the notification needs them. */
-  .notice {
-    position: fixed; inset: 0; z-index: 2147483000; width: 100%; height: 100%;
-    border: 0; background: transparent; pointer-events: none;
-  }
-  .notice.live { pointer-events: auto; }
-
   @media (max-width: 560px) {
     .brand { font-size: 17px; top: 12px; left: 14px; }
     .games { grid-template-columns: repeat(2, 1fr); gap: 14px; padding: 28px 14px 70px; }
@@ -740,7 +731,6 @@
     </span>
     <span class="card-body"><span class="card-title">Slope</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <!-- Duel Wordle: preview image is ready (images/duel-wordle.webp). Fix the folder name if it differs, then un-comment:
   <a class="card" href="duel-wordle/" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>DW</span></span>
@@ -748,11 +738,7 @@
     </span>
     <span class="card-body"><span class="card-title">Duel Wordle</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  -->
 </main>
-
-<!-- Full-screen notification embed (sits over the entire page) -->
-<iframe id="site-notice" class="notice" src="https://jaxxedarchive.netlify.app/index.html?page=Menu&amp;style=site" title="Site notifications" allow="autoplay; fullscreen"></iframe>
 
 <script>
 (() => {
@@ -792,33 +778,11 @@
       card.style.setProperty('--ry', '0deg');
     });
   });
-
-  /* ── notification overlay: click-through until the notification needs clicks ──
-     A full-screen iframe would otherwise block every click on the page underneath.
-     CLICKS = 'auto'   : clicks pass through to the page; the embed switches itself to "catching clicks"
-                         (to use the X on a notice, answer a poll, ...) by posting a message to this page:
-                             parent.postMessage({ interactive: true }, '*')    // and { interactive: false } to release
-                         (active / open / visible / blocking work as the key too)
-             'always' : the embed always catches clicks (the games underneath can't be clicked)
-             'never'  : the embed never catches clicks */
-  const CLICKS = 'auto';
-  const NOTICE_ORIGIN = 'https://jaxxedarchive.netlify.app';
-  const frame = document.getElementById('site-notice');
-
-  if (frame && CLICKS === 'always') frame.classList.add('live');
-  if (frame && CLICKS === 'auto') {
-    window.addEventListener('message', (e) => {
-      if (e.origin !== NOTICE_ORIGIN || e.source !== frame.contentWindow) return;
-      let d = e.data;
-      if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
-      if (!d || typeof d !== 'object') return;
-      const flag = ['interactive', 'active', 'open', 'visible', 'blocking']
-        .map((k) => d[k]).find((v) => typeof v === 'boolean');
-      if (flag !== undefined) frame.classList.toggle('live', flag);
-    });
-  }
 })();
 </script>
+
+<!-- notifications: same script the games use -->
+<script src="https://jaxxedarchive.netlify.app/lock.js" data-game="Home"></script>
 
 </body>
 </html>

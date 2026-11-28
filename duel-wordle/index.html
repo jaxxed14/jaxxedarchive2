@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duel Wordle</title>
+<!--
+  DUEL WORDLE - 2-player Wordle for Google Sites
+  ------------------------------------------------
+  SETUP
+  1) Paste your Firebase web-app config into the block marked STEP 1 below.
+  2) Firebase console > Build > Realtime Database > Create database (if you don't have one yet).
+  3) Realtime Database > Rules: ADD the "wordle" block below next to any rules you already have
+     (don't delete your existing rules), then Publish:
+
+       {
+         "rules": {
+           "wordle": {
+             ".read": true,
+             ".write": true
+           }
+         }
+       }
+
+     (Friend invites are stored under wordle/challenges, so the rules above already cover them.)
+
+  4) Google Sites > Insert > Embed > "Embed code" tab > paste this whole file > Insert.
+     Make the embed box wide and tall (about 800px high), then Publish the site.
+
+  FIT-TO-SCREEN: the board and keyboard now automatically shrink to fit whatever height the
+  embed / window has, so nothing is cut off or needs scrolling.
+-->
+<style>
+:root{
+  --bg:#121213; --card:#1d1d1f; --card2:#2a2a2d; --text:#f5f5f6; --muted:#a0a0a8;
+  --line:#3a3a3c; --correct:#538d4e; --present:#b59f3b; --absent:#3a3a3c;
+  --accent:#5b9dff; --danger:#e5534b;
+  --ts:54px;   /* tile size   - set automatically by fit() in the script */
+  --kh:48px;   /* key height  - set automatically by fit() in the script */
+  --ms:11px;   /* opponent mini-board square size - set by fit() */
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);overflow-x:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+html,body{height:100%}
+body{display:flex;justify-content:center;min-height:100vh}
+#app{width:100%;max-width:760px;min-height:100vh;min-height:100dvh;padding:10px 14px 12px;
+  display:flex;flex-direction:column;gap:10px;margin:0 auto}
+/* menu screens: keep them narrow and centered in the embed */
+#s-name,#s-lobby,#s-queue,#s-invite,#s-setup{width:100%;max-width:520px;align-self:center;margin:auto 0}
+#flash,#inviteBox{width:100%;max-width:520px;align-self:center}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border-bottom:1px solid var(--line);padding-bottom:8px}
+h1{margin:0;font-size:20px;letter-spacing:.5px}
+h2{margin:0;font-size:20px}
+p{margin:0;line-height:1.4}
+.muted{color:var(--muted)} .small{font-size:13px}
+.hidden{display:none !important}
+.status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--danger)}
+.status.on .dot{background:#3fb950}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;
+  display:flex;flex-direction:column;gap:12px}
+.center{align-items:center;text-align:center}
+input{width:100%;padding:13px 14px;border-radius:10px;border:2px solid var(--line);background:var(--card2);
+  color:var(--text);font-size:17px;outline:none}
+input:focus{border-color:var(--accent)}
+.btn{padding:13px 18px;border-radius:10px;border:0;background:var(--card2);color:var(--text);
+  font-size:16px;font-weight:700;cursor:pointer}
+.btn:hover{filter:brightness(1.15)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn.primary{background:var(--accent);color:#07111f}
+.btn.big{padding:16px 18px;font-size:18px}
+.btn.sm{padding:9px 14px;font-size:14px}
+.btn.link{background:none;color:var(--muted);font-weight:500;font-size:14px;text-decoration:underline}
+.msg{min-height:18px;font-size:14px;color:var(--danger)}
+.msg.ok{color:var(--muted)}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.spinner{width:38px;height:38px;border-radius:50%;border:4px solid var(--card2);border-top-color:var(--accent);
+  animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* friend invites */
+.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin-top:2px}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.inviteRow{display:flex;gap:10px}
+.inviteRow input{flex:1;min-width:0;width:auto}
+.inviteRow .btn{flex:none}
+.flash{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;
+  font-size:14px;text-align:center}
+#inviteBox{border-color:var(--accent);gap:12px}
+.invRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.invText{font-size:15px}
+.invText b{color:var(--accent)}
+.invBtns{display:flex;gap:8px}
+
+/* match */
+#s-match{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;justify-content:center}
+#pickBox,#endBox,#noteBox{width:100%;max-width:520px;align-self:center}
+.vs{display:flex;justify-content:center;align-items:center;gap:10px;font-size:16px;flex-wrap:wrap}
+.vs .me{color:var(--accent);font-weight:700}
+.vs .opp{color:#ff9f5b;font-weight:700}
+.options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.word{padding:16px 4px;border-radius:12px;border:2px solid var(--line);background:var(--card2);color:var(--text);
+  font-size:clamp(15px,4.6vw,20px);font-weight:800;letter-spacing:2px;cursor:pointer}
+.word.sel{border-color:var(--accent);background:#20324d}
+.word:disabled{cursor:default}
+#toast{height:18px;text-align:center;font-weight:700;font-size:14px;opacity:0;transition:opacity .2s}
+#toast.on{opacity:1}
+#playInfo{text-align:center;font-size:14px;color:var(--muted);min-height:18px}
+#playBox{display:flex;flex-direction:column;gap:4px;width:100%}
+#myWordBtn{align-self:center;padding:6px 14px;font-size:13px;min-width:170px;margin:2px 0}
+/* board is centered; opponent's mini-board sits in the right-hand column */
+.stage{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:start;margin:2px 0}
+.board{display:grid;gap:5px;grid-column:2}
+@media (max-width:520px){.stage{display:flex;justify-content:center}}
+.row{display:grid;grid-template-columns:repeat(5,var(--ts));gap:5px}
+.tile{width:var(--ts);height:var(--ts);border:2px solid var(--line);display:flex;align-items:center;
+  justify-content:center;font-size:calc(var(--ts)*.55);font-weight:800;user-select:none}
+.tile.filled{border-color:#6b6b70}
+.tile.correct{background:var(--correct);border-color:var(--correct)}
+.tile.present{background:var(--present);border-color:var(--present)}
+.tile.absent{background:var(--absent);border-color:var(--absent)}
+.tile.flip{animation:flip .6s ease both;animation-delay:calc(var(--i)*.18s)}
+@keyframes flip{
+  0%{transform:rotateX(0);background:var(--bg);border-color:#565758}
+  49%{transform:rotateX(90deg);background:var(--bg);border-color:#565758}
+  50%{transform:rotateX(90deg)}
+  100%{transform:rotateX(0)}
+}
+.row.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.side{display:flex;flex-direction:column;gap:6px;align-items:center;min-width:58px;max-width:100px;grid-column:3}
+.sideLabel{font-size:12px;color:#ff9f5b;font-weight:700;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{display:grid;gap:3px}
+.mrow{display:grid;grid-template-columns:repeat(5,var(--ms));gap:3px}
+.mt{width:var(--ms);height:var(--ms);border-radius:2px;background:var(--card2)}
+.mt.correct{background:var(--correct)} .mt.present{background:var(--present)} .mt.absent{background:#5a5a5e}
+.kb{display:flex;flex-direction:column;gap:5px;margin-top:2px}
+.kb.off{opacity:.45;pointer-events:none}
+.krow{display:flex;gap:5px;justify-content:center}
+.key{flex:1;max-width:calc(var(--kh)*.92);min-width:0;height:var(--kh);border:0;border-radius:6px;background:#818384;color:#fff;
+  font-weight:700;font-size:max(13px,calc(var(--kh)*.32));cursor:pointer;padding:0}
+.key.wide{flex:1.6;max-width:calc(var(--kh)*1.45);font-size:max(11px,calc(var(--kh)*.24))}
+.key.correct{background:var(--correct)} .key.present{background:var(--present)} .key.absent{background:#3a3a3c}
+#endBox b{color:#fff}
+
+/* compact result / notice boxes so the board still fits underneath */
+#endBox,#noteBox{padding:10px 14px;gap:6px}
+#endBox h2{font-size:18px}
+#endBox p,#noteBox p{font-size:14px;line-height:1.3}
+#endBox .btn,#noteBox .btn{padding:8px 14px;font-size:14px}
+#endBox .btnrow,#noteBox .btnrow{gap:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Duel Wordle</h1>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">Connecting&hellip;</span></div>
+  </header>
+
+  <!-- short notices (e.g. "invite expired") -->
+  <div id="flash" class="flash hidden"></div>
+
+  <!-- incoming friend invites -->
+  <section id="inviteBox" class="card hidden"></section>
+
+  <!-- setup problem -->
+  <section id="s-setup" class="card hidden">
+    <h2>Setup needed</h2>
+    <p id="setupMsg" class="muted"></p>
+  </section>
+
+  <!-- username -->
+  <section id="s-name" class="card hidden">
+    <h2>Pick a username</h2>
+    <p class="muted">3&ndash;14 letters, numbers or underscores. Other players will see it.</p>
+    <input id="nameInput" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username">
+    <button id="nameBtn" class="btn primary">Continue</button>
+    <div id="nameMsg" class="msg"></div>
+  </section>
+
+  <!-- lobby -->
+  <section id="s-lobby" class="card hidden">
+    <h2 id="hello"></h2>
+    <p class="muted">You each get 3 random words. Pick one for your opponent to guess, then race to crack theirs first.</p>
+    <div id="waitCount" class="muted small"></div>
+    <button id="findBtn" class="btn primary big">Find a match</button>
+    <div id="lobbyMsg" class="msg"></div>
+    <div class="divider"><span>or play a friend</span></div>
+    <div class="inviteRow">
+      <input id="inviteInput" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Friend's username">
+      <button id="inviteBtn" class="btn">Invite</button>
+    </div>
+    <div id="inviteMsg" class="msg"></div>
+    <button id="renameBtn" class="btn link">Change username</button>
+  </section>
+
+  <!-- queue -->
+  <section id="s-queue" class="card center hidden">
+    <div class="spinner"></div>
+    <h2 id="queueTitle">Waiting in queue...</h2>
+    <p id="queueSub" class="muted"></p>
+    <button id="cancelBtn" class="btn">Cancel</button>
+  </section>
+
+  <!-- waiting for a friend to answer our invite -->
+  <section id="s-invite" class="card center hidden">
+    <div class="spinner"></div>
+    <h2 id="inviteTitle">Invite sent</h2>
+    <p id="inviteSub" class="muted"></p>
+    <button id="inviteCancelBtn" class="btn">Cancel invite</button>
+  </section>
+
+  <!-- match -->
+  <section id="s-match" class="hidden">
+    <div class="vs"><span class="me" id="vsMe"></span><span class="muted">vs</span><span class="opp" id="vsOpp"></span></div>
+
+    <div id="noteBox" class="card center hidden">
+      <p id="noteText"></p>
+      <div class="btnrow">
+        <button class="btn primary" data-act="again">Find new match</button>
+        <button class="btn" data-act="lobby">Lobby</button>
+      </div>
+    </div>
+
+    <div id="pickBox" class="card hidden">
+      <h2 id="pickTitle"></h2>
+      <p class="muted small">Your opponent will have to guess the word you choose.</p>
+      <div id="pickOptions" class="options"></div>
+      <button id="lockBtn" class="btn primary">Lock in word</button>
+      <div id="pickStatus" class="muted"></div>
+    </div>
+
+    <div id="endBox" class="card center hidden">
+      <h2 id="endTitle"></h2>
+      <p id="endSub" class="muted"></p>
+      <p id="endWords"></p>
+      <div class="btnrow">
+        <button class="btn primary" data-act="again">Find new match</button>
+        <button class="btn" data-act="lobby">Lobby</button>
+      </div>
+    </div>
+
+    <div id="playBox" class="hidden">
+      <div id="toast"></div>
+      <div id="playInfo"></div>
+      <button id="myWordBtn" class="btn">Show my word</button>
+      <div class="stage">
+        <div id="board" class="board"></div>
+        <div class="side"><div class="sideLabel" id="oppLabel">Opponent</div><div id="mini" class="mini"></div></div>
+      </div>
+      <div id="kb" class="kb"></div>
+    </div>
+  </section>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+/* ===================== STEP 1: PASTE YOUR FIREBASE CONFIG HERE =====================
+   Firebase console > Project settings > General > Your apps > Web app > Config.
+   Keep the line "window.FIREBASE_CONFIG = {" and only replace the values inside the braces.
+   (Pasting Firebase's own "const firebaseConfig = {...};" snippet instead also works.)
+   If your Realtime Database is not in the US, databaseURL must be included (copy it from the
+   Realtime Database page); otherwise it is filled in from projectId. */
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC7_n5f5x1a1bz8Cko_3E7nzhX4sBp362w",
+  authDomain: "jaxxedarchive.firebaseapp.com",
+  databaseURL: "https://jaxxedarchive-default-rtdb.firebaseio.com",
+  projectId: "jaxxedarchive",
+  storageBucket: "jaxxedarchive.firebasestorage.app",
+  messagingSenderId: "495939418727",
+  appId: "1:495939418727:web:32a574d4b492647ee8f2c2",
+  measurementId: "G-JXCV65ZQG6"
+};
+/* =================================================================================== */
+</script>
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- simple, appropriate 5-letter words ---------- */
+const WORDS = Array.from(new Set((`
+HORSE TIGER ZEBRA SHEEP EAGLE SHARK WHALE SNAKE MOUSE PANDA KOALA LEMUR OTTER ROBIN CRANE GOOSE MOOSE BISON
+CAMEL HIPPO HYENA LLAMA SLOTH SKUNK SQUID SNAIL FINCH DINGO GECKO HERON MACAW PUPPY KITTY CHICK TROUT RAVEN
+STORK QUAIL RHINO TAPIR BUNNY WORMS LARVA OWLET
+APPLE BREAD PIZZA PASTA SALAD LEMON MANGO GRAPE PEACH BERRY MELON ONION CANDY SUGAR HONEY JUICE CREAM BACON
+TOAST SYRUP SPICE OLIVE CHILI CURRY SAUCE SNACK LUNCH DINER STEAK TACOS BAGEL DONUT FUDGE MOCHA LATTE BASIL
+THYME WHEAT BEANS PLUMS GUAVA ICING SWEET CRUST BAKER BROTH GRAVY MAPLE COCOA SALSA SUSHI NACHO GRAIN FLOUR
+TREAT FEAST DOUGH PEARS LIMES TASTE
+RIVER OCEAN BEACH CLOUD STORM RAINY SUNNY WINDY SNOWY FROST FIELD WOODS LEAFY PLANT DAISY TULIP LILAC GRASS
+STONE ROCKY SANDY MUDDY CREEK BROOK CORAL WAVES SHORE CLIFF PETAL BLOOM MOSSY EARTH WORLD COMET STARS SOLAR
+LUNAR ORBIT SPACE ALIEN NIGHT LIGHT SHINE SHADE SPARK FLAME EMBER STEAM FOGGY GLADE HILLY FLORA ACORN BEECH
+CEDAR ASPEN BIRCH WATER FLOAT
+CHAIR TABLE BENCH COUCH CLOCK WATCH PHONE RADIO PIANO FLUTE PAPER BRUSH PAINT FRAME FENCE BRICK STAIR FLOOR
+TOWER TRAIN TRUCK PLANE WHEEL SKATE KITES BLOCK CHESS MAGIC WAGON PLATE SPOON BROOM TOWEL QUILT SHEET SOCKS
+SHOES BOOTS SHIRT DRESS PANTS SCARF GLOVE JEANS SKIRT CROWN PEARL JEWEL MONEY STORE STAMP PRIZE MEDAL PLANK
+BOARD SHELF CABLE ROBOT LASER MUSIC VIDEO PHOTO CLICK PIXEL LEVEL SCORE SOUND VOICE STORY NOVEL TORCH CANOE
+KAYAK DRONE TRAIL ROUTE GLOBE ATLAS FLASK STOVE CLOTH CHALK ERASE RULER NOTES BOOKS FLAGS CHAIN LATCH PEDAL
+SLIDE STACK STICK STRAW YACHT
+HAPPY SMILE LAUGH DANCE QUICK QUIET BRAVE FUNNY SILLY CLEAN FRESH SHARP ROUGH CHEER GREAT SUPER GRAND PROUD
+PEACE TRUST HONOR LUCKY SMART YOUNG CLIMB SWING THROW CATCH BUILD CARVE WRITE LEARN STUDY TEACH THINK DREAM
+IMAGE FOCUS ENJOY SHARE FIRST THIRD FIFTH EIGHT NINTH SEVEN THREE ROUND SHAPE POINT WHITE BLACK GREEN BROWN
+COLOR HOUSE SPEED SWIFT GLIDE TWIRL BLINK SHINY SMELL TOUCH DIVER BREAK SWEEP SWIRL TWIST WHIRL
+GIANT FAIRY ROYAL QUEEN PARTY JOKER CLOWN TRICK GHOST SPORT COACH TRACK RELAY SERVE PITCH DRIVE DAILY MONTH
+TODAY EARLY LATER CABIN PATIO PORCH ATTIC BRAIN HEART NOISE CRISP FLUFF FUZZY BUMPY SLEEP RELAX GUIDE SQUAD
+GROUP CROWD STAGE SCENE MOVIE COMIC DRAMA AWARD ALARM CHIME RHYME TEMPO CHORD SCALE BASIC SOLID THICK LARGE
+SMALL SHORT HEAVY EMPTY CLOSE ABOVE BELOW OUTER UNDER AFTER NEVER OFTEN UNITY HELLO THANK SORRY FAVOR GLORY
+IDEAL JOLLY MERRY NOBLE OASIS PLAZA RALLY RANCH RIDER SCOUT SKILL SPEAK TRIBE UNION ZESTY
+`).split(/\s+/).filter(w => /^[A-Z]{5}$/.test(w))));
+
+const MAX = 6;
+const INVITE_TTL = 60000;   // how long a friend invite stays open (ms)
+const BAD = ['fuck','shit','bitch','cunt','porn','nazi','rape','slut','whore','nigg','fag','hitler','penis','vagina','sex'];
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle('hidden', on === false);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toArr = x => Array.isArray(x) ? x.filter(Boolean)
+  : (x && typeof x === 'object') ? Object.keys(x).sort((a, b) => a - b).map(k => x[k]) : [];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+function store(kind, key, val) {
+  try { const s = kind === 's' ? sessionStorage : localStorage; if (val === undefined) return s.getItem(key); s.setItem(key, val); }
+  catch (e) { return null; }
+  return null;
+}
+function randId() {
+  const a = new Uint8Array(10); crypto.getRandomValues(a);
+  return Array.from(a, b => (b % 36).toString(36)).join('');
+}
+function score(guess, answer) {
+  const res = ['absent', 'absent', 'absent', 'absent', 'absent'];
+  const left = answer.split('');
+  for (let i = 0; i < 5; i++) if (guess[i] === answer[i]) { res[i] = 'correct'; left[i] = null; }
+  for (let i = 0; i < 5; i++) {
+    if (res[i] === 'correct') continue;
+    const j = left.indexOf(guess[i]);
+    if (j > -1) { res[i] = 'present'; left[j] = null; }
+  }
+  return res;
+}
+function keyStates(guesses, secret) {
+  const rank = { absent: 1, present: 2, correct: 3 }, st = {};
+  guesses.forEach(g => { const sc = score(g, secret); for (let i = 0; i < g.length; i++) { const ch = g[i]; if (!st[ch] || rank[sc[i]] > rank[st[ch]]) st[ch] = sc[i]; } });
+  return st;
+}
+
+/* ---------- state ---------- */
+let DB, TS;
+let serverOffset = 0, isOnline = false, connectedOnce = false;
+const now = () => Date.now() + serverOffset;
+const R = p => DB.ref('wordle/' + p);
+
+let pid = store('s', 'duelwordle_pid') || randId();   // per-tab id, survives reloads
+store('s', 'duelwordle_pid', pid);
+const me = { id: pid, name: '' };
+let mode = 'boot';          // boot | setup | name | lobby | queue | invite | match
+let queueData = {};
+let listening = false, matching = false, matchTimer = null, busy = false;
+let cur = null;             // current match: { id, data, startedAt, oppSeen, left, gone, animated }
+let typed = '', selectedPick = null, toastT = null, leftTimer = null;
+let out = null;             // our outgoing friend invite: { toId, toName, ref, userRef, accepted, timer, offT, onSnap, onUser }
+let invList = [];           // incoming friend invites: [{ id, name, t }]
+let accepting = false, lastInvHtml = '', flashT = null;
+let lastFitSig = '';
+let showWord = false, wordT = null;   // "Show my word" button state (auto-hides after 3s)
+
+/* ---------- fit to screen ----------
+   Picks the biggest tile / key size (up to 54px) at which the whole page fits in the visible
+   height, so the board and keyboard are never cut off. Re-runs when the layout or window changes. */
+function fit(force) {
+  const root = document.documentElement, app = $('app');
+  const playing = mode === 'match' && !$('playBox').classList.contains('hidden');
+  if (!playing) { lastFitSig = ''; return; }
+  const sig = [window.innerWidth, window.innerHeight,
+    ['endBox', 'noteBox', 'inviteBox', 'flash'].map(id => $(id).classList.contains('hidden') ? 0 : 1).join('')].join('|');
+  if (!force && sig === lastFitSig) return;
+  lastFitSig = sig;
+  const avail = window.innerHeight;
+  const W = Math.min(window.innerWidth, 760) - 28;
+  const sym = window.innerWidth > 520;                 // wide: board centered, opponent grid at its right
+  let ts = Math.floor(sym ? (W - 250) / 5 : (W - 100) / 5.3);
+  ts = Math.max(22, Math.min(96, ts));
+  // start at the biggest size the width allows, shrink until the height fits the embed
+  for (; ts >= 22; ts -= 2) {
+    root.style.setProperty('--ts', ts + 'px');
+    root.style.setProperty('--kh', Math.max(30, Math.min(64, Math.round(ts * 0.88))) + 'px');
+    root.style.setProperty('--ms', Math.max(11, Math.round(ts * 0.2)) + 'px');
+    if (app.scrollHeight <= avail + 1) break;
+  }
+}
+window.addEventListener('resize', () => fit(true));
+
+/* ---------- screens ---------- */
+function render() {
+  const map = { setup: 's-setup', name: 's-name', lobby: 's-lobby', queue: 's-queue', invite: 's-invite', match: 's-match' };
+  Object.keys(map).forEach(k => show(map[k], false));
+  if (map[mode]) show(map[mode], true);
+  if (mode === 'lobby') { $('hello').textContent = 'Hi, ' + me.name + '!'; updateQueueUI(); }
+  if (mode === 'queue') updateQueueUI();
+  if (mode === 'match') renderMatch();
+  renderInvites();
+  fit();
+}
+function fatal(msg) { mode = 'setup'; $('setupMsg').textContent = msg; render(); }
+function nameMsg(t, ok) { const m = $('nameMsg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); }
+function inviteMsg(t, ok) { const m = $('inviteMsg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); }
+function flash(msg) {
+  const f = $('flash'); f.textContent = msg; f.classList.remove('hidden'); fit();
+  clearTimeout(flashT); flashT = setTimeout(() => { f.classList.add('hidden'); fit(); }, 4500);
+}
+function friendlyError(e) {
+  const s = String((e && e.message) || e);
+  if (/PERMISSION_DENIED|permission_denied/i.test(s)) return 'The database refused the request. Add the "wordle" rules from the notes at the top of the file, then try again.';
+  if (/timeout/i.test(s)) return "Can't reach the database. Check your Firebase config (databaseURL) and that Realtime Database is created.";
+  return s;
+}
+function othersWaiting() { return Object.keys(queueData).filter(k => k !== me.id).length; }
+function updateQueueUI() {
+  const n = othersWaiting();
+  if (mode === 'queue') {
+    $('queueTitle').textContent = n ? 'Found someone - matching...' : 'Waiting in queue...';
+    $('queueSub').textContent = n ? 'Setting up your match.' : "No one else is looking right now. You'll be matched as soon as someone joins.";
+  }
+  if (mode === 'lobby') $('waitCount').textContent = n ? n + ' player' + (n > 1 ? 's' : '') + ' waiting for a match' : 'No one is waiting right now';
+}
+
+/* ---------- firebase boot ---------- */
+function getConfig() {
+  let c = window.FIREBASE_CONFIG;
+  if (!c || typeof c !== 'object') {
+    try { c = firebaseConfig; } catch (e) { c = null; }   // Firebase's own "const firebaseConfig = {...}" snippet
+  }
+  return (c && typeof c === 'object') ? Object.assign({}, c) : null;
+}
+function boot() {
+  buildKeyboard();
+  const saved = store('l', 'duelwordle_name'); if (saved) $('nameInput').value = saved;
+  if (typeof firebase === 'undefined') return fatal('Could not load Firebase. Check your internet connection and that the two Firebase script tags are still in the file.');
+  const cfg = getConfig();
+  if (!cfg || !(cfg.projectId || cfg.databaseURL)) return fatal('No Firebase config was found. In the STEP 1 block near the bottom of this file, keep the line "window.FIREBASE_CONFIG = {" and replace only the values inside the braces with your own (apiKey, projectId, databaseURL, etc.).');
+  if (/PASTE_|YOUR_/.test(JSON.stringify(cfg))) return fatal('Paste your Firebase config values into the STEP 1 block near the bottom of this file, then reload.');
+  if (!cfg.databaseURL && cfg.projectId) cfg.databaseURL = 'https://' + cfg.projectId + '-default-rtdb.firebaseio.com';
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(cfg);
+    DB = firebase.database(); TS = firebase.database.ServerValue.TIMESTAMP;
+  } catch (e) { return fatal('Firebase failed to start: ' + e.message); }
+  DB.ref('.info/serverTimeOffset').on('value', s => { serverOffset = s.val() || 0; });
+  DB.ref('.info/connected').on('value', s => {
+    isOnline = s.val() === true;
+    $('status').classList.toggle('on', isOnline);
+    $('statusText').textContent = isOnline ? 'Online' : (connectedOnce ? 'Reconnecting...' : 'Connecting...');
+    if (isOnline) { if (connectedOnce) onReconnect(); connectedOnce = true; }
+  });
+  mode = 'name'; render();
+  setTimeout(() => { if (!isOnline) $('statusText').textContent = "Can't reach database"; }, 10000);
+}
+async function onReconnect() {
+  if (me.name) {
+    try {
+      const ok = await claimName(me.name);
+      if (!ok && (mode === 'lobby' || mode === 'queue' || mode === 'invite')) {
+        if (mode === 'queue') leaveQueue();
+        if (mode === 'invite') stopOutgoing();
+        me.name = ''; mode = 'name'; render();
+        nameMsg('Your username was taken while you were offline. Pick another one.');
+        return;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  if (mode === 'queue') registerQueue().catch(() => {});
+  if (mode === 'invite' && out && !out.accepted) {      // the server drops our invite when we disconnect: put it back
+    const r = out.ref;
+    r.onDisconnect().remove();
+    r.set({ name: me.name, t: TS }).catch(() => {});
+  }
+  if (mode === 'match' && cur) registerPresence();
+}
+
+/* ---------- usernames ---------- */
+function validName(n) {
+  if (!/^[A-Za-z0-9_]{3,14}$/.test(n)) return 'Use 3-14 letters, numbers or underscores.';
+  const leet = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't' };
+  const flat = n.toLowerCase().replace(/_/g, '').replace(/[013457]/g, c => leet[c]);
+  if (BAD.some(b => flat.indexOf(b) !== -1)) return 'Please pick a different username.';
+  return '';
+}
+async function claimName(name) {
+  const r = R('users/' + name.toLowerCase());
+  const res = await r.transaction(c => (c && c.id !== me.id) ? undefined : { id: me.id, name: name }, undefined, false);
+  if (!res.committed) return false;
+  r.onDisconnect().remove();
+  return true;
+}
+async function submitName() {
+  if (busy) return;
+  const name = $('nameInput').value.trim();
+  const err = validName(name);
+  if (err) return nameMsg(err);
+  busy = true; $('nameBtn').disabled = true; nameMsg('Checking...', true);
+  try {
+    const ok = await withTimeout(claimName(name), 12000);
+    if (!ok) { nameMsg('That username is taken. Try another one.'); return; }
+    me.name = name; store('l', 'duelwordle_name', name); nameMsg('');
+    goLobby();
+  } catch (e) { nameMsg(friendlyError(e)); }
+  finally { busy = false; $('nameBtn').disabled = false; }
+}
+
+/* ---------- lobby + queue ---------- */
+function attachListeners() {
+  if (listening) return; listening = true;
+  R('queue').on('value', onQueueSnap);
+  R('invites/' + me.id).on('value', onInviteSnap);
+  R('challenges/' + me.id).on('value', onChallengeSnap);
+}
+function goLobby(note) { mode = 'lobby'; $('lobbyMsg').textContent = ''; inviteMsg(note || '', true); attachListeners(); render(); }
+
+function onQueueSnap(s) {
+  queueData = s.val() || {};
+  updateQueueUI();
+  if (mode === 'queue') scheduleMatch();
+}
+/* "invites/<me>" carries a match id: someone (matchmaking or a friend we invited) created a match for us. */
+function waitingForMatch() { return mode === 'queue' || (mode === 'invite' && !!out); }
+function onInviteSnap(s) {
+  const id = s.val();
+  if (!id) return;
+  R('invites/' + me.id).remove().catch(() => {});
+  if (!waitingForMatch()) return;
+  R('matches/' + id).once('value').then(m => {
+    const d = m.val();
+    if (!waitingForMatch() || !d || !d.players || !d.players[me.id]) return;
+    enterMatch(id);
+  }).catch(() => {});
+}
+async function registerQueue() {
+  const r = R('queue/' + me.id);
+  await r.onDisconnect().remove();
+  await r.set({ name: me.name, t: TS });
+}
+async function joinQueue() {
+  if (mode !== 'lobby') return;
+  mode = 'queue'; render();
+  try { await withTimeout(registerQueue(), 12000); }
+  catch (e) { mode = 'lobby'; render(); $('lobbyMsg').textContent = friendlyError(e); return; }
+  scheduleMatch();
+}
+function leaveQueue() {
+  clearTimeout(matchTimer);
+  mode = 'lobby'; render();
+  R('queue/' + me.id).remove().catch(() => {});
+}
+function scheduleMatch() {
+  if (mode !== 'queue') return;
+  clearTimeout(matchTimer);
+  if (!othersWaiting()) return;
+  matchTimer = setTimeout(tryMatch, 150 + Math.random() * 500);
+}
+
+/* Matchmaking: pick a random waiting player and "claim" both queue entries (in sorted-id order so two
+   players who pick each other at the same moment can't deadlock). Whoever wins the claims creates the match. */
+async function claim(id) {
+  const res = await R('queue/' + id).transaction(c => {
+    if (!c) return;
+    if (c.claimedBy && c.claimedBy !== me.id && now() - (c.claimT || 0) < 8000) return;
+    return Object.assign({}, c, { claimedBy: me.id, claimT: now() });
+  }, undefined, false);
+  return res.committed ? res.snapshot.val() : null;
+}
+function release(id) {
+  return R('queue/' + id).transaction(c =>
+    (c && c.claimedBy === me.id) ? Object.assign({}, c, { claimedBy: null, claimT: null }) : undefined,
+    undefined, false).catch(() => {});
+}
+async function lockPair(oid) {
+  const order = [me.id, oid].sort(), held = [];
+  let entry = null;
+  for (const id of order) {
+    const v = await claim(id);
+    if (!v) { for (const h of held) await release(h); return { entry: null, selfLost: id === me.id }; }
+    held.push(id);
+    if (id === oid) entry = v;
+  }
+  return { entry: entry, selfLost: false };
+}
+async function tryMatch() {
+  if (mode !== 'queue' || matching) return;
+  matching = true;
+  try {
+    const ids = shuffle(Object.keys(queueData).filter(id => id !== me.id));
+    for (const oid of ids) {
+      if (mode !== 'queue') return;
+      const lock = await lockPair(oid);
+      if (lock.selfLost) break;              // someone else is matching me; the invite will arrive
+      if (!lock.entry) continue;
+      if (mode !== 'queue') { await release(oid); await release(me.id); return; }
+      try { await startMatchWith(oid, lock.entry.name); }
+      catch (e) { console.error(e); await release(oid); await release(me.id); }
+      return;
+    }
+  } catch (e) { console.error(e); }
+  finally {
+    matching = false;
+    if (mode === 'queue') { clearTimeout(matchTimer); matchTimer = setTimeout(scheduleMatch, 2500); }
+  }
+}
+
+/* Each player gets 3 words. All 6 are different, and words either player has been offered before
+   (tracked per username in Firebase) are skipped. */
+async function pickOffers(n1, n2) {
+  const k1 = n1.toLowerCase(), k2 = n2.toLowerCase();
+  const snaps = await Promise.all([R('history/' + k1).once('value'), R('history/' + k2).once('value')]);
+  const seen = new Set(Object.keys(snaps[0].val() || {}).concat(Object.keys(snaps[1].val() || {})));
+  let pool = WORDS.filter(w => !seen.has(w));
+  if (pool.length < 6) {                      // everything has been used: start fresh
+    pool = WORDS.slice();
+    await Promise.all([R('history/' + k1).remove(), R('history/' + k2).remove()]);
+  }
+  const six = shuffle(pool).slice(0, 6);
+  const mine = six.slice(0, 3), theirs = six.slice(3);
+  const u1 = {}, u2 = {};
+  mine.forEach(w => { u1[w] = true; }); theirs.forEach(w => { u2[w] = true; });
+  await Promise.all([R('history/' + k1).update(u1), R('history/' + k2).update(u2)]);
+  return { mine: mine, theirs: theirs };
+}
+async function startMatchWith(oid, oname) {
+  const mid = R('matches').push().key;
+  const offers = await pickOffers(me.name, oname);
+  const players = {}; players[me.id] = { name: me.name }; players[oid] = { name: oname };
+  const off = {}; off[me.id] = offers.mine; off[oid] = offers.theirs;
+  await R('matches/' + mid).set({ createdAt: TS, players: players, offers: off });
+  await R('invites/' + oid).set(mid);
+  await Promise.all([R('queue/' + oid).remove(), R('queue/' + me.id).remove()]);
+  enterMatch(mid);
+}
+
+/* ---------- friend invites ----------
+   Stored at wordle/challenges/<recipientId>/<senderId> = { name, t } (+ accepted / declined flags).
+   Sender: looks the username up in wordle/users, writes the invite, waits (up to INVITE_TTL).
+   Recipient: sees an Accept / Decline box. Accepting claims the invite, creates the match and notifies
+   the sender through the same wordle/invites/<id> path that normal matchmaking uses. */
+function showInviteScreen(title, sub, canCancel) {
+  $('inviteTitle').textContent = title; $('inviteSub').textContent = sub; show('inviteCancelBtn', canCancel);
+}
+
+async function sendInvite() {
+  if (busy || mode !== 'lobby') return;
+  const name = $('inviteInput').value.trim();
+  if (!/^[A-Za-z0-9_]{3,14}$/.test(name)) return inviteMsg("Type your friend's username (3-14 letters, numbers or underscores).");
+  if (name.toLowerCase() === me.name.toLowerCase()) return inviteMsg("That's your own username. Invite someone else!");
+  busy = true; $('inviteBtn').disabled = true; inviteMsg('Looking for ' + name + '...', true);
+  try {
+    const key = name.toLowerCase();
+    const snap = await withTimeout(R('users/' + key).once('value'), 12000);
+    const u = snap.val();
+    if (!u || !u.id) { inviteMsg('No one is online as "' + name + '". Check the spelling and make sure they have the game open.'); return; }
+    if (mode !== 'lobby') return;
+    const ref = R('challenges/' + u.id + '/' + me.id);
+    await withTimeout(ref.onDisconnect().remove(), 12000);
+    await withTimeout(ref.set({ name: me.name, t: TS }), 12000);
+    if (mode !== 'lobby') { ref.remove().catch(() => {}); return; }
+
+    const o = { toId: u.id, toName: u.name || name, ref: ref, userRef: R('users/' + key), accepted: false, timer: null, offT: null };
+    out = o;
+    o.onSnap = s => {                                   // the recipient answered
+      if (out !== o) return;
+      const v = s.val();
+      if (!v) return;
+      if (v.declined) { stopOutgoing(); goLobby(o.toName + ' declined your invite.'); }
+      else if (v.accepted) { o.accepted = true; showInviteScreen(o.toName + ' accepted!', 'Setting up your match...', false); renderInvites(); }
+    };
+    o.onUser = s => {                                   // the recipient left or changed username
+      if (out !== o) return;
+      clearTimeout(o.offT);
+      if (!s.exists()) o.offT = setTimeout(() => {
+        if (out === o && !o.accepted) { stopOutgoing(); goLobby(o.toName + ' is no longer online.'); }
+      }, 5000);
+    };
+    o.ref.on('value', o.onSnap);
+    o.userRef.on('value', o.onUser);
+    o.timer = setTimeout(async () => {
+      if (out !== o || o.accepted) return;
+      const gone = await withdrawInvite();
+      if (gone && mode === 'invite' && !out && !accepting) goLobby(o.toName + " didn't answer in time, so the invite expired.");
+    }, INVITE_TTL);
+
+    mode = 'invite';
+    showInviteScreen('Waiting for ' + o.toName + '...', 'Your invite was sent. The game starts as soon as they accept.', true);
+    render();
+  } catch (e) { inviteMsg(friendlyError(e)); }
+  finally { busy = false; $('inviteBtn').disabled = false; }
+}
+
+/* Detach from our outgoing invite and delete it from the database. */
+function stopOutgoing() {
+  const o = out; if (!o) return;
+  out = null;
+  clearTimeout(o.timer); clearTimeout(o.offT);
+  o.ref.off('value', o.onSnap); o.userRef.off('value', o.onUser);
+  o.ref.remove().catch(() => {});
+}
+/* Cancel our outgoing invite. Returns false (and keeps it) if the friend accepted at the very same moment. */
+async function withdrawInvite() {
+  const o = out; if (!o) return true;
+  let accepted = false;
+  try {
+    await o.ref.transaction(c => { accepted = !!(c && c.accepted); return accepted ? undefined : null; }, undefined, false);
+  } catch (e) { /* ignore */ }
+  if (accepted) return false;
+  if (out === o) stopOutgoing();
+  return true;
+}
+async function cancelInvite() {
+  const ok = await withdrawInvite();
+  if (ok && mode === 'invite' && !out && !accepting) goLobby();
+}
+
+function onChallengeSnap(s) {
+  const v = s.val() || {};
+  invList = Object.keys(v)
+    .filter(k => v[k] && v[k].name && !v[k].accepted && !v[k].declined)
+    .map(k => ({ id: k, name: v[k].name, t: v[k].t || 0 }))
+    .sort((a, b) => a.t - b.t);
+  renderInvites();
+}
+function canShowInvites() {
+  if (mode === 'lobby' || mode === 'queue') return true;
+  if (mode === 'invite') return !!out && !out.accepted;
+  if (mode === 'match' && cur) return !!(cur.gone || cur.left || (cur.data && outcome(cur.data)));
+  return false;
+}
+function renderInvites() {
+  const html = canShowInvites() ? invList.map(i =>
+    '<div class="invRow"><div class="invText"><b>' + esc(i.name) + '</b> invited you to a game</div>' +
+    '<div class="invBtns"><button class="btn primary sm" data-acc="' + esc(i.id) + '">Accept</button>' +
+    '<button class="btn sm" data-dec="' + esc(i.id) + '">Decline</button></div></div>').join('') : '';
+  if (html === lastInvHtml) return;                     // don't rebuild the buttons while someone is clicking them
+  lastInvHtml = html;
+  $('inviteBox').innerHTML = html;
+  show('inviteBox', !!html);
+  fit();
+}
+function declineInvite(fromId) {
+  R('challenges/' + me.id + '/' + fromId).transaction(
+    c => (c && !c.accepted) ? Object.assign({}, c, { declined: true }) : undefined, undefined, false).catch(() => {});
+}
+async function acceptInvite(fromId) {
+  if (accepting) return;
+  const inv = invList.find(i => i.id === fromId);
+  if (!inv) return;
+  accepting = true;
+  try {
+    // 1) if we were waiting on a friend ourselves, drop that invite first
+    if (mode === 'invite') {
+      if (!(await withdrawInvite())) { flash(out ? out.toName + ' just accepted your invite, so that match is starting.' : 'Your own invite was just accepted, so that match is starting.'); return; }
+    }
+    // 2) claim the invite so only one accept can win
+    const res = await R('challenges/' + me.id + '/' + fromId).transaction(
+      c => (c && !c.accepted && !c.declined) ? Object.assign({}, c, { accepted: true }) : undefined, undefined, false);
+    if (!res.committed) {
+      flash(inv.name + "'s invite is no longer available.");
+      if (mode === 'invite' && !out) goLobby();
+      return;
+    }
+    // 3) leave whatever we were doing, then create the match
+    if (mode === 'queue') { clearTimeout(matchTimer); R('queue/' + me.id).remove().catch(() => {}); }
+    else if (mode === 'match') leaveMatch();
+    mode = 'invite';
+    showInviteScreen('Starting your match...', 'Setting things up with ' + inv.name + '.', false);
+    render();
+    try { await startMatchWith(fromId, inv.name); }
+    catch (e) { console.error(e); goLobby(); flash(friendlyError(e)); }
+    R('challenges/' + me.id + '/' + fromId).remove().catch(() => {});
+  } finally { accepting = false; }
+}
+
+/* ---------- match ---------- */
+function enterMatch(mid) {
+  clearTimeout(matchTimer);
+  stopOutgoing();
+  mode = 'match';
+  cur = { id: mid, data: null, startedAt: Date.now(), oppSeen: false, left: false, gone: false, animated: 0 };
+  typed = ''; selectedPick = null; showWord = false; clearTimeout(wordT);
+  R('matches/' + mid).on('value', onMatchSnap);
+  registerPresence();
+  clearInterval(leftTimer); leftTimer = setInterval(checkOppLeft, 1500);
+  render();
+}
+function registerPresence() {
+  if (!cur) return;
+  const r = R('matches/' + cur.id + '/presence/' + me.id);
+  r.onDisconnect().remove();
+  r.set(true);
+}
+function onMatchSnap(s) {
+  if (!cur) return;
+  const d = s.val();
+  if (d === null) { cur.data = null; cur.gone = true; }
+  else { cur.data = d; cur.gone = false; }
+  renderMatch();
+}
+function checkOppLeft() {
+  if (!cur || !cur.data) return;
+  const d = cur.data;
+  if (outcome(d)) return;
+  const present = !!(d.presence && d.presence[oppId(d)]);
+  if (present) cur.oppSeen = true;
+  const gone = !present && (cur.oppSeen || Date.now() - cur.startedAt > 15000);
+  if (gone !== cur.left) { cur.left = gone; renderMatch(); }
+}
+function leaveMatch() {
+  clearInterval(leftTimer);
+  const m = cur; cur = null; typed = ''; showWord = false; clearTimeout(wordT);
+  if (!m) return;
+  R('matches/' + m.id).off('value', onMatchSnap);
+  R('matches/' + m.id + '/presence/' + me.id).remove()
+    .then(() => R('matches/' + m.id + '/presence').once('value'))
+    .then(s => { if (!s.exists()) return R('matches/' + m.id).remove(); })
+    .catch(() => {});
+}
+function oppId(d) { d = d || (cur && cur.data); const p = d && d.players; return p ? Object.keys(p).find(k => k !== me.id) : null; }
+function oppName(d) { d = d || (cur && cur.data); const o = oppId(d); return (o && d.players[o] && d.players[o].name) || 'Opponent'; }
+function myGuesses(d) { return toArr(d.guesses && d.guesses[me.id]); }
+function oppGuesses(d) { return toArr(d.guesses && d.guesses[oppId(d)]); }
+function bothPicked(d) { const s = d.secrets || {}; return !!(s[me.id] && s[oppId(d)]); }
+function outcome(d) {
+  if (d.winner) return d.winner === me.id ? 'win' : 'lose';
+  if (bothPicked(d) && myGuesses(d).length >= MAX && oppGuesses(d).length >= MAX) return 'draw';
+  return null;
+}
+function inPlay() {
+  if (mode !== 'match' || !cur || !cur.data || cur.left) return false;
+  const d = cur.data;
+  return bothPicked(d) && !outcome(d) && myGuesses(d).length < MAX;
+}
+
+function renderMatch() {
+  if (!cur) return;
+  renderInvites();
+  const d = cur.data;
+  ['pickBox', 'playBox', 'endBox', 'noteBox'].forEach(b => show(b, false));
+  $('vsMe').textContent = me.name;
+  if (!d) {
+    $('vsOpp').textContent = '...';
+    show('noteBox', true);
+    $('noteText').textContent = cur.gone ? 'This match has ended.' : 'Loading match...';
+    fit();
+    return;
+  }
+  const oname = oppName(d);
+  $('vsOpp').textContent = oname;
+  const res = outcome(d);
+  if (cur.left && !res) { show('noteBox', true); $('noteText').textContent = oname + ' left the match.'; fit(); return; }
+  if (!bothPicked(d)) { show('pickBox', true); renderPick(d, oname); fit(); return; }
+  show('playBox', true); renderPlay(d, res, oname);
+  if (res) { show('endBox', true); renderEnd(d, res, oname); }
+  fit();
+}
+function renderPick(d, oname) {
+  const mine = toArr(d.offers && d.offers[me.id]);
+  const picked = d.secrets && d.secrets[me.id];
+  $('pickTitle').textContent = 'Pick a word for ' + oname + ' to guess';
+  if (!picked) {
+    $('pickOptions').innerHTML = mine.map(w => '<button class="word' + (selectedPick === w ? ' sel' : '') + '" data-w="' + esc(w) + '">' + esc(w) + '</button>').join('');
+    show('lockBtn', true); $('lockBtn').disabled = !selectedPick;
+    $('pickStatus').textContent = '';
+  } else {
+    $('pickOptions').innerHTML = mine.map(w => '<button class="word' + (w === picked ? ' sel' : '') + '" disabled>' + esc(w) + '</button>').join('');
+    show('lockBtn', false);
+    $('pickStatus').textContent = 'You picked ' + picked + '. Waiting for ' + oname + ' to pick their word...';
+  }
+}
+function renderPlay(d, res, oname) {
+  const secret = d.secrets[oppId(d)], mySecret = d.secrets[me.id];
+  const gs = myGuesses(d), og = oppGuesses(d);
+  const live = !res && gs.length < MAX;
+  let html = '';
+  for (let r = 0; r < MAX; r++) {
+    const isCur = live && r === gs.length;
+    html += '<div class="row' + (isCur ? ' cur' : '') + '">';
+    for (let i = 0; i < 5; i++) {
+      if (r < gs.length) {
+        const sc = score(gs[r], secret);
+        html += '<div class="tile ' + sc[i] + (r >= cur.animated ? ' flip' : '') + '" style="--i:' + i + '">' + esc(gs[r][i]) + '</div>';
+      } else if (isCur) {
+        const ch = typed[i] || '';
+        html += '<div class="tile' + (ch ? ' filled' : '') + '">' + esc(ch) + '</div>';
+      } else html += '<div class="tile"></div>';
+    }
+    html += '</div>';
+  }
+  $('board').innerHTML = html;
+  cur.animated = gs.length;
+
+  const wb = $('myWordBtn');
+  wb.classList.toggle('hidden', !!res);                // the result box shows both words at the end
+  wb.textContent = showWord ? 'Your word: ' + mySecret : 'Show my word';
+
+  $('oppLabel').textContent = oname;
+  let mh = '';
+  for (let r = 0; r < MAX; r++) {
+    const sc = r < og.length ? score(og[r], mySecret) : null;
+    mh += '<div class="mrow">';
+    for (let i = 0; i < 5; i++) mh += '<div class="mt ' + (sc ? sc[i] : '') + '"></div>';
+    mh += '</div>';
+  }
+  $('mini').innerHTML = mh;
+
+  const st = keyStates(gs, secret);
+  document.querySelectorAll('#kb .key').forEach(b => {
+    b.classList.remove('correct', 'present', 'absent');
+    if (st[b.dataset.k]) b.classList.add(st[b.dataset.k]);
+  });
+  $('kb').classList.toggle('off', !live);
+  const left = MAX - gs.length;
+  $('playInfo').textContent = res ? '' : live
+    ? "Crack " + oname + "'s word - " + left + (left === 1 ? ' try' : ' tries') + ' left'
+    : "You're out of guesses. Waiting for " + oname + '...';
+}
+function renderEnd(d, res, oname) {
+  const T = {
+    win: ['You win!', 'You cracked ' + oname + "'s word first."],
+    lose: [oname + ' wins', 'They guessed your word first.'],
+    draw: ["It's a draw", 'Nobody guessed in time.']
+  }[res];
+  $('endTitle').textContent = T[0]; $('endSub').textContent = T[1];
+  $('endWords').innerHTML = esc(oname) + "'s word: <b>" + esc(d.secrets[oppId(d)]) + '</b> &nbsp;&middot;&nbsp; Your word: <b>' + esc(d.secrets[me.id]) + '</b>';
+}
+
+/* ---------- guessing ---------- */
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600);
+}
+function shakeRow() {
+  const r = document.querySelector('#board .row.cur');
+  if (r) { r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); }
+}
+function handleKey(k) {
+  if (!inPlay()) return;
+  if (k === 'ENTER') return submitGuess();
+  if (k === 'BACK') typed = typed.slice(0, -1);
+  else if (typed.length < 5) typed += k;
+  renderMatch();
+}
+function submitGuess() {
+  const d = cur.data;
+  if (typed.length < 5) { toast('Not enough letters'); shakeRow(); return; }
+  const g = typed, idx = myGuesses(d).length, opp = oppId(d);
+  typed = '';
+  R('matches/' + cur.id + '/guesses/' + me.id + '/' + idx).set(g);
+  if (g === d.secrets[opp]) {
+    R('matches/' + cur.id + '/winner').transaction(w => w ? undefined : me.id, undefined, false).catch(() => {});
+  }
+}
+function buildKeyboard() {
+  const rows = [['Q','W','E','R','T','Y','U','I','O','P'], ['A','S','D','F','G','H','J','K','L'], ['ENTER','Z','X','C','V','B','N','M','BACK']];
+  $('kb').innerHTML = rows.map(r => '<div class="krow">' + r.map(k =>
+    '<button class="key' + (k.length > 1 ? ' wide' : '') + '" data-k="' + k + '">' + (k === 'BACK' ? '&#9003;' : k) + '</button>').join('') + '</div>').join('');
+}
+
+/* ---------- events ---------- */
+$('kb').addEventListener('click', e => { const b = e.target.closest('.key'); if (b) handleKey(b.dataset.k); });
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  if (!inPlay()) return;
+  if (e.key === 'Enter') { e.preventDefault(); handleKey('ENTER'); }
+  else if (e.key === 'Backspace') { e.preventDefault(); handleKey('BACK'); }
+  else if (/^[a-zA-Z]$/.test(e.key)) handleKey(e.key.toUpperCase());
+});
+$('myWordBtn').addEventListener('click', () => {
+  if (!cur || !cur.data) return;
+  showWord = !showWord; clearTimeout(wordT);
+  if (showWord) wordT = setTimeout(() => { showWord = false; renderMatch(); }, 3000);
+  renderMatch();
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && showWord) { showWord = false; clearTimeout(wordT); renderMatch(); } });
+$('nameBtn').addEventListener('click', submitName);
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
+$('findBtn').addEventListener('click', joinQueue);
+$('cancelBtn').addEventListener('click', leaveQueue);
+$('inviteBtn').addEventListener('click', sendInvite);
+$('inviteInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendInvite(); });
+$('inviteCancelBtn').addEventListener('click', cancelInvite);
+$('inviteBox').addEventListener('click', e => {
+  const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
+  if (a) acceptInvite(a.dataset.acc); else if (d) declineInvite(d.dataset.dec);
+});
+$('renameBtn').addEventListener('click', () => {
+  if (me.name) R('users/' + me.name.toLowerCase()).remove().catch(() => {});
+  me.name = ''; mode = 'name'; render(); nameMsg('');
+});
+$('pickOptions').addEventListener('click', e => {
+  const b = e.target.closest('.word');
+  if (!b || b.disabled) return;
+  selectedPick = b.dataset.w; renderMatch();
+});
+$('lockBtn').addEventListener('click', () => {
+  if (!cur || !cur.data || !selectedPick) return;
+  if (toArr(cur.data.offers && cur.data.offers[me.id]).indexOf(selectedPick) === -1) return;
+  R('matches/' + cur.id + '/secrets/' + me.id).set(selectedPick);
+});
+function onAction(e) {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  leaveMatch();
+  if (b.dataset.act === 'again') { mode = 'lobby'; joinQueue(); } else goLobby();
+}
+$('endBox').addEventListener('click', onAction);
+$('noteBox').addEventListener('click', onAction);
+
+boot();
+})();
+</script>
+<script src="https://jaxxedarchive.netlify.app/lock.js" data-game="Dual Wordle"></script>
+</body>
+</html>
