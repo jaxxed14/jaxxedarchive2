@@ -138,7 +138,7 @@
     #panel { padding: 16px; }
   }
   label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-  input[type=password], input[type=search], textarea {
+  input[type=password], input[type=search], #code, textarea {
     width: 100%;
     padding: 10px;
     border: 2px solid #2e1065;
@@ -151,7 +151,9 @@
     -webkit-appearance: none;
     appearance: none;
   }
-  input[type=password]:focus, input[type=search]:focus, textarea:focus {
+  /* Looks like a password box (dots) but isn't one, so Chrome never offers to save it as a password */
+  #code { -webkit-text-security: disc; text-security: disc; }
+  input[type=password]:focus, input[type=search]:focus, #code:focus, textarea:focus {
     outline: 3px solid #fde68a;
     outline-offset: 1px;
   }
@@ -544,7 +546,8 @@
 
     <div id="lockView">
       <label for="code">Enter code</label>
-      <input id="code" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <input id="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+             data-lpignore="true" data-1p-ignore="true" data-form-type="other">
       <div class="row">
         <button id="unlockBtn" class="btn primary" type="button">Unlock</button>
       </div>
@@ -658,7 +661,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-11-28-a"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-11-28-b"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -1566,6 +1569,10 @@
     const menuView = $("menuView");
     const status = $("status");
     const codeInput = $("code");
+    // A browser that can't mask a text box would show the code in plain letters, so it gets a password box instead.
+    if (!(window.CSS && CSS.supports && (CSS.supports("-webkit-text-security", "disc") || CSS.supports("text-security", "disc")))) {
+      codeInput.type = "password";
+    }
     const msgInput = $("msg");
     const soundList = $("soundList");
     const soundSearch = $("soundSearch");
@@ -1588,11 +1595,33 @@
     let lastPollSig = "";   // what the results list currently shows
     const serverNow = () => Date.now() + serverOffset;
 
-    // Stay signed in: the code is remembered in this browser for SAVE_DAYS days.
-    // The database still checks it every time, so a wrong or changed code just ends up at the code box.
+    // Stay signed in: the code is remembered in this browser for SAVE_DAYS days (localStorage).
+    // If the browser blocks that (some embeds and private windows do), it is kept for as long as this
+    // tab stays open instead (sessionStorage), which still survives a refresh. The code is never put in
+    // a cookie, so it is never sent to the server. The database still checks the code every time, so a
+    // wrong or changed code just ends up at the code box.
     const SAVE_NAME = "adminSavedCode";
     const SAVE_DAYS = 30;
-    const forgetCode = () => { try { localStorage.removeItem(SAVE_NAME); } catch (e) {} };
+    // Returns "browser" (kept for SAVE_DAYS days), "tab" (kept until the tab closes) or null (couldn't save).
+    function saveCode(code) {
+      const raw = JSON.stringify({ code, exp: Date.now() + SAVE_DAYS * 86400000 });
+      try { localStorage.setItem(SAVE_NAME, raw); if (localStorage.getItem(SAVE_NAME) === raw) return "browser"; } catch (e) {}
+      try { sessionStorage.setItem(SAVE_NAME, raw); if (sessionStorage.getItem(SAVE_NAME) === raw) return "tab"; } catch (e) {}
+      return null;
+    }
+    function loadSavedCode() {
+      for (const store of ["localStorage", "sessionStorage"]) {
+        try {
+          const s = JSON.parse(window[store].getItem(SAVE_NAME) || "null");
+          if (s && typeof s.code === "string" && s.exp > Date.now()) return s.code;
+        } catch (e) {}
+      }
+      return null;
+    }
+    function forgetCode() {
+      try { localStorage.removeItem(SAVE_NAME); } catch (e) {}
+      try { sessionStorage.removeItem(SAVE_NAME); } catch (e) {}
+    }
 
     const setStatus = (msg, kind) => { status.textContent = msg || ""; status.className = kind || ""; };
     const isDenied = (e) =>
@@ -1659,15 +1688,18 @@
           role = "mod";
         }
         key = attempt;
-        try {
-          localStorage.setItem(SAVE_NAME, JSON.stringify({ code: attempt, exp: Date.now() + SAVE_DAYS * 86400000 }));
-        } catch (e) {}
+        const where = saveCode(attempt);
+        dbg("saved sign-in", where === "browser" ? "saved for " + SAVE_DAYS + " days"
+                           : where === "tab" ? "saved for this tab only (browser blocks long-term storage)"
+                           : "NOT saved (browser blocked storage)");
         applyRole();
         codeInput.value = "";
         lockView.classList.add("hidden");
         menuView.classList.remove("hidden");
         panel.classList.add("signedIn");
-        setStatus("");
+        if (where === "browser") setStatus("");
+        else if (where === "tab") setStatus("Signed in. This browser only keeps the code until this tab is closed.", "ok");
+        else setStatus("Signed in, but this browser blocked saving the code, so it will ask again after a refresh.", "err");
         msgInput.focus();
         if (role === "admin") { loadSounds(); startLoadingWatch(); }
         startTraffic();
@@ -2361,11 +2393,10 @@
     });
 
     // Sign in automatically if this browser has a saved, unexpired code
-    try {
-      const s = JSON.parse(localStorage.getItem(SAVE_NAME) || "null");
-      if (s && typeof s.code === "string" && s.exp > Date.now()) unlock(s.code);
-      else forgetCode();
-    } catch (e) {}
+    const savedCode = loadSavedCode();
+    dbg("saved sign-in", savedCode ? "found, signing in" : "none saved in this browser");
+    if (savedCode) unlock(savedCode);
+    else forgetCode();
   }
 
   main();
