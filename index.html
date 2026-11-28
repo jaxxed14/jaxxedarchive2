@@ -1033,5 +1033,169 @@
 </script>
 <!-- ===== End AI Info Button Embed ===== -->
 
+<!-- ===== Snow: a light snowfall. A few flakes land on the game cards and buttons, pile up a little,
+     then melt away. Add ?snow=off to the address to turn it off. It runs even if the device has "reduce motion" on. ===== -->
+<script>
+(function () {
+  'use strict';
+  if (/[?&]snow=(off|0|no|false)(&|#|$)/i.test(location.search)) return;
+
+  var LAND_CHANCE = 0.25;            // chance a flake sticks when it reaches the top of a button
+  var MAX_PER_BUTTON = 14;           // most snow dots sitting on one button at once
+  var HOLD_MIN = 5, HOLD_MAX = 10;   // seconds a dot sits there before it starts to melt
+  var MELT_S = 2.4;                  // seconds the melting (fade away) takes
+  var TARGETS = '.card, .brand, .aiinfo-btn';   // what snow can land on
+
+  var canvas = document.createElement('canvas');
+  canvas.id = 'jx-snow';
+  canvas.setAttribute('aria-hidden', 'true');
+  // pointer-events:none so it never blocks a click; under the lock screen / loading screen (they use the max z-index)
+  canvas.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:2147483000;';
+  document.body.appendChild(canvas);
+  var ctx = canvas.getContext('2d');
+  if (!ctx) { canvas.remove(); return; }
+
+  // one soft round flake, drawn once and stamped everywhere
+  var sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 32;
+  var sg = sprite.getContext('2d'), grad = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(247,240,255,1)');
+  grad.addColorStop(0.4, 'rgba(247,240,255,.85)');
+  grad.addColorStop(1, 'rgba(247,240,255,0)');
+  sg.fillStyle = grad;
+  sg.fillRect(0, 0, 32, 32);
+
+  var W = 0, H = 0, flakes = [];
+
+  function spawn(f, anywhere) {
+    f.r = 0.8 + Math.pow(Math.random(), 2) * 1.9;          // mostly tiny, a few bigger
+    f.x = Math.random() * (W + 80) - 40;
+    f.y = anywhere ? Math.random() * H : -f.r * 3 - Math.random() * 60;
+    f.vy = 16 + f.r * 13 + Math.random() * 8;               // px per second (bigger = a bit faster)
+    f.drift = (Math.random() - 0.5) * 10;
+    f.amp = 8 + Math.random() * 14;                         // side-to-side sway
+    f.freq = 0.5 + Math.random() * 0.9;
+    f.ph = Math.random() * 6.283;
+    f.a = 0.22 + (f.r / 2.7) * 0.5;                         // small flakes are fainter
+  }
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = document.documentElement.clientWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var want = Math.max(18, Math.min(80, Math.round(W * H / 22000)));
+    while (flakes.length < want) { var f = {}; spawn(f, true); flakes.push(f); }
+    flakes.length = want;
+  }
+
+  // ---- the things snow can land on ----
+  var targets = [], known = new Map();
+
+  function radiusOf(el, rc) {
+    var v = getComputedStyle(el).borderTopLeftRadius || '0', n = parseFloat(v) || 0;
+    if (/%$/.test(v)) n = n / 100 * Math.min(rc.width, rc.height);
+    return Math.max(0, Math.min(n, rc.width / 2, rc.height / 2));
+  }
+  function refreshTargets() {
+    var list = document.querySelectorAll(TARGETS), next = [];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i], t = known.get(el), rc = el.getBoundingClientRect();
+      if (!t) { t = { el: el, R: 0, dots: [], l: 0, r: 0, top: 0, vis: false }; known.set(el, t); }
+      t.R = radiusOf(el, rc);
+      next.push(t);
+    }
+    targets = next;
+  }
+  function measure() {
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i], rc = t.el.getBoundingClientRect(), cl = t.el.classList;
+      t.l = rc.left; t.r = rc.right; t.top = rc.top;
+      // cards that haven't faded in yet can't hold snow
+      t.vis = rc.width > 0 && rc.bottom > 0 && rc.top < H && !(cl.contains('card') && !cl.contains('in'));
+    }
+  }
+  // height of a button's top edge at sideways position x (follows rounded corners and round buttons)
+  function surfaceY(t, x) {
+    var d = Math.min(x - t.l, t.r - x);
+    if (d >= t.R) return t.top;
+    var k = t.R - d;
+    return t.top + t.R - Math.sqrt(Math.max(0, t.R * t.R - k * k));
+  }
+  function addDot(t, f, now) {
+    var rr = f.r * 1.1 + 0.7, off = f.x - t.l, near = 0;
+    for (var i = 0; i < t.dots.length; i++) if (Math.abs(t.dots[i].off - off) < rr * 1.6) near++;
+    t.dots.push({
+      off: off, rr: rr,
+      lift: Math.min(3, near) * rr * 0.55,                  // lands on top of its neighbours, so it piles up
+      born: now,
+      life: HOLD_MIN + Math.random() * (HOLD_MAX - HOLD_MIN) + MELT_S
+    });
+  }
+  function blob(x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.2832); ctx.fill(); }
+
+  var last = 0;
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    var now = ms / 1000, dt = last ? Math.min(0.05, now - last) : 0.016;
+    last = now;
+    measure();
+    ctx.clearRect(0, 0, W, H);
+
+    // falling flakes
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i], py = f.y;
+      f.x += (f.drift + Math.cos(now * f.freq + f.ph) * f.amp) * dt;
+      f.y += f.vy * dt;
+      if (f.y > H + 8 || f.x < -50 || f.x > W + 50) { spawn(f, false); continue; }
+
+      var landed = false;
+      for (var k = 0; k < targets.length; k++) {
+        var tg = targets[k];
+        if (!tg.vis || f.x < tg.l + 3 || f.x > tg.r - 3) continue;
+        var s = surfaceY(tg, f.x);
+        if (py < s && f.y >= s) {                           // just reached the top of this button
+          if (tg.dots.length < MAX_PER_BUTTON && Math.random() < LAND_CHANCE) { addDot(tg, f, now); landed = true; }
+          break;
+        }
+      }
+      if (landed) { spawn(f, false); continue; }
+      ctx.globalAlpha = f.a;
+      ctx.drawImage(sprite, f.x - f.r * 1.7, f.y - f.r * 1.7, f.r * 3.4, f.r * 3.4);
+    }
+
+    // snow sitting on buttons: fades in, waits, then melts away
+    for (var j = 0; j < targets.length; j++) {
+      var t = targets[j];
+      for (var q = t.dots.length - 1; q >= 0; q--) if (now - t.dots[q].born >= t.dots[q].life) t.dots.splice(q, 1);
+      if (!t.vis) continue;
+      for (var n = 0; n < t.dots.length; n++) {
+        var d = t.dots[n], age = now - d.born;
+        var fin = Math.min(1, age / 0.4);
+        var fout = age > d.life - MELT_S ? Math.max(0, (d.life - age) / MELT_S) : 1;
+        var a = fin * fout;
+        if (a < 0.01) continue;
+        var x = Math.max(t.l + 1, Math.min(t.r - 1, t.l + d.off)), sc = 0.7 + 0.3 * fout;
+        var rx = d.rr * 1.45 * sc, ry = d.rr * 0.9 * sc;
+        var y = surfaceY(t, x) - ry * 0.55 - d.lift * sc;
+        ctx.globalAlpha = a * 0.3;  ctx.fillStyle = '#c08cff'; blob(x, y + 0.5, rx * 1.5, ry * 1.5);   // faint purple glow
+        ctx.globalAlpha = a * 0.95; ctx.fillStyle = '#f7f0ff'; blob(x, y, rx, ry);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  resize();
+  refreshTargets();
+  setInterval(refreshTargets, 2500);
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(frame);
+})();
+</script>
+
 </body>
 </html>
