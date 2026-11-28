@@ -977,8 +977,25 @@
     panel.setAttribute('aria-hidden', String(!open));
   }
 
+  // Hidden shortcut: press the button 4 times quickly to open the admin page
+  var ADMIN_URL = '/admin';      // root of the site + /admin
+  var TAPS_NEEDED = 4;
+  var TAP_WINDOW = 1500;         // ms in which all 4 taps must happen
+  var taps = [];
+
   btn.addEventListener('click', function (e) {
     e.stopPropagation();
+
+    // track recent taps
+    var now = Date.now();
+    taps.push(now);
+    taps = taps.filter(function (t) { return now - t <= TAP_WINDOW; });
+    if (taps.length >= TAPS_NEEDED) {
+      taps = [];
+      window.location.href = ADMIN_URL;
+      return;
+    }
+
     // restart the spin animation on every click
     btn.classList.remove('aiinfo-spin');
     void btn.offsetWidth;
