@@ -658,7 +658,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-11-27-b"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-11-28-a"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -1570,7 +1570,7 @@
     const soundList = $("soundList");
     const soundSearch = $("soundSearch");
     let allSounds = []; // every audio file in sounds.json (the search filters this list)
-    let key = null; // kept in memory only, never saved
+    let key = null; // the code for this session (also saved in this browser, see SAVE_NAME below)
     let role = null; // "admin" (everything) or "mod" (notifications + live traffic only)
     let stopTraffic = null; // call this to stop watching live traffic
     let stopVisits = null;  // call this to stop watching recent traffic
@@ -1588,6 +1588,12 @@
     let lastPollSig = "";   // what the results list currently shows
     const serverNow = () => Date.now() + serverOffset;
 
+    // Stay signed in: the code is remembered in this browser for SAVE_DAYS days.
+    // The database still checks it every time, so a wrong or changed code just ends up at the code box.
+    const SAVE_NAME = "adminSavedCode";
+    const SAVE_DAYS = 30;
+    const forgetCode = () => { try { localStorage.removeItem(SAVE_NAME); } catch (e) {} };
+
     const setStatus = (msg, kind) => { status.textContent = msg || ""; status.className = kind || ""; };
     const isDenied = (e) =>
       String((e && (e.code || e.message)) || "").toUpperCase().includes("PERMISSION_DENIED");
@@ -1603,6 +1609,7 @@
     }
 
     function signOut() {
+      forgetCode(); // signing out also forgets the saved code
       key = null;
       role = null;
       codeInput.value = "";
@@ -1633,8 +1640,9 @@
 
     $("signOutBtn").addEventListener("click", signOut);
 
-    async function unlock() {
-      const attempt = normalize(codeInput.value);
+    async function unlock(saved) {
+      const auto = typeof saved === "string";   // true when signing in from the saved code
+      const attempt = auto ? saved : normalize(codeInput.value);
       if (!attempt) return;
       setStatus("Checking...");
       try {
@@ -1651,6 +1659,9 @@
           role = "mod";
         }
         key = attempt;
+        try {
+          localStorage.setItem(SAVE_NAME, JSON.stringify({ code: attempt, exp: Date.now() + SAVE_DAYS * 86400000 }));
+        } catch (e) {}
         applyRole();
         codeInput.value = "";
         lockView.classList.add("hidden");
@@ -1664,10 +1675,15 @@
         startMsgWatch();
         startPollWatch();
       } catch (e) {
-        setStatus(isDenied(e) ? "Wrong code." : "Couldn't reach the server. Try again.", "err");
+        if (isDenied(e)) forgetCode(); // a wrong or changed code is never kept
+        setStatus(
+          isDenied(e) ? (auto ? "Saved sign-in expired. Enter the code again." : "Wrong code.")
+                      : "Couldn't reach the server. Try again.",
+          "err"
+        );
       }
     }
-    $("unlockBtn").addEventListener("click", unlock);
+    $("unlockBtn").addEventListener("click", () => unlock());
     codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") unlock(); });
     codeInput.focus(); // the page opens straight on the code box
 
@@ -2343,6 +2359,13 @@
       if (role !== "admin") return;
       publish("sound", { file: GLITCH_SIGNAL, id: Date.now() }, "Glitch sent to all games!", soundDenied);
     });
+
+    // Sign in automatically if this browser has a saved, unexpired code
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_NAME) || "null");
+      if (s && typeof s.code === "string" && s.exp > Date.now()) unlock(s.code);
+      else forgetCode();
+    } catch (e) {}
   }
 
   main();
