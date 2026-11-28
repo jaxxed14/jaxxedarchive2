@@ -6,7 +6,8 @@
 #bk .bx{background:#10131c;border:1px solid #2c3350;border-radius:14px;padding:18px;width:min(420px,92vw);color:#fff}
 #bk h3{margin:0 0 6px;font-size:20px}#bk p{margin:0 0 10px;font-size:13px;color:#9aa4bd;line-height:1.4}
 #bkText{width:100%;box-sizing:border-box;min-height:70px;background:#1b2030;color:#fff;border:1px solid #2c3350;border-radius:8px;padding:8px;font:12px/1.35 monospace;resize:vertical;word-break:break-all}
-#bk .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#bk button{background:#1b2030;color:#fff;border:1px solid #2c3350;border-radius:8px;padding:8px 12px;font:700 14px "Trebuchet MS",Verdana,sans-serif;cursor:pointer}</style></head>
+#bk .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#bk button{background:#1b2030;color:#fff;border:1px solid #2c3350;border-radius:8px;padding:8px 12px;font:700 14px "Trebuchet MS",Verdana,sans-serif;cursor:pointer}</style><link rel="icon" type="image/gif" href="../favicon.gif">
+</head>
 <body><canvas id="c" tabindex="0"></canvas>
 <div id="bk"><div class="bx"><h3>Backup code</h3><p id="bkMsg"></p><textarea id="bkText" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Your save code appears here..."></textarea>
 <div class="r"><button type="button" id="bkGet">Get my code</button><button type="button" id="bkCopy">Copy</button><button type="button" id="bkLoad">Load code</button><button type="button" id="bkClose">Close</button></div></div></div>
@@ -159,7 +160,7 @@ function menu(){
  cx.fillStyle='#9aa4bd';cx.font='14px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Click the game once so the keyboard works inside the embed.',W/2,H-24);
  cx.fillStyle='#1b2030';cx.fillRect(BB[0],BB[1],BB[2],BB[3]);cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.strokeRect(BB[0],BB[1],BB[2],BB[3]);
  cx.fillStyle='#fff';cx.font='bold 14px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('Backup code',BB[0]+BB[2]/2,BB[1]+20);
- cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(storageOK?'💾 Saved':'⚠ Not saving',16,32);
+ cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(storageOK?'💾 Saved':'⚠ Not saving',16,H-16);
  if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open the game in its own tab, or use Backup code.',W/2,H-48)}}
 function draw(dt){
  if(st=='menu')return menu();
@@ -205,7 +206,7 @@ function draw(dt){
  const pc=Math.max(0,Math.min(1,(P.x-4)/(L.end-4)));
  cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(280,16,400,10);cx.fillStyle='#fff';cx.fillRect(280,16,400*pc,10);
  cx.font='bold 17px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='left';cx.fillStyle='#fff';
- cx.fillText('Level '+lv+(lv==20?' - IMPOSSIBLE':''),20,30);cx.fillText('Attempt '+att,20,54);cx.textAlign='center';cx.fillText((pc*100|0)+'%',W/2,50);
+ cx.fillText('Level '+lv+(lv==20?' - IMPOSSIBLE':''),20,70);cx.fillText('Attempt '+att,20,94);cx.textAlign='center';cx.fillText((pc*100|0)+'%',W/2,50);
  cx.textAlign='right';cx.fillText('Menu (Esc)',W-20,30);
  if(st=='win'){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,0,W,H);cx.fillStyle='#fff';cx.textAlign='center';
   cx.font='900 54px "Trebuchet MS",Verdana,sans-serif';cx.fillText(lv==20?'ALL 20 LEVELS CLEARED':'LEVEL '+lv+' COMPLETE',W/2,240);
@@ -226,3 +227,36 @@ requestAnimationFrame(loop);
 </script></body></html>
 
 <script src="../shared/lock.js" data-game="Jumping Geometry"></script>
+<style>
+.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
+.jx-btn:hover{opacity:1}
+#jx-home{top:10px;left:10px;background:none}
+#jx-fs{top:10px;left:56px}
+.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
+.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<a id="jx-home" class="jx-btn" popover="manual" href="../" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
+<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<script>
+(function(){
+var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
+// keep both buttons in the browser's top layer, above anything lock.js adds
+function bump(){
+  [home,b].forEach(function(el){
+    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+  });
+}
+bump();
+addEventListener('load',bump);
+new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
+setTimeout(bump,1000);setTimeout(bump,3000);
+if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
+b.addEventListener('mousedown',function(e){e.preventDefault()});
+b.addEventListener('click',function(){
+  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
+  b.blur();
+});
+})();
+</script>
