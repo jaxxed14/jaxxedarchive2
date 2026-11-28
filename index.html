@@ -3,37 +3,822 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
 <title>jaxxed</title>
-<style>
-  body { margin: 0; background: #000; color: #fff; font-family: system-ui, sans-serif; text-align: center; }
-  header { padding: 60px 20px; background: #1a0833; border-bottom: 2px solid #8a2be2; }
-  h1 { margin: 0; font-style: italic; font-size: 56px; color: #9b30ff; }
-  main { max-width: 1100px; margin: 40px auto; padding: 0 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
-  a { display: block; padding: 18px; border: 2px solid #8a2be2; border-radius: 10px; color: #b266ff; text-decoration: none; font-size: 20px; }
-  a:hover { background: #8a2be2; color: #fff; }
-</style>
 <link rel="icon" type="image/gif" href="favicon.gif">
+<script>document.documentElement.classList.add('js');</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #000;
+    --purple: #9900ff;
+    --violet: #b266ff;
+    --lavender: #dcbcff;
+    --ink: #f6ecff;
+    --card: rgba(22, 8, 44, .78);
+
+    /* "Welcome!" text (from Welcome text.html) */
+    --welcome-color: #9900ff;
+    --welcome-size: clamp(2.5rem, 8vw, 3.6rem);
+    --welcome-weight: 400;
+  }
+
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: #fff; text-align: center;
+    font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ───────────────────────── top bar ───────────────────────── */
+  .brand {
+    position: absolute; z-index: 3; top: 14px; left: 18px;
+    display: flex; align-items: center; gap: 14px;
+    font-size: 20px; letter-spacing: .01em; color: #fff; text-decoration: none;
+  }
+  .brand img { width: 30px; height: 30px; display: block; filter: drop-shadow(0 0 8px rgba(153, 0, 255, .6)); }
+
+  /* ───────────────────────── hero ───────────────────────── */
+  .hero {
+    position: relative; isolation: isolate; overflow: hidden;
+    padding: clamp(58px, 7vw, 76px) 20px clamp(26px, 4vw, 38px);
+    border-bottom: 1px dashed rgba(255, 255, 255, .16);
+  }
+  .hero-inner { display: flex; flex-direction: column; align-items: center; gap: clamp(0px, .8vw, 6px); }
+
+  /* purple pixel-grid texture with big dark stars drifting over it */
+  .hero-bg { position: absolute; inset: 0; z-index: -1; background: #07020f; }
+  .hero-bg::before {
+    content: ""; position: absolute; inset: 0;
+    background-color: rgba(150, 60, 255, .5);
+    background-image:
+      linear-gradient(90deg, #07020f 1.5px, transparent 1.5px),
+      linear-gradient(#07020f 1.5px, transparent 1.5px);
+    background-size: 7px 7px;
+    -webkit-mask-image: radial-gradient(75% 95% at 50% 45%, #000 0%, rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .2) 100%);
+            mask-image: radial-gradient(75% 95% at 50% 45%, #000 0%, rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .2) 100%);
+    animation: hero-pulse 7s ease-in-out infinite;
+  }
+  .hero-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      linear-gradient(to bottom, transparent 55%, rgba(0, 0, 0, .75)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='%2307020f' fill-opacity='.86'%3E%3Cpath transform='translate(140 150) rotate(12)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(430 95) rotate(-20) scale(.62)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(360 400) rotate(30) scale(.95)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(50 480) rotate(-8) scale(.5)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 100% 100%, 560px 560px;
+    animation: hero-drift 140s linear infinite;
+  }
+  @keyframes hero-drift { to { background-position: 0 0, 560px 560px; } }
+  @keyframes hero-pulse { 50% { opacity: .72; } }
+
+  /* ── "Welcome!" (from Welcome text.html) ── */
+  .welcome {
+    margin: 0;
+    padding: 0.5em 0.6em;
+    font-family: "Montserrat", system-ui, sans-serif;
+    font-style: italic;
+    font-weight: var(--welcome-weight);
+    font-size: var(--welcome-size);
+    line-height: 1.1;
+    color: var(--welcome-color);
+    white-space: nowrap;
+    /* idle float starts once the letters have landed */
+    animation: float 5s ease-in-out 1.6s infinite;
+  }
+  .welcome .ch {
+    display: inline-block;
+    text-shadow: 0 0 14px rgba(153, 0, 255, 0.45), 0 0 34px rgba(153, 0, 255, 0.2);
+    animation:
+      enter 1s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 75ms + 150ms) both,
+      glow 4s ease-in-out calc(var(--i) * 75ms + 1.2s) infinite;
+  }
+  @keyframes enter {
+    0%   { opacity: 0; transform: translateY(0.5em) skewX(-14deg) scale(0.9); filter: blur(10px); }
+    60%  { opacity: 1; filter: blur(0); }
+    100% { opacity: 1; transform: none; filter: blur(0); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-7px); }
+  }
+  @keyframes glow {
+    0%, 100% { text-shadow: 0 0 14px rgba(153, 0, 255, 0.4),  0 0 34px rgba(153, 0, 255, 0.15); }
+    50%      { text-shadow: 0 0 20px rgba(153, 0, 255, 0.65), 0 0 44px rgba(153, 0, 255, 0.3); }
+  }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  /* Animation effects off (or reduce motion): no movement/blur/float, soft fade + glow instead.
+     To force the full animation for everyone, add data-motion="full" to <html>. */
+  @media (prefers-reduced-motion: reduce) {
+    html:not([data-motion="full"]) .welcome { animation: none; }
+    html:not([data-motion="full"]) .welcome .ch {
+      animation:
+        fade 1.4s ease-out calc(var(--i) * 90ms + 150ms) both,
+        glow 5s ease-in-out calc(var(--i) * 90ms + 1.6s) infinite;
+    }
+  }
+
+  /* ── players online (embed) ── */
+  .online { width: min(100%, 420px); }
+  .online iframe { display: block; width: 100%; height: 56px; border: 0; background: transparent; }
+
+  /* ── clock (embed code from Time.html is injected below) ── */
+  .clock { width: min(100%, 560px); }
+
+  /* ───────────────────────── games ───────────────────────── */
+  .rule {
+    max-width: 1154px; height: 2px; margin: 8px auto 0;
+    background: linear-gradient(90deg, transparent, var(--purple) 10%, var(--purple) 90%, transparent);
+    box-shadow: 0 0 14px rgba(153, 0, 255, .55);
+  }
+  .games {
+    max-width: 1154px; margin: 0 auto; padding: 44px 20px 90px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 28px;
+  }
+
+  @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+  /* NOTE: card animations deliberately ignore `prefers-reduced-motion`, the same choice made for the clock,
+     so they always run. To honor the OS setting, wrap the animations/transforms below in a
+     @media (prefers-reduced-motion: no-preference) block. */
+  .card {
+    --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg;
+    position: relative; display: flex; flex-direction: column; text-align: left;
+    color: var(--lavender); text-decoration: none; border-radius: 18px;
+    background: var(--card);
+    box-shadow: 0 0 0 1px rgba(153, 0, 255, .3), 0 12px 30px -14px rgba(0, 0, 0, .95);
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform .22s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease, color .25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* spinning light along the border */
+  .card::before {
+    content: ""; position: absolute; inset: -1px; border-radius: 19px; padding: 2px; pointer-events: none;
+    background: conic-gradient(from var(--a), transparent 0 52%, var(--violet) 72%, #fff 84%, var(--purple) 92%, transparent);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+    opacity: 0; transition: opacity .35s ease;
+    animation: spin 2.6s linear infinite paused;
+  }
+  /* soft spotlight that follows the cursor */
+  .card::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(240px circle at var(--mx) var(--my), rgba(178, 102, 255, .24), transparent 62%);
+    opacity: 0; transition: opacity .3s ease;
+  }
+  @keyframes spin { to { --a: 360deg; } }
+
+  .card-media {
+    position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden;
+    border-radius: 18px 18px 0 0; background: #0b0418;
+  }
+  .card-media img {
+    position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; object-fit: cover;
+    transition: transform .7s cubic-bezier(.2, .8, .2, 1), filter .4s ease;
+  }
+  /* sweeping shine + soft fade into the title bar */
+  .card-media::before {
+    content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    background: linear-gradient(to top, rgba(22, 8, 44, .85), transparent 38%);
+  }
+  .card-media::after {
+    content: ""; position: absolute; inset: -20% 0; z-index: 4; pointer-events: none;
+    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .26) 50%, transparent 62%);
+    transform: translateX(-130%); transition: transform .9s cubic-bezier(.2, .7, .2, 1);
+  }
+
+  /* shown behind the picture, and on its own while a preview image doesn't exist yet */
+  .ph {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: clamp(2.2rem, 5vw, 3.2rem); font-weight: 700; letter-spacing: .06em; color: rgba(255, 255, 255, .82);
+    text-shadow: 0 0 24px rgba(178, 102, 255, .8);
+    background:
+      linear-gradient(135deg, hsl(var(--h) 72% 24%), hsl(calc(var(--h) + 35) 75% 9%));
+  }
+  .ph::before {
+    content: ""; position: absolute; inset: 0; opacity: .35;
+    background-image:
+      linear-gradient(90deg, rgba(0, 0, 0, .55) 1px, transparent 1px),
+      linear-gradient(rgba(0, 0, 0, .55) 1px, transparent 1px);
+    background-size: 9px 9px;
+  }
+  .ph span { position: relative; }
+
+  .card-body {
+    position: relative; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 16px 16px; font-size: 1.02rem; font-weight: 600; letter-spacing: .01em;
+  }
+  .card-go {
+    flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+    color: var(--lavender); background: rgba(153, 0, 255, .16); box-shadow: inset 0 0 0 1px rgba(178, 102, 255, .4);
+    opacity: .65; transform: translateX(-6px);
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .3s ease, background .3s ease, box-shadow .3s ease, color .3s ease;
+  }
+
+  @media (hover: hover) {
+    .card:hover {
+      transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-8px) scale(1.015);
+      color: #fff;
+      box-shadow: 0 0 0 1px rgba(178, 102, 255, .55), 0 26px 50px -18px rgba(153, 0, 255, .65), 0 0 40px -8px rgba(153, 0, 255, .35);
+    }
+    .card:hover .card-media img { transform: scale(1.09); filter: saturate(1.15) brightness(1.06); }
+    .card:hover .card-media::after { transform: translateX(130%); }
+  }
+  .card:hover::before, .card:focus-visible::before { opacity: 1; animation-play-state: running; }
+  .card:hover::after,  .card:focus-visible::after  { opacity: 1; }
+  .card:hover .card-go, .card:focus-visible .card-go {
+    opacity: 1; transform: translateX(0); color: #fff; background: var(--purple);
+    box-shadow: 0 0 18px rgba(153, 0, 255, .85);
+  }
+  .card:focus-visible { outline: 2px solid var(--violet); outline-offset: 5px; color: #fff; }
+  .card:active { transform: perspective(900px) translateY(-2px) scale(.985); transition-duration: .1s; }
+
+  /* cards rise in as they scroll into view (only when JS is running) */
+  .js .card:not(.in) { opacity: 0; }
+  .card.in { animation: card-in .85s cubic-bezier(.16, 1, .3, 1) var(--d, 0ms) backwards; }
+  @keyframes card-in { from { opacity: 0; transform: translateY(30px) scale(.95); } }
+
+  /* ───────────────────────── notification overlay ─────────────────────────
+     Full-screen embed that sits over the whole page. It starts click-through so the games stay usable;
+     see the script at the bottom for how it starts catching clicks when the notification needs them. */
+  .notice {
+    position: fixed; inset: 0; z-index: 2147483000; width: 100%; height: 100%;
+    border: 0; background: transparent; pointer-events: none;
+  }
+  .notice.live { pointer-events: auto; }
+
+  @media (max-width: 560px) {
+    .brand { font-size: 17px; top: 12px; left: 14px; }
+    .games { grid-template-columns: repeat(2, 1fr); gap: 14px; padding: 28px 14px 70px; }
+    .card { border-radius: 14px; }
+    .card::before { border-radius: 15px; }
+    .card-media { border-radius: 14px 14px 0 0; }
+    .card-body { padding: 10px 11px 12px; gap: 6px; font-size: .84rem; }
+    .card-go { width: 24px; height: 24px; }
+    .card-go svg { width: 12px; height: 12px; }
+    .ph { font-size: 1.8rem; }
+  }
+</style>
 </head>
 <body>
-<header><h1>Welcome!</h1></header>
-<main>
-  <a href="ballhog-fit-check/">Ballhog Fit Check</a>
-  <a href="snake/">Snake</a>
-  <a href="nothing-but-net/">Nothing But Net</a>
-  <a href="worlds-easiest-game/">World's Easiest Game</a>
-  <a href="first-down-studio/">First Down Studio</a>
-  <a href="gta-vi/">Grand Theft Auto VI</a>
-  <a href="tetris/">Tetris</a>
-  <a href="stocks/">Stocks</a>
-  <a href="casino/">Casino</a>
-  <a href="dunedash/">Dune Dash</a>
-  <a href="chess/">Chess</a>
-  <a href="crates/">Crates</a>
-  <a href="creepyguyclicker/">Creepy Guy Clicker</a>
-  <a href="jumpinggeometry/">Jumping Geometry</a>
-  <a href="musicmaker/">Music Maker</a>
-  <a href="nutsimulator/">Nut Simulator</a>
-  <a href="slope/">Slope</a>
+
+<a class="brand" href="./"><img src="favicon.gif" alt=""><span>jaxxed</span></a>
+
+<header class="hero">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-inner">
+
+    <h1 class="welcome" aria-label="Welcome!">
+      <span class="ch" style="--i:0" aria-hidden="true">W</span><span class="ch" style="--i:1" aria-hidden="true">e</span><span class="ch" style="--i:2" aria-hidden="true">l</span><span class="ch" style="--i:3" aria-hidden="true">c</span><span class="ch" style="--i:4" aria-hidden="true">o</span><span class="ch" style="--i:5" aria-hidden="true">m</span><span class="ch" style="--i:6" aria-hidden="true">e</span><span class="ch" style="--i:7" aria-hidden="true">!</span>
+    </h1>
+
+    <!-- players online -->
+    <div class="online">
+      <iframe src="https://jaxxedarchive.netlify.app/?mode=count" title="Players online" scrolling="no" loading="eager"></iframe>
+    </div>
+
+    <!-- current time -->
+    <div class="clock">
+<style>
+  .pl-embed {
+    --pl-v1: #9a1aff;
+    --pl-v2: #b866ff;
+    --pl-v3: #6a00d8;
+    --pl-v4: #d65cff;
+    --pl-v5: #ecd6ff;
+
+    position: relative;
+    container-type: inline-size;
+    overflow-x: clip;
+    width: 100%;
+    font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--pl-v5);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  .pl-embed *, .pl-embed *::before, .pl-embed *::after { box-sizing: border-box; }
+  .pl-embed:not(.pl-ready) .pl-stage { opacity: 0; }
+
+  .pl-stage { display: flex; justify-content: center; padding: clamp(14px, 3.4cqw, 22px) 10px; }
+
+  /* the whole thing is one line of text (it wraps onto two only if the box is very narrow) */
+  .pl-line {
+    position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    gap: .3em .85em;
+    font-size: clamp(11px, 4.2cqw, 22px);
+    font-weight: 500; line-height: 1.4; letter-spacing: .02em;
+  }
+  .pl-grp { display: inline-flex; align-items: center; gap: .5em; white-space: nowrap; }
+
+  /* live dot */
+  .pl-dot {
+    position: relative; flex: none; width: .5em; height: .5em; border-radius: 50%;
+    background: var(--pl-v2); box-shadow: 0 0 .6em var(--pl-v1), 0 0 1.3em var(--pl-v1);
+  }
+  .pl-dot::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--pl-v2);
+    animation: pl-ping 2.4s cubic-bezier(0, 0, .2, 1) infinite;
+  }
+  @keyframes pl-ping { 0% { transform: scale(1); opacity: .9; } 80%, 100% { transform: scale(3.6); opacity: 0; } }
+
+  /* time */
+  .pl-time {
+    display: inline-flex; align-items: center; font-weight: 600; color: #f6ecff;
+    text-shadow:
+      0 0 .06em rgba(255,255,255,.55),
+      0 0 .3em  rgba(214,170,255,.9),
+      0 0 .75em rgba(154,26,255,.75),
+      0 0 1.5em rgba(106,0,216,.6);
+    animation: pl-glow 4.5s ease-in-out infinite;
+  }
+  @keyframes pl-glow {
+    50% {
+      text-shadow:
+        0 0 .08em rgba(255,255,255,.8),
+        0 0 .4em  rgba(236,214,255,1),
+        0 0 .95em rgba(154,26,255,.95),
+        0 0 1.9em rgba(106,0,216,.8);
+    }
+  }
+  .pl-d  { display: inline-grid; place-items: center; width: .67em; height: 1.25em; }
+  .pl-sw { display: inline-grid; place-items: center; }
+  .pl-d > span, .pl-sw > span { grid-area: 1 / 1; display: block; }
+
+  .pl-colon { display: inline-block; margin: 0 .03em; opacity: .4; transform: translateY(-.04em); }
+  .pl-nosec .pl-colon-s, .pl-nosec .pl-sec { display: none; }
+  .pl-sec { display: inline-flex; }
+
+  .pl-mer, .pl-zone { font-weight: 600; letter-spacing: .12em; text-shadow: 0 0 .8em rgba(154,26,255,.9); }
+  .pl-mer  { color: #dcbcff; }
+  .pl-zone { color: var(--pl-v2); font-size: .8em; letter-spacing: .2em; }
+  .pl-24 .pl-mer { display: none; }
+
+  .pl-sep { flex: none; width: .28em; height: .28em; border-radius: 50%; background: var(--pl-v2); box-shadow: 0 0 .8em var(--pl-v1); animation: pl-sep 3s ease-in-out infinite; }
+  @keyframes pl-sep { 50% { transform: scale(1.7); box-shadow: 0 0 1.2em var(--pl-v1), 0 0 2em var(--pl-v1); } }
+  @container (max-width: 340px) { .pl-sep { display: none; } }
+  .pl-nodate .pl-date, .pl-nodate .pl-sep { display: none; }
+
+  /* date */
+  .pl-date { color: #cdb2f7; font-weight: 500; text-shadow: 0 0 .9em rgba(154,26,255,.65); }
+  .pl-wd { font-weight: 700; color: #fff; letter-spacing: .08em; text-transform: uppercase; font-size: .9em; }
+  .pl-date .pl-dm { display: inline-flex; align-items: baseline; }
+  .pl-date .pl-yr { margin-left: .3em; }
+
+  /* hairline underneath, with a light that travels along it */
+  .pl-rule {
+    position: absolute; left: 2%; right: 2%; bottom: -.45em; height: 1px; overflow: hidden; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(154,26,255,.5) 18%, rgba(154,26,255,.5) 82%, transparent);
+    box-shadow: 0 0 10px rgba(154,26,255,.55);
+  }
+  .pl-rule i {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 24%;
+    background: linear-gradient(90deg, transparent, var(--pl-v2) 40%, #fff 55%, transparent);
+    transform: translateX(-110%);
+    animation: pl-travel 6.5s cubic-bezier(.5,.1,.3,1) infinite;
+  }
+  @keyframes pl-travel { 0% { transform: translateX(-110%); } 55%, 100% { transform: translateX(440%); } }
+
+  /* floating sparks */
+  .pl-sparks { position: absolute; left: -.6em; right: -.6em; top: -1.8em; bottom: -.3em; pointer-events: none; }
+  .pl-sparks i { position: absolute; top: 0; left: var(--x); width: var(--s); height: 100%; animation: pl-rise var(--d) linear var(--dl) infinite; }
+  .pl-sparks i::before {
+    content: ""; position: absolute; bottom: 0; left: 0; width: 100%; height: var(--s); border-radius: 50%;
+    background: #f3e8ff; box-shadow: 0 0 6px 1px rgba(184,102,255,.95);
+    animation: pl-twinkle 2.4s ease-in-out infinite; animation-delay: var(--dl);
+  }
+  @keyframes pl-rise {
+    0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+    15%  { opacity: 1; }
+    80%  { opacity: .6; }
+    100% { transform: translate3d(var(--dx), -100%, 0); opacity: 0; }
+  }
+  @keyframes pl-twinkle { 0%, 100% { transform: scale(.6); opacity: .5; } 50% { transform: scale(1.3); opacity: 1; } }
+
+  .pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* off-screen → pause idle animations */
+  .pl-embed.pl-paused *, .pl-embed.pl-paused *::before, .pl-embed.pl-paused *::after { animation-play-state: paused !important; }
+
+  /* NOTE: deliberately NO `prefers-reduced-motion` override — animations always run.
+     To honor the OS setting, set respectReducedMotion: true in the settings below. */
+  .pl-embed.pl-calm *, .pl-embed.pl-calm *::before, .pl-embed.pl-calm *::after { animation: none !important; transition: none !important; }
+</style>
+
+<div class="pl-embed" role="group" aria-label="Current time and date, Central Time">
+  <div class="pl-stage">
+    <div class="pl-line">
+      <div class="pl-sparks"></div>
+
+      <span class="pl-grp" aria-hidden="true">
+        <span class="pl-dot"></span>
+        <span class="pl-time">
+          <span class="pl-d" data-s="h1"></span><span class="pl-d" data-s="h2"></span><span class="pl-colon">:</span><span class="pl-d" data-s="m1"></span><span class="pl-d" data-s="m2"></span><span class="pl-colon pl-colon-s">:</span><span class="pl-sec"><span class="pl-d" data-s="s1"></span><span class="pl-d" data-s="s2"></span></span>
+        </span>
+        <span class="pl-mer"><span class="pl-sw" data-s="mer"></span></span>
+        <span class="pl-zone"><span class="pl-sw" data-s="zone"></span></span>
+      </span>
+
+      <i class="pl-sep" aria-hidden="true"></i>
+
+      <span class="pl-grp pl-date" aria-hidden="true">
+        <span class="pl-sw pl-wd" data-s="wd"></span>
+        <span class="pl-dm"><span class="pl-sw" data-s="md"></span><span>,</span><span class="pl-sw pl-yr" data-s="yr"></span></span>
+      </span>
+
+      <div class="pl-rule"><i></i></div>
+    </div>
+  </div>
+  <span class="pl-sr"></span>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ─────────────────────────  SETTINGS  ───────────────────────── */
+  const CONFIG = {
+    timeZone: 'America/Chicago',  // US Central. Shows CST in winter, CDT in summer.
+                                  // Want fixed CST all year (no daylight saving)?
+                                  //   timeZone: 'Etc/GMT+6',  zoneLabel: 'CST'
+    zoneLabel: 'auto',            // 'auto' = CST/CDT as appropriate, or any text you like
+    hour12: true,                 // false = 24-hour clock
+    showSeconds: true,            // false = just hours and minutes
+    dateStyle: 'short',           // 'short' = Mon, Nov 23, 2026 · 'long' = Monday, November 23, 2026 · 'none' = hide the date
+    sparks: 7,                    // floating particles (0 to turn off)
+    respectReducedMotion: false,  // false = animations always run, even if the visitor has Reduce Motion on
+  };
+  /* ─────────────────────────────────────────────────────────────── */
+
+  const long = CONFIG.dateStyle === 'long';
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone: CONFIG.timeZone, hourCycle: CONFIG.hour12 ? 'h12' : 'h23',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', year: 'numeric',
+    timeZoneName: 'short',
+  });
+
+  function snapshot(date) {
+    const p = {};
+    for (const x of dtf.formatToParts(date)) p[x.type] = x.value;
+    return {
+      h1: p.hour[0], h2: p.hour[1], m1: p.minute[0], m2: p.minute[1], s1: p.second[0], s2: p.second[1],
+      mer: CONFIG.hour12 ? (p.dayPeriod || '') : '',
+      zone: CONFIG.zoneLabel === 'auto' ? p.timeZoneName : CONFIG.zoneLabel,
+      wd: p.weekday, md: p.month + ' ' + p.day, yr: p.year,
+    };
+  }
+
+  const ORDER  = ['h1', 'h2', 'm1', 'm2', 's1', 's2', 'mer', 'zone', 'wd', 'md', 'yr'];
+  const PRESET = {
+    h1: { dist: .55, dur: 860 }, h2: { dist: .55, dur: 860 },
+    m1: { dist: .55, dur: 760 }, m2: { dist: .55, dur: 760 },
+    s1: { dist: .45, dur: 540 }, s2: { dist: .45, dur: 540 },
+  };
+  const TEXT = { dist: .6, dur: 700 };
+
+  function enter(el, o, delay) {
+    el.animate(
+      [{ transform: `translateY(${o.dist}em) scale(.8)` }, { transform: 'translateY(0) scale(1)' }],
+      { duration: o.dur, delay, easing: 'cubic-bezier(.2,1.25,.4,1)', fill: 'backwards' });
+    el.animate(
+      [{ opacity: 0, filter: 'blur(.2em) brightness(2.2)' }, { opacity: 1, filter: 'blur(0em) brightness(1)' }],
+      { duration: o.dur * .8, delay, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+  }
+  function leave(el, o) {
+    const dur = o.dur * .55;
+    const a = el.animate(
+      [{ opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0em)' },
+       { opacity: 0, transform: `translateY(${-o.dist}em) scale(.8)`, filter: 'blur(.2em)' }],
+      { duration: dur, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' });
+    a.onfinish = () => el.remove();
+    setTimeout(() => el.remove(), dur + 250);
+  }
+
+  function init(root) {
+    const $ = (s) => root.querySelector(s);
+    const stage = $('.pl-stage'), line = $('.pl-line');
+    const calm = CONFIG.respectReducedMotion && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (calm) root.classList.add('pl-calm');
+    if (!CONFIG.hour12) root.classList.add('pl-24');
+    if (!CONFIG.showSeconds) root.classList.add('pl-nosec');
+    if (CONFIG.dateStyle === 'none') root.classList.add('pl-nodate');
+
+    const slots = {};
+    root.querySelectorAll('[data-s]').forEach(n => { slots[n.dataset.s] = { node: n, cur: null, val: null }; });
+
+    /* swap a slot's value with a roll animation; returns true if it changed */
+    function set(key, val, delay) {
+      const s = slots[key];
+      if (!s || s.val === val) return false;
+      s.val = val;
+      const el = document.createElement('span');
+      el.textContent = val;
+      const old = s.cur;
+      s.cur = el;
+      s.node.appendChild(el);
+      if (calm) { if (old) old.remove(); return true; }
+      const o = PRESET[key] || TEXT;
+      if (old) leave(old, o);
+      enter(el, o, delay || 0);
+      return true;
+    }
+
+    /* the colons flash on every tick */
+    const colons = root.querySelectorAll('.pl-colon');
+    function beat() {
+      if (calm) return;
+      colons.forEach((c, i) => c.animate([
+        { opacity: 1,  filter: 'brightness(1.7)' },
+        { opacity: .4, filter: 'brightness(1)', offset: .65 },
+        { opacity: .4, filter: 'brightness(1)' },
+      ], { duration: 1000, delay: i * 60, easing: 'ease-out', fill: 'backwards' }));
+    }
+
+    /* minute / hour change: the underline flares and the whole line brightens */
+    const rule = $('.pl-rule'), dot = $('.pl-dot');
+    function flare(strong) {
+      if (calm) return;
+      rule.animate(
+        [{ transform: 'scaleX(.12) scaleY(3.5)', filter: 'brightness(2.4)' }, { transform: 'scaleX(1) scaleY(1)', filter: 'brightness(1)' }],
+        { duration: strong ? 1500 : 950, easing: 'cubic-bezier(.16,1,.3,1)' });
+      line.animate(
+        [{ filter: `brightness(${strong ? 1.9 : 1.5})` }, { filter: 'brightness(1)' }],
+        { duration: strong ? 1300 : 800, easing: 'ease-out' });
+      if (strong) dot.animate([{ transform: 'scale(2.2)' }, { transform: 'scale(1)' }], { duration: 900, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+    }
+
+    /* screen-reader text, updated once a minute */
+    const sr = $('.pl-sr');
+    let srText = '';
+
+    function render(first) {
+      const snap = snapshot(new Date());
+      const changed = {};
+      ORDER.forEach((k, i) => { changed[k] = set(k, snap[k], first ? i * 60 : 0); });
+
+      if (first) setTimeout(beat, 300); else beat();
+      if (!first && (changed.m1 || changed.m2)) flare(changed.h1 || changed.h2);
+
+      const text = `${snap.h1}${snap.h2}:${snap.m1}${snap.m2} ${snap.mer} ${snap.zone}, ${snap.wd}, ${snap.md}, ${snap.yr}`.replace('  ', ' ');
+      if (text !== srText) { srText = text; sr.textContent = text; }
+    }
+
+    function loop() {
+      render(false);
+      setTimeout(loop, 1000 - (Date.now() % 1000) + 6);     // wake just after the second turns
+    }
+
+    /* sparks */
+    const sparks = $('.pl-sparks');
+    for (let i = 0; i < CONFIG.sparks; i++) {
+      const s = document.createElement('i');
+      s.style.cssText =
+        `--x:${(Math.random() * 96 + 2).toFixed(1)}%;--s:${(1.5 + Math.random() * 2).toFixed(1)}px;` +
+        `--d:${(7 + Math.random() * 8).toFixed(1)}s;--dl:${(-Math.random() * 14).toFixed(1)}s;` +
+        `--dx:${Math.round((Math.random() - .5) * 30)}px`;
+      sparks.appendChild(s);
+    }
+
+    /* pause idle animations while off-screen */
+    let booted = false;
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([e]) => root.classList.toggle('pl-paused', !e.isIntersecting)).observe(root);
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) render(false); });
+
+    /* start once the font is ready, so the entrance never flashes a fallback font */
+    function boot() {
+      if (booted) return;
+      booted = true;
+      root.classList.add('pl-ready');
+      if (!calm) stage.animate(
+        [{ opacity: 0, transform: 'translateY(12px)', filter: 'blur(8px)' },
+         { opacity: 1, transform: 'none', filter: 'blur(0px)' }],
+        { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+      render(true);
+      setTimeout(loop, 1000 - (Date.now() % 1000) + 6);
+    }
+    const fontReady = (document.fonts && document.fonts.load)
+      ? Promise.race([document.fonts.load('600 1em "Montserrat"'), new Promise(r => setTimeout(r, 1500))])
+      : Promise.resolve();
+    fontReady.then(boot, boot);
+  }
+
+  document.querySelectorAll('.pl-embed').forEach(init);
+})();
+</script>
+    </div>
+
+  </div>
+</header>
+
+<div class="rule" aria-hidden="true"></div>
+
+<main class="games" id="games">
+  <a class="card" href="ballhog-fit-check/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>BFC</span></span>
+      <img src="images/ballhog-fit-check.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Ballhog Fit Check</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="snake/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>S</span></span>
+      <img src="images/snake.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Snake</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="nothing-but-net/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>NBN</span></span>
+      <img src="images/nothing-but-net.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Nothing But Net</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="worlds-easiest-game/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>WEG</span></span>
+      <img src="images/worlds-easiest-game.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">World&#x27;s Easiest Game</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="first-down-studio/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>FDS</span></span>
+      <img src="images/first-down-studio.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">First Down Studio</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="gta-vi/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>GTA</span></span>
+      <img src="images/gta-vi.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Grand Theft Auto VI</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="tetris/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>T</span></span>
+      <img src="images/tetris.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Tetris</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="stocks/" style="--h:290">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>S</span></span>
+      <img src="images/stocks.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Stocks</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="casino/" style="--h:312">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>C</span></span>
+      <img src="images/casino.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Casino</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="dunedash/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>DD</span></span>
+      <img src="images/dunedash.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Dune Dash</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="chess/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>C</span></span>
+      <img src="images/chess.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Chess</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="crates/" style="--h:248">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>C</span></span>
+      <img src="images/crates.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Crates</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="creepyguyclicker/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>CGC</span></span>
+      <img src="images/creepyguyclicker.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Creepy Guy Clicker</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="jumpinggeometry/" style="--h:330">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>JG</span></span>
+      <img src="images/jumpinggeometry.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Jumping Geometry</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="musicmaker/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>MM</span></span>
+      <img src="images/musicmaker.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Music Maker</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="nutsimulator/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>NS</span></span>
+      <img src="images/nutsimulator.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Nut Simulator</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="slope/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>S</span></span>
+      <img src="images/slope.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Slope</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <!-- Duel Wordle: preview image is ready (images/duel-wordle.webp). Fix the folder name if it differs, then un-comment:
+  <a class="card" href="duel-wordle/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>DW</span></span>
+      <img src="images/duel-wordle.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Duel Wordle</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  -->
 </main>
+
+<!-- Full-screen notification embed (sits over the entire page) -->
+<iframe id="site-notice" class="notice" src="https://jaxxedarchive.netlify.app/index.html?page=Menu&amp;style=site" title="Site notifications" allow="autoplay; fullscreen"></iframe>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ── cards: rise in on scroll, tilt + spotlight under the mouse ── */
+  const cards = [...document.querySelectorAll('.card')];
+
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      let n = 0;
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.style.setProperty('--d', (n++ * 70) + 'ms');
+        e.target.classList.add('in');
+        io.unobserve(e.target);
+      });
+    }, { threshold: 0.12 });
+    cards.forEach((c) => io.observe(c));
+  } else {
+    cards.forEach((c) => c.classList.add('in'));
+  }
+
+  const MAX_TILT = 7; // degrees
+  cards.forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+      card.style.setProperty('--rx', ((0.5 - y) * MAX_TILT * 2).toFixed(2) + 'deg');
+      card.style.setProperty('--ry', ((x - 0.5) * MAX_TILT * 2).toFixed(2) + 'deg');
+    });
+    card.addEventListener('pointerleave', () => {
+      card.style.setProperty('--rx', '0deg');
+      card.style.setProperty('--ry', '0deg');
+    });
+  });
+
+  /* ── notification overlay: click-through until the notification needs clicks ──
+     A full-screen iframe would otherwise block every click on the page underneath.
+     CLICKS = 'auto'   : clicks pass through to the page; the embed switches itself to "catching clicks"
+                         (to use the X on a notice, answer a poll, ...) by posting a message to this page:
+                             parent.postMessage({ interactive: true }, '*')    // and { interactive: false } to release
+                         (active / open / visible / blocking work as the key too)
+             'always' : the embed always catches clicks (the games underneath can't be clicked)
+             'never'  : the embed never catches clicks */
+  const CLICKS = 'auto';
+  const NOTICE_ORIGIN = 'https://jaxxedarchive.netlify.app';
+  const frame = document.getElementById('site-notice');
+
+  if (frame && CLICKS === 'always') frame.classList.add('live');
+  if (frame && CLICKS === 'auto') {
+    window.addEventListener('message', (e) => {
+      if (e.origin !== NOTICE_ORIGIN || e.source !== frame.contentWindow) return;
+      let d = e.data;
+      if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
+      if (!d || typeof d !== 'object') return;
+      const flag = ['interactive', 'active', 'open', 'visible', 'blocking']
+        .map((k) => d[k]).find((v) => typeof v === 'boolean');
+      if (flag !== undefined) frame.classList.toggle('live', flag);
+    });
+  }
+})();
+</script>
+
 </body>
 </html>
