@@ -38,7 +38,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-27-b";
+  var BUILD = "2026-11-28-a";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -1302,19 +1302,37 @@
 
   // ===========================================================================
   // LIVE TRAFFIC: adds one entry at presence/<game name>/<random id> while this page is open.
-  // Firebase removes it by itself when the page closes or loses its connection.
+  // It's removed the moment the page is left. Firebase also removes it if the connection drops.
   // ===========================================================================
   function startPresence() {
     if (!live) return;
     var L = live, name = gameName();
     var me = L.push(L.ref(L.db, "presence/" + name));   // makes a unique id, writes nothing yet
     dbg("traffic name", name);
+    var gone = false;   // true once this page has been left
+    // Leaving a game doesn't always close the connection: the browser may keep the old page frozen
+    // in the background (so Back is instant), or the school network may be slow to notice. So the
+    // entry is deleted right here, with a plain web request that still gets sent as the page goes.
+    window.addEventListener("pagehide", function () {
+      gone = true;
+      var url = DB_URL + "/presence/" + encodeURIComponent(name) + "/" + me.key + ".json?x-http-method-override=DELETE";
+      try {
+        if (!(navigator.sendBeacon && navigator.sendBeacon(url))) fetch(url, { method: "POST", keepalive: true }).catch(function () {});
+      } catch (e) {}
+      L.goOffline(L.db);
+    });
+    // Came back with the Back button: reconnect, which reports this page again
+    window.addEventListener("pageshow", function () {
+      if (!gone) return;
+      gone = false;
+      L.goOnline(L.db);
+    });
     L.onValue(L.ref(L.db, ".info/connected"), function (s) {
       var up = s.val() === true;
       dbg("live connection", up ? "connected" : "not connected");
       if (!up) return;
       // Runs every time the connection (re)opens. Same id each time, so no duplicates.
-      L.onDisconnect(me).remove().then(function () { return L.set(me, true); }).then(
+      L.onDisconnect(me).remove().then(function () { if (!gone) return L.set(me, true); }).then(
         function () { dbg("presence", "reported as " + name); },
         function (e) { dbg("presence", "failed: " + ((e && (e.code || e.message)) || e)); });
     });
