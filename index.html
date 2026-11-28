@@ -1050,7 +1050,7 @@
     panel.setAttribute('aria-hidden', String(!open));
   }
 
-  // Hidden shortcut: press the button 4 times quickly to open the admin page
+  // Hidden shortcut: press the button 4 times quickly to open the admin page in a new tab
   var ADMIN_URL = '/admin';      // root of the site + /admin
   var TAPS_NEEDED = 4;
   var TAP_WINDOW = 1500;         // ms in which all 4 taps must happen
@@ -1065,7 +1065,11 @@
     taps = taps.filter(function (t) { return now - t <= TAP_WINDOW; });
     if (taps.length >= TAPS_NEEDED) {
       taps = [];
-      window.location.href = ADMIN_URL;
+      setOpen(false);   // the first taps opened/closed the info panel: leave this tab tidy
+      var w = null;
+      try { w = window.open(ADMIN_URL, '_blank'); } catch (err) {}
+      if (w) { try { w.opener = null; } catch (err) {} }
+      else window.location.href = ADMIN_URL;   // pop-up blocked: open it here instead of doing nothing
       return;
     }
 
