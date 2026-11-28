@@ -38,7 +38,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-28-a";
+  var BUILD = "2026-11-28-c";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -1301,40 +1301,98 @@
   }
 
   // ===========================================================================
-  // LIVE TRAFFIC: adds one entry at presence/<game name>/<random id> while this page is open.
-  // It's removed the moment the page is left. Firebase also removes it if the connection drops.
+  // LIVE TRAFFIC: each browser is counted once, under the tab being used right now. That tab adds
+  // one entry at presence/<game name>/<random id>. All tabs of the site share localStorage, so
+  // that's where the tab whose turn it is gets written down. A tab taking the turn also deletes the
+  // last tab's entry itself, so a page that was left (like the menu) can't stay on the list even if
+  // it never got to clean up. Firebase also removes an entry if its connection drops.
   // ===========================================================================
+  var ACTIVE_KEY = "siteActiveTab";
   function startPresence() {
     if (!live) return;
     var L = live, name = gameName();
     var me = L.push(L.ref(L.db, "presence/" + name));   // makes a unique id, writes nothing yet
+    var myPath = "presence/" + name + "/" + me.key;
+    var connected = false;
+    var used = false;     // true once this tab has had the turn
+    var listed = false;   // true while this tab has put itself on the list
+    var gone = false;     // true once this page has been left
     dbg("traffic name", name);
-    var gone = false;   // true once this page has been left
-    // Leaving a game doesn't always close the connection: the browser may keep the old page frozen
+
+    // If the browser blocks storage there's nothing to share, so every tab counts itself
+    function myTurn() {
+      var t = null;
+      try { t = localStorage.getItem(ACTIVE_KEY); } catch (e) {}
+      return !t || t === myPath;
+    }
+    function report() {
+      if (!connected || gone || !used || listed || !myTurn()) return;
+      listed = true;
+      L.onDisconnect(me).remove().then(function () {
+        if (gone || !listed || !myTurn()) return;   // the turn moved on while we were waiting
+        return L.set(me, true).then(function () { dbg("presence", "reported as " + name); });
+      }).catch(function (e) { dbg("presence", "failed: " + ((e && (e.code || e.message)) || e)); });
+    }
+    // This tab is being used: take the turn, and take the tab that had it off the list
+    function claim() {
+      if (!connected || gone || document.hidden) return;
+      var last = null;
+      try {
+        last = localStorage.getItem(ACTIVE_KEY);
+        if (last !== myPath) localStorage.setItem(ACTIVE_KEY, myPath);
+      } catch (e) {}
+      used = true;
+      if (last && last !== myPath) {
+        listed = false;   // the other tab may have removed our entry, so write it again
+        if (/^presence\/[^\/]+\/[^\/]+$/.test(last)) L.set(L.ref(L.db, last), null).catch(function () {});
+      }
+      report();
+    }
+    // Another tab has the turn: take this one off the list
+    function drop() {
+      if (!listed || myTurn()) return;
+      listed = false;
+      dbg("presence", "not listed (another tab is being used)");
+      L.set(me, null).catch(function () {});
+    }
+
+    window.addEventListener("storage", function (e) { if (e.key === ACTIVE_KEY) drop(); });
+    // Switched to, clicked, tapped or typed in
+    document.addEventListener("visibilitychange", claim);
+    window.addEventListener("focus", claim);
+    window.addEventListener("pointerdown", claim, true);
+    window.addEventListener("keydown", claim, true);
+    // Catches what those miss, such as a click inside a game's embedded frame
+    setInterval(function () {
+      if (document.hasFocus()) claim(); else drop();
+    }, 1000);
+
+    // Leaving a page doesn't always close the connection: the browser may keep the old page frozen
     // in the background (so Back is instant), or the school network may be slow to notice. So the
-    // entry is deleted right here, with a plain web request that still gets sent as the page goes.
+    // entry is deleted right here, both over the live connection and with a plain web request that
+    // still gets sent as the page goes.
     window.addEventListener("pagehide", function () {
       gone = true;
+      listed = false;
+      L.set(me, null).catch(function () {});
       var url = DB_URL + "/presence/" + encodeURIComponent(name) + "/" + me.key + ".json?x-http-method-override=DELETE";
       try {
         if (!(navigator.sendBeacon && navigator.sendBeacon(url))) fetch(url, { method: "POST", keepalive: true }).catch(function () {});
       } catch (e) {}
       L.goOffline(L.db);
+      connected = false;
     });
-    // Came back with the Back button: reconnect, which reports this page again
+    // Came back with the Back button: reconnect, which lists this page again
     window.addEventListener("pageshow", function () {
       if (!gone) return;
       gone = false;
       L.goOnline(L.db);
     });
     L.onValue(L.ref(L.db, ".info/connected"), function (s) {
-      var up = s.val() === true;
-      dbg("live connection", up ? "connected" : "not connected");
-      if (!up) return;
-      // Runs every time the connection (re)opens. Same id each time, so no duplicates.
-      L.onDisconnect(me).remove().then(function () { if (!gone) return L.set(me, true); }).then(
-        function () { dbg("presence", "reported as " + name); },
-        function (e) { dbg("presence", "failed: " + ((e && (e.code || e.message)) || e)); });
+      connected = s.val() === true;
+      dbg("live connection", connected ? "connected" : "not connected");
+      if (!connected) { listed = false; return; }   // the server removes the entry when a connection drops
+      if (document.hidden) report(); else claim();
     });
   }
 
