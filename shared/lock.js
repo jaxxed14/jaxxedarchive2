@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-11-27-a
+ * lock.js  -  build 2026-11-28-d
  *
  * ONE script that does everything on a game page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch and the black lock screen.
@@ -22,7 +22,7 @@
  *                         instead of being a bar across the top
  *     data-lock="off"     this page never gets locked, jumpscared or glitched (the menu is
  *                         already exempt: just name it "Menu" with data-game="Menu")
- *     data-loading="off"  no loading screen on this page (the menu never has one)
+ *     data-loading="off"  no loading screen on this page (the menu has one too, unless you turn it off like this)
  *     data-loading-seconds="3"  shortest time the loading screen stays up (default 3, up to 15)
  *     data-style="site"     the dark purple look for the notification and polls (home page)
  *     data-debug="1"      shows a little green status box (you can also add ?debug=1 to
@@ -38,7 +38,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-28-c";
+  var BUILD = "2026-11-28-d";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -290,7 +290,7 @@
   }
 
   function loadStart() {
-    if (/^(off|false|no|0)$/i.test(opt("loading")) || MENU_RE.test(pageParam("page")) || MENU_RE.test(gameName())) return;
+    if (/^(off|false|no|0)$/i.test(opt("loading"))) return;
 
     var font = el("link");
     font.rel = "stylesheet";
