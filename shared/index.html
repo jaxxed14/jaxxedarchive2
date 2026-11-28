@@ -1582,45 +1582,30 @@
 
   // ------------------------------------------------------------
   // Finding audio files (admin only): nothing to keep up to date. The page asks GitHub for the list of
-  // files in the repo and shows every audio file inside SOUND_FOLDER (sub-folders too, like
-  // "memes/vine.mp3"). Upload a new sound to that folder and it shows up here after a refresh.
+  // files in the repo and shows every audio file inside the "sounds" folder next to this page
+  // (sub-folders too, like sounds/memes/vine.mp3). Upload a new sound to that folder and it shows up
+  // here after a refresh. Audio outside that folder (the jumpscare) never gets a button.
   // GitHub allows about 60 of these checks an hour per network, which is plenty for one admin.
-  // If GitHub can't be reached, it falls back to a sounds.json next to this page, if there is one.
   // ------------------------------------------------------------
   const GITHUB_REPO = "jaxxed14/jaxxedarchive2";  // owner/name of the repo on GitHub
   const GITHUB_BRANCH = "main";                   // the branch the site is published from
-  const SOUND_FOLDER = "shared";                  // folder in the repo holding this page and the sounds ("" = whole repo)
-  const NOT_SOUNDS = [JUMPSCARE_AUDIO];           // audio files that must not get a button
+  const PAGE_FOLDER = "shared";                   // folder in the repo that holds this page
+  const SOUND_FOLDER = "sounds";                  // folder inside PAGE_FOLDER that holds the soundboard sounds
 
-  async function listFromGitHub() {
+  // The sound's name as the pages play it: its path from this page's folder, e.g. "sounds/pluh.mp3".
+  const soundFile = (name) => (SOUND_FOLDER ? SOUND_FOLDER + "/" : "") + name;
+
+  async function listAudio() {
     const r = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/git/trees/" + GITHUB_BRANCH + "?recursive=1", { cache: "no-store" });
     if (!r.ok) throw new Error("github-" + r.status);
     const data = await r.json();
     if (!data || !Array.isArray(data.tree)) throw new Error("github-bad");
-    const prefix = SOUND_FOLDER ? SOUND_FOLDER.replace(/^\/+|\/+$/g, "") + "/" : "";
+    const prefix = [PAGE_FOLDER, SOUND_FOLDER].filter(Boolean).join("/").replace(/\/+/g, "/") + "/";
+    // names are shown without the folder part ("pluh.mp3"); soundFile() adds it back when a button is pressed
     return data.tree
       .filter((e) => e && e.type === "blob" && typeof e.path === "string" && e.path.startsWith(prefix))
-      .map((e) => e.path.slice(prefix.length));
-  }
-
-  async function listFromJson() {
-    const r = await fetch("sounds.json?v=" + Date.now(), { cache: "no-store" });
-    if (!r.ok) throw new Error("no-list");
-    const data = await r.json();
-    if (!Array.isArray(data)) throw new Error("no-list");
-    return data;
-  }
-
-  async function listAudio() {
-    let files;
-    try {
-      files = await listFromGitHub();
-    } catch (e) {
-      dbg("sound list", "GitHub failed (" + ((e && e.message) || e) + "), trying sounds.json");
-      try { files = await listFromJson(); } catch (e2) { throw new Error("no-list"); }
-    }
-    return files
-      .filter((p) => typeof p === "string" && AUDIO_EXT.test(p) && !NOT_SOUNDS.includes(p))
+      .map((e) => e.path.slice(prefix.length))
+      .filter((p) => AUDIO_EXT.test(p))
       .sort((a, b) => a.localeCompare(b));
   }
 
@@ -2132,7 +2117,7 @@
         fillSoundLabel(b, f, terms);
         b.title = f;
         b.addEventListener("click", () =>
-          publish("sound", { file: f, id: Date.now() }, "Playing " + f + " for everyone.", soundDenied)
+          publish("sound", { file: soundFile(f), id: Date.now() }, "Playing " + f + " for everyone.", soundDenied)
         );
         soundList.appendChild(b);
       }
@@ -2146,7 +2131,7 @@
       try {
         const files = await listAudio();
         soundList.textContent = "";
-        if (!files.length) { addNote("No audio files found in the sounds folder yet."); return; }
+        if (!files.length) { addNote("No audio files found in the sounds folder (shared/sounds) yet."); return; }
         allSounds = files;
         renderSounds(); // keeps whatever is typed in the search box, so refresh doesn't lose your search
       } catch (e) {
@@ -2154,6 +2139,7 @@
         $("soundCount").textContent = "";
         soundList.textContent = "";
         addNote("Couldn't get the list of sounds from GitHub (you may be offline, or checked too many times this hour). Try Refresh in a bit.");
+        dbg("sound list", (e && e.message) || String(e));
       }
     }
     // ----- live traffic: how many people have each game (or the menu) open right now -----
