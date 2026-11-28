@@ -1,63 +1,976 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stocks</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
-    iframe {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-    }
-  </style>
-<link rel="icon" type="image/gif" href="../favicon.gif">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Tycoon</title>
+<style>
+:root{
+  --bg:#0b1220; --panel:#131d33; --panel2:#18253f; --line:#26365a; --text:#e8eefb; --mute:#8fa3c7;
+  --green:#22c55e; --red:#ef4444; --blue:#38bdf8; --gold:#fbbf24; --purple:#a78bfa;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.35;-webkit-text-size-adjust:100%}
+#app{max-width:1100px;margin:0 auto;padding:0 12px 40px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font-family:inherit;font-size:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;margin:0}
+button:disabled{cursor:default}
+
+/* ---------- header ---------- */
+.top{position:sticky;top:0;z-index:30;background:#0b1220;padding:10px 0 8px;border-bottom:1px solid var(--line)}
+.row1{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px}
+.brand{font-weight:800;font-size:20px;letter-spacing:.3px}
+.brand small{display:block;font-weight:600;font-size:10px;color:var(--mute);letter-spacing:.8px}
+.nums{display:flex;gap:18px;flex-wrap:wrap}
+.num .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute)}
+.num .val{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.num.big .val{color:var(--gold)}
+.lvlrow{display:flex;align-items:center;gap:10px;margin-top:7px}
+.lvbadge{background:var(--purple);color:#1b1035;font-weight:800;border-radius:999px;padding:2px 12px;white-space:nowrap;font-size:14px;min-width:58px;text-align:center}
+.lvbadge.pop{animation:pop .7s ease-out}
+@keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.35);background:var(--gold)}100%{transform:scale(1)}}
+.goaltag{font-size:12px;font-weight:800;color:var(--gold);white-space:nowrap;min-width:58px;text-align:center}
+.bar{position:relative;flex:1;height:14px;background:#0a1020;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.bar>i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#7c3aed,#a78bfa);border-radius:999px;transition:width .25s}
+.bar.goal{height:10px}
+.bar.goal>i{background:linear-gradient(90deg,#16a34a,#fbbf24)}
+.barlbl{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;text-align:right;min-width:150px}
+
+/* ---------- ticker / tabs ---------- */
+.ticker{margin:10px 0 8px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:14px;display:flex;gap:10px;align-items:center;min-height:40px}
+.ticker .dot{width:10px;height:10px;border-radius:50%;background:var(--blue);flex:none}
+.ticker.good .dot{background:var(--green)}
+.ticker.bad .dot{background:var(--red)}
+.tabs{display:flex;gap:8px;margin:6px 0 12px}
+.tab{flex:1;padding:12px 8px;border-radius:12px;background:var(--panel);color:var(--mute);font-weight:800;border:1px solid var(--line);position:relative}
+.tab.on{background:var(--blue);color:#06202e;border-color:var(--blue)}
+.tab.help{flex:none;width:52px}
+.pip{display:none;position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 0 rgba(251,191,36,.7);animation:pulse 1.4s infinite}
+.pip.on{display:block}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(251,191,36,.7)}70%{box-shadow:0 0 0 8px rgba(251,191,36,0)}100%{box-shadow:0 0 0 0 rgba(251,191,36,0)}}
+.section{display:none}
+.section.on{display:block}
+
+/* ---------- hustle ---------- */
+.hustle{position:relative;margin-bottom:12px}
+.tapbtn{width:100%;padding:16px 12px;border-radius:16px;background:linear-gradient(180deg,#1fb6ff,#0a7cc4);color:#fff;font-weight:800;font-size:22px;box-shadow:0 5px 0 #075a8f;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tapbtn:active{transform:translateY(4px);box-shadow:0 1px 0 #075a8f}
+.tapbtn small{font-size:14px;font-weight:600;opacity:.92}
+.float{position:absolute;pointer-events:none;font-weight:800;font-size:20px;color:var(--gold);text-shadow:0 1px 3px #000;animation:floatup .85s ease-out forwards;z-index:5;white-space:nowrap}
+@keyframes floatup{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-64px)}}
+
+/* ---------- qty bar ---------- */
+.qtybar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.qtybar .lab{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.8px;margin-right:2px}
+.qbtn{min-width:62px;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:800}
+.qbtn.on{background:var(--gold);color:#2a1d00;border-color:var(--gold)}
+.qbtn.sellall{margin-left:auto;background:#3a1620;border-color:#7f1d2d;color:#fecaca}
+
+/* ---------- stock cards ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.card .lockbox{display:none}
+.card.locked{background:transparent;border:1px dashed #3a4d78}
+.card.locked .live{display:none}
+.card.locked .lockbox{display:flex;gap:12px;align-items:center}
+.chead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cname{display:flex;align-items:center;flex-wrap:wrap;gap:4px 0}
+.tick{font-weight:800;background:#0a1020;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:13px;letter-spacing:.8px;margin-right:6px}
+.nm{font-weight:700}
+.risk{font-size:9px;letter-spacing:1px;color:var(--gold);margin-left:8px}
+.pbox{text-align:right;flex:none}
+.price{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.price.rise{color:var(--green)}
+.price.fall{color:var(--red)}
+.chg{font-size:13px;font-weight:700;color:var(--mute)}
+.chg.rise{color:var(--green)}
+.chg.fall{color:var(--red)}
+.spark{display:block;width:100%;height:58px;margin:8px 0 4px}
+.tags{display:flex;gap:10px;align-items:center;min-height:26px;margin-bottom:6px}
+.badge{font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:#2b3a5e;color:#c9d6f2;border:1px solid transparent}
+.badge.cheap{background:rgba(34,197,94,.18);color:#4ade80;border-color:rgba(34,197,94,.5)}
+.badge.high{background:rgba(239,68,68,.18);color:#f87171;border-color:rgba(239,68,68,.5)}
+.fc{font-size:12px;font-weight:700;color:var(--mute)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.fact{background:#0e1730;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;min-width:0}
+.fact span{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute)}
+.fact b{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fact b.pos{color:var(--green)}
+.fact b.neg{color:var(--red)}
+.acts{display:flex;gap:8px}
+.btn{border-radius:12px;padding:10px 12px;font-weight:800;min-height:52px}
+.acts .btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.acts .btn small{font-size:12px;font-weight:600;opacity:.9}
+.btn.buy{background:var(--green);color:#052e12}
+.btn.sell{background:var(--red);color:#fff}
+.btn.unlock{background:var(--gold);color:#2a1d00;min-width:120px}
+.btn:active:not(:disabled){filter:brightness(.82);transform:scale(.98)}
+.btn:disabled,.btn.buy:disabled,.btn.sell:disabled,.btn.unlock:disabled{background:#26324f;color:#6b7da3}
+.lk-ico{font-size:26px}
+.lk-body{flex:1;min-width:0}
+.lk-blurb{font-size:13px;color:var(--mute);margin-top:2px}
+.lk-need{font-size:13px;color:var(--gold);margin-top:4px;font-weight:700}
+
+/* ---------- upgrades ---------- */
+.grp{margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--mute);font-weight:800}
+.grp:first-child{margin-top:0}
+.uplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.up{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.up.owned{opacity:.55}
+.up.lockedup{opacity:.5}
+.up-ico{font-size:26px;width:38px;text-align:center;flex:none}
+.up-body{flex:1;min-width:0}
+.up-name{font-weight:800}
+.up-desc{font-size:13px;color:var(--mute)}
+.upbtn{min-width:116px;background:#26324f;color:#6b7da3;flex:none}
+.upbtn.can{background:var(--gold);color:#2a1d00}
+
+/* ---------- stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-bottom:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.stat span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute)}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.btn.reset{background:#3a1620;color:#fecaca;border:1px solid #7f1d2d}
+
+/* ---------- modal / toast ---------- */
+.modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(3,7,18,.8);display:none;align-items:center;justify-content:center;z-index:100;padding:12px}
+.modal.open{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;max-width:520px;width:100%;max-height:88vh;overflow:auto;-webkit-user-select:none;user-select:none}
+.mbox h2{margin:0 0 10px;font-size:24px}
+.mbox ol{padding-left:22px;margin:0 0 16px}
+.mbox li{margin-bottom:8px}
+.mbox .row{display:flex;gap:10px;flex-wrap:wrap}
+.mbox .row .btn{flex:1;min-width:130px}
+.btn.go{background:var(--green);color:#052e12}
+.btn.alt{background:#26324f;color:var(--text)}
+.btn.danger{background:var(--red);color:#fff}
+.trophy{font-size:56px;text-align:center}
+.winstats{background:#0e1730;border-radius:12px;padding:10px 14px;margin:12px 0 16px}
+.winstats div{display:flex;justify-content:space-between;padding:3px 0}
+#toasts{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;pointer-events:none;width:92%;max-width:420px}
+.toast{background:#101a30;border:1px solid var(--purple);border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.5);animation:tin .25s ease-out}
+.toast b{display:block;font-size:16px}
+.toast small{display:block;color:var(--mute);font-size:13px}
+.toast.lvl{border-color:var(--gold)}
+@keyframes tin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.foot{margin-top:22px;text-align:center;color:var(--mute);font-size:12px}
+
+@media (max-width:560px){
+  .barlbl{min-width:0;font-size:11px}
+  .num .val{font-size:18px}
+  .nums{gap:12px}
+}
+</style>
 </head>
 <body>
-  <iframe src="https://jaxxedarchive.netlify.app/stocks/" allowfullscreen></iframe>
-<style>
-.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
-.jx-btn:hover{opacity:1}
-#jx-home{top:10px;left:10px;background:none}
-#jx-fs{top:10px;left:56px}
-.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
-.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-</style>
-<a id="jx-home" class="jx-btn" popover="manual" href="../" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
-<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<div id="app">
+  <div class="top">
+    <div class="row1">
+      <div class="brand">&#128200; Stock Tycoon<small>PLAY MONEY &middot; NO RISK &middot; ALL THRILLS</small></div>
+      <div class="nums">
+        <div class="num big"><div class="lbl">Net Worth</div><div class="val" id="vNet">$100.00</div></div>
+        <div class="num"><div class="lbl">Cash</div><div class="val" id="vCash">$100.00</div></div>
+        <div class="num"><div class="lbl">Income / sec</div><div class="val" id="vInc">$0.00</div></div>
+      </div>
+    </div>
+    <div class="lvlrow">
+      <div class="lvbadge" id="vLevel">LV 1</div>
+      <div class="bar"><i id="lvFill"></i></div>
+      <div class="barlbl" id="lvLbl"></div>
+    </div>
+    <div class="lvlrow">
+      <div class="goaltag">&#127937; GOAL</div>
+      <div class="bar goal"><i id="goalFill"></i></div>
+      <div class="barlbl" id="goalLbl"></div>
+    </div>
+  </div>
+
+  <div class="ticker" id="ticker"><span class="dot"></span><span id="tickerText">Markets are open! Tap to earn, buy low, sell high.</span></div>
+
+  <div class="tabs">
+    <button class="tab on" id="tabMarket" type="button">&#128202; Market</button>
+    <button class="tab" id="tabUpgrades" type="button">&#128736; Upgrades<span class="pip" id="pip"></span></button>
+    <button class="tab" id="tabStats" type="button">&#128203; Stats</button>
+    <button class="tab help" id="tabHelp" type="button" aria-label="How to play">?</button>
+  </div>
+
+  <!-- MARKET -->
+  <div class="section on" id="secMarket">
+    <div class="hustle" id="hustle">
+      <button class="tapbtn" id="tapBtn" type="button">
+        &#128222; Work the Phones
+        <small id="tapLbl">Cold-call investors: +$1 per tap</small>
+      </button>
+    </div>
+    <div class="qtybar" id="qtybar">
+      <span class="lab">Amount</span>
+      <button class="qbtn on" data-q="1" type="button">1</button>
+      <button class="qbtn" data-q="10" type="button">10</button>
+      <button class="qbtn" data-q="100" type="button">100</button>
+      <button class="qbtn" data-q="max" type="button">MAX</button>
+      <button class="qbtn sellall" id="sellAll" type="button">Sell everything</button>
+    </div>
+    <div class="grid" id="stocks"></div>
+  </div>
+
+  <!-- UPGRADES -->
+  <div class="section" id="secUpgrades"><div id="upgrades"></div></div>
+
+  <!-- STATS -->
+  <div class="section" id="secStats">
+    <div class="stats">
+      <div class="stat"><span>Time played</span><b id="sTime">0:00</b></div>
+      <div class="stat"><span>Level</span><b id="sLevel">1</b></div>
+      <div class="stat"><span>Peak net worth</span><b id="sPeak">$0</b></div>
+      <div class="stat"><span>Phone taps</span><b id="sTaps">0</b></div>
+      <div class="stat"><span>Earned from taps</span><b id="sTapInc">$0</b></div>
+      <div class="stat"><span>Earned from dividends</span><b id="sDivInc">$0</b></div>
+      <div class="stat"><span>Earned from hired help</span><b id="sAutoInc">$0</b></div>
+      <div class="stat"><span>Trades made</span><b id="sTrades">0</b></div>
+      <div class="stat"><span>Best single trade</span><b id="sBest">$0</b></div>
+      <div class="stat"><span>Stocks unlocked</span><b id="sStocks">1</b></div>
+      <div class="stat"><span>Upgrades owned</span><b id="sUps">0</b></div>
+    </div>
+    <button class="btn reset" id="btnReset" type="button">Reset game</button>
+    <div class="foot" id="saveNote">Progress saves automatically in this browser when the page allows it.</div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal" id="mHelp"><div class="mbox">
+  <h2>&#128200; How to play</h2>
+  <ol>
+    <li><b>Tap "Work the Phones"</b> to earn your first dollars.</li>
+    <li><b>Buy stocks.</b> Prices rise and fall in waves. The dotted line on each chart is the normal price. <b>Buy when it's Cheap, sell when it's Pricey.</b></li>
+    <li><b>Dividends:</b> every share you own pays you money every second, even while you do nothing.</li>
+    <li><b>Level up</b> by growing your net worth. New levels unlock new stocks and upgrades.</li>
+    <li><b>Spend money on upgrades</b> (tap power, hired help, bigger dividends) to grow faster.</li>
+    <li><b>Reach a net worth of $10,000,000</b> to win. Net worth = cash + the value of all your shares.</li>
+  </ol>
+  <div class="row"><button class="btn go" data-close="mHelp" type="button">Let's trade!</button></div>
+</div></div>
+
+<div class="modal" id="mReset"><div class="mbox">
+  <h2>Start over?</h2>
+  <p>This erases all of your progress and starts a brand new game.</p>
+  <div class="row">
+    <button class="btn alt" data-close="mReset" type="button">Cancel</button>
+    <button class="btn danger" id="btnReset2" type="button">Yes, reset</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mWin"><div class="mbox">
+  <div class="trophy">&#127942;</div>
+  <h2 style="text-align:center">You're a Tycoon!</h2>
+  <p style="text-align:center;margin:0">You reached <b>$10,000,000</b> net worth.</p>
+  <div class="winstats">
+    <div><span>Time</span><b id="wTime"></b></div>
+    <div><span>Trades made</span><b id="wTrades"></b></div>
+    <div><span>Phone taps</span><b id="wTaps"></b></div>
+  </div>
+  <div class="row">
+    <button class="btn alt" data-close="mWin" type="button">Keep trading</button>
+    <button class="btn go" id="btnAgain" type="button">Play again</button>
+  </div>
+</div></div>
+
+<div id="toasts"></div>
+<noscript><p style="padding:20px;color:#fff">This game needs JavaScript enabled.</p></noscript>
+
 <script>
+// ==== CORE START ====
+var Core = (function(){
+  var GOAL = 10000000;
+  var START_CASH = 100;
+  // net worth needed for level n+1 is LEVELS[n]
+  var LEVELS = [0, 250, 750, 2000, 5000, 12000, 30000, 75000, 180000, 400000, 850000, 1700000, 3200000, 5500000, 8500000];
+  var TITLES = ['Penny Pincher','Day Trader','Junior Broker','Stock Picker','Portfolio Manager','Market Analyst','Fund Manager','Wall Street Wolf','Hedge Fund Hero','Market Maker','Bull Baron','Financial Titan','Global Tycoon','Market Mogul','Legend of the Exchange'];
+
+  // yld = dividend per share per second, as a fraction of the stock's normal (base) price
+  var STOCKS = [
+    {id:'LMN',name:'Lemon Squeeze Co.',blurb:'Sells lemonade. Slow and steady.',level:1,unlock:0,base:5,yld:0.0004,vol:0.012,amp:0.10,period:50,risk:1},
+    {id:'PXL',name:'Pixel Play Studios',blurb:'Mobile games with a cult following.',level:2,unlock:50,base:12,yld:0.0006,vol:0.016,amp:0.12,period:56,risk:1},
+    {id:'BRG',name:'Burger Barn Foods',blurb:'Fast food, faster profits.',level:3,unlock:150,base:30,yld:0.0008,vol:0.020,amp:0.15,period:62,risk:2},
+    {id:'ZIP',name:'ZipRide Mobility',blurb:'Scooters and rideshares everywhere.',level:4,unlock:400,base:80,yld:0.0012,vol:0.024,amp:0.18,period:68,risk:2},
+    {id:'NMB',name:'NimbusByte Cloud',blurb:'Your data lives in their clouds.',level:5,unlock:1000,base:200,yld:0.0016,vol:0.028,amp:0.20,period:74,risk:3},
+    {id:'SOL',name:'SolarSpark Energy',blurb:'Powering the future, one panel at a time.',level:6,unlock:2500,base:500,yld:0.0020,vol:0.032,amp:0.22,period:80,risk:3},
+    {id:'GNV',name:'GeneNova Biotech',blurb:'Miracle cures or miracle flops.',level:7,unlock:6000,base:1200,yld:0.0026,vol:0.038,amp:0.25,period:86,risk:4},
+    {id:'RKT',name:'Rocketeer Aerospace',blurb:'To the moon. Literally.',level:8,unlock:15000,base:3000,yld:0.0032,vol:0.042,amp:0.27,period:92,risk:4},
+    {id:'QNT',name:'QuantumLeap Labs',blurb:'Computers that are everywhere at once.',level:9,unlock:40000,base:7500,yld:0.0039,vol:0.046,amp:0.30,period:98,risk:5},
+    {id:'TTN',name:'Titan Global Holdings',blurb:'Owns a little bit of everything.',level:10,unlock:100000,base:18000,yld:0.0046,vol:0.050,amp:0.30,period:104,risk:5},
+    {id:'GLX',name:'Galaxy Mining Corp',blurb:'Asteroid ore, delivered weekly.',level:11,unlock:200000,base:40000,yld:0.0053,vol:0.054,amp:0.30,period:110,risk:5},
+    {id:'NXS',name:'Nexus Singularity Inc.',blurb:'Nobody knows what they do. Everybody owns it.',level:13,unlock:700000,base:100000,yld:0.0062,vol:0.058,amp:0.30,period:116,risk:5}
+  ];
+
+  var UPGRADES = [
+    {id:'tap1',grp:'tap',ico:'\uD83D\uDCF1',name:'Better Phone Plan',desc:'+$2 per tap',cost:30,level:1,tap:2},
+    {id:'tap2',grp:'tap',ico:'\uD83D\uDDA5\uFE0F',name:'Dual Monitors',desc:'+$5 per tap',cost:200,level:2,tap:5},
+    {id:'tap3',grp:'tap',ico:'\uD83C\uDFA7',name:'Pro Headset',desc:'+$12 per tap',cost:900,level:3,tap:12},
+    {id:'tap4',grp:'tap',ico:'\uD83D\uDCDE',name:'Premium Contact List',desc:'+$30 per tap',cost:4000,level:5,tap:30},
+    {id:'tap5',grp:'tap',ico:'\uD83E\uDD1D',name:'Whale Connections',desc:'+$80 per tap',cost:18000,level:7,tap:80},
+    {id:'tap6',grp:'tap',ico:'\uD83D\uDC51',name:'Celebrity Endorsement',desc:'+$200 per tap',cost:80000,level:9,tap:200},
+
+    {id:'auto1',grp:'auto',ico:'\uD83E\uDDD1\u200D\uD83C\uDF93',name:'Hire an Intern',desc:'+$1 every second',cost:40,level:1,auto:1},
+    {id:'auto2',grp:'auto',ico:'\uD83E\uDDD1\u200D\uD83D\uDCBC',name:'Junior Analyst',desc:'+$4 every second',cost:300,level:2,auto:4},
+    {id:'auto3',grp:'auto',ico:'\uD83D\uDD2C',name:'Research Team',desc:'+$15 every second',cost:1500,level:3,auto:15},
+    {id:'auto4',grp:'auto',ico:'\uD83D\uDCBB',name:'Trading Desk',desc:'+$38 every second',cost:7000,level:5,auto:38},
+    {id:'auto5',grp:'auto',ico:'\uD83C\uDFE2',name:'Hedge Fund Floor',desc:'+$140 every second',cost:35000,level:7,auto:140},
+    {id:'auto6',grp:'auto',ico:'\uD83C\uDFD9\uFE0F',name:'Wall Street Tower',desc:'+$490 every second',cost:160000,level:9,auto:490},
+    {id:'auto7',grp:'auto',ico:'\uD83C\uDF0D',name:'Global Exchange Seat',desc:'+$2,100 every second',cost:800000,level:11,auto:2100},
+
+    {id:'div1',grp:'div',ico:'\uD83D\uDD01',name:'Dividend Reinvestment Plan',desc:'+25% dividends',cost:150,level:2,div:0.25},
+    {id:'div2',grp:'div',ico:'\uD83D\uDCC4',name:'Tax Loophole',desc:'+25% dividends',cost:1500,level:4,div:0.25},
+    {id:'div3',grp:'div',ico:'\uD83D\uDC8E',name:'Preferred Shares',desc:'+40% dividends',cost:8000,level:6,div:0.40},
+    {id:'div4',grp:'div',ico:'\uD83C\uDFDD\uFE0F',name:'Offshore Holdings',desc:'+50% dividends',cost:45000,level:8,div:0.50},
+    {id:'div5',grp:'div',ico:'\uD83D\uDCE3',name:'Shareholder Activism',desc:'+75% dividends',cost:250000,level:10,div:0.75},
+    {id:'div6',grp:'div',ico:'\uD83C\uDFE6',name:'Market Maker Status',desc:'+100% dividends',cost:1200000,level:12,div:1.0},
+
+    {id:'forecast',grp:'tool',ico:'\uD83D\uDD2E',name:'Market Forecasts',desc:'Shows a rising/falling arrow on every stock',cost:2500,level:5}
+  ];
+  var GROUPS = {tap:'Hustle Boosters (more $ per tap)', auto:'Hired Help (income every second)', div:'Dividend Boosters (multiply all dividends)', tool:'Trader Tools'};
+
+  var KAPPA = 0.35, SHOCK_DECAY = 0.05, HIST = 120;
+
+  function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+  function gauss(rng){ var u=0,v=0; while(u===0)u=rng(); while(v===0)v=rng(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  function pick(a,rng){ return a[Math.floor(rng()*a.length)]; }
+  function rand(a,b,rng){ return a+(b-a)*rng(); }
+  function stockDef(id){ for(var i=0;i<STOCKS.length;i++){ if(STOCKS[i].id===id) return STOCKS[i]; } return null; }
+  function levelFor(peak){ var l=1; for(var i=1;i<LEVELS.length;i++){ if(peak>=LEVELS[i]) l=i+1; } return l; }
+
+  function fairPrice(d, st, t){
+    return d.base * (1 + d.amp*Math.sin(2*Math.PI*t/d.period + st.phase)) * Math.exp(st.shock);
+  }
+
+  function newState(rng){
+    rng = rng || Math.random;
+    var s = {cash:START_CASH, peak:START_CASH, level:1, t:0, evCool:12, won:false, wonAt:0,
+      stats:{taps:0,tapIncome:0,divIncome:0,autoIncome:0,trades:0,bestTrade:0},
+      stocks:{}, upgrades:{}};
+    STOCKS.forEach(function(d){
+      var st = {unlocked:(d.unlock===0 && d.level===1), shares:0, cost:0, shock:0, phase:rng()*Math.PI*2, price:d.base, hist:[]};
+      st.price = Math.round(fairPrice(d,st,0)*100)/100;
+      s.stocks[d.id] = st;
+    });
+    return s;
+  }
+
+  function tapValue(s){ var v=1; UPGRADES.forEach(function(u){ if(u.tap && s.upgrades[u.id]) v+=u.tap; }); return v; }
+  function autoIncome(s){ var v=0; UPGRADES.forEach(function(u){ if(u.auto && s.upgrades[u.id]) v+=u.auto; }); return v; }
+  function divMult(s){ var v=1; UPGRADES.forEach(function(u){ if(u.div && s.upgrades[u.id]) v+=u.div; }); return v; }
+  function stockDividend(s,id){ var d=stockDef(id), st=s.stocks[id]; return st.shares * d.base * d.yld * divMult(s); }
+  function dividendRate(s){ var m=divMult(s), v=0; STOCKS.forEach(function(d){ v += s.stocks[d.id].shares * d.base * d.yld; }); return v*m; }
+  function incomePerSec(s){ return dividendRate(s) + autoIncome(s); }
+  function portfolioValue(s){ var v=0; STOCKS.forEach(function(d){ var st=s.stocks[d.id]; v += st.shares*st.price; }); return v; }
+  function netWorth(s){ return s.cash + portfolioValue(s); }
+
+  // expected move (fraction) a few seconds ahead, used by the Market Forecasts upgrade
+  function forecast(s,id,ahead){
+    var d=stockDef(id), st=s.stocks[id];
+    var sh = st.shock*Math.exp(-SHOCK_DECAY*ahead);
+    var f = d.base*(1+d.amp*Math.sin(2*Math.PI*(s.t+ahead)/d.period+st.phase))*Math.exp(sh);
+    return f/st.price - 1;
+  }
+
+  var GOOD1=['{n} beats earnings expectations!','{n} unveils a hot new product!','Analysts upgrade {n} to Strong Buy.','{n} lands a giant contract!'];
+  var BAD1=['{n} misses earnings. Shares slide.','Analysts downgrade {n} on rumors.','{n} recalls a product. Investors nervous.','A scandal rattles the {n} boardroom.'];
+  var GOODM=['Bull rally! Stocks surge across the board.','Great jobs report lifts the whole market!'];
+  var BADM=['Market jitters! Stocks dip across the board.','Surprise rate worries spook investors.'];
+
+  function makeEvent(s,rng){
+    if(rng()<0.22){
+      var g=rng()<0.5, mag=g?rand(0.05,0.10,rng):-rand(0.05,0.09,rng);
+      STOCKS.forEach(function(d){ var st=s.stocks[d.id]; st.shock=clamp(st.shock+mag,-0.4,0.4); });
+      return {text:pick(g?GOODM:BADM,rng), good:g};
+    }
+    var pool=STOCKS.filter(function(d){ return s.stocks[d.id].unlocked; });
+    if(!pool.length || rng()<0.15) pool=STOCKS;
+    var d=pool[Math.floor(rng()*pool.length)];
+    var good=rng()<0.5, m=good?rand(0.10,0.22,rng):-rand(0.08,0.18,rng);
+    var st=s.stocks[d.id]; st.shock=clamp(st.shock+m,-0.4,0.4);
+    return {text:pick(good?GOOD1:BAD1,rng).replace('{n}',d.name), good:good, id:d.id};
+  }
+
+  // advance the market by dt seconds; returns a news event or null
+  function stepMarket(s, dt, rng, noEvents){
+    rng = rng || Math.random;
+    var t = s.t;
+    STOCKS.forEach(function(d){
+      var st = s.stocks[d.id];
+      st.shock *= Math.exp(-SHOCK_DECAY*dt);
+      var fair = fairPrice(d,st,t);
+      var lp = Math.log(st.price);
+      lp += KAPPA*(Math.log(fair)-lp)*dt + d.vol*Math.sqrt(dt)*gauss(rng);
+      var p = Math.max(d.base*0.25, Math.exp(lp));
+      st.price = Math.round(p*100)/100;
+      st.hist.push(st.price);
+      if(st.hist.length>HIST) st.hist.shift();
+    });
+    if(noEvents) return null;
+    s.evCool -= dt;
+    if(s.evCool<=0 && rng() < dt/14){ s.evCool = 8; return makeEvent(s,rng); }
+    return null;
+  }
+
+  function accrue(s, dt){
+    var div=dividendRate(s), au=autoIncome(s);
+    s.cash += (div+au)*dt;
+    s.stats.divIncome += div*dt;
+    s.stats.autoIncome += au*dt;
+    s.t += dt;
+  }
+
+  function tap(s){ var v=tapValue(s); s.cash+=v; s.stats.taps++; s.stats.tapIncome+=v; return v; }
+
+  function maxBuy(s,id){ var st=s.stocks[id]; if(!st||!st.unlocked) return 0; return Math.max(0, Math.floor((s.cash+1e-9)/st.price)); }
+
+  function buyShares(s,id,qty){
+    var st=s.stocks[id]; if(!st||!st.unlocked) return 0;
+    qty=Math.floor(qty); var aff=maxBuy(s,id); if(qty>aff) qty=aff; if(qty<1) return 0;
+    var c=qty*st.price; s.cash-=c; if(s.cash<0) s.cash=0;
+    st.shares+=qty; st.cost+=c; return qty;
+  }
+
+  function sellShares(s,id,qty){
+    var st=s.stocks[id]; if(!st||!st.unlocked||st.shares<1) return 0;
+    qty=Math.floor(qty); if(qty>st.shares) qty=st.shares; if(qty<1) return 0;
+    var basis=st.cost*(qty/st.shares), proceeds=qty*st.price, profit=proceeds-basis;
+    st.cost-=basis; st.shares-=qty; if(st.shares===0) st.cost=0;
+    s.cash+=proceeds; s.stats.trades++;
+    if(profit>s.stats.bestTrade) s.stats.bestTrade=profit;
+    return qty;
+  }
+
+  function unlockStock(s,id){
+    var d=stockDef(id), st=s.stocks[id];
+    if(!d||st.unlocked||s.level<d.level||s.cash<d.unlock) return false;
+    s.cash-=d.unlock; st.unlocked=true; return true;
+  }
+
+  function buyUpgrade(s,id){
+    var u=null; for(var i=0;i<UPGRADES.length;i++){ if(UPGRADES[i].id===id) u=UPGRADES[i]; }
+    if(!u||s.upgrades[id]||s.level<u.level||s.cash<u.cost) return false;
+    s.cash-=u.cost; s.upgrades[id]=true; return true;
+  }
+
+  // levels follow your best-ever net worth, so a market dip never takes a level away
+  function updateLevel(s){
+    var nw=netWorth(s); if(nw>s.peak) s.peak=nw;
+    var lv=levelFor(s.peak); if(lv>s.level) s.level=lv;
+    return s.level;
+  }
+
+  // promo code reward: triples your cash and every share you own (so net worth x3)
+  function tripleMoney(s){
+    s.cash*=3;
+    STOCKS.forEach(function(d){ var st=s.stocks[d.id]; if(st.shares>0){ st.shares*=3; st.cost*=3; } });
+  }
+
+  function serialize(s){
+    var o={v:1,cash:s.cash,peak:s.peak,t:s.t,won:s.won,wonAt:s.wonAt,stats:s.stats,upgrades:s.upgrades,stocks:{}};
+    STOCKS.forEach(function(d){ var st=s.stocks[d.id]; o.stocks[d.id]={unlocked:st.unlocked,shares:st.shares,cost:st.cost,price:st.price,shock:st.shock,phase:st.phase}; });
+    return o;
+  }
+
+  // Validates every field of a saved object; anything missing or invalid falls back to its default.
+  function restore(o,rng){
+    var s=newState(rng);
+    if(!o||typeof o!=='object'||Array.isArray(o)) return s;
+    function num(v,def,min){ return (typeof v==='number'&&isFinite(v)&&v>=min)?v:def; }
+    s.cash=num(o.cash,s.cash,0); s.peak=num(o.peak,s.peak,0); s.t=num(o.t,0,0);
+    s.won=(o.won===true); s.wonAt=num(o.wonAt,0,0);
+    if(o.stats&&typeof o.stats==='object'){ for(var k in s.stats){ s.stats[k]=num(o.stats[k],0,0); } }
+    UPGRADES.forEach(function(u){ if(o.upgrades&&typeof o.upgrades==='object'&&o.upgrades[u.id]===true) s.upgrades[u.id]=true; });
+    STOCKS.forEach(function(d){
+      var src=o.stocks&&typeof o.stocks==='object'?o.stocks[d.id]:null, st=s.stocks[d.id];
+      if(!src||typeof src!=='object') return;
+      st.unlocked = st.unlocked || src.unlocked===true;
+      st.shares=Math.floor(num(src.shares,0,0)); st.cost=num(src.cost,0,0);
+      if(st.shares===0) st.cost=0;
+      st.price=clamp(num(src.price,st.price,0.01),d.base*0.25,d.base*3);
+      st.shock=clamp(num(src.shock,0,-1),-0.4,0.4); st.phase=num(src.phase,st.phase,-100);
+    });
+    s.level=levelFor(s.peak);
+    return s;
+  }
+
+  return {GOAL:GOAL,START_CASH:START_CASH,LEVELS:LEVELS,TITLES:TITLES,STOCKS:STOCKS,UPGRADES:UPGRADES,GROUPS:GROUPS,
+    newState:newState,restore:restore,serialize:serialize,stockDef:stockDef,levelFor:levelFor,
+    tapValue:tapValue,autoIncome:autoIncome,divMult:divMult,stockDividend:stockDividend,dividendRate:dividendRate,
+    incomePerSec:incomePerSec,portfolioValue:portfolioValue,netWorth:netWorth,forecast:forecast,fairPrice:fairPrice,
+    stepMarket:stepMarket,accrue:accrue,tap:tap,maxBuy:maxBuy,buyShares:buyShares,sellShares:sellShares,
+    unlockStock:unlockStock,buyUpgrade:buyUpgrade,updateLevel:updateLevel,tripleMoney:tripleMoney};
+})();
+// ==== CORE END ====
+
 (function(){
-var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
-// keep both buttons in the browser's top layer, above anything lock.js adds
-function bump(){
-  [home,b].forEach(function(el){
-    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+'use strict';
+
+var $ = function(id){ return document.getElementById(id); };
+var KEY = 'stocks';                       // the one localStorage key for this game
+var OLD_KEY = 'stockTycoon.save.v1';      // previous key, read once so existing progress is not lost
+var SAVE_NOTE_OK = 'Progress saves automatically in this browser when the page allows it.';
+var S = null, qtyMode = '1', curTab = 'market';
+var marketAcc = 0, saveAcc = 0, last = Date.now(), floats = 0, saveOk = true;
+var ui = {stocks:{}, ups:{}};
+
+/* ---------- formatting ---------- */
+function commas(n){ return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function money(n){ if(n<0) return '-'+money(-n); if(n<1000) return '$'+n.toFixed(2); return '$'+commas(n); }
+function price(n){ var p=n.toFixed(2).split('.'); return '$'+commas(parseInt(p[0],10))+'.'+p[1]; }
+function perSec(n){ if(n>=100) return '$'+commas(n); return '$'+n.toFixed(2); }
+function small(n){ if(n>=1) return '$'+n.toFixed(2); if(n>=0.01) return '$'+n.toFixed(3); return '$'+n.toFixed(4); }
+function timeFmt(sec){ sec=Math.floor(sec); var h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60), s=sec%60; return (h?h+':'+(m<10?'0':''):'')+m+':'+(s<10?'0':'')+s; }
+function setText(el,v){ if(el._v!==v){ el._v=v; el.textContent=v; } }
+function setCls(el,v){ if(el._c!==v){ el._c=v; el.className=v; } }
+function riskDots(n){ var s=''; for(var i=0;i<5;i++) s+= i<n?'\u25CF':'\u25CB'; return s; }
+
+/* ---------- save / load ---------- */
+// The whole game state is stored as JSON in localStorage under KEY.
+// Every save is read back and compared to confirm it was really written.
+
+// true only if every number inside the object is a real, finite number
+function allFinite(v){
+  if(typeof v==='number') return isFinite(v);
+  if(v&&typeof v==='object'){ for(var k in v){ if(!allFinite(v[k])) return false; } }
+  return true;
+}
+// the live game state is "healthy" when nothing important is NaN/Infinity or negative
+function stateHealthy(){
+  try{
+    if(!S||typeof S!=='object') return false;
+    var o=Core.serialize(S);
+    if(!allFinite(o)) return false;
+    if(o.cash<0||o.peak<0||o.t<0) return false;
+    return true;
+  }catch(e){ return false; }
+}
+function packSave(){
+  var o=Core.serialize(S); o.ts=Date.now();
+  return JSON.stringify(o,function(k,v){ return typeof v==='number'?Math.round(v*10000)/10000:v; });
+}
+function setSaveStatus(ok){
+  if(ok===saveOk) return;
+  saveOk=ok;
+  setText($('saveNote'), ok ? SAVE_NOTE_OK : 'Saving is blocked or failing in this browser, so progress may be lost if you close the page.');
+}
+// returns true if the save was written AND read back correctly
+function save(){
+  if(!stateHealthy()) return false;       // never overwrite a good save with a broken state
+  var ok=false;
+  try{
+    var data=packSave();
+    window.localStorage.setItem(KEY,data);
+    ok=(window.localStorage.getItem(KEY)===data);
+  }catch(e){ ok=false; }
+  setSaveStatus(ok);
+  return ok;
+}
+function readRaw(key){
+  try{ return window.localStorage.getItem(key); }catch(e){ return null; }
+}
+function parseSave(raw){
+  if(!raw) return null;
+  try{ var o=JSON.parse(raw); return (o&&typeof o==='object'&&!Array.isArray(o))?o:null; }catch(e){ return null; }
+}
+function loadSave(){
+  var raw=readRaw(KEY), o=parseSave(raw);
+  if(!o && raw){ // unreadable save: keep a copy instead of silently destroying it
+    try{ window.localStorage.setItem(KEY+'.corrupt',raw); }catch(e){}
+  }
+  if(!o) o=parseSave(readRaw(OLD_KEY)); // older save from before the key change
+  if(!o) return null;
+  var s=Core.restore(o);
+  return allFinite(Core.serialize(s))?s:null;
+}
+function clearSaves(){
+  try{ window.localStorage.removeItem(KEY); }catch(e){}
+  try{ window.localStorage.removeItem(OLD_KEY); }catch(e){}
+  try{ window.localStorage.removeItem(KEY+'.corrupt'); }catch(e){}
+}
+function requestPersist(){
+  try{
+    if(navigator.storage && navigator.storage.persist){
+      var p=navigator.storage.persist();
+      if(p && p.catch) p.catch(function(){});
+    }
+  }catch(e){}
+}
+function warmup(){
+  var t0=S.t;
+  for(var i=0;i<90;i++){ S.t=t0-(90-i)*0.5; Core.stepMarket(S,0.5,Math.random,true); }
+  S.t=t0;
+}
+
+/* ---------- build UI ---------- */
+function fact(label,key){ return '<div class="fact"><span>'+label+'</span><b data-f="'+key+'"></b></div>'; }
+
+function buildStocks(){
+  var host=$('stocks');
+  Core.STOCKS.forEach(function(d){
+    var el=document.createElement('div');
+    el.innerHTML=
+      '<div class="live">'+
+        '<div class="chead"><div class="cname"><span class="tick">'+d.id+'</span><span class="nm">'+d.name+'</span><span class="risk" title="Risk level">'+riskDots(d.risk)+'</span></div>'+
+        '<div class="pbox"><div class="price" data-f="price"></div><div class="chg" data-f="chg"></div></div></div>'+
+        '<canvas class="spark" data-f="spark"></canvas>'+
+        '<div class="tags"><span class="badge" data-f="badge"></span><span class="fc" data-f="fc"></span></div>'+
+        '<div class="facts">'+fact('Owned','owned')+fact('Value','value')+fact('Avg cost','avg')+fact('Profit / loss','pl')+fact('Pays you','div')+fact('Per share','dps')+'</div>'+
+        '<div class="acts">'+
+          '<button class="btn buy" data-f="buy" type="button"><span data-f="buyA"></span><small data-f="buyB"></small></button>'+
+          '<button class="btn sell" data-f="sell" type="button"><span data-f="sellA"></span><small data-f="sellB"></small></button>'+
+        '</div>'+
+      '</div>'+
+      '<div class="lockbox">'+
+        '<div class="lk-ico">\uD83D\uDD12</div>'+
+        '<div class="lk-body"><div class="cname"><span class="tick">'+d.id+'</span><span class="nm">'+d.name+'</span></div>'+
+        '<div class="lk-blurb">'+d.blurb+'</div><div class="lk-need" data-f="need"></div></div>'+
+        '<button class="btn unlock" data-f="unlock" type="button"></button>'+
+      '</div>';
+    el.className='card';
+    el.id='card-'+d.id;
+    host.appendChild(el);
+    var r={card:el};
+    var nodes=el.querySelectorAll('[data-f]');
+    for(var i=0;i<nodes.length;i++){ r[nodes[i].getAttribute('data-f')]=nodes[i]; }
+    ui.stocks[d.id]=r;
+    r.buy.addEventListener('click',function(){ doBuy(d.id); });
+    r.sell.addEventListener('click',function(){ doSell(d.id); });
+    r.unlock.addEventListener('click',function(){
+      if(Core.unlockStock(S,d.id)){ toast('Unlocked '+d.name,'You can now buy shares of '+d.id+'.'); save(); }
+      renderAll(true);
+    });
   });
 }
-bump();
-addEventListener('load',bump);
-new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
-setTimeout(bump,1000);setTimeout(bump,3000);
-if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
-b.addEventListener('mousedown',function(e){e.preventDefault()});
-b.addEventListener('click',function(){
-  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
-  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
-  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
-  b.blur();
-});
+
+function buildUpgrades(){
+  var host=$('upgrades'), groups=['tap','auto','div','tool'];
+  groups.forEach(function(g){
+    var h=document.createElement('div'); h.className='grp'; h.textContent=Core.GROUPS[g]; host.appendChild(h);
+    var list=document.createElement('div'); list.className='uplist'; host.appendChild(list);
+    Core.UPGRADES.forEach(function(u){
+      if(u.grp!==g) return;
+      var el=document.createElement('div'); el.className='up';
+      el.innerHTML='<div class="up-ico">'+u.ico+'</div><div class="up-body"><div class="up-name">'+u.name+'</div><div class="up-desc">'+u.desc+'</div></div><button class="btn upbtn" type="button"></button>';
+      list.appendChild(el);
+      var r={card:el,btn:el.querySelector('button')};
+      ui.ups[u.id]=r;
+      r.btn.addEventListener('click',function(){
+        if(Core.buyUpgrade(S,u.id)){ toast('Purchased: '+u.name,u.desc); save(); }
+        renderAll(true);
+      });
+    });
+  });
+}
+
+/* ---------- actions ---------- */
+function amountFor(kind,id){
+  var st=S.stocks[id], m=(qtyMode==='max')?Infinity:parseInt(qtyMode,10);
+  return kind==='buy' ? Math.min(m,Core.maxBuy(S,id)) : Math.min(m,st.shares);
+}
+function doBuy(id){ var n=amountFor('buy',id); if(n>=1){ Core.buyShares(S,id,n); save(); } renderAll(true); }
+function doSell(id){ var n=amountFor('sell',id); if(n>=1){ Core.sellShares(S,id,n); save(); } renderAll(true); }
+
+function floatText(txt,cx,cy){
+  if(floats>14) return;
+  var wrap=$('hustle'), rect=wrap.getBoundingClientRect();
+  var x=(cx==null)?rect.width/2:cx-rect.left, y=(cy==null)?rect.height/2:cy-rect.top;
+  var f=document.createElement('div'); f.className='float'; f.textContent=txt;
+  f.style.left=x+'px'; f.style.top=(y-22)+'px'; wrap.appendChild(f); floats++;
+  setTimeout(function(){ if(f.parentNode) f.parentNode.removeChild(f); floats--; },860);
+}
+function doTap(cx,cy){
+  var v=Core.tap(S);
+  floatText('+'+money(v),cx,cy);
+  renderTop();
+}
+
+function toast(title,sub,cls){
+  var box=$('toasts'), t=document.createElement('div');
+  t.className='toast'+(cls?' '+cls:'');
+  var b=document.createElement('b'); b.textContent=title; t.appendChild(b);
+  if(sub){ var s=document.createElement('small'); s.textContent=sub; t.appendChild(s); }
+  box.appendChild(t);
+  while(box.children.length>2) box.removeChild(box.firstChild);
+  setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); },3200);
+}
+
+function showNews(ev){
+  setText($('tickerText'),ev.text);
+  setCls($('ticker'),'ticker '+(ev.good?'good':'bad'));
+}
+
+function checkLevel(){
+  var old=S.level, nl=Core.updateLevel(S);
+  if(nl>old){
+    for(var l=old+1;l<=nl;l++){
+      var parts=[];
+      Core.STOCKS.forEach(function(d){ if(d.level===l) parts.push('New stock: '+d.name); });
+      var n=0; Core.UPGRADES.forEach(function(u){ if(u.level===l) n++; });
+      if(n) parts.push(n+' new upgrade'+(n>1?'s':''));
+      toast('\u2B50 Level '+l+': '+Core.TITLES[l-1], parts.join(' \u00B7 '), 'lvl');
+    }
+    var b=$('vLevel'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+    save();
+  }
+}
+
+function checkWin(){
+  if(!S.won && Core.netWorth(S)>=Core.GOAL){
+    S.won=true; S.wonAt=S.t; save();
+    $('wTime').textContent=timeFmt(S.wonAt);
+    $('wTrades').textContent=commas(S.stats.trades);
+    $('wTaps').textContent=commas(S.stats.taps);
+    openModal('mWin');
+  }
+}
+
+function openModal(id){ $(id).classList.add('open'); }
+function closeModal(id){ $(id).classList.remove('open'); }
+
+function resetGame(){
+  clearSaves();
+  S=Core.newState(); warmup(); marketAcc=0; last=Date.now();
+  ['mReset','mWin','mHelp'].forEach(closeModal);
+  setText($('tickerText'),'Fresh start! Tap to earn, buy low, sell high.'); setCls($('ticker'),'ticker');
+  switchTab('market'); renderAll(true);
+  save();
+}
+
+function switchTab(t){
+  curTab=t;
+  var map={market:['tabMarket','secMarket'],upgrades:['tabUpgrades','secUpgrades'],stats:['tabStats','secStats']};
+  for(var k in map){
+    $(map[k][0]).className='tab'+(k===t?' on':'')+(k==='upgrades'?'':'');
+    $(map[k][1]).className='section'+(k===t?' on':'');
+  }
+  renderAll(true);
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+
+/* ---------- rendering ---------- */
+function renderTop(){
+  var nw=Core.netWorth(S);
+  setText($('vNet'),money(nw));
+  setText($('vCash'),money(S.cash));
+  setText($('vInc'),perSec(Core.incomePerSec(S))+'/s');
+  var L=S.level, cur=Core.LEVELS[L-1], nxt=(L<Core.LEVELS.length)?Core.LEVELS[L]:Core.GOAL;
+  var f=Math.max(0,Math.min(1,(S.peak-cur)/(nxt-cur)));
+  setText($('vLevel'),'LV '+L);
+  $('lvFill').style.width=(f*100).toFixed(1)+'%';
+  setText($('lvLbl'),Core.TITLES[L-1]+' \u00B7 '+money(Math.min(S.peak,nxt))+' / '+money(nxt));
+  var g=Math.max(0,Math.min(1,nw/Core.GOAL));
+  $('goalFill').style.width=(g*100).toFixed(2)+'%';
+  setText($('goalLbl'),S.won?'\uD83C\uDFC6 GOAL REACHED!':(money(nw)+' / '+money(Core.GOAL)+' ('+(g*100).toFixed(1)+'%)'));
+  setText($('tapLbl'),'Cold-call investors: +'+money(Core.tapValue(S))+' per tap');
+}
+
+function drawSpark(c,hist,base){
+  var w=c.clientWidth,h=c.clientHeight; if(!w||!h||hist.length<2) return;
+  var dpr=Math.min(window.devicePixelRatio||1,2), W=Math.round(w*dpr), H=Math.round(h*dpr);
+  if(c.width!==W||c.height!==H){ c.width=W; c.height=H; }
+  var ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  var mn=base, mx=base, i;
+  for(i=0;i<hist.length;i++){ if(hist[i]<mn) mn=hist[i]; if(hist[i]>mx) mx=hist[i]; }
+  var pad=(mx-mn)*0.12+base*0.01; mn-=pad; mx+=pad;
+  function Y(v){ return h-3-((v-mn)/(mx-mn))*(h-6); }
+  // dotted line = normal price
+  ctx.strokeStyle='rgba(143,163,199,.7)'; ctx.lineWidth=1;
+  if(ctx.setLineDash) ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(0,Y(base)); ctx.lineTo(w,Y(base)); ctx.stroke();
+  if(ctx.setLineDash) ctx.setLineDash([]);
+  var up=hist[hist.length-1]>=hist[0], col=up?'#22c55e':'#ef4444';
+  ctx.strokeStyle=col; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.beginPath();
+  for(i=0;i<hist.length;i++){
+    var x=(i/(Core_HIST_N-1))*w; if(hist.length<Core_HIST_N) x=w-((hist.length-1-i)/(Core_HIST_N-1))*w;
+    if(i===0) ctx.moveTo(x,Y(hist[i])); else ctx.lineTo(x,Y(hist[i]));
+  }
+  ctx.stroke();
+}
+var Core_HIST_N = 120;
+
+function renderStocks(sparks){
+  Core.STOCKS.forEach(function(d){
+    var r=ui.stocks[d.id], st=S.stocks[d.id];
+    if(!st.unlocked){
+      setCls(r.card,'card locked');
+      var lvOk=S.level>=d.level;
+      setText(r.need, lvOk ? ('Level reached! Unlock fee: '+money(d.unlock)) : ('Reach Level '+d.level+' to unlock'));
+      setText(r.unlock, lvOk ? ('Unlock '+money(d.unlock)) : ('\uD83D\uDD12 Level '+d.level));
+      r.unlock.disabled = !(lvOk && S.cash>=d.unlock);
+      return;
+    }
+    setCls(r.card,'card');
+    var h=st.hist, n=h.length, prev=n>1?h[n-2]:st.price;
+    setText(r.price,price(st.price));
+    setCls(r.price,'price'+(st.price>prev?' rise':(st.price<prev?' fall':'')));
+    var ref=h[Math.max(0,n-11)]||st.price, ch=(st.price/ref-1)*100;
+    setText(r.chg,(ch>=0?'\u25B2 ':'\u25BC ')+Math.abs(ch).toFixed(1)+'%');
+    setCls(r.chg,'chg'+(ch>0.05?' rise':(ch<-0.05?' fall':'')));
+    var ratio=st.price/d.base;
+    if(ratio<=0.93){ setText(r.badge,'CHEAP \u2013 good time to buy'); setCls(r.badge,'badge cheap'); }
+    else if(ratio>=1.07){ setText(r.badge,'PRICEY \u2013 good time to sell'); setCls(r.badge,'badge high'); }
+    else { setText(r.badge,'Fair price'); setCls(r.badge,'badge'); }
+    if(S.upgrades.forecast){
+      var fc=Core.forecast(S,d.id,8);
+      setText(r.fc, fc>0.02?'\uD83D\uDD2E \u25B2 Rising':(fc<-0.02?'\uD83D\uDD2E \u25BC Falling':'\uD83D\uDD2E \u25B6 Flat'));
+    } else setText(r.fc,'');
+    setText(r.owned,commas(st.shares));
+    setText(r.value,money(st.shares*st.price));
+    setText(r.avg,st.shares?price(st.cost/st.shares):'\u2014');
+    var pl=st.shares*st.price-st.cost;
+    setText(r.pl,st.shares?((pl>=0?'+':'-')+money(Math.abs(pl))):'\u2014');
+    r.pl.className=st.shares?(pl>=0?'pos':'neg'):'';
+    setText(r.div,'+'+perSec(Core.stockDividend(S,d.id))+'/s');
+    setText(r.dps,small(d.base*d.yld*Core.divMult(S))+'/s');
+    var nb=amountFor('buy',d.id), ns=amountFor('sell',d.id);
+    setText(r.buyA,nb>0?('BUY '+commas(nb)):'BUY');
+    setText(r.buyB,nb>0?('-'+money(nb*st.price)):'Not enough cash');
+    setText(r.sellA,ns>0?(qtyMode==='max'?'SELL ALL':('SELL '+commas(ns))):'SELL');
+    setText(r.sellB,ns>0?('+'+money(ns*st.price)):'None owned');
+    r.buy.disabled=nb<1; r.sell.disabled=ns<1;
+    if(sparks) drawSpark(r.spark,h,d.base);
+  });
+}
+
+function renderUpgrades(){
+  Core.UPGRADES.forEach(function(u){
+    var r=ui.ups[u.id], owned=!!S.upgrades[u.id], lvOk=S.level>=u.level, can=!owned&&lvOk&&S.cash>=u.cost;
+    setCls(r.card,'up'+(owned?' owned':(!lvOk?' lockedup':'')));
+    setText(r.btn,owned?'Owned \u2713':(!lvOk?('\uD83D\uDD12 Level '+u.level):money(u.cost)));
+    setCls(r.btn,'btn upbtn'+(can?' can':''));
+    r.btn.disabled=!can;
+  });
+}
+
+function updatePip(){
+  var any=false;
+  Core.UPGRADES.forEach(function(u){ if(!S.upgrades[u.id] && S.level>=u.level && S.cash>=u.cost) any=true; });
+  Core.STOCKS.forEach(function(d){ var st=S.stocks[d.id]; if(!st.unlocked && S.level>=d.level && S.cash>=d.unlock) any=true; });
+  setCls($('pip'),'pip'+(any?' on':''));
+}
+
+function renderStats(){
+  var st=S.stats, nS=0, nU=0;
+  Core.STOCKS.forEach(function(d){ if(S.stocks[d.id].unlocked) nS++; });
+  Core.UPGRADES.forEach(function(u){ if(S.upgrades[u.id]) nU++; });
+  setText($('sTime'),timeFmt(S.t));
+  setText($('sLevel'),S.level+' \u2013 '+Core.TITLES[S.level-1]);
+  setText($('sPeak'),money(S.peak));
+  setText($('sTaps'),commas(st.taps));
+  setText($('sTapInc'),money(st.tapIncome));
+  setText($('sDivInc'),money(st.divIncome));
+  setText($('sAutoInc'),money(st.autoIncome));
+  setText($('sTrades'),commas(st.trades));
+  setText($('sBest'),money(st.bestTrade));
+  setText($('sStocks'),nS+' / '+Core.STOCKS.length);
+  setText($('sUps'),nU+' / '+Core.UPGRADES.length);
+}
+
+function renderAll(sparks){
+  renderTop();
+  if(curTab==='market') renderStocks(sparks);
+  if(curTab==='upgrades') renderUpgrades();
+  if(curTab==='stats') renderStats();
+  updatePip();
+}
+
+/* ---------- main loop ---------- */
+function frame(){
+  var now=Date.now(), dt=(now-last)/1000; last=now;
+  if(!(dt>0)) dt=0; if(dt>1) dt=1;
+  Core.accrue(S,dt);
+  marketAcc+=dt;
+  var ticked=false, n=0;
+  while(marketAcc>=0.5 && n<4){
+    marketAcc-=0.5; n++; ticked=true;
+    var ev=Core.stepMarket(S,0.5,Math.random,false);
+    if(ev) showNews(ev);
+  }
+  if(marketAcc>2) marketAcc=0;
+  checkLevel(); checkWin();
+  renderAll(ticked);
+  saveAcc+=dt; if(saveAcc>=5){ saveAcc=0; save(); }
+}
+
+/* ---------- wiring ---------- */
+function init(){
+  requestPersist();
+  var loaded=loadSave();
+  S=loaded||Core.newState();
+  warmup();
+  buildStocks(); buildUpgrades();
+
+  // big tap button: respond on touch/press immediately, keyboard still works
+  var tb=$('tapBtn');
+  if(window.PointerEvent){
+    tb.addEventListener('pointerdown',function(e){ e.preventDefault(); doTap(e.clientX,e.clientY); });
+    tb.addEventListener('click',function(e){ if(e.detail===0) doTap(null,null); });
+  } else {
+    tb.addEventListener('click',function(e){ doTap(e.clientX||null,e.clientY||null); });
+  }
+  tb.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+
+  var qs=document.querySelectorAll('.qbtn[data-q]');
+  Array.prototype.forEach.call(qs,function(b){
+    b.addEventListener('click',function(){
+      qtyMode=b.getAttribute('data-q');
+      Array.prototype.forEach.call(qs,function(x){ x.className='qbtn'+(x===b?' on':''); });
+      renderAll(true);
+    });
+  });
+  $('sellAll').addEventListener('click',function(){
+    Core.STOCKS.forEach(function(d){ var st=S.stocks[d.id]; if(st.unlocked&&st.shares>0) Core.sellShares(S,d.id,st.shares); });
+    save();
+    renderAll(true);
+  });
+
+  $('tabMarket').addEventListener('click',function(){ switchTab('market'); });
+  $('tabUpgrades').addEventListener('click',function(){ switchTab('upgrades'); });
+  $('tabStats').addEventListener('click',function(){ switchTab('stats'); });
+  $('tabHelp').addEventListener('click',function(){ openModal('mHelp'); });
+  $('btnReset').addEventListener('click',function(){ openModal('mReset'); });
+  $('btnReset2').addEventListener('click',resetGame);
+  // secret: typing this phrase (all lowercase) anywhere triples your money
+  var SECRET='jaxson is the best person ever', typed='';
+  document.addEventListener('keydown',function(e){
+    if(e.ctrlKey||e.metaKey||e.altKey||!e.key||e.key.length!==1) return;
+    typed=(typed+e.key).slice(-SECRET.length);
+    if(typed===SECRET){
+      typed=''; Core.tripleMoney(S);
+      toast('💰 3x money!','Your cash and shares are now worth triple.','lvl');
+      save(); renderAll(true);
+    } else if(e.key===' ' && SECRET.indexOf(typed)===0){
+      // mid-phrase space: don't let it press a focused button or scroll the page
+      e.preventDefault();
+      var a=document.activeElement; if(a && a.tagName==='BUTTON') a.blur();
+    }
+  });
+  $('btnAgain').addEventListener('click',resetGame);
+
+  var closers=document.querySelectorAll('[data-close]');
+  Array.prototype.forEach.call(closers,function(b){ b.addEventListener('click',function(){ closeModal(b.getAttribute('data-close')); }); });
+  ['mHelp','mReset'].forEach(function(id){ $(id).addEventListener('click',function(e){ if(e.target===$(id)) closeModal(id); }); });
+
+  window.addEventListener('resize',function(){ renderAll(true); });
+  // save whenever the page might be going away (Safari/iPad often skip beforeunload, so use all three)
+  window.addEventListener('pagehide',save);
+  window.addEventListener('beforeunload',save);
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='hidden') save();
+    last=Date.now();
+  });
+
+  if(!loaded) openModal('mHelp');
+  if(loaded && S.won){ /* already won earlier; do not show the popup again */ }
+  renderAll(true);
+  save(); // once at startup, which also migrates an old save to the new key
+  last=Date.now();
+  setInterval(frame,100);
+}
+
+init();
 })();
 </script>
-</body>
-</html>
+
+<script src="../shared/lock.js" data-game="Stocks"></script>
