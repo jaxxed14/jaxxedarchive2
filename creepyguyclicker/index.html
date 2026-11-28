@@ -1,63 +1,286 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Creepy Guy Clicker</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
-    iframe {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-    }
-  </style>
-<link rel="icon" type="image/gif" href="../favicon.gif">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creepy Guy Clicker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#120822;--line:rgba(185,138,255,.22);--ink:#f3ecff;--dim:#b7a2de;--lamp:#b98aff;--hot:#e9d5ff}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.45 'Montserrat',system-ui,sans-serif;min-height:100vh;user-select:none;-webkit-user-select:none;background:radial-gradient(900px 600px at 10% -10%,rgba(139,70,230,.4),transparent 60%),radial-gradient(800px 600px at 100% 0,rgba(236,72,153,.18),transparent 60%),var(--bg);background-attachment:fixed}
+main{display:grid;grid-template-columns:1fr minmax(320px,430px);gap:20px;max-width:1060px;margin:0 auto;padding:20px 16px 48px;align-items:start}
+@media(max-width:780px){main{grid-template-columns:1fr}}
+@media(min-width:781px){.left{position:sticky;top:16px}}
+.card{background:rgba(42,22,72,.5);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
+h1,h2,#count,.n,.pop{font-weight:700}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(24px,4.5vw,34px);letter-spacing:-.02em;background:linear-gradient(90deg,#fff,#c9a2ff 70%);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{margin:0 0 12px;font-size:18px}
+.pill,.stats span{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px}
+.pill{cursor:pointer;transition:background .15s}
+.pill:hover{background:rgba(185,138,255,.2)}
+.pill:focus-visible{outline:2px solid var(--lamp)}
+#count{display:inline-block;transform-origin:left center;font-size:clamp(40px,8vw,60px);line-height:1.1;margin-top:14px;letter-spacing:-.03em;text-shadow:0 0 30px rgba(185,138,255,.5)}
+.dim{color:var(--dim)}
+.stage{position:relative;display:grid;place-items:center;padding:28px 0 40px}
+.stage::before{content:"";position:absolute;left:50%;top:48%;width:min(100%,520px);aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(168,85,247,.6),rgba(168,85,247,.2) 45%,transparent 70%);animation:flick 7s infinite;pointer-events:none}
+.stage::after{content:"";position:absolute;left:50%;bottom:14px;width:min(80%,380px);height:34px;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(200,150,255,.7),transparent 70%);animation:flick 7s infinite;pointer-events:none}
+@keyframes flick{0%,45%,55%,100%{opacity:1}47%{opacity:.7}50%{opacity:.85}52%{opacity:.75}}
+@keyframes float{50%{transform:translateY(-8px)}}
+#guy{position:relative;z-index:1;width:min(72vw,320px);cursor:pointer;border-radius:12px;touch-action:manipulation}
+#guy:focus-visible{outline:2px solid var(--lamp);outline-offset:6px}
+#guy img{width:100%;display:block;pointer-events:none;-webkit-user-drag:none;filter:drop-shadow(0 10px 24px rgba(0,0,0,.6));animation:float 4s ease-in-out infinite}
+.bar{height:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:6px 0}
+#fill{height:100%;width:0;transition:width .3s;background:linear-gradient(90deg,#8a4de0,#e9d5ff,#8a4de0);background-size:200% 100%;animation:sh 3s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.row{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:10px 12px;border-radius:14px;margin-bottom:8px;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s,opacity .15s}
+.row.off{opacity:.5;cursor:not-allowed}
+.row:not(.off):hover,.row:focus-visible{transform:translateY(-2px);border-color:var(--lamp);box-shadow:0 10px 24px -10px rgba(168,85,247,.7);outline:none}
+.row small{display:block;color:var(--dim)}
+.ic{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,#7c3aed,#c084fc)}
+.n{margin-left:auto;font-size:26px;color:var(--dim)}
+#ups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:18px}
+#ups .row{display:block;margin:0;animation:in .35s ease-out}
+@keyframes in{from{opacity:0;transform:scale(.9) translateY(6px)}}
+#ups:empty::before{content:"Buy more to unlock upgrades.";color:var(--dim)}
+.link{cursor:pointer;text-decoration:underline;color:var(--dim);display:inline-block;margin-top:18px}
+.pop{position:fixed;pointer-events:none;color:#fff;font-size:22px;z-index:5;text-shadow:0 0 12px var(--lamp),0 2px 4px #000;white-space:nowrap}
+.sp{position:fixed;width:8px;height:8px;border-radius:50%;background:var(--hot);pointer-events:none;z-index:5;box-shadow:0 0 10px var(--lamp)}
+.eyes{position:fixed;font-size:46px;cursor:pointer;z-index:6;filter:drop-shadow(0 0 14px var(--lamp));animation:ey 1.2s ease-in-out infinite}
+@keyframes ey{50%{transform:scale(1.18)}}
+#win{position:fixed;inset:0;background:rgba(18,8,36,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:grid;place-items:center;z-index:10;text-align:center;padding:20px}
+#win[hidden]{display:none}
+#win>div{animation:winin .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes winin{from{transform:scale(.8);opacity:0}}
+#win h2{font-size:clamp(26px,6vw,40px);color:var(--hot)}
+#win button{font:inherit;font-weight:600;background:linear-gradient(135deg,#8a4de0,#c084fc);color:#fff;border:0;border-radius:999px;padding:11px 22px;margin:8px 4px;cursor:pointer}
+/* custom scrollbar */
+::-webkit-scrollbar{width:14px;height:14px}
+::-webkit-scrollbar-track{background:#12071f;border-left:1px solid var(--line)}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#c9a2ff,#8a4de0);border-radius:8px;border:3px solid #12071f}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#dcbfff,#a468f0)}
+::-webkit-scrollbar-corner{background:#12071f}
+@supports not selector(::-webkit-scrollbar){html{scrollbar-width:thin;scrollbar-color:#a468f0 #12071f}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
 </head>
 <body>
-  <iframe src="https://jaxxedarchive.netlify.app/creepyguyclicker/" allowfullscreen></iframe>
-<style>
-.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
-.jx-btn:hover{opacity:1}
-#jx-home{top:10px;left:10px;background:none}
-#jx-fs{top:10px;left:56px}
-.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
-.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-</style>
-<a id="jx-home" class="jx-btn" popover="manual" href="../" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
-<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<main>
+  <section class="card left">
+    <div class="top"><h1>Creepy Guy Clicker</h1><span class="pill" id="mute" role="button" tabindex="0"></span></div>
+    <div id="count">0</div>
+    <div class="dim">crunches &nbsp;·&nbsp; <span id="cps">0</span> per second</div>
+    <div class="stage">
+      <div id="guy" role="button" tabindex="0" aria-label="Click the creepy guy">
+        <img src="creepyguy.png" alt="The creepy guy" draggable="false">
+      </div>
+    </div>
+    <div class="dim">Become the greatest pickle gnawer alive: <span id="pct">0%</span></div>
+    <div class="bar"><div id="fill"></div></div>
+    <div class="stats dim">
+      <span>Per click: <b id="cpc"></b></span>
+      <span>Total: <b id="tot"></b></span>
+      <span>Clicks: <b id="clk"></b></span>
+      <span>Time: <b id="time"></b></span>
+    </div>
+    <span class="link" id="reset" role="button" tabindex="0">Reset save</span><span class="dim" id="saveNote" style="margin-left:10px;font-size:13px"></span>
+  </section>
+  <section class="card">
+    <h2>Upgrades</h2>
+    <div id="ups"></div>
+    <h2>Your operation</h2>
+    <div id="shop"></div>
+  </section>
+</main>
+<div id="win" hidden>
+  <div>
+    <h2>You are the greatest pickle gnawer alive.</h2>
+    <p id="wmsg"></p>
+    <button id="keep">Keep playing</button><button id="again">Start over</button>
+  </div>
+</div>
+
 <script>
-(function(){
-var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
-// keep both buttons in the browser's top layer, above anything lock.js adds
-function bump(){
-  [home,b].forEach(function(el){
-    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
-  });
+const GOAL=1e10, KEY='creepyguyclicker', OLD_KEY='creepyGuyClicker_v1', CODE='jaxson is the best person ever', M=15;
+const B=[['Pickle Jar',15,.1],['Brine Barrel',100,1],['Cozy Cellar',1100,8],['Cucumber Patch',12000,47],['Pickling Factory',130000,260],['Deli Counter',1.4e6,1400],['Pickle Festival',2e7,7800],['Pickle Export Empire',3.3e8,44000],['Pickle Palace',5.1e9,2.6e5]].map(([n,c,p])=>({n,c,p:p*M}));
+const IC=['🫙','🛢️','🕳️','🥒','🏭','🥪','🎪','🚢','🏰'];
+const CKN=['Sharper Teeth','Bigger Bites','Extra Crunchy','Fresh Brine','Dill Power','Double Dill','Ultimate Crunch'];
+const CKC=[100,500,5e3,5e4,5e5,5e6,5e7], FPC=[1e4,1e5,1e6,1e7,1e8], TR=[5,25,50], TC=[10,100,1000], RN=['I','II','III','IV','V'];
+const s={c:0,tot:0,own:B.map(()=>0),tier:B.map(()=>0),ct:0,fp:0,clicks:0,t:0,won:false,time:0,cheat:false,muted:false};
+
+/* ---------- saving ----------
+   The whole game state is saved as JSON in localStorage under one key.
+   Every save is read back and compared to confirm it was really written. */
+function allFinite(v){
+  if(typeof v==='number')return isFinite(v);
+  if(v&&typeof v==='object'){for(const k in v){if(!allFinite(v[k]))return false}}
+  return true;
 }
-bump();
-addEventListener('load',bump);
-new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
-setTimeout(bump,1000);setTimeout(bump,3000);
-if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
-b.addEventListener('mousedown',function(e){e.preventDefault()});
-b.addEventListener('click',function(){
-  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
-  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
-  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
-  b.blur();
-});
+function readRaw(key){try{return localStorage.getItem(key)}catch(e){return null}}
+function parseSave(raw){
+  if(!raw)return null;
+  try{const o=JSON.parse(raw);return(o&&typeof o==='object'&&!Array.isArray(o))?o:null}catch(e){return null}
+}
+// Checks every field of a loaded save; anything missing or invalid falls back to its default.
+function applySave(o){
+  if(!o)return;
+  const num=(v,def,min,max)=>(typeof v==='number'&&isFinite(v)&&v>=min&&(max===undefined||v<=max))?v:def;
+  const list=(v,max)=>B.map((_,i)=>Math.floor(num(Array.isArray(v)?v[i]:undefined,0,0,max)));
+  s.c=num(o.c,0,0);
+  s.tot=Math.max(num(o.tot,0,0),s.c);
+  s.own=list(o.own,1e9);
+  s.tier=list(o.tier,3);
+  s.ct=Math.floor(num(o.ct,0,0,7));
+  s.fp=Math.floor(num(o.fp,0,0,5));
+  s.clicks=Math.floor(num(o.clicks,0,0));
+  s.t=num(o.t,0,0);
+  s.won=(o.won===true);
+  s.time=num(o.time,0,0);
+  s.cheat=(o.cheat===true);
+  s.muted=(o.muted===true);
+}
+(function(){
+  const raw=readRaw(KEY);let o=parseSave(raw);
+  if(!o&&raw){try{localStorage.setItem(KEY+'.corrupt',raw)}catch(e){}} // keep a copy of an unreadable save
+  if(!o)o=parseSave(readRaw(OLD_KEY)); // older save from before the key change
+  applySave(o);
 })();
+let saveOk=true,wiping=false;
+// the live game state is "healthy" when nothing important is NaN/Infinity or negative
+function healthy(){return allFinite(s)&&s.c>=0&&s.tot>=0}
+// returns true if the save was written AND read back correctly
+function save(){
+  if(wiping||!healthy())return false; // never overwrite a good save with a broken state (or re-save during a reset)
+  let ok=false;
+  try{const d=JSON.stringify(s);localStorage.setItem(KEY,d);ok=(localStorage.getItem(KEY)===d)}catch(e){ok=false}
+  if(ok!==saveOk){saveOk=ok;const n=document.getElementById('saveNote');if(n)n.textContent=ok?'':'⚠️ Saving is blocked in this browser, so progress may be lost.'}
+  return ok;
+}
+function requestPersist(){
+  try{if(navigator.storage&&navigator.storage.persist){const p=navigator.storage.persist();if(p&&p.catch)p.catch(()=>{})}}catch(e){}
+}
+
+const $=id=>document.getElementById(id);
+const SU=['','K','M','B','T'];
+function fmt(n,dec){if(n<1e3)return dec?String(+n.toFixed(1)):String(Math.floor(n));const i=Math.min(4,Math.floor(Math.log10(n)/3));return (n/1000**i).toFixed(2)+SU[i]}
+function ftime(t){t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
+const cps=()=>B.reduce((a,b,i)=>a+s.own[i]*b.p*2**s.tier[i],0);
+const cv=()=>2**s.ct+.01*s.fp*cps();
+const bcost=i=>Math.ceil(B[i].c*1.15**s.own[i]);
+function act(e,fn){e.onclick=fn;e.onkeydown=ev=>{if(ev.key==='Enter')fn(ev)}}
+function pop(t,x,y){const d=document.createElement('div');d.className='pop';d.textContent=t;d.style.left=(x-20)+'px';d.style.top=(y-30)+'px';document.body.append(d);d.animate([{transform:'translate(0,0) scale(.8)',opacity:1},{transform:'translate('+(Math.random()-.5)*60+'px,-80px) scale(1.1)',opacity:0}],{duration:900,easing:'ease-out'}).onfinish=()=>d.remove()}
+
+// sound (synthesized, no files) + particles
+let ac;
+function initAudio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
+addEventListener('pointerdown',initAudio);addEventListener('keydown',initAudio);
+function tone(f,d=.08,type='sine',v=.1,t0=0,to){if(s.muted||!ac)return;const t=ac.currentTime+t0,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+const sfx={
+  click(){tone(420+Math.random()*180,.07,'triangle',.1,0,200)},
+  buy(){tone(520,.09,'square',.05);tone(780,.12,'square',.05,.07)},
+  up(){[523,659,784,1047].forEach((f,i)=>tone(f,.14,'triangle',.09,i*.06))},
+  no(){tone(140,.12,'sawtooth',.06,0,90)},
+  spawn(){tone(300,.7,'sine',.06,0,110)},
+  eyes(){tone(1200,.4,'sine',.08,0,300);tone(1210,.4,'sine',.05,.03,310)},
+  win(){[523,659,784,1047,1319].forEach((f,i)=>tone(f,.35,'triangle',.1,i*.1))}
+};
+function burst(x,y,n=7,col){for(let i=0;i<n;i++){const d=document.createElement('i');d.className='sp';d.style.left=x+'px';d.style.top=y+'px';if(col)d.style.background=col;document.body.append(d);const a=Math.random()*6.28,r=40+Math.random()*70;d.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(calc(-50% + '+Math.cos(a)*r+'px),calc(-50% + '+Math.sin(a)*r+'px)) scale(0)',opacity:0}],{duration:500+Math.random()*300,easing:'cubic-bezier(.2,.8,.3,1)'}).onfinish=()=>d.remove()}}
+function flash(e){const r=e.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,8);e.animate([{transform:'scale(.96)'},{transform:'scale(1)'}],{duration:180})}
+function deny(e){sfx.no();e.animate([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:200})}
+const setMute=()=>$('mute').textContent=s.muted?'🔇 Sound off':'🔊 Sound on';
+setMute();act($('mute'),()=>{s.muted=!s.muted;setMute();save();if(!s.muted){initAudio();sfx.buy()}});
+
+// click
+const guy=$('guy');
+guy.onpointerdown=e=>{e.preventDefault();hit(e.clientX,e.clientY)};
+guy.onkeydown=e=>{if(e.key==='Enter'){const r=guy.getBoundingClientRect();hit(r.left+r.width/2,r.top+r.height/2)}};
+function hit(x,y){const v=cv();s.c+=v;s.tot+=v;s.clicks++;pop('+'+fmt(v,1),x,y);burst(x,y);sfx.click();guy.animate([{transform:'scale(1)'},{transform:'scale(.92,1.05)',offset:.4},{transform:'scale(1)'}],{duration:180});$('count').animate([{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:120})}
+
+// shop
+const rows=B.map((b,i)=>{const e=document.createElement('div');e.className='row off';e.setAttribute('role','button');e.tabIndex=0;
+  e.innerHTML='<span class="ic">'+IC[i]+'</span><div><b>'+b.n+'</b><small></small></div><span class="n">0</span>';
+  act(e,()=>{const c=bcost(i);if(s.c>=c){s.c-=c;s.own[i]++;ui();save();sfx.buy();flash(e)}else deny(e)});$('shop').append(e);return e});
+
+// upgrades
+let upEls=[],sig='';
+function ups(){const a=[];
+  if(s.ct<7)a.push({id:'c'+s.ct,n:CKN[s.ct],d:'Clicks are twice as strong',c:CKC[s.ct],f:()=>s.ct++});
+  if(s.fp<5)a.push({id:'f'+s.fp,n:'Lingering Flavor '+RN[s.fp],d:'Each click also adds 1% of your crunches per second',c:FPC[s.fp],f:()=>s.fp++});
+  B.forEach((b,i)=>{const t=s.tier[i];if(t<3&&s.own[i]>=TR[t])a.push({id:'t'+i+t,n:b.n+' '+RN[t+1],d:'Doubles crunches from every '+b.n,c:b.c*TC[t],f:()=>s.tier[i]++})});
+  return a}
+
+function ui(){
+  const c=cps();
+  $('count').textContent=fmt(s.c);$('cps').textContent=fmt(c,1);$('cpc').textContent=fmt(cv(),1);
+  $('tot').textContent=fmt(s.tot);$('clk').textContent=s.clicks;$('time').textContent=ftime(s.t);
+  const p=Math.min(100,s.tot/GOAL*100);$('fill').style.width=p+'%';$('pct').textContent=(p<10?p.toFixed(1):Math.floor(p))+'%';
+  document.title=fmt(s.c)+' crunches - Creepy Guy Clicker';
+  B.forEach((b,i)=>{const r=rows[i],co=bcost(i);r.classList.toggle('off',s.c<co);r.querySelector('small').textContent=fmt(co)+' crunches · '+fmt(b.p*2**s.tier[i],1)+' each';r.querySelector('.n').textContent=s.own[i]});
+  const a=ups(),g=a.map(u=>u.id).join();
+  if(g!==sig){sig=g;$('ups').innerHTML='';upEls=a.map(u=>{const e=document.createElement('div');e.className='row';e.setAttribute('role','button');e.tabIndex=0;
+    e.innerHTML='<div><b>'+u.n+'</b><small>'+u.d+'</small><small>'+fmt(u.c)+' crunches</small></div>';
+    act(e,()=>{if(s.c>=u.c){const r=e.getBoundingClientRect();s.c-=u.c;u.f();ui();save();sfx.up();burst(r.left+r.width/2,r.top+r.height/2,16)}else deny(e)});$('ups').append(e);return e})}
+  a.forEach((u,i)=>upEls[i].classList.toggle('off',s.c<u.c));
+}
+
+// win + cheat
+function finish(cheat){
+  if(!s.won){s.won=true;s.time=s.t;s.cheat=cheat}
+  $('wmsg').textContent='Finished in '+ftime(s.time)+(s.cheat?' with the cheat code.':'.');
+  $('win').hidden=false;save();sfx.win();for(let i=0;i<8;i++)setTimeout(()=>burst(innerWidth*Math.random(),80+innerHeight*.4*Math.random(),18,['#b98aff','#f0abfc','#fff','#818cf8'][i%4]),i*150);
+}
+let buf='';
+addEventListener('keydown',e=>{
+  if(e.key===' '&&e.target===document.body)e.preventDefault();
+  if(e.key.length!==1||e.ctrlKey||e.metaKey||e.altKey)return;
+  buf=(buf+e.key.toLowerCase()).slice(-CODE.length);
+  if(buf===CODE){buf='';s.c=s.tot=Math.max(s.tot,GOAL);ui();finish(true)}
+});
+$('keep').onclick=()=>$('win').hidden=true;
+// wiping sets a flag first so the page-leaving save can't write the old progress back
+function wipe(){
+  wiping=true;
+  try{localStorage.removeItem(KEY)}catch(e){}
+  try{localStorage.removeItem(OLD_KEY)}catch(e){}
+  try{localStorage.removeItem(KEY+'.corrupt')}catch(e){}
+  location.reload();
+}
+$('again').onclick=wipe;
+act($('reset'),()=>{if(confirm('Erase all progress?'))wipe()});
+
+// random lucky pickle: click for a bonus
+function eyes(){
+  const e=document.createElement('div');e.className='eyes';e.textContent='🥒';
+  e.style.left=10+Math.random()*80+'vw';e.style.top=15+Math.random()*65+'vh';
+  e.onpointerdown=()=>{const g=cps()*20+13,r=e.getBoundingClientRect();s.c+=g;s.tot+=g;pop('+'+fmt(g)+' crunches! Lucky pickle!',r.left,r.top);burst(r.left+20,r.top+20,14);sfx.eyes();e.remove()};
+  document.body.append(e);sfx.spawn();setTimeout(()=>e.remove(),12000);setTimeout(eyes,90000+Math.random()*60000);
+}
+setTimeout(eyes,60000+Math.random()*30000);
+
+// loop + save
+let last=Date.now();
+setInterval(()=>{
+  const now=Date.now(),dt=Math.min(5,(now-last)/1000);last=now;
+  const g=cps()*dt;s.c+=g;s.tot+=g;s.t+=dt;
+  if(!s.won&&s.tot>=GOAL)finish(false);
+  ui();
+},100);
+
+// saving: every 5 seconds, and whenever the page might be going away
+// (Safari/iPad often skip beforeunload, so all three are used)
+setInterval(save,5000);
+addEventListener('pagehide',save);
+addEventListener('beforeunload',save);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save()});
+requestPersist();
+ui();
+save(); // once at startup, which also migrates an old save to the new key
 </script>
 </body>
 </html>
+
+<script src="../shared/lock.js" data-game="Creepy Guy Clicker"></script>

@@ -1,63 +1,1364 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Crates</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
-    iframe {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-    }
-  </style>
-<link rel="icon" type="image/gif" href="../favicon.gif">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crate Tycoon</title>
+<style>
+:root{
+  --bg:#0d1017; --panel:#161b26; --panel2:#1d2433; --line:#2a3347;
+  --text:#e8ecf4; --muted:#8b95ab; --gold:#f5c542; --green:#3ddc84; --red:#ff5d5d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding:12px;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:disabled{cursor:not-allowed}
+.muted{color:var(--muted)} .small{font-size:12px}
+
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.brand{font-weight:900;font-size:22px;letter-spacing:1px}
+.brand small{display:block;font-size:11px;font-weight:600;color:var(--gold);letter-spacing:2px}
+.topbtns{display:flex;gap:6px}
+.mini{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.mini:hover{border-color:var(--muted)}
+
+/* HUD */
+.hud{display:grid;grid-template-columns:1fr 1.6fr 1.3fr;gap:10px;margin-bottom:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.lbl{font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--muted)}
+.big{display:block;font-size:30px;font-weight:900;color:var(--green);margin-top:2px;font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px;font-size:13px}
+.bar{height:14px;background:#0a0d13;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f5c542,#ffdf80);transition:width .3s}
+.bar.xp i{background:linear-gradient(90deg,#4b69ff,#8847ff)}
+#lvlPerk{margin-top:6px}
+
+/* layout */
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.panel h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+
+/* crates */
+.crates{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.crate{position:relative;background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .1s,border-color .15s}
+.crate:hover{transform:translateY(-2px)}
+.crate.sel{border-color:var(--cc);box-shadow:0 0 16px -4px var(--cc)}
+.ci{font-size:30px}.cn{font-size:12px;font-weight:700;text-align:center;line-height:1.15}.cp{font-size:13px;color:var(--gold);font-weight:800}
+.lock{display:none}
+.crate.locked{opacity:.45}
+.crate.locked .lock{display:block;font-size:11px;color:var(--muted)}
+.crate.locked .cp{display:none}
+
+/* spinner */
+.viewport{position:relative;height:152px;background:#0a0d13;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.strip{position:absolute;top:10px;left:0;display:flex;will-change:transform}
+.it{flex:0 0 120px;width:120px;height:130px;margin-right:8px;border-radius:8px;border-bottom:4px solid var(--rc);background:var(--panel2);box-shadow:inset 0 -36px 40px -34px var(--rc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px;text-align:center}
+.it .em{font-size:44px;line-height:1}
+.it .nm{font-size:11px;line-height:1.2;color:#cfd6e6}
+.it.won{outline:2px solid var(--gold);box-shadow:0 0 22px 2px var(--rc)}
+.marker{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--gold);z-index:3;box-shadow:0 0 10px var(--gold)}
+.marker::before,.marker::after{content:"";position:absolute;left:-6px;border:7px solid transparent}
+.marker::before{top:0;border-top-color:var(--gold)}
+.marker::after{bottom:0;border-bottom-color:var(--gold)}
+.fade{position:absolute;top:0;bottom:0;width:60px;z-index:2;pointer-events:none}
+.fade.l{left:0;background:linear-gradient(90deg,#0a0d13,transparent)}
+.fade.r{right:0;background:linear-gradient(270deg,#0a0d13,transparent)}
+.open{display:block;width:100%;margin-top:10px;padding:14px;border-radius:10px;font-weight:900;font-size:18px;letter-spacing:1px;color:#1a1300;background:linear-gradient(180deg,#ffd75e,#f0a500);box-shadow:0 4px 0 #a86f00;transition:transform .08s,box-shadow .08s}
+.open:hover:not(:disabled){filter:brightness(1.08)}
+.open:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #a86f00}
+.open:disabled{background:#2a3347;color:var(--muted);box-shadow:none}
+.result{margin-top:10px;min-height:74px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--panel2);padding:10px}
+.pop{animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(.9);opacity:.3}100%{transform:scale(1);opacity:1}}
+.rc{display:flex;align-items:center;gap:14px;width:100%;border-left:5px solid var(--rc);padding-left:12px}
+.rem{font-size:42px}
+.rn{font-weight:800;font-size:15px}
+.rr{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.rv{margin-left:auto;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+.rv.up{color:var(--green)} .rv.down{color:#ff9f43}
+.rv small{display:block;text-align:right;font-size:11px;font-weight:600;color:var(--muted)}
+
+/* what's inside preview */
+.contents{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.cc{font-size:20px;line-height:1;padding:4px 5px 3px;border-radius:6px;background:var(--panel2);border-bottom:3px solid var(--rc)}
+
+/* feed */
+.feed{list-style:none;display:flex;flex-direction:column;gap:4px;max-height:230px;overflow:auto}
+.feed li{display:flex;justify-content:space-between;gap:8px;border-left:4px solid var(--rc);background:var(--panel2);border-radius:6px;padding:5px 9px;font-size:13px}
+.feed li b{font-variant-numeric:tabular-nums;color:var(--green)}
+.feed .who{color:var(--muted);font-size:11px}
+.feed .empty{border-left-color:var(--line);color:var(--muted)}
+
+/* upgrades */
+.up{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.up:last-child{border-bottom:0}
+.up .ico{font-size:26px;width:36px;text-align:center}
+.up .inf{flex:1;min-width:0}
+.up .inf b{display:block;font-size:14px}
+.up .inf small{font-weight:600;color:var(--muted);margin-left:4px}
+.up .inf span{display:block;font-size:12px;color:var(--muted)}
+.buy{min-width:92px;padding:8px 10px;border-radius:8px;font-weight:800;font-size:13px;background:var(--green);color:#052b14;font-variant-numeric:tabular-nums}
+.buy:hover:not(:disabled){filter:brightness(1.1)}
+.buy:disabled{background:#2a3347;color:var(--muted)}
+
+/* stats */
+.st{display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px dashed var(--line)}
+.st span{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:11px;font-weight:700;padding:4px 8px;border-radius:99px;border:1px solid var(--rc);color:var(--rc);background:rgba(255,255,255,.03)}
+.chip small{opacity:.7;font-weight:600;margin:0 4px}
+.chip b{color:var(--text)}
+
+/* toast + overlay */
+#toast{position:fixed;top:12px;left:50%;transform:translate(-50%,-80px);background:#232c40;border:1px solid var(--gold);padding:10px 18px;border-radius:99px;font-weight:700;font-size:14px;z-index:20;transition:transform .25s;max-width:92vw;text-align:center}
+#toast.show{transform:translate(-50%,0)}
+.overlay{position:fixed;inset:0;background:rgba(5,7,12,.85);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
+.overlay.hidden{display:none}
+.winbox{background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:28px;max-width:440px;text-align:center;box-shadow:0 0 60px -10px var(--gold)}
+.winbox h2{font-size:30px;margin:6px 0 10px;color:var(--gold)}
+.winbox p{color:var(--muted);margin-bottom:8px;line-height:1.5}
+.winbox .btns{display:flex;gap:10px;justify-content:center;margin-top:16px}
+.winbox button{padding:10px 18px;border-radius:10px;font-weight:800}
+.b1{background:var(--gold);color:#1a1300}.b2{background:var(--panel2);border:1px solid var(--line)!important}
+
+/* gold items */
+.cc.gold{font-size:14px;font-weight:900;color:#ffd700;padding:6px 8px 4px;background:#2b2106}
+.it.gold{background:linear-gradient(135deg,#3b2a02,#8a6508 50%,#3b2a02);animation:glint 1.6s ease-in-out infinite}
+.it.gold .em{color:#ffd700;text-shadow:0 0 14px #ffd700}
+.it.gold .nm{color:#ffe9a0;font-weight:700}
+@keyframes glint{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+
+/* gold unboxing screen */
+.gold-ov{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,#2e2200 0%,#07060a 72%);overflow:hidden}
+.gold-ov.hidden{display:none}
+.rays{position:absolute;left:50%;top:42%;width:160vmax;height:160vmax;margin:-80vmax 0 0 -80vmax;opacity:0;transition:opacity .8s;
+  background:repeating-conic-gradient(from 0deg,rgba(255,200,40,.30) 0 7deg,transparent 7deg 14deg);
+  -webkit-mask-image:radial-gradient(circle,#000 0%,transparent 45%);mask-image:radial-gradient(circle,#000 0%,transparent 45%);
+  animation:spinr 22s linear infinite}
+.gold-ov.s1 .rays{opacity:1}
+@keyframes spinr{to{transform:rotate(360deg)}}
+.flash{position:absolute;inset:0;background:#fff7c2;opacity:0;pointer-events:none;z-index:3}
+.gold-ov.s1 .flash{animation:flash .9s ease-out}
+@keyframes flash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+.gstage{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;text-align:center}
+.gmid{position:relative;width:170px;height:170px;perspective:600px}
+.gcrate{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;filter:drop-shadow(0 0 22px #ffb800);animation:shake .5s linear infinite}
+.gold-ov.s1 .gcrate{animation:none;opacity:0;transform:scale(1.8);transition:opacity .35s,transform .35s}
+@keyframes shake{0%,100%{transform:translate(0,0) rotate(0)}20%{transform:translate(-7px,2px) rotate(-5deg)}40%{transform:translate(7px,-2px) rotate(5deg)}60%{transform:translate(-5px,-3px) rotate(-4deg)}80%{transform:translate(5px,3px) rotate(4deg)}}
+.gitem{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:130px;opacity:0;filter:drop-shadow(0 0 26px #ffd700)}
+.gold-ov.s2 .gitem{animation:rise 1.2s cubic-bezier(.2,1.3,.4,1) forwards,bob 2.6s ease-in-out 1.2s infinite}
+@keyframes rise{0%{opacity:0;transform:scale(0) rotateY(-720deg)}100%{opacity:1;transform:scale(1) rotateY(0)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.sparks{position:absolute;left:50%;top:50%;width:0;height:0}
+.spark{position:absolute;left:0;top:0;color:#ffd700;text-shadow:0 0 8px #ffb800;animation:spark var(--d) ease-out forwards}
+@keyframes spark{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.ghint{font-weight:800;letter-spacing:5px;color:#ffd700;opacity:.85;transition:opacity .3s;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.gold-ov.s1 .ghint{opacity:0;animation:none}
+.gbanner,.gname,.gval{opacity:0;transform:translateY(12px);transition:opacity .6s,transform .6s}
+.gold-ov.s2 .gbanner,.gold-ov.s2 .gname,.gold-ov.s2 .gval{opacity:1;transform:none}
+.gold-ov.s2 .gname{transition-delay:.5s}
+.gold-ov.s2 .gval{transition-delay:.9s}
+.gbanner{font-weight:900;font-size:20px;letter-spacing:4px;color:#ffd700;text-shadow:0 0 14px #ffb800}
+.gname{font-size:24px;font-weight:800;color:#fff;max-width:90vw}
+.gval{font-size:42px;font-weight:900;color:var(--green);font-variant-numeric:tabular-nums;min-height:52px}
+.gbtn{width:auto;min-width:220px;padding:12px 28px;opacity:0;pointer-events:none;transition:opacity .5s}
+.gold-ov.s3 .gbtn{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){.rays,.gcrate,.it.gold{animation:none}}
+/* settings */
+.setbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(460px,100%);max-height:88vh;overflow:auto}
+.setbox h2{font-size:20px}
+.setbox h4{font-size:11px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;margin:16px 0 2px}
+.srow{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.slbl{flex:1;min-width:0;font-size:14px;font-weight:700}
+.slbl span{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
+.sw{position:relative;flex:none;width:44px;height:24px;border-radius:99px;background:#2a3347}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#cfd6e6;transition:left .15s}
+.sw.on{background:var(--green)}.sw.on::after{left:23px;background:#fff}
+.ssel{flex:none;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
+.setbtns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.setbtns button{padding:9px 16px;border-radius:10px;font-weight:800}
+#bkText{width:100%;min-height:70px;margin-top:8px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.35 monospace;resize:vertical;word-break:break-all}
+.bkbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#saveStat{white-space:nowrap}
+body.lite .it.gold,body.lite .pop,body.lite .rays{animation:none}
+body.lite .bar i,body.lite .slot .sbar i,body.lite .crate,body.lite .open,body.lite .clicker{transition:none}
+body.nogold .it.gold{animation:none}
+
+/* small GOLD pop when an auto-opener rolls gold */
+#gnotes{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:46;display:flex;flex-direction:column;gap:6px;align-items:center;width:min(440px,94vw);pointer-events:none}
+.gnote{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border-radius:12px;border:2px solid #ffd700;background:linear-gradient(135deg,#3b2a02,#6b4d06 55%,#3b2a02);box-shadow:0 0 26px -4px #ffb800;animation:gin .35s cubic-bezier(.2,1.4,.4,1)}
+.gnote .gne{font-size:34px;line-height:1}
+.gnote .gnt{flex:1;min-width:0}
+.gnote .gnt b{display:block;font-size:12px;letter-spacing:1.5px;color:#ffd700}
+.gnote .gnt span{display:block;font-size:14px;font-weight:800;color:#fff}
+.gnote i{font-style:normal;font-weight:900;font-size:18px;color:var(--green);font-variant-numeric:tabular-nums}
+@keyframes gin{0%{opacity:0;transform:translateY(-14px) scale(.9)}100%{opacity:1;transform:none}}
+.pope{position:fixed;z-index:45;pointer-events:none;animation:popup 1.8s ease-out both}
+@keyframes popup{0%{opacity:0;transform:translate(-50%,-50%) scale(0)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.4)}30%{transform:translate(-50%,-60%) scale(1)}100%{opacity:0;transform:translate(-50%,-190%) scale(.9)}}
+
+/* clicker */
+.clicker{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;padding:16px 12px;border-radius:12px;font-weight:900;letter-spacing:1px;color:#04210f;
+  background:linear-gradient(180deg,#5af0a0,#22b862);box-shadow:0 5px 0 #11713e;
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .05s,box-shadow .05s}
+.clicker:hover{filter:brightness(1.07)}
+.clicker:active,.clicker.down{transform:translateY(4px);box-shadow:0 1px 0 #11713e}
+.clicker .cb-ic{font-size:38px;line-height:1}
+.clicker .cb-tx{text-align:left;font-size:15px;line-height:1.2}
+.clicker .cb-val{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.floater{position:fixed;z-index:25;pointer-events:none;font-weight:900;font-size:18px;color:var(--green);text-shadow:0 2px 6px #000;animation:floatup .8s ease-out forwards}
+@keyframes floatup{0%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-200%)}}
+
+/* auto-openers */
+.autos{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.slot{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 8px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.slot .sh{display:flex;justify-content:space-between;align-items:center}
+.slot .sn{font-size:11px;font-weight:700;color:var(--muted)}
+.slot .sic{font-size:22px;line-height:1}
+.slot .sbar{height:8px;background:#0a0d13;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.slot .sbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ddc84,#9af5c2)}
+.slot.wait .sbar i{background:linear-gradient(90deg,#ff9f43,#ffcf99)}
+.slot .stx{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+@media (max-width:820px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .col{display:contents}
+  #pCrates{order:1} #pClick{order:2} #pSpin{order:3} #pAuto{order:4} #pUps{order:5} #pFeed{order:6} #pStats{order:7}
+}
+@media (max-width:700px){.hud{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
-  <iframe src="https://jaxxedarchive.netlify.app/crates/" allowfullscreen></iframe>
-<style>
-.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
-.jx-btn:hover{opacity:1}
-#jx-home{top:10px;left:10px;background:none}
-#jx-fs{top:10px;left:56px}
-.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
-.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-</style>
-<a id="jx-home" class="jx-btn" popover="manual" href="../" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
-<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<div id="app">
+  <div class="top">
+    <div class="brand">📦 CRATE TYCOON<small>LOOT DROP EDITION</small></div>
+    <div class="topbtns">
+      <button id="tabBtn" class="mini" title="Open the game in its own tab so it can go fullscreen">↗ Full tab</button>
+      <button id="fsBtn" class="mini" title="Toggle fullscreen">⛶ Fullscreen</button>
+      <button id="soundBtn" class="mini" title="Turn sound on/off">🔊 Sound</button>
+      <button id="setBtn" class="mini" title="Settings">⚙ Settings</button>
+      <span id="saveStat" class="mini" title="Saves every 5 seconds">💾 Saving…</span>
+      <button id="resetBtn" class="mini" title="Erase your progress">Reset</button>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="card"><span class="lbl">BANK</span><span id="money" class="big">$0</span></div>
+    <div class="card">
+      <div class="row"><span id="goalLbl" class="lbl"></span><span id="goalTxt" class="muted"></span></div>
+      <div class="bar"><i id="goalBar"></i></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="lbl">LEVEL <b id="lvl" style="color:var(--text);font-size:15px">1</b></span><span id="xpTxt" class="muted small"></span></div>
+      <div class="bar xp"><i id="xpBar"></i></div>
+      <div id="lvlPerk" class="muted small"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel" id="pCrates"><h3>Choose a crate</h3><div id="crates" class="crates"></div></div>
+      <div class="panel" id="pSpin">
+        <div class="viewport" id="viewport">
+          <div class="marker"></div><div class="fade l"></div><div class="fade r"></div>
+          <div class="strip" id="strip"></div>
+        </div>
+        <button id="openBtn" class="open">OPEN</button>
+        <div id="result" class="result"></div>
+        <div id="contents" class="contents"></div>
+      </div>
+      <div class="panel" id="pFeed"><h3>Recent drops</h3><ul id="feed" class="feed"></ul></div>
+    </div>
+    <div class="col">
+      <div class="panel" id="pClick">
+        <h3>Clicker</h3>
+        <button id="clickBtn" class="clicker" type="button">
+          <span class="cb-ic">💰</span>
+          <span class="cb-tx">CLICK TO EARN<span id="clickVal" class="cb-val">+$1</span></span>
+        </button>
+      </div>
+      <div class="panel" id="pAuto"><h3>Auto-Openers</h3><div id="autoBox"></div></div>
+      <div class="panel" id="pUps"><h3>Upgrades</h3><div id="ups"></div></div>
+      <div class="panel" id="pStats"><h3>Stats &amp; drop odds</h3><div id="stats"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="gnotes"></div>
+
+<div id="win" class="overlay hidden">
+  <div class="winbox">
+    <div style="font-size:54px">🏆</div>
+    <h2>YOU DID IT!</h2>
+    <p>You reached <b id="winGoal"></b> and became the ultimate Crate Tycoon!</p>
+    <p id="winStats"></p>
+    <div class="btns">
+      <button id="keepBtn" class="b1">Keep playing</button>
+      <button id="againBtn" class="b2">Play again</button>
+    </div>
+  </div>
+</div>
+
+<div id="away" class="overlay hidden">
+  <div class="winbox">
+    <div style="font-size:48px">🪟</div>
+    <h2>Playing in the new tab</h2>
+    <p>Your game is running in the other tab, so this one is paused. Close that tab, then press Reload to play here again.</p>
+    <div class="btns"><button id="awayBtn" class="b1">Reload</button></div>
+  </div>
+</div>
+
+<div id="settings" class="overlay hidden">
+  <div class="setbox" role="dialog" aria-label="Settings">
+    <h2>⚙ Settings</h2>
+    <div id="setList"></div>
+    <h4>Backup</h4>
+    <div class="srow"><div class="slbl">Save code<span id="bkMsg">Copy your code somewhere safe. To restore it (or move to another device), paste it below and tap Load.</span></div></div>
+    <textarea id="bkText" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Your save code appears here…"></textarea>
+    <div class="bkbtns"><button type="button" id="bkGet" class="mini">Get my code</button><button type="button" id="bkCopy" class="mini">Copy</button><button type="button" id="bkLoad" class="mini">Load code</button></div>
+    <div class="setbtns"><button id="setDef" class="b2" type="button">Restore defaults</button><button id="setDone" class="b1" type="button">Done</button></div>
+  </div>
+</div>
+
+<div id="gold" class="gold-ov hidden">
+  <div class="rays"></div>
+  <div class="flash"></div>
+  <div class="gstage">
+    <div class="gmid">
+      <div id="gCrate" class="gcrate"></div>
+      <div id="gItem" class="gitem"></div>
+      <div id="gSparks" class="sparks"></div>
+    </div>
+    <div class="ghint">OPENING…</div>
+    <div class="gbanner">★ GOLD ★</div>
+    <div id="gName" class="gname"></div>
+    <div id="gVal" class="gval"></div>
+    <button id="gBtn" class="open gbtn">AWESOME!</button>
+  </div>
+</div>
+
 <script>
 (function(){
-var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
-// keep both buttons in the browser's top layer, above anything lock.js adds
-function bump(){
-  [home,b].forEach(function(el){
-    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+"use strict";
+var PAGE_SRC = "<!DOCTYPE html>" + document.documentElement.outerHTML;   // clean copy of this page, used by the "Full tab" button
+var frozen = false;                                                      // true while the game is running in the other tab
+
+/* =====================================================================
+   EDIT ME — game settings, items and crates
+   ===================================================================== */
+var GOAL = 100000000;      // money needed to win ($100 million)
+var START_MONEY = 50;
+var MAX_LEVEL = Infinity;  // no level cap
+var LEVEL_LUCK = 0.03;     // every level you gain adds +3% to your Rare+ odds
+var SAVE_KEY = "crateTycoon_v1";
+var DEFAULT_SETTINGS = {goldAnim:true, floaters:true, lite:false, rate:1, autoBars:true, preview:true, shortNums:false, spaceOpen:true};
+
+// Rarity tiers (colors match the classic crate-opening look).
+// weight = how common, mult = item value as a multiple of the crate's price.
+var RARITIES = [
+  {name:"Common",    color:"#b0c3d9", weight:55,  mult:0.4},
+  {name:"Uncommon",  color:"#4b69ff", weight:25,  mult:0.8},
+  {name:"Rare",      color:"#8847ff", weight:12,  mult:1.6},
+  {name:"Epic",      color:"#d32ce6", weight:5.5, mult:4},
+  {name:"Legendary", color:"#eb4b4b", weight:2,   mult:12},
+  {name:"Mythic",    color:"#e4ae39", weight:0.5, mult:40},
+  {name:"Gold ★",    color:"#ffd700", weight:0,   mult:0}     // gold is rolled separately (see GOLD_CHANCE)
+];
+var GOLD = RARITIES.length - 1;     // index of the gold tier
+
+// GOLD items: a tiny chance on EVERY crate open, with a special animation.
+var GOLD_CHANCE = 0.0035;           // 0.35% per open
+var GOLD_MIN_X = 2;                 // a gold item is worth between GOLD_MIN_X and GOLD_MAX_X times a Mythic drop
+var GOLD_MAX_X = 100;               // (picked at random in that range, then x your value bonuses)
+var GOLD_FINISHES = ["Prismatic Fade","Marble Swirl","Emerald Glow","Tiger Stripe","Solar Flare","Cosmic Marble","Sapphire Wave","Ruby Shine"];
+
+// Secret keyboard codes. Type the phrase anywhere in the game to activate it once per save.
+// luck = multiplier on Rare+ drop odds.  allGold = every spin you open yourself lands a GOLD item.
+var CODES = {
+  "jaxson is the best person ever": {id:"jaxson", luck:3, msg:"Your luck is now TRIPLED! 🍀🍀🍀"},
+  "oh potato snout and then your lungs fall out": {id:"potato", luck:1, allGold:true, icon:"✨", msg:"Every open is now MAX GOLD — yours AND your auto-openers’! ✨🥇✨"}
+};
+var CODE_KEYS = Object.keys(CODES), CODE_MAX = Math.max.apply(null, CODE_KEYS.map(function(k){ return k.length; }));
+var typedCode = "";
+
+// Paint jobs, like weapon skins: shown after the item name.
+var FINISHES = ["Neon Fade","Cosmic Swirl","Frosty Blue","Jungle Camo","Sunset Gradient","Carbon Fiber",
+  "Turbo Stripes","Midnight Sky","Candy Pop","Lava Flow","Ocean Wave","Glitch Pattern","Retro Pixel","Rainbow Splash"];
+
+// Crates: unlock at a level, cost money to open. Each crate has its own loot:
+// items = six lists, one per rarity (Common -> Mythic), each entry is [picture, name].
+// gold  = the super-rare "gold" items (a tiny chance on every open, with a special animation).
+// The picture can be an emoji OR an image, e.g. '<img src="https://.../pic.png" width="44">'
+var CRATES = [
+  {name:"Fruit Crate", icon:"🍎", cost:10, level:1, color:"#b0c3d9",
+    gold:[["🍌","Golden Banana"],["🍎","Golden Apple"]],
+    items:[
+    [["🍎","Apple"],["🍌","Banana"],["🍐","Pear"],["🍊","Orange"],["🍋","Lemon"],["🍇","Grapes"]],
+    [["🍓","Strawberry"],["🍉","Watermelon"],["🍑","Peach"],["🍍","Pineapple"],["🍒","Cherries"],["🥝","Kiwi"]],
+    [["🥭","Mango"],["🥥","Coconut"],["🫐","Blueberries"],["🥑","Avocado"],["🍈","Honeydew Melon"]],
+    [["🍌","Sparkle Banana"],["🍎","Crystal Apple"],["🍇","Rainbow Grapes"],["🍒","Diamond Cherries"],["🍑","Glowing Peach"]],
+    [["🍉","Mega Watermelon"],["🍍","Royal Pineapple"],["🥭","Solar Mango"]],
+    [["🍎","Apple of Eternity"],["🍌","Cosmic Banana"],["🍓","Phoenix Strawberry"]]
+  ]},
+  {name:"Burger Crate", icon:"🍔", cost:75, level:3, color:"#5e98d9",
+    gold:[["🍔","Golden Burger"],["🥒","Golden Pickle"]],
+    items:[
+    [["🥒","Pickle"],["🥬","Lettuce"],["🍅","Tomato Slice"],["🧅","Onion"],["🍞","Bun"],["🧂","Salt Shaker"]],
+    [["🧀","Cheese Slice"],["🥓","Bacon"],["🍟","Fries"],["🍳","Fried Egg"],["🥩","Beef Patty"]],
+    [["🍔","Cheeseburger"],["🌭","Hot Dog"],["🥪","Sandwich"],["🌮","Taco"],["🥙","Wrap"]],
+    [["🍔","Double Patty Stack"],["🍟","Loaded Fries"],["🌭","Chili Dog"],["🥓","Bacon Tower"]],
+    [["🍔","Triple Decker"],["🌭","Mega Foot-Long"],["🍟","Jumbo Fries"]],
+    [["🍔","Mega Burger"],["🍔","Cosmic Burger"],["🥒","The Legendary Pickle"]]
+  ]},
+  {name:"Toy Chest", icon:"🧸", cost:500, level:6, color:"#4b69ff",
+    gold:[["🧸","Golden Teddy"],["🤖","Golden Robot"]],
+    items:[
+    [["🎈","Balloon"],["🎲","Dice"],["🪁","Kite"],["⚽","Bouncy Ball"],["🧩","Puzzle Piece"],["🪀","Yo-Yo"]],
+    [["🧸","Teddy Bear"],["🚗","Toy Car"],["🪆","Nesting Doll"],["🎺","Toy Trumpet"],["🥁","Drum"]],
+    [["🤖","Wind-Up Robot"],["🚂","Train Set"],["🎮","Game Controller"],["🪅","Piñata"],["🛼","Roller Skates"]],
+    [["🚁","RC Helicopter"],["🎠","Carousel"],["🛹","Skateboard"],["🏎️","Race Car"]],
+    [["🏰","Toy Castle"],["🎡","Mini Ferris Wheel"],["🚀","Toy Rocket"]],
+    [["🧸","Royal Teddy"],["🎪","Circus in a Box"],["🌈","Rainbow Robot"]]
+  ]},
+  {name:"Sweet Shop", icon:"🍩", cost:3500, level:9, color:"#8847ff",
+    gold:[["🍩","Golden Donut"],["🎂","Golden Cake"]],
+    items:[
+    [["🍬","Candy"],["🍭","Lollipop"],["🍪","Cookie"],["🍫","Chocolate Bar"],["🧁","Cupcake"],["🍩","Donut"]],
+    [["🍦","Soft Serve"],["🥧","Pie"],["🍮","Pudding"],["🍯","Honey Jar"],["🥞","Pancakes"],["🧇","Waffle"]],
+    [["🍰","Cake Slice"],["🍨","Ice Cream Sundae"],["🎂","Birthday Cake"],["🍿","Popcorn"]],
+    [["🎂","Tiered Cake"],["🍩","Rainbow Donut"],["🍫","Dark Truffle Bar"],["🧁","Sprinkle Cupcake"]],
+    [["🍰","Giant Cake"],["🍨","Mega Sundae"],["🍭","Giant Lollipop"]],
+    [["🍩","Galaxy Donut"],["🎂","Cake of Legends"],["🍪","The Infinite Cookie"]]
+  ]},
+  {name:"Pet Crate", icon:"🐾", cost:25000, level:13, color:"#d32ce6",
+    gold:[["🐉","Golden Dragon"],["🦁","Golden Lion"]],
+    items:[
+    [["🐠","Goldfish"],["🐹","Hamster"],["🐰","Bunny"],["🐢","Turtle"],["🐤","Chick"],["🐭","Mouse"]],
+    [["🐶","Puppy"],["🐱","Kitten"],["🦜","Parrot"],["🐸","Frog"],["🐴","Pony"]],
+    [["🦊","Fox"],["🐧","Penguin"],["🦔","Hedgehog"],["🐼","Panda"],["🦦","Otter"]],
+    [["🦁","Lion Cub"],["🐯","Tiger Cub"],["🐬","Dolphin"],["🦋","Giant Butterfly"]],
+    [["🦄","Unicorn"],["🐉","Baby Dragon"],["🐙","Giant Octopus"]],
+    [["🐲","Ancient Dragon"],["🦄","Rainbow Unicorn"],["🐋","Cosmic Whale"]]
+  ]},
+  {name:"Tech Crate", icon:"📱", cost:200000, level:18, color:"#eb4b4b",
+    gold:[["📱","Golden Phone"],["💻","Golden Laptop"]],
+    items:[
+    [["🔌","Charger"],["🔋","Battery"],["🖱️","Mouse"],["💾","Floppy Disk"],["🔦","Flashlight"],["📻","Radio"]],
+    [["📱","Phone"],["⌨️","Keyboard"],["🎧","Headphones"],["📷","Camera"],["⌚","Smartwatch"]],
+    [["💻","Laptop"],["🕹️","Arcade Stick"],["📺","Big Screen TV"],["📡","Satellite Dish"],["🎥","Movie Camera"]],
+    [["🤖","Robot Buddy"],["🚁","Camera Drone"],["🥽","VR Headset"],["🔊","Mega Speaker"]],
+    [["🛸","Hover Drone"],["🚗","Self-Driving Car"],["🛰️","Satellite"]],
+    [["💻","Quantum Computer"],["⏳","Time Machine"],["🔮","Hologram Core"]]
+  ]},
+  {name:"Galactic Treasure", icon:"🌠", cost:1500000, level:22, color:"#e4ae39",
+    gold:[["💰","Golden Treasure Chest"],["🌟","Golden Star"]],
+    items:[
+    [["🪙","Coin"],["🔑","Old Key"],["🧭","Compass"],["🕯️","Candle"],["📜","Treasure Map"],["🐚","Seashell"]],
+    [["💍","Ring"],["📿","Pearl Necklace"],["🏺","Ancient Vase"],["🗝️","Brass Key"],["🔱","Trident"]],
+    [["💎","Gem"],["⭐","Star"],["🌙","Moon Rock"],["🪐","Mini Planet"],["🛡️","Royal Shield"]],
+    [["👑","Crown"],["🏆","Trophy"],["🚀","Rocket"],["☄️","Comet"]],
+    [["🌌","Galaxy"],["🌞","Mini Sun"],["🪐","Ringed Planet"]],
+    [["🌠","Shooting Star"],["💎","Infinity Diamond"],["🌌","Heart of the Universe"]]
+  ]}
+];
+
+// Upgrades: price = base * grow^level. max:Infinity = no limit.
+var UPGRADES = [
+  {id:"click",     icon:"👆", name:"Click Power",     base:75,   grow:1.75, max:Infinity, eff:function(l){return money(clickBase(l))+" per click";}},
+  {id:"appraiser", icon:"🔍", name:"Appraiser",       base:150,  grow:1.6,  max:Infinity, eff:function(l){return "+"+(12*l)+"% item value";}},
+  {id:"luck",      icon:"🍀", name:"Lucky Charm",     base:200,  grow:1.6,  max:Infinity, eff:function(l){return "+"+(10*l)+"% Rare+ odds";}},
+  {id:"speed",     icon:"⚡", name:"Fast Hands",      base:100,  grow:1.5,  max:Infinity, eff:function(l){return spinTime(l).toFixed(2)+"s per open";}},
+  {id:"discount",  icon:"🏷️", name:"Coupon Book",     base:300,  grow:1.7,  max:Infinity, eff:function(l){return Math.round((1-discountMult(l))*100)+"% off crates";}},
+  {id:"auto",      icon:"⚙️", name:"Auto-Opener",     base:800,  grow:1.75, max:Infinity, eff:function(l){return l+(l===1?" opener":" openers")+" running at once";}},
+  {id:"autospeed", icon:"⏱️", name:"Auto Speed",      base:1500, grow:1.85, max:Infinity, eff:function(l){return "each opener: 1 crate / "+autoInterval(l).toFixed(2)+"s";}}
+];
+
+// With no level cap, these keep getting better forever but never reach zero (so nothing breaks).
+function spinTime(l){ return 0.4 + 3.0*Math.pow(0.85, l); }      // seconds for the spin animation
+function autoInterval(l){ return 0.5 + 5.5*Math.pow(0.88, l); }  // seconds each auto-opener takes per crate
+function discountMult(l){ return Math.pow(0.98, l); }            // each Coupon Book level takes another 2% off the price
+function clickBase(l){ return 1 + l*(l+1)/2; }                   // $ per click at Click Power level l (before level bonus)
+function xpNeed(L){ return Math.round(60*Math.pow(1.5, L-1)); }  // XP to go from level L to L+1
+
+/* ===================================================================== */
+
+function $(id){ return document.getElementById(id); }
+var SUF = ["","K","M","B","T","Qa","Qi","Sx","Sp","Oc","No","Dc"];
+function money(n){
+  if(S.settings.shortNums && Math.abs(n) >= 1e6){
+    var k = Math.min(SUF.length - 1, Math.floor(Math.log10(Math.abs(n)) / 3));
+    return "$" + (n / Math.pow(10, k*3)).toFixed(2) + SUF[k];
+  }
+  return "$" + Math.round(n).toLocaleString("en-US");
+}
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function fmtTime(s){
+  s = Math.floor(s); var h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60;
+  return (h?h+"h ":"") + m + "m " + (x<10?"0":"") + x + "s";
+}
+
+var moneyEl=$("money"), goalBar=$("goalBar"), goalTxt=$("goalTxt"), lvlEl=$("lvl"), xpBar=$("xpBar"), xpTxt=$("xpTxt"),
+    perkEl=$("lvlPerk"), cratesEl=$("crates"), viewport=$("viewport"), strip=$("strip"), openBtn=$("openBtn"),
+    resultEl=$("result"), feedEl=$("feed"), upsEl=$("ups"), statsEl=$("stats"), soundBtn=$("soundBtn"), resetBtn=$("resetBtn"),
+    fsBtn=$("fsBtn"), clickBtn=$("clickBtn"), clickValEl=$("clickVal"), autoBox=$("autoBox");
+
+/* ---------- state & saving ---------- */
+function newState(){
+  var up = {}; UPGRADES.forEach(function(u){ up[u.id] = 0; });
+  return {money:START_MONEY, xp:0, level:1, opened:0, autoOpens:0, clicks:0, clickMoney:0, counts:RARITIES.map(function(){return 0;}), holos:0,
+          best:null, up:up, sel:0, time:0, won:false, sound:true, soundChosen:false, codes:[], pendingGold:null, settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS))};
+}
+var S = newState();
+
+var storageOK = true, savedAt = 0, saveWarned = false;
+function updateSaveStat(){
+  var el = $("saveStat"); if(!el) return;
+  el.textContent = storageOK ? "💾 Saved" : "⚠ Not saving";
+  el.style.color = storageOK ? "" : "#ffb347";
+  el.title = storageOK ? (savedAt ? "Last saved at " + new Date(savedAt).toLocaleTimeString() + " (saves every 5 seconds)" : "Saves every 5 seconds")
+                       : "This browser is blocking saving here. Use Settings → Backup, or open the game in its own tab.";
+}
+function save(){
+  if(frozen) return;
+  if(typeof S.money !== "number" || !isFinite(S.money)) return;      // never overwrite a good save with a broken state
+  var raw = JSON.stringify(S), ok = false;
+  try{ localStorage.setItem(SAVE_KEY, raw); ok = (localStorage.getItem(SAVE_KEY) === raw); }catch(e){}   // write, then read it back to be sure
+  storageOK = ok; if(ok) savedAt = Date.now();
+  updateSaveStat();
+  if(!ok && !saveWarned){
+    saveWarned = true;
+    toast("⚠ Saving is blocked in this window — open Settings → Backup, or tap ↗ Full tab.");
+  }
+}
+function load(){
+  try{
+    var raw = window.__CT_BOOT ? JSON.stringify(window.__CT_BOOT) : localStorage.getItem(SAVE_KEY); if(!raw) return;
+    var d = JSON.parse(raw), base = newState();
+    // older saves used "bots" / "botspeed" / "botOpens" -- carry that progress over to the auto-openers
+    if(d.up){
+      if(typeof d.up.auto !== "number" && typeof d.up.bots === "number") d.up.auto = d.up.bots;
+      if(typeof d.up.autospeed !== "number" && typeof d.up.botspeed === "number") d.up.autospeed = d.up.botspeed;
+    }
+    if(d.autoOpens === undefined && typeof d.botOpens === "number") d.autoOpens = d.botOpens;
+    Object.keys(base).forEach(function(k){ if(k!=="up" && d[k]!==undefined) base[k]=d[k]; });
+    if(!base.soundChosen) base.sound = true;       // sound is ON by default unless the player turned it off themselves
+    UPGRADES.forEach(function(u){
+      if(d.up && typeof d.up[u.id]==="number") base.up[u.id] = Math.max(0, Math.min(u.max, d.up[u.id]));
+    });
+    if(!Array.isArray(base.counts)) base.counts = [];
+    while(base.counts.length < RARITIES.length) base.counts.push(0);      // older saves had no gold slot
+    if(!Array.isArray(base.codes)) base.codes = [];
+    var ds = (d.settings && typeof d.settings === "object") ? d.settings : {};
+    base.settings = {};
+    Object.keys(DEFAULT_SETTINGS).forEach(function(k){ base.settings[k] = (typeof ds[k] === typeof DEFAULT_SETTINGS[k]) ? ds[k] : DEFAULT_SETTINGS[k]; });
+    if([1,3,10].indexOf(base.settings.rate) < 0) base.settings.rate = 1;
+    if(base.pendingGold && typeof base.pendingGold.value !== "number") base.pendingGold = null;
+    if(typeof base.money!=="number" || isNaN(base.money)) return;
+    if(typeof base.sel!=="number" || !CRATES[base.sel] || CRATES[base.sel].level>base.level) base.sel=0;
+    if(base.won && base.money < GOAL) base.won = false;   // the goal got bigger -- show the win screen again at the new goal
+    S = base;
+  }catch(e){}
+}
+
+/* ---------- economy helpers ---------- */
+function sellMult(){ return (1 + 0.12*S.up.appraiser) * (1 + 0.02*(S.level-1)); }
+function clickValue(){ return Math.max(1, Math.round(clickBase(S.up.click) * (1 + 0.02*(S.level-1)))); }
+function crateCost(c){ return Math.max(1, Math.round(c.cost * discountMult(S.up.discount))); }
+function upCost(u){ return Math.round(u.base * Math.pow(u.grow, S.up[u.id])); }
+function codeLuck(){                       // product of the luck bonuses of every redeemed code
+  var m = 1;
+  S.codes.forEach(function(id){ for(var k in CODES){ if(CODES[k].id === id) m *= CODES[k].luck || 1; } });
+  return m;
+}
+function allGold(){                        // true once a code that makes every spin gold has been redeemed
+  return S.codes.some(function(id){ for(var k in CODES){ if(CODES[k].id === id && CODES[k].allGold) return true; } return false; });
+}
+function levelLuck(){ return 1 + LEVEL_LUCK*(S.level-1); }   // luck you gain from leveling up
+function weights(){                        // normal tiers only; gold is rolled separately
+  return RARITIES.slice(0, GOLD).map(function(r,i){ return r.weight * (i>=2 ? (1 + 0.1*S.up.luck) * codeLuck() * levelLuck() : 1); });
+}
+function rollRarity(){
+  var w = weights(), tot = w.reduce(function(a,b){return a+b;},0), x = Math.random()*tot;
+  for(var i=0;i<w.length;i++){ x -= w[i]; if(x<=0) return i; }
+  return 0;
+}
+function makeItem(crate, real){   // real = a drop that will actually be collected (not spinner filler)
+  if((real && allGold()) || Math.random() < GOLD_CHANCE){         // a GOLD item!
+    var gd = pick(crate.gold);
+    var mythic = crate.cost * RARITIES[GOLD-1].mult;                      // what a plain Mythic drop is worth (before bonuses)
+    var gx = allGold() ? GOLD_MAX_X : GOLD_MIN_X + Math.random()*(GOLD_MAX_X-GOLD_MIN_X);   // the all-gold code always pays the maximum
+    var gv = Math.max(1, Math.round(mythic * gx * sellMult()));
+    return {r:GOLD, emoji:gd[0], name:"★ " + gd[1] + " | " + pick(GOLD_FINISHES), holo:false, gold:true, value:gv};
+  }
+  var r = rollRarity(), base = pick(crate.items[r]), holo = Math.random() < 0.03;
+  var v = Math.max(1, Math.round(crate.cost * RARITIES[r].mult * (0.85 + Math.random()*0.3) * (holo?2:1) * sellMult()));
+  return {r:r, emoji:base[0], name:base[1]+" | "+pick(FINISHES), holo:holo, value:v};
+}
+
+/* ---------- sound (on by default) ---------- */
+var actx = null, silentEl = null;
+function beep(freq, start, dur, vol){
+  var t = actx.currentTime + start, o = actx.createOscillator(), g = actx.createGain(), v = vol || 0.14;
+  o.type = "triangle"; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t+Math.min(0.02, dur/3));
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur+0.05);
+}
+// iPad/iPhone Safari only start audio from a real tap (touchend/click), and stay silent in silent mode unless the
+// page asks for "playback" audio. unlockAudio() handles both, and is retried on every tap until the sound is running.
+function silentWavUri(){
+  var n = 800, b = new Uint8Array(44 + n*2), v = new DataView(b.buffer), i;
+  function w(o, t){ for(var k=0;k<t.length;k++) b[o+k] = t.charCodeAt(k); }
+  w(0,"RIFF"); v.setUint32(4,36+n*2,true); w(8,"WAVEfmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,8000,true); v.setUint32(28,16000,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,"data"); v.setUint32(40,n*2,true);
+  var s = ""; for(i=0;i<b.length;i++) s += String.fromCharCode(b[i]);
+  return "data:audio/wav;base64," + btoa(s);
+}
+function unlockAudio(){
+  if(!S.sound) return;
+  try{
+    if(navigator.audioSession){ try{ navigator.audioSession.type = "playback"; }catch(e){} }   // iOS 16.4+: play even in silent mode
+    if(!actx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      actx = new AC();
+    }
+    if(actx.state !== "running"){
+      var pr = actx.resume && actx.resume(); if(pr && pr.catch) pr.catch(function(){});
+      var src = actx.createBufferSource();             // a tiny empty sound played during the tap fully wakes up iOS audio
+      src.buffer = actx.createBuffer(1, 1, 22050); src.connect(actx.destination); src.start(0);
+    }
+    if(!navigator.audioSession){                       // older iPads: a silent looping clip switches Safari to "playback" mode
+      if(!silentEl){ silentEl = new Audio(silentWavUri()); silentEl.loop = true; silentEl.setAttribute("playsinline",""); }
+      if(silentEl.paused){ var p2 = silentEl.play(); if(p2 && p2.catch) p2.catch(function(){}); }
+    }
+  }catch(e){}
+}
+function sfx(kind, r){
+  if(!S.sound) return;
+  try{
+    if(!actx || actx.state !== "running") unlockAudio();
+    var scale = [392,440,523,587,659,784,880,1047];
+    if(kind==="click"){ beep(620 + Math.random()*140, 0, 0.07, 0.07); }
+    else if(kind==="tick"){ beep(1000 + Math.random()*120, 0, 0.045, 0.06); }       // the spinner passing an item
+    else if(kind==="goldsmall"){ [784,988,1175,1568,1976].forEach(function(f,i){ beep(f, i*0.07, 0.22, 0.1); }); }
+    else if(kind==="drop"){ for(var i=0;i<=r;i++) beep(scale[i], i*0.09, 0.22); }
+    else if(kind==="buy"){ beep(523,0,0.12); beep(784,0.09,0.2); }
+    else if(kind==="level"){ beep(523,0,0.15); beep(659,0.12,0.15); beep(784,0.24,0.15); beep(1047,0.36,0.3); }
+    else if(kind==="gold"){ beep(98,0,0.8); [392,523,659,784,1047,1319,1568].forEach(function(f,i){ beep(f, 1.9+i*0.1, 0.4); }); }
+  }catch(e){}
+}
+
+/* ---------- toast ---------- */
+var toastT;
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove("show"); }, 2800);
+}
+
+/* ---------- levels ---------- */
+function addXP(v){
+  if(S.level >= MAX_LEVEL) return;
+  S.xp += v;
+  while(S.level < MAX_LEVEL && S.xp >= xpNeed(S.level)){
+    S.xp -= xpNeed(S.level);
+    var reward = Math.round(xpNeed(S.level) * 0.5);
+    S.level++; S.money += reward;
+    var unlock = CRATES.filter(function(c){ return c.level === S.level; })[0];
+    toast("⭐ LEVEL " + S.level + "! +" + money(reward) + " bonus • 🍀 +" + Math.round(LEVEL_LUCK*100) + "% luck" + (unlock ? " — " + unlock.name + " unlocked!" : ""));
+    sfx("level");
+  }
+}
+
+/* ---------- accounting for any opened item ---------- */
+function collect(item){
+  S.money += item.value; S.opened++; S.counts[item.r]++;
+  if(item.holo) S.holos++;
+  if(!S.best || item.value > S.best.value) S.best = {emoji:item.emoji, name:item.name, value:item.value, r:item.r};
+  addXP(item.value);
+}
+
+/* ---------- recent drops ---------- */
+var feed = [];
+function addFeed(item, who){
+  feed.unshift({item:item, who:who}); if(feed.length > 10) feed.pop();
+  renderFeed();
+}
+function renderFeed(){
+  if(!feed.length){ feedEl.innerHTML = '<li class="empty">Nothing yet — open a crate!</li>'; return; }
+  feedEl.innerHTML = feed.map(function(f){
+    var it = f.item;
+    return '<li style="--rc:'+RARITIES[it.r].color+'"><span>'+it.emoji+' '+(it.holo?"★ ":"")+it.name+' <span class="who">'+f.who+'</span></span><b>+'+money(it.value)+'</b></li>';
+  }).join("");
+}
+
+/* ---------- spinner ---------- */
+var STEP = 128, ITEM_W = 120, spinning = false, gen = 0, lastWin = -1;
+
+function itemHTML(it, hide){
+  if(it.gold && hide)       // gold stays a mystery card until it is revealed, like a real unboxing
+    return '<div class="it gold" style="--rc:#ffd700"><div class="em">★</div><div class="nm" style="font-size:16px;font-weight:900;letter-spacing:3px">GOLD</div></div>';
+  return '<div class="it'+(it.gold?" gold":"")+'" style="--rc:'+RARITIES[it.r].color+'"><div class="em">'+it.emoji+'</div><div class="nm">'+(it.holo?"★ ":"")+it.name+'</div></div>';
+}
+function idleStrip(){
+  var c = CRATES[S.sel], h = "";
+  for(var i=0;i<24;i++) h += itemHTML(makeItem(c), true);
+  strip.style.transition = "none"; strip.style.transform = "translateX(0px)";
+  strip.innerHTML = h; lastWin = -1;
+}
+
+// Spin-wheel clicks: watch where the strip really is while it slows down, and tick each time an item passes the marker.
+var tickRAF = 0, lastTickIdx = -1, lastTickAt = 0;
+function stripX(){
+  var tr = getComputedStyle(strip).transform;
+  if(!tr || tr === "none") return 0;
+  var m = tr.match(/matrix(3d)?\(([^)]+)\)/); if(!m) return 0;
+  var p = m[2].split(",");
+  return parseFloat(m[1] ? p[12] : p[4]) || 0;
+}
+function startTicks(g){
+  cancelAnimationFrame(tickRAF); lastTickIdx = -1;
+  (function loop(){
+    if(g !== gen || !spinning) return;
+    var idx = Math.floor((-stripX() + viewport.clientWidth/2) / STEP);
+    if(lastTickIdx < 0) lastTickIdx = idx;
+    if(idx !== lastTickIdx){
+      lastTickIdx = idx;
+      var now = performance.now();
+      if(now - lastTickAt >= 45){ lastTickAt = now; sfx("tick"); }     // at top speed, skip some so it doesn't turn into a buzz
+    }
+    tickRAF = requestAnimationFrame(loop);
+  })();
+}
+
+function spin(crate, item, done){
+  var WIN = 36 + Math.floor(Math.random()*5), h = "";
+  for(var i=0;i<WIN+8;i++) h += itemHTML(i===WIN ? item : makeItem(crate), true);
+  strip.innerHTML = h; lastWin = WIN;
+  var vw = viewport.clientWidth;
+  var offset = (Math.random()*0.7 - 0.35) * ITEM_W;
+  var target = WIN*STEP + ITEM_W/2 - vw/2 + offset;
+  var t = spinTime(S.up.speed);
+  strip.style.transition = "none"; strip.style.transform = "translateX(0px)";
+  void strip.offsetWidth;
+  strip.style.transition = "transform " + t + "s cubic-bezier(0.1,0.55,0.12,1)";
+  strip.style.transform = "translateX(" + (-target) + "px)";
+  startTicks(gen);
+  setTimeout(done, t*1000 + 120);
+}
+
+function showResult(item, paid){
+  var R = RARITIES[item.r], profit = item.value - paid;
+  resultEl.innerHTML =
+    '<div class="rc" style="--rc:'+R.color+'"><span class="rem">'+item.emoji+'</span>' +
+    '<div><div class="rn">'+(item.holo?"★ HOLO ":"")+item.name+'</div>' +
+    '<div class="rr" style="color:'+R.color+'">'+R.name+(item.holo?" • 2× value":"")+'</div></div>' +
+    '<div class="rv '+(profit>=0?"up":"down")+'">+'+money(item.value)+
+    '<small>'+(profit>=0?"profit +":"loss −")+money(Math.abs(profit))+'</small></div></div>';
+  resultEl.classList.remove("pop"); void resultEl.offsetWidth; resultEl.classList.add("pop");
+}
+
+/* ---------- GOLD unboxing animation ---------- */
+var goldOpen = false, goldCtx = null, countT = null;
+function later(g, fn, ms){ setTimeout(function(){ if(g === gen) fn(); }, ms); }
+
+function burstSparks(){
+  var h = "";
+  for(var i=0;i<40;i++){
+    var a = Math.random()*6.2832, d = 110 + Math.random()*260;
+    h += '<span class="spark" style="--dx:'+Math.round(Math.cos(a)*d)+'px;--dy:'+Math.round(Math.sin(a)*d)+
+         'px;--d:'+(1+Math.random()*1.4).toFixed(2)+'s;font-size:'+(12+Math.round(Math.random()*16))+'px">'+
+         (Math.random()<0.5 ? "✦" : "★")+'</span>';
+  }
+  $("gSparks").innerHTML = h;
+}
+function countUp(target){
+  clearInterval(countT);
+  var t0 = Date.now(), el = $("gVal");
+  countT = setInterval(function(){
+    var p = Math.min(1, (Date.now() - t0) / 1800);
+    el.textContent = "+" + money(target * (1 - Math.pow(1 - p, 3)));
+    if(p >= 1) clearInterval(countT);
+  }, 30);
+}
+function showGold(crate, item, paid){
+  var g = gen, ov = $("gold");
+  goldCtx = {item:item, paid:paid};
+  S.pendingGold = item; save();               // saved first, so a closed tab can't lose the jackpot
+  $("gCrate").textContent = crate.icon;
+  $("gItem").innerHTML = item.emoji;
+  $("gName").textContent = item.name;
+  $("gVal").textContent = "";
+  $("gSparks").innerHTML = "";
+  ov.className = "gold-ov s0";                // s0: the crate shakes
+  sfx("gold");
+  later(g, function(){ ov.classList.add("s1"); }, 1400);   // s1: flash + golden rays
+  later(g, function(){                                       // s2: the item bursts out
+    ov.classList.add("s2");
+    S.pendingGold = null; collect(item); save(); render();
+    burstSparks(); countUp(item.value);
+  }, 2000);
+  later(g, function(){ ov.classList.add("s3"); }, 4400);   // s3: button appears
+}
+function closeGold(){
+  if(!goldCtx) return;
+  var ctx = goldCtx; goldCtx = null;
+  $("gold").className = "gold-ov hidden"; goldOpen = false;
+  var w = strip.children[lastWin];            // reveal the real item on the spinner
+  if(w){ w.outerHTML = itemHTML(ctx.item, false); w = strip.children[lastWin]; if(w) w.classList.add("won"); }
+  showResult(ctx.item, ctx.paid); addFeed(ctx.item, "You");
+  save(); render();
+}
+
+function revealWon(item){                 // swap the mystery GOLD card on the spinner for the real item
+  var w = strip.children[lastWin];
+  if(w){ w.outerHTML = itemHTML(item, false); w = strip.children[lastWin]; if(w) w.classList.add("won"); }
+}
+function openCrate(){
+  if(spinning || goldOpen) return;
+  var c = CRATES[S.sel];
+  if(S.level < c.level){ toast("🔒 Reach level " + c.level + " to unlock this crate!"); return; }
+  var cost = crateCost(c);
+  if(S.money < cost){ toast("Not enough money!"); return; }
+  S.money -= cost; spinning = true;
+  var item = makeItem(c, true), g = gen;
+  spin(c, item, function(){
+    if(g !== gen) return;                       // game was reset mid-spin
+    var won = strip.children[lastWin]; if(won) won.classList.add("won");
+    spinning = false;
+    if(item.gold && S.settings.goldAnim){                              // GOLD! save it, then play the special animation
+      goldOpen = true;
+      later(g, function(){ showGold(c, item, cost); }, 900);
+    } else {
+      collect(item); if(item.gold) revealWon(item); showResult(item, cost); addFeed(item, "You");
+      sfx(item.gold ? "goldsmall" : "drop", item.r);
+      if(item.gold) toast("★ GOLD! " + item.name + " — +" + money(item.value));
+    }
+    save(); render();
+  });
+  render();
+}
+
+/* ---------- clicker ---------- */
+function floatText(txt, x, y){
+  var el = document.createElement("span");
+  el.className = "floater"; el.textContent = txt;
+  el.style.left = x + "px"; el.style.top = y + "px";
+  document.body.appendChild(el);
+  setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 850);
+}
+function doClick(e){
+  var v = clickValue();
+  S.money += v; S.clicks++; S.clickMoney += v;
+  sfx("click");
+  var x, y;
+  if(e && e.clientX){ x = e.clientX; y = e.clientY; }            // mouse / touch: float up from the pointer
+  else { var r = clickBtn.getBoundingClientRect(); x = r.left + r.width/2; y = r.top + r.height/2; }   // keyboard
+  if(S.settings.floaters) floatText("+" + money(v), x + (Math.random()*50 - 25), y - 10);
+  render();
+}
+
+/* ---------- auto-openers ----------
+   Each Auto-Opener upgrade level adds one slot. A slot works on ONE crate at a time: its bar fills up
+   (Auto Speed makes it fill faster), then it opens the crate, and starts on the next one. */
+var slots = [], autoBuilt = -1, slotEls = [];
+function autoCrate(){                       // the crate the openers work on: your selected one, or the best you can afford
+  var c = CRATES[S.sel];
+  if(S.level >= c.level && S.money >= crateCost(c)) return c;
+  var best = null;
+  CRATES.forEach(function(k){ if(S.level >= k.level && S.money >= crateCost(k)) best = k; });
+  return best;
+}
+// Small GOLD celebration for auto-openers: a notification card + emojis popping up all over the screen.
+var lastGoldPop = 0;
+function autoGoldPop(item){
+  var now = Date.now();
+  if(now - lastGoldPop < 700) return;          // with the all-gold code, don't flood the screen
+  lastGoldPop = now;
+  if(!S.settings.goldAnim){ sfx("goldsmall"); return; }
+  var box = $("gnotes"), n = document.createElement("div");
+  n.className = "gnote";
+  n.innerHTML = '<span class="gne">' + item.emoji + '</span><div class="gnt"><b>⚙️ AUTO-OPENER ROLLED GOLD!</b><span>' + item.name + '</span></div><i>+' + money(item.value) + '</i>';
+  box.appendChild(n);
+  while(box.children.length > 3) box.removeChild(box.firstChild);
+  setTimeout(function(){ if(n.parentNode) n.parentNode.removeChild(n); }, 5000);
+  var set = [item.emoji, "✨", "★", "💰", "🪙", item.emoji], html = "", i;
+  for(i = 0; i < 26; i++){
+    html += '<span class="pope" style="left:'+(4+Math.random()*92).toFixed(1)+'%;top:'+(12+Math.random()*76).toFixed(1)+
+            '%;font-size:'+(24+Math.round(Math.random()*30))+'px;animation-delay:'+(Math.random()*0.7).toFixed(2)+'s">'+pick(set)+'</span>';
+  }
+  var pops = document.createElement("div");
+  pops.innerHTML = html; document.body.appendChild(pops);
+  setTimeout(function(){ if(pops.parentNode) pops.parentNode.removeChild(pops); }, 3000);
+  sfx("goldsmall");
+}
+function autoOpen(){
+  var c = autoCrate(); if(!c) return false;
+  S.money -= crateCost(c);
+  var item = makeItem(c, true); S.autoOpens++;
+  collect(item);
+  if(item.r >= 3) addFeed(item, "⚙️ auto");
+  if(item.gold) autoGoldPop(item);
+  return true;
+}
+function syncSlots(){
+  var n = S.up.auto;
+  while(slots.length < n) slots.push({p: slots.length ? Math.random()*0.5 : 0, wait:false});   // stagger so they don't all finish together
+  while(slots.length > n) slots.pop();
+}
+function autoTick(dt){
+  syncSlots();
+  var step = dt / autoInterval(S.up.autospeed);
+  for(var i = 0; i < slots.length; i++){
+    var s = slots[i];
+    s.p += step;
+    if(s.p >= 1){
+      if(autoOpen()){ s.p -= 1; s.wait = false; }     // opened one -- start the next crate right away
+      else { s.p = 1; s.wait = true; }                // can't afford a crate: sit at 100% until there's cash
+    } else s.wait = false;
+  }
+}
+function renderAuto(){
+  syncSlots();
+  var n = S.up.auto;
+  var key = (S.settings.autoBars ? "b" : "t") + n;
+  if(key !== autoBuilt){                                // (re)build the slot cards only when the count changes
+    autoBuilt = key; slotEls = [];
+    if(!n){
+      autoBox.innerHTML = '<div class="muted small">No auto-openers yet. Buy the <b>Auto-Opener</b> upgrade — each level adds one opener that works on one crate at a time. <b>Auto Speed</b> makes them all finish crates faster.</div>';
+      return;
+    }
+    if(!S.settings.autoBars){ autoBox.innerHTML = '<div class="muted small">⚙️ ' + n + ' auto-opener' + (n === 1 ? '' : 's') + ' running. Progress bars are hidden (see Settings).</div>'; return; }
+    var h = '<div class="autos">';
+    for(var i = 0; i < n; i++)
+      h += '<div class="slot"><div class="sh"><span class="sn">#'+(i+1)+'</span><span class="sic"></span></div><div class="sbar"><i></i></div><div class="stx"></div></div>';
+    autoBox.innerHTML = h + '</div>';
+    var cards = autoBox.querySelectorAll(".slot");
+    for(var j = 0; j < cards.length; j++)
+      slotEls.push({root:cards[j], ic:cards[j].querySelector(".sic"), bar:cards[j].querySelector(".sbar i"), tx:cards[j].querySelector(".stx"), icon:null, txt:null, wait:null});
+  }
+  if(!n || !S.settings.autoBars) return;
+  var c = autoCrate();
+  for(var k = 0; k < slotEls.length; k++){
+    var e = slotEls[k], s = slots[k], p = s ? s.p : 0, w = !!(s && s.wait);
+    var icon = c ? c.icon : "💤", txt = w ? "Need cash" : (c ? "Opening…" : "Need cash");
+    if(e.icon !== icon){ e.ic.textContent = icon; e.icon = icon; }
+    if(e.txt !== txt){ e.tx.textContent = txt; e.txt = txt; }
+    if(e.wait !== w){ e.root.classList.toggle("wait", w); e.wait = w; }
+    e.bar.style.width = Math.min(100, p*100) + "%";
+  }
+}
+
+/* ---------- upgrades ---------- */
+function buildUps(){
+  upsEl.innerHTML = UPGRADES.map(function(u){
+    return '<div class="up"><div class="ico">'+u.icon+'</div><div class="inf"><b>'+u.name+'<small id="ul_'+u.id+'"></small></b>' +
+           '<span id="ue_'+u.id+'"></span></div><button class="buy" id="ub_'+u.id+'" data-id="'+u.id+'"></button></div>';
+  }).join("");
+  upsEl.addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest(".buy") : null;
+    if(b) buyUpgrade(b.getAttribute("data-id"));
   });
 }
-bump();
-addEventListener('load',bump);
-new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
-setTimeout(bump,1000);setTimeout(bump,3000);
-if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
-b.addEventListener('mousedown',function(e){e.preventDefault()});
-b.addEventListener('click',function(){
-  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
-  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
-  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
-  b.blur();
+function buyUpgrade(id){
+  var u = UPGRADES.filter(function(x){ return x.id === id; })[0];
+  if(!u || S.up[id] >= u.max) return;
+  var c = upCost(u);
+  if(S.money < c){ toast("Not enough money!"); return; }
+  S.money -= c; S.up[id]++;
+  sfx("buy"); toast(u.icon + " " + u.name + " is now level " + S.up[id] + "!");
+  save(); render();
+}
+
+/* ---------- crates UI ---------- */
+function buildCrates(){
+  cratesEl.innerHTML = CRATES.map(function(c,i){
+    return '<button class="crate" data-i="'+i+'" style="--cc:'+c.color+'"><span class="ci">'+c.icon+'</span>' +
+           '<span class="cn">'+c.name+'</span><span class="cp"></span><span class="lock">🔒 Level '+c.level+'</span></button>';
+  }).join("");
+  cratesEl.addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest(".crate") : null; if(!b) return;
+    var i = +b.getAttribute("data-i");
+    if(S.level < CRATES[i].level){ toast("🔒 Reach level " + CRATES[i].level + " to unlock the " + CRATES[i].name); return; }
+    S.sel = i;
+    if(!spinning) idleStrip();
+    renderContents(); render();
+  });
+}
+
+/* ---------- "what's inside" preview ---------- */
+function renderContents(){
+  var c = CRATES[S.sel];
+  $("contents").innerHTML =
+    '<div class="lbl" style="flex:0 0 100%;margin-bottom:2px">WHAT\'S INSIDE THE ' + c.name.toUpperCase() + ' (common → mythic)</div>' +
+    c.items.map(function(list, r){
+      return list.map(function(it){
+        return '<span class="cc" title="' + it[1] + ' — ' + RARITIES[r].name + '" style="--rc:' + RARITIES[r].color + '">' + it[0] + '</span>';
+      }).join("");
+    }).join("") +
+    '<span class="cc gold" title="GOLD — a tiny chance on every open!" style="--rc:#ffd700">★?</span>';
+}
+
+/* ---------- drawing the screen ---------- */
+var lastStatsHTML = "";
+function renderStats(){
+  var w = weights(), tot = w.reduce(function(a,b){return a+b;},0);
+  var html =
+    '<div class="st"><span>Crates opened</span><b>'+S.opened.toLocaleString()+'</b></div>' +
+    '<div class="st"><span>…opened by auto-openers</span><b>'+S.autoOpens.toLocaleString()+'</b></div>' +
+    '<div class="st"><span>Clicks (money earned)</span><b>'+S.clicks.toLocaleString()+' ('+money(S.clickMoney)+')</b></div>' +
+    '<div class="st"><span>Item value bonus</span><b>+'+Math.round((sellMult()-1)*100)+'%</b></div>' +
+    '<div class="st"><span>🍀 Level luck bonus</span><b>+'+Math.round((levelLuck()-1)*100)+'% Rare+ odds</b></div>' +
+    '<div class="st"><span>Best drop</span><b>'+(S.best ? S.best.emoji+" "+money(S.best.value) : "—")+'</b></div>' +
+    '<div class="st"><span>Holo drops ★</span><b>'+S.holos+'</b></div>' +
+    (codeLuck() > 1 ? '<div class="st"><span>🍀 Secret code luck bonus</span><b style="color:var(--green)">×'+codeLuck()+'</b></div>' : '') +
+    (allGold() ? '<div class="st"><span>✨ Secret code</span><b style="color:var(--gold)">Every open is MAX GOLD</b></div>' : '') +
+    '<div class="st"><span>Time played</span><b>'+fmtTime(S.time)+'</b></div>' +
+    '<div class="chips">' + RARITIES.map(function(r,i){
+      var pct = (i === GOLD) ? GOLD_CHANCE*100 : w[i]/tot*100*(1-GOLD_CHANCE);
+      return '<span class="chip" style="--rc:'+r.color+'">'+r.name+'<small>'+pct.toFixed(i === GOLD ? 2 : 1)+'%</small><b>'+S.counts[i]+'</b></span>';
+    }).join("") + '</div>';
+  if(html !== lastStatsHTML){ lastStatsHTML = html; statsEl.innerHTML = html; }
+}
+
+var tickN = 0, renderEvery = 1, renderGate = false;
+function render(){
+  if(renderGate) return;
+  moneyEl.textContent = money(S.money);
+  var p = Math.min(100, S.money / GOAL * 100);
+  goalBar.style.width = p + "%";
+  goalTxt.textContent = money(S.money) + " (" + p.toFixed(p < 10 ? 2 : 1) + "%)";
+
+  lvlEl.textContent = S.level;
+  if(S.level >= MAX_LEVEL){ xpBar.style.width = "100%"; xpTxt.textContent = "MAX LEVEL"; }
+  else{
+    var need = xpNeed(S.level);
+    xpBar.style.width = Math.min(100, S.xp/need*100) + "%";
+    xpTxt.textContent = Math.floor(S.xp).toLocaleString() + " / " + need.toLocaleString() + " XP";
+  }
+  var next = CRATES.filter(function(c){ return c.level > S.level; })[0];
+  perkEl.textContent = "Level bonus: +" + (2*(S.level-1)) + "% item value, +" + Math.round(LEVEL_LUCK*100*(S.level-1)) + "% luck" + (next ? "  •  Next crate: " + next.name + " (Lv " + next.level + ")" : "");
+
+  CRATES.forEach(function(c,i){
+    var el = cratesEl.children[i]; if(!el) return;
+    el.classList.toggle("locked", S.level < c.level);
+    el.classList.toggle("sel", i === S.sel);
+    el.querySelector(".cp").textContent = money(crateCost(c));
+  });
+
+  var c = CRATES[S.sel], cost = crateCost(c);
+  if(S.level < c.level){ openBtn.disabled = true; openBtn.textContent = "🔒 Unlocks at level " + c.level; }
+  else if(spinning){ openBtn.disabled = true; openBtn.textContent = "Opening…"; }
+  else if(S.money < cost){ openBtn.disabled = true; openBtn.textContent = "Need " + money(cost) + " for " + c.name; }
+  else{ openBtn.disabled = false; openBtn.textContent = "OPEN " + c.name.toUpperCase() + " — " + money(cost); }
+
+  UPGRADES.forEach(function(u){
+    var l = S.up[u.id], maxed = l >= u.max, b = $("ub_"+u.id);
+    $("ul_"+u.id).textContent = "Lv " + l;
+    $("ue_"+u.id).textContent = maxed ? u.eff(l) + " (MAX)" : u.eff(l) + "  →  " + u.eff(l+1);
+    if(maxed){ b.textContent = "MAX"; b.disabled = true; }
+    else{ var uc = upCost(u); b.textContent = money(uc); b.disabled = S.money < uc; }
+  });
+  clickValEl.textContent = "+" + money(clickValue());
+  renderAuto();
+  renderStats();
+}
+
+/* ---------- hidden keyboard code ---------- */
+function activateSecretCode(key){
+  var def = CODES[key];
+  if(!def || S.codes.indexOf(def.id) >= 0) return;
+  S.codes.push(def.id);
+  toast((def.icon || "🍀") + " " + def.msg);
+  sfx("level");
+  save(); render();
+}
+function trackSecretCode(e){
+  if(e.key === "Backspace"){
+    typedCode = typedCode.slice(0, -1);
+    return false;
+  }
+  if(e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1) return false;
+  var ch = e.key.toLowerCase();
+  if(ch === " "){
+    if(typedCode.charAt(typedCode.length - 1) !== " ") typedCode += ch;
+  } else if(/[a-z0-9]/.test(ch)){
+    typedCode += ch;
+  } else {
+    return false;
+  }
+  typedCode = typedCode.slice(-CODE_MAX);
+  for(var i = 0; i < CODE_KEYS.length; i++){
+    if(typedCode.indexOf(CODE_KEYS[i]) !== -1){
+      typedCode = "";
+      activateSecretCode(CODE_KEYS[i]);
+      return true;
+    }
+  }
+  // Suppress the Space-bar crate shortcut while the typing matches the start of any code.
+  for(var j = 0; j < CODE_KEYS.length; j++){
+    var key = CODE_KEYS[j];
+    for(var n = Math.min(typedCode.length, key.length); n > 0; n--){
+      if(typedCode.slice(-n) === key.slice(0, n)) return true;
+    }
+  }
+  return false;
+}
+
+/* ---------- win screen & reset ---------- */
+function showWin(){
+  $("winStats").innerHTML = "Time played: <b>"+fmtTime(S.time)+"</b> • Crates opened: <b>"+S.opened.toLocaleString()+"</b> • Level <b>"+S.level+"</b>";
+  $("win").classList.remove("hidden"); sfx("level");
+}
+function doReset(){
+  var snd = S.sound, chosen = S.soundChosen, sets = S.settings; gen++; spinning = false; slots = [];
+  goldOpen = false; goldCtx = null; clearInterval(countT);
+  S = newState(); S.sound = snd; S.soundChosen = chosen; S.settings = sets; feed = [];
+  $("win").classList.add("hidden"); $("gold").className = "gold-ov hidden";
+  typedCode = "";
+  resetArmed = false; resetBtn.textContent = "Reset";
+  idleStrip(); renderContents(); applySettings(); renderFeed(); resultEl.innerHTML = hint; soundBtn.textContent = S.sound ? "🔊 Sound" : "🔇 Sound";
+  save(); render(); toast("Fresh start — good luck!");
+}
+var resetArmed = false, resetT;
+resetBtn.addEventListener("click", function(){
+  if(!resetArmed){
+    resetArmed = true; resetBtn.textContent = "Click again to erase";
+    resetT = setTimeout(function(){ resetArmed = false; resetBtn.textContent = "Reset"; }, 3000);
+  } else { clearTimeout(resetT); doReset(); }
 });
+$("keepBtn").addEventListener("click", function(){ $("win").classList.add("hidden"); });
+$("againBtn").addEventListener("click", doReset);
+
+soundBtn.addEventListener("click", function(){
+  S.sound = !S.sound; S.soundChosen = true;          // remember that the player picked this themselves
+  soundBtn.textContent = S.sound ? "🔊 Sound" : "🔇 Sound";
+  if(S.sound) sfx("buy"); else if(silentEl) silentEl.pause();
+  save();
+});
+
+/* ---------- fullscreen ---------- */
+// In an embed (like Google Sites) a page can only go fullscreen if the embed itself allows it, and the page can't change that.
+// document.fullscreenEnabled tells us whether it's allowed -- when it isn't, the button is simply hidden.
+var fsRoot = document.documentElement;
+function fsActive(){ return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function fsSupported(){
+  var allowed = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  return !!(allowed && (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen));
+}
+function updateFsBtn(){ fsBtn.textContent = fsActive() ? "✕ Exit fullscreen" : "⛶ Fullscreen"; }
+function toggleFullscreen(){
+  try{
+    if(fsActive()){
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      var p = (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen).call(fsRoot);
+      if(p && p.catch) p.catch(function(){ toast("Fullscreen was blocked here — try opening the game in its own tab."); });
+    }
+  }catch(e){ toast("Fullscreen isn't available in this browser."); }
+}
+if(!fsSupported()) fsBtn.style.display = "none";    // e.g. iPhone Safari, or an embed that doesn't allow fullscreen
+fsBtn.addEventListener("click", toggleFullscreen);
+document.addEventListener("fullscreenchange", updateFsBtn);
+document.addEventListener("webkitfullscreenchange", updateFsBtn);
+
+/* ---------- open in its own tab (for embeds) ---------- */
+var tabBtn = $("tabBtn"), embedded = false;
+try{ embedded = window.self !== window.top; }catch(e){ embedded = true; }
+if(!embedded) tabBtn.style.display = "none";        // only needed when the game is inside an embed
+function openInNewTab(){
+  var w = null;
+  try{ w = window.open("about:blank", "_blank"); }catch(e){}
+  if(!w){ toast("The new tab was blocked — allow pop-ups for this site and try again."); return; }
+  try{
+    save();
+    var boot = JSON.stringify(S).replace(/</g, "\\u003c");           // hand the current progress to the new tab
+    w.document.open();
+    w.document.write(PAGE_SRC.replace("<script>", function(){ return "<script>window.__CT_BOOT=" + boot + ";<\/script><script>"; }));
+    w.document.close();
+    try{ w.focus(); }catch(e){}
+    frozen = true; $("away").classList.remove("hidden");   // pause this copy so the two never overwrite each other's save
+  }catch(e){
+    try{ w.close(); }catch(e2){}
+    toast("Couldn't open the game in a new tab here.");
+  }
+}
+tabBtn.addEventListener("click", openInNewTab);
+$("awayBtn").addEventListener("click", function(){ location.reload(); });
+
+/* ---------- settings menu ---------- */
+var SETTING_DEFS = [
+  {h:"Gold drops"},
+  {k:"goldAnim", n:"Gold animations", d:"Turn off to skip the full-screen unboxing, the auto-opener pop-ups and the golden glow. Gold still pays out."},
+  {h:"Performance"},
+  {k:"lite", n:"Reduced effects", d:"Switches off glints, pop-ins and bar animations."},
+  {k:"floaters", n:"Floating click numbers", d:"The +$ that float up when you click."},
+  {k:"autoBars", n:"Auto-opener progress bars", d:"Hide them to save work when you own lots of openers."},
+  {k:"preview", n:"Crate contents preview", d:"The row of items under the spinner."},
+  {k:"rate", n:"Screen update rate", d:"Lower it on slow devices. Auto-openers still run at full speed.", opts:[[1,"Smooth"],[3,"Balanced"],[10,"Battery saver"]]},
+  {h:"Display &amp; controls"},
+  {k:"shortNums", n:"Short numbers", d:"Show $1.25M instead of $1,250,000 (from $1 million up)."},
+  {k:"spaceOpen", n:"Space bar opens crates", d:"Turn off if the space bar gets in your way."}
+];
+function applySettings(){
+  var st = S.settings;
+  document.body.classList.toggle("lite", !!st.lite);
+  document.body.classList.toggle("nogold", !st.goldAnim);
+  $("contents").style.display = st.preview ? "" : "none";
+  renderEvery = st.rate; autoBuilt = -1;
+  renderFeed();
+}
+function buildSettings(){
+  $("setList").innerHTML = SETTING_DEFS.map(function(s){
+    if(s.h) return "<h4>" + s.h + "</h4>";
+    var ctl = s.opts
+      ? '<select class="ssel" data-k="' + s.k + '">' + s.opts.map(function(o){ return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join("") + '</select>'
+      : '<button type="button" class="sw" role="switch" data-k="' + s.k + '" aria-label="' + s.n + '"></button>';
+    return '<div class="srow"><div class="slbl">' + s.n + '<span>' + s.d + '</span></div>' + ctl + '</div>';
+  }).join("");
+  syncSettings();
+}
+function syncSettings(){
+  SETTING_DEFS.forEach(function(s){
+    if(!s.k) return;
+    var el = $("setList").querySelector('[data-k="' + s.k + '"]'), v = S.settings[s.k];
+    if(!el) return;
+    if(s.opts) el.value = String(v);
+    else { el.classList.toggle("on", !!v); el.setAttribute("aria-checked", v ? "true" : "false"); }
+  });
+}
+function openSettings(){ syncSettings(); $("settings").classList.remove("hidden"); }
+function closeSettings(){ $("settings").classList.add("hidden"); }
+$("setBtn").addEventListener("click", openSettings);
+$("setDone").addEventListener("click", closeSettings);
+$("settings").addEventListener("click", function(e){ if(e.target === $("settings")) closeSettings(); });
+$("setDef").addEventListener("click", function(){
+  S.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  applySettings(); syncSettings(); save(); render();
+});
+$("setList").addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest(".sw") : null; if(!b) return;
+  var k = b.getAttribute("data-k");
+  S.settings[k] = !S.settings[k];
+  applySettings(); syncSettings(); save(); render();
+});
+$("setList").addEventListener("change", function(e){
+  var k = e.target.getAttribute("data-k"); if(!k) return;
+  S.settings[k] = +e.target.value;
+  applySettings(); save(); render();
+});
+openBtn.addEventListener("click", openCrate);
+clickBtn.addEventListener("click", doClick);
+$("gBtn").addEventListener("click", closeGold);
+["touchend","click","pointerup","keydown"].forEach(function(ev){      // iPad/iPhone only start audio from a real tap (touchend/click)
+  document.addEventListener(ev, function(){ if(!actx || actx.state !== "running") unlockAudio(); }, {passive:true, capture:true});
+});
+document.addEventListener("keydown", function(e){
+  var enteringSecretCode = trackSecretCode(e);                // works even while focused on a text field
+  var tg = e.target, tag = tg && tg.tagName;
+  if(tag === "INPUT" || tag === "TEXTAREA" || (tg && tg.isContentEditable)) return;
+  if(goldOpen){                                               // gold screen: Space/Enter closes it once the button shows
+    if(e.code === "Space" || e.code === "Enter"){ e.preventDefault(); if($("gold").classList.contains("s3")) closeGold(); }
+    return;
+  }
+  // Space opens a crate -- but not while a button that uses Space itself (upgrade buy, clicker, top bar) has focus
+  if(!$("settings").classList.contains("hidden")){ if(e.key === "Escape") closeSettings(); return; }
+  var ownsSpace = tg && tg.classList && (tg.classList.contains("buy") || tg.classList.contains("clicker") || tg.classList.contains("mini") || tg.classList.contains("sw"));
+  if(e.code === "Space" && S.settings.spaceOpen && !enteringSecretCode && !ownsSpace){ e.preventDefault(); openCrate(); }
+});
+
+/* ---------- backup / restore code ---------- */
+function bkSay(m){ $("bkMsg").textContent = m; }
+function encodeSave(){ return "CT1:" + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
+function decodeSave(txt){
+  txt = (txt || "").replace(/\s+/g, "");
+  if(txt.indexOf("CT1:") !== 0) return null;
+  try{ return decodeURIComponent(escape(atob(txt.slice(4)))); }catch(e){ return null; }
+}
+function applyLoaded(){
+  gen++; spinning = false; slots = []; goldOpen = false; goldCtx = null; clearInterval(countT);
+  feed = []; typedCode = "";
+  $("win").classList.add("hidden"); $("gold").className = "gold-ov hidden";
+  idleStrip(); renderContents(); applySettings(); renderFeed();
+  resultEl.innerHTML = hint; soundBtn.textContent = S.sound ? "🔊 Sound" : "🔇 Sound";
+  save(); render();
+}
+$("bkGet").addEventListener("click", function(){
+  var t = $("bkText"); t.value = encodeSave(); t.focus(); t.select();
+  bkSay("Code ready. Tap Copy, then keep it somewhere safe (Notes, email…).");
+});
+$("bkCopy").addEventListener("click", function(){
+  var t = $("bkText"); if(!t.value) t.value = encodeSave();
+  t.focus(); t.select(); try{ t.setSelectionRange(0, t.value.length); }catch(e){}
+  var done = false;
+  try{ done = document.execCommand("copy"); }catch(e){}
+  if(!done && navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(function(){ bkSay("Copied!"); }, function(){ bkSay("Couldn't copy automatically — select the code and copy it by hand."); });
+    return;
+  }
+  bkSay(done ? "Copied!" : "Couldn't copy automatically — select the code and copy it by hand.");
+});
+var bkArmed = false, bkT = null;
+$("bkLoad").addEventListener("click", function(){
+  var raw = decodeSave($("bkText").value);
+  if(!raw){ bkSay("That doesn't look like a valid save code."); return; }
+  if(!bkArmed){
+    bkArmed = true; $("bkLoad").textContent = "Tap again to replace";
+    bkT = setTimeout(function(){ bkArmed = false; $("bkLoad").textContent = "Load code"; }, 4000);
+    bkSay("This replaces your current game. Tap again to confirm.");
+    return;
+  }
+  clearTimeout(bkT); bkArmed = false; $("bkLoad").textContent = "Load code";
+  var before = S, prevBoot = window.__CT_BOOT, d = null;
+  try{ d = JSON.parse(raw); }catch(e){}
+  if(d && typeof d === "object"){ window.__CT_BOOT = d; load(); window.__CT_BOOT = prevBoot; }
+  if(S === before){ bkSay("That code couldn't be loaded."); return; }
+  applyLoaded(); bkSay("Loaded! Your progress has been restored."); toast("✅ Save code loaded");
+});
+
+/* ---------- main loop ---------- */
+var last = performance.now();
+function tick(){
+  if(frozen){ last = performance.now(); return; }
+  var now = performance.now(), dt = Math.min(1, (now - last)/1000); last = now;
+  S.time += dt;
+  autoTick(dt); renderGate = (++tickN % renderEvery !== 0);
+  var cheapest = crateCost(CRATES[0]);
+  if(!spinning && S.money < cheapest){
+    S.money = cheapest; toast("🐷 Your piggy bank coughed up " + money(cheapest) + " to keep you playing!");
+  }
+  if(!S.won && S.money >= GOAL && !goldOpen){ S.won = true; showWin(); save(); }
+  render();
+}
+
+/* ---------- start ---------- */
+var hint = '<span class="muted">Pick a crate and hit OPEN! (The space bar works too — hold it to keep opening.)</span>';
+load();
+$("goalLbl").textContent = "GOAL: " + money(GOAL); $("winGoal").textContent = money(GOAL);
+buildCrates(); buildUps(); idleStrip(); renderContents(); renderFeed(); buildSettings(); applySettings();
+if(S.pendingGold){                       // a gold item was found right before the page closed — pay it out now
+  var pg = S.pendingGold; S.pendingGold = null; collect(pg); addFeed(pg, "You");
+  toast("★ A gold item you unboxed earlier was added: " + money(pg.value) + "!");
+}
+resultEl.innerHTML = hint;
+soundBtn.textContent = S.sound ? "🔊 Sound" : "🔇 Sound";
+updateFsBtn();
+render();
+setInterval(function(){ try{ tick(); } finally { renderGate = false; } }, 100);
+save(); setInterval(save, 5000);
+window.addEventListener("beforeunload", save);
+window.addEventListener("pagehide", save);
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden") save(); });
+try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+
 })();
 </script>
 </body>
 </html>
+
+<script src="../shared/lock.js" data-game="Crates"></script>

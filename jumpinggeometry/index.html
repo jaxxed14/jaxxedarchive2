@@ -1,63 +1,228 @@
 <!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Jumping Geometry</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
-    iframe {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-    }
-  </style>
-<link rel="icon" type="image/gif" href="../favicon.gif">
-</head>
-<body>
-  <iframe src="https://jaxxedarchive.netlify.app/jumpinggeometry/" allowfullscreen></iframe>
-<style>
-.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
-.jx-btn:hover{opacity:1}
-#jx-home{top:10px;left:10px;background:none}
-#jx-fs{top:10px;left:56px}
-.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
-.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-</style>
-<a id="jx-home" class="jx-btn" popover="manual" href="../" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
-<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Cube Dash</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex;align-items:center;justify-content:center}canvas{display:block;touch-action:none;outline:0}
+#bk{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);align-items:center;justify-content:center;z-index:9;font-family:"Trebuchet MS",Verdana,sans-serif}#bk.on{display:flex}
+#bk .bx{background:#10131c;border:1px solid #2c3350;border-radius:14px;padding:18px;width:min(420px,92vw);color:#fff}
+#bk h3{margin:0 0 6px;font-size:20px}#bk p{margin:0 0 10px;font-size:13px;color:#9aa4bd;line-height:1.4}
+#bkText{width:100%;box-sizing:border-box;min-height:70px;background:#1b2030;color:#fff;border:1px solid #2c3350;border-radius:8px;padding:8px;font:12px/1.35 monospace;resize:vertical;word-break:break-all}
+#bk .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#bk button{background:#1b2030;color:#fff;border:1px solid #2c3350;border-radius:8px;padding:8px 12px;font:700 14px "Trebuchet MS",Verdana,sans-serif;cursor:pointer}</style></head>
+<body><canvas id="c" tabindex="0"></canvas>
+<div id="bk"><div class="bx"><h3>Backup code</h3><p id="bkMsg"></p><textarea id="bkText" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Your save code appears here..."></textarea>
+<div class="r"><button type="button" id="bkGet">Get my code</button><button type="button" id="bkCopy">Copy</button><button type="button" id="bkLoad">Load code</button><button type="button" id="bkClose">Close</button></div></div></div>
 <script>
-(function(){
-var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
-// keep both buttons in the browser's top layer, above anything lock.js adds
-function bump(){
-  [home,b].forEach(function(el){
-    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
-  });
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),W=960,H=540,B=36,GY=420,S=10,G=58,V0=15.8,DT=1/240,CE=10,HP=Math.PI/2;
+let toast='',tt=0,ci=0,st='menu',lv=1,sel=1,prog=1,att=1,L,P,hold=0,buf=0,dead=0,dt0=0,pts=[],tr=[],hue=0;
+const KEY='cubedash_v1',BB=[W-140,12,124,30];let storageOK=true;
+function stored(){let p=0;try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Number.isFinite(d.prog))p=d.prog}if(!p)p=+localStorage.cdp||0}catch(e){}return Math.min(20,Math.max(0,Math.floor(p)||0))}
+function save(){let ok=false;prog=Math.max(prog,stored());try{const r=JSON.stringify({prog:prog});localStorage.setItem(KEY,r);localStorage.cdp=prog;ok=localStorage.getItem(KEY)===r}catch(e){}storageOK=ok}
+prog=Math.max(1,stored());sel=prog;
+function rs(){const k=Math.min(innerWidth/W,innerHeight/H),d=devicePixelRatio||1;cv.style.width=W*k+'px';cv.style.height=H*k+'px';cv.width=Math.round(W*k*d);cv.height=Math.round(H*k*d);cx.setTransform(k*d,0,0,k*d,0,0)}
+addEventListener('resize',rs);rs();
+
+const ev=(a,x)=>{for(let i=1;i<a.length;i++)if(x<=a[i][0]){const p=a[i-1],q=a[i];return p[1]+(q[1]-p[1])*(x-p[0])/((q[0]-p[0])||1)}return a[a.length-1][1]};
+/* ---------- level generation (seeded, built from patterns that are always passable) ---------- */
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function build(n){
+ const r=rng(n*7919+13),d=(n-1)/19,lp=(a,b)=>a+(b-a)*d,L={bk:{},ws:[],pt:[]};
+ const add=(t,x,y=0,w=1,h=1)=>{const o={t,x,y,w,h};for(let c=x|0;c<x+w;c++)(L.bk[c]||(L.bk[c]=[])).push(o)};
+ const len=Math.round(S*lp(10,26)),nw=n<3?0:n<9?1:n<15?2:3,wl=Math.round(lp(32,50));
+ const cs=(len-24-nw*(wl+10))/(nw+1),x20=n==20;
+ let x=18;
+ const m=x20?.35:lp(1.5,.5),frMin=x20?1:Math.max(2,Math.round(lp(5,2))),rest=x20?4:Math.round(lp(8,5));
+ let sp=-99; // start position of the last jump: keeps every spike chain physically beatable
+ const cube=e=>{while(x<e){const p=r();
+  if(p<(x20?.5:.62)){ // spike rhythm: singles, doubles, triples
+   const k=x20?3+(r()*3|0):2+(r()*(1.5+d*3)|0);
+   for(let i=0;i<k;i++){
+    const u=r(),z=x20?(u<.1?1:u<.3?2:3):(u<.4-d*.25?1:u<.75-d*.2?2:3);
+    let f=i?frMin:0,s;
+    for(;;f++){const xf=x+f,ae=xf+z-1;s=Math.max(sp+5.45,ae-4.12);if(xf-.33-s>=m||f>14)break}
+    for(let j=0;j<z;j++)add('s',x+f+j);sp=s;x+=f+z}
+  }else{
+   while(sp+5.45>x-2.5)x++;
+   if(p<(x20?.75:.85)||d<.4){ // platform with spikes (top spike on harder levels)
+    const top=x20||r()<d*.7,Lp=top?6:3+(r()*3|0);
+    add('s',x);add('b',x+1,0,Lp,1);
+    if(top){add('s',x+4,1);x+=Lp+2}else{add('s',x+Lp+3);x+=Lp+4}
+   }else{add('s',x);add('b',x+1,0,3,1);add('b',x+4,0,4,2);add('s',x+11);x+=12}
+   sp=-99}
+  x+=rest}};
+ const wave=()=>{ // corridor walls are polylines that rise/fall at exactly 45 degrees (the wave's own slope)
+  const g=x20?2.3:lp(6.5,3),h=g/2,F=[[x,0],[x+6,0]],C=[[x,CE],[x+6,CE]],xe=x+wl-8;
+  let c=5,xx=x+12,dir=r()<.5?1:-1;
+  F.push([xx,c-h]);C.push([xx,c+h]);
+  while(xx<xe-.01){
+   let rl=x20?Math.round(1+r()*2):Math.max(2,Math.round(lp(7,2)+r()*2-1)),av=dir>0?CE-h-c:c-h;
+   if(av<1){dir=-dir;av=dir>0?CE-h-c:c-h}
+   rl=Math.min(rl,av,xe-xx);xx+=rl;c+=dir*rl;F.push([xx,c-h]);C.push([xx,c+h]);dir=-dir}
+  F.push([xe+6,0],[x+wl,0]);C.push([xe+6,CE],[x+wl,CE]);
+  L.ws.push({x0:x,x1:x+wl,F,C});L.pt.push({x:x+2,m:'w'});
+  x+=wl;L.pt.push({x:x,m:'c'});x+=8};
+ let e=18+cs;
+ for(let i=0;i<nw;i++){cube(e);wave();e=x+cs}
+ cube(e);L.end=x+4;return L}
+
+/* ---------- game state ---------- */
+function reset(){P={x:4,y:0,vy:0,g:1,m:'c',rot:0};L.pt.forEach(p=>p.d=0);dead=0;tr=[];pts=[];buf=0}
+function start(n){lv=n;L=build(n);hue=n==20?0:(n*47+200)%360;att=1;reset();st='play'}
+function die(){if(dead)return;dead=1;dt0=.55;att++;
+ for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+.4,vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
+const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
+function step(){
+ if(buf>0)buf-=DT;
+ const q=near();
+ if(P.m=='c'){
+  const oy=P.y;
+  if((hold||buf>0)&&P.g){P.vy=V0;buf=0}
+  P.g=0;P.vy-=G*DT;P.y+=P.vy*DT;
+  if(P.y<0){P.y=0;P.vy=0;P.g=1}
+  for(const o of q)if(o.t=='b'&&P.x+.4>o.x&&P.x-.4<o.x+o.w&&P.y<o.y+o.h&&P.y+.8>o.y){
+   if(oy>=o.y+o.h-.001&&P.vy<=0){P.y=o.y+o.h;P.vy=0;P.g=1}else return die()}
+  P.x+=S*DT;
+  for(const o of q){
+   if(o.t=='b'){if(P.x+.4>o.x&&P.x-.4<o.x+o.w&&P.y<o.y+o.h&&P.y+.8>o.y){if(o.y+o.h-P.y<.1){P.y=o.y+o.h;P.vy=0;P.g=1}else return die()}}
+   else if(P.x+.38>o.x+.35&&P.x-.38<o.x+.65&&P.y<o.y+.45&&P.y+.8>o.y)return die()}
+ }else{
+  P.vy=hold?S:-S;P.y+=P.vy*DT;P.x+=S*DT;
+  if(P.y<.15)P.y=.15;if(P.y>CE-.15)P.y=CE-.15;
+  for(const w of L.ws)if(P.x>w.x0&&P.x<w.x1)for(const dx of[-.14,0,.14]){
+   const f=ev(w.F,P.x+dx),e=ev(w.C,P.x+dx);
+   if((f>.01&&P.y-.14<f)||(e<CE-.01&&P.y+.14>e))return die()}
+ }
+ for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;P.m=p.m;P.vy=0;P.g=0}
+ if(P.x>=L.end){st='win';if(lv<20&&prog<lv+1)prog=lv+1;save()}
 }
-bump();
-addEventListener('load',bump);
-new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
-setTimeout(bump,1000);setTimeout(bump,3000);
-if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
-b.addEventListener('mousedown',function(e){e.preventDefault()});
-b.addEventListener('click',function(){
-  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
-  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
-  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
-  b.blur();
-});
-})();
-</script>
-</body>
-</html>
+
+/* ---------- input (handled on press for minimum delay) ---------- */
+const JK={Space:1,ArrowUp:1,KeyW:1};
+function press(){hold=1;buf=.1}
+const CODE='jaxson is the best person ever';
+function cheat(e){if(e.key.length!=1)return;const k=e.key.toLowerCase();ci=k==CODE[ci]?ci+1:(k==CODE[0]?1:0);
+ if(ci==CODE.length){ci=0;prog=20;save();toast='All levels unlocked!';tt=3}}
+addEventListener('keydown',e=>{
+ if(bkOn()){if(e.code=='Escape')bkClose();return}
+ cheat(e);if(st!='play'&&e.code=='Space'&&ci>0)return;
+ if(JK[e.code]||e.code=='Enter'||e.code.startsWith('Arrow'))e.preventDefault();
+ if(st=='menu'){
+  if(e.code=='ArrowRight')sel=Math.min(prog,sel+1);else if(e.code=='ArrowLeft')sel=Math.max(1,sel-1);
+  else if(e.code=='ArrowDown')sel=Math.min(prog,sel+5);else if(e.code=='ArrowUp')sel=Math.max(1,sel-5);
+  else if(e.code=='Space'||e.code=='Enter')start(sel);return}
+ if(e.code=='Escape'||e.code=='KeyM'){st='menu';sel=Math.min(lv,prog);hold=0;return}
+ if(st=='win'){if(e.code=='Space'||e.code=='Enter'){if(lv<20)start(lv+1);else{st='menu';sel=20}}return}
+ if(JK[e.code]&&!e.repeat)press()});
+addEventListener('keyup',e=>{if(JK[e.code])hold=0});
+addEventListener('blur',()=>hold=0);
+cv.addEventListener('pointerdown',e=>{
+ e.preventDefault();cv.focus();
+ const b=cv.getBoundingClientRect(),mx=(e.clientX-b.left)*W/b.width,my=(e.clientY-b.top)*H/b.height;
+ if(st=='menu'){if(mx>BB[0]&&mx<BB[0]+BB[2]&&my>BB[1]&&my<BB[1]+BB[3])return bkOpen();for(let i=1;i<=20;i++){const c=cell(i);if(mx>c[0]&&mx<c[0]+c[2]&&my>c[1]&&my<c[1]+c[3]&&i<=prog){sel=i;start(i)}}}
+ else if(st=='win'){if(lv<20)start(lv+1);else{st='menu';sel=20}}
+ else if(my<44&&mx>W-110){st='menu';hold=0}
+ else press()});
+const rel=()=>hold=0;cv.addEventListener('pointerup',rel);cv.addEventListener('pointercancel',rel);cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.focus();
+
+/* ---------- saving: autosave, backup code ---------- */
+const $=id=>document.getElementById(id),bkOn=()=>$('bk').classList.contains('on');
+function bkSay(m){$('bkMsg').textContent=m}
+function bkOpen(){$('bk').classList.add('on');$('bkText').value='';bkSay('Copy your save code and keep it somewhere safe. To restore it (or move to another device), paste it below and tap Load.')}
+function bkClose(){$('bk').classList.remove('on');hold=0;cv.focus()}
+const enc=()=>'CD1:'+btoa(JSON.stringify({prog:prog}));
+function dec(t){t=(t||'').replace(/\s+/g,'');if(t.indexOf('CD1:')!=0)return 0;try{const d=JSON.parse(atob(t.slice(4)));return Number.isFinite(d.prog)?Math.min(20,Math.max(1,Math.floor(d.prog))):0}catch(e){return 0}}
+$('bkGet').onclick=()=>{const t=$('bkText');t.value=enc();t.focus();t.select();bkSay('Code ready. Tap Copy, then keep it somewhere safe (Notes, email...).')};
+$('bkCopy').onclick=()=>{const t=$('bkText');if(!t.value)t.value=enc();t.focus();t.select();try{t.setSelectionRange(0,t.value.length)}catch(e){}
+ let ok=false;try{ok=document.execCommand('copy')}catch(e){}
+ const fail='Could not copy automatically - select the code and copy it by hand.';
+ if(!ok&&navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t.value).then(()=>bkSay('Copied!'),()=>bkSay(fail));return}
+ bkSay(ok?'Copied!':fail)};
+$('bkLoad').onclick=()=>{const p=dec($('bkText').value);if(!p){bkSay("That doesn't look like a valid save code.");return}
+ prog=Math.max(prog,p);sel=prog;save();bkSay('Loaded! Levels unlocked up to '+prog+'.')};
+$('bkClose').onclick=bkClose;
+setInterval(save,5000);addEventListener('pagehide',save);addEventListener('beforeunload',save);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden')save()});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+save();
+
+/* ---------- rendering ---------- */
+const cell=i=>{const c=(i-1)%5,r=(i-1)/5|0;return[90+c*158,150+r*88,140,76]};
+function menu(){
+ cx.fillStyle='#10131c';cx.fillRect(0,0,W,H);
+ cx.fillStyle='#fff';cx.font='900 54px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('CUBE DASH',W/2,82);
+ cx.font='15px "Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#9aa4bd';
+ cx.fillText('Space / Up / click / tap to jump (cube) or fly up (wave).  Arrows + Space to pick a level.  Esc = menu.',W/2,116);
+ for(let i=1;i<=20;i++){const [x,y,w,h]=cell(i),ok=i<=prog,hh=i==20?0:(i*47+200)%360;
+  cx.fillStyle=ok?`hsl(${hh},55%,32%)`:'#1b2030';cx.fillRect(x,y,w,h);
+  cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
+  cx.fillStyle=ok?'#fff':'#4a5272';cx.font='900 30px "Trebuchet MS",Verdana,sans-serif';cx.fillText(ok?i:'locked',x+w/2,y+46);
+  if(i>=3&&ok){cx.font='12px "Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';cx.fillText(i==20?'IMPOSSIBLE':'cube + wave',x+w/2,y+66)}}
+ cx.fillStyle='#9aa4bd';cx.font='14px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Click the game once so the keyboard works inside the embed.',W/2,H-24);
+ cx.fillStyle='#1b2030';cx.fillRect(BB[0],BB[1],BB[2],BB[3]);cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.strokeRect(BB[0],BB[1],BB[2],BB[3]);
+ cx.fillStyle='#fff';cx.font='bold 14px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('Backup code',BB[0]+BB[2]/2,BB[1]+20);
+ cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(storageOK?'💾 Saved':'⚠ Not saving',16,32);
+ if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open the game in its own tab, or use Backup code.',W/2,H-48)}}
+function draw(dt){
+ if(st=='menu')return menu();
+ const cam=P.x-6,X=x=>(x-cam)*B,Y=y=>GY-y*B;
+ const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,`hsl(${hue},55%,32%)`);g.addColorStop(1,`hsl(${hue},65%,12%)`);
+ cx.fillStyle=g;cx.fillRect(0,0,W,H);
+ cx.fillStyle=`hsla(${hue},70%,60%,.08)`;
+ for(let i=0;i<14;i++){const px=((i*130-cam*B*.4)%1820+1820)%1820-130;cx.fillRect(px,40+(i*97)%300,80,80)}
+ cx.fillStyle=`hsl(${hue},45%,10%)`;cx.fillRect(0,GY,W,H-GY);
+ cx.fillStyle=`hsl(${hue},90%,70%)`;cx.fillRect(0,GY,W,3);
+ for(const w of L.ws){
+  if(X(w.x1)<0||X(w.x0)>W)continue;
+  cx.fillStyle=`hsl(${hue},50%,14%)`;
+  cx.beginPath();cx.moveTo(X(w.x0),Y(0));w.F.forEach(p=>cx.lineTo(X(p[0]),Y(p[1])));cx.lineTo(X(w.x1),Y(0));cx.fill();
+  cx.beginPath();cx.moveTo(X(w.x0),0);w.C.forEach(p=>cx.lineTo(X(p[0]),Y(p[1])));cx.lineTo(X(w.x1),0);cx.fill();
+  cx.strokeStyle=`hsl(${hue},90%,70%)`;cx.lineWidth=3;cx.lineJoin='round';
+  for(const a of[w.F,w.C]){cx.beginPath();a.forEach((p,i)=>i?cx.lineTo(X(p[0]),Y(p[1])):cx.moveTo(X(p[0]),Y(p[1])));cx.stroke()}}
+ const c0=Math.floor(cam)-1;
+ for(let c=c0;c<c0+30;c++){
+  for(const o of L.bk[c]||[]){
+   if((o.x|0)!=c)continue;
+   if(o.t=='b'){cx.fillStyle=`hsl(${hue},55%,22%)`;cx.fillRect(X(o.x),Y(o.y+o.h),o.w*B,o.h*B);
+    cx.strokeStyle=`hsl(${hue},90%,75%)`;cx.lineWidth=2;cx.strokeRect(X(o.x)+1,Y(o.y+o.h)+1,o.w*B-2,o.h*B-2)}
+   else{cx.fillStyle='#10131c';cx.strokeStyle=`hsl(${hue},90%,78%)`;cx.lineWidth=2.5;cx.beginPath();
+    cx.moveTo(X(o.x)+2,Y(o.y));cx.lineTo(X(o.x)+B/2,Y(o.y)-B+3);cx.lineTo(X(o.x)+B-2,Y(o.y));cx.closePath();cx.fill();cx.stroke()}}}
+ for(const p of L.pt){cx.fillStyle=p.m=='w'?'rgba(60,240,255,.45)':'rgba(120,255,60,.45)';cx.fillRect(X(p.x)-8,Y(CE),16,CE*B)}
+ // finish line
+ cx.fillStyle='rgba(255,255,255,.8)';cx.fillRect(X(L.end),0,6,GY);
+ if(!dead){
+  if(P.m=='w'){tr.push([P.x,P.y]);if(tr.length>90)tr.shift();
+   cx.strokeStyle='#fff';cx.lineWidth=5;cx.lineJoin='round';cx.beginPath();tr.forEach((t,i)=>i?cx.lineTo(X(t[0]),Y(t[1])):cx.moveTo(X(t[0]),Y(t[1])));cx.stroke();
+   cx.save();cx.translate(X(P.x),Y(P.y));cx.rotate(hold?-HP/2:HP/2);cx.fillStyle='#fff';cx.strokeStyle='#0ff';cx.lineWidth=3;
+   cx.beginPath();cx.moveTo(16,0);cx.lineTo(-12,-12);cx.lineTo(-12,12);cx.closePath();cx.fill();cx.stroke();cx.restore()}
+  else{
+   if(!P.g)P.rot+=5.76*dt;else P.rot+=(Math.round(P.rot/HP)*HP-P.rot)*Math.min(1,dt*28);
+   cx.save();cx.translate(X(P.x),Y(P.y+.4));cx.rotate(-P.rot);const s=.8*B;
+   cx.fillStyle=`hsl(${hue},95%,62%)`;cx.fillRect(-s/2,-s/2,s,s);cx.strokeStyle='#fff';cx.lineWidth=3;cx.strokeRect(-s/2,-s/2,s,s);
+   cx.fillStyle='#10131c';cx.fillRect(-s/4-2,-s/5,5,s/3);cx.fillRect(s/4-3,-s/5,5,s/3);cx.restore()}}
+ for(let i=pts.length-1;i>=0;i--){const p=pts[i];p.vy-=30*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt;if(p.l<=0){pts.splice(i,1);continue}
+  cx.globalAlpha=Math.min(1,p.l*2);cx.fillStyle='#fff';cx.fillRect(X(p.x),Y(p.y),8,8)}
+ cx.globalAlpha=1;
+ // HUD
+ const pc=Math.max(0,Math.min(1,(P.x-4)/(L.end-4)));
+ cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(280,16,400,10);cx.fillStyle='#fff';cx.fillRect(280,16,400*pc,10);
+ cx.font='bold 17px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='left';cx.fillStyle='#fff';
+ cx.fillText('Level '+lv+(lv==20?' - IMPOSSIBLE':''),20,30);cx.fillText('Attempt '+att,20,54);cx.textAlign='center';cx.fillText((pc*100|0)+'%',W/2,50);
+ cx.textAlign='right';cx.fillText('Menu (Esc)',W-20,30);
+ if(st=='win'){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,0,W,H);cx.fillStyle='#fff';cx.textAlign='center';
+  cx.font='900 54px "Trebuchet MS",Verdana,sans-serif';cx.fillText(lv==20?'ALL 20 LEVELS CLEARED':'LEVEL '+lv+' COMPLETE',W/2,240);
+  cx.font='20px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Attempts: '+att+'   -   press Space to '+(lv<20?'continue':'return to menu'),W/2,290)}}
+
+let last=performance.now(),acc=0;
+function loop(t){
+ const dt=Math.min(.05,(t-last)/1000);last=t;
+ if(st=='play'){
+  if(dead){dt0-=dt;if(dt0<=0)reset()}
+  else{acc+=dt;while(acc>=DT&&!dead&&st=='play'){step();acc-=DT}}}
+ else acc=0;
+ draw(dt);
+ if(tt>0){tt-=dt;cx.globalAlpha=Math.min(1,tt);cx.fillStyle='rgba(0,0,0,.75)';cx.fillRect(W/2-190,H-76,380,46);
+  cx.fillStyle='#7f7';cx.font='bold 20px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText(toast,W/2,H-46);cx.globalAlpha=1}
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
+
+<script src="../shared/lock.js" data-game="Jumping Geometry"></script>

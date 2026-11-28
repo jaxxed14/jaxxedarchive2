@@ -1,63 +1,512 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Music Maker</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
-    iframe {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-    }
-  </style>
-<link rel="icon" type="image/gif" href="../favicon.gif">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Maker</title>
+<style>
+:root{--bg:#0e0b1a;--panel:#1a1530;--panel2:#251d45;--line:rgba(255,255,255,.12);--ink:#f3eefc;--dim:#a79fc4;--gold:#ffd24a;--pink:#ff5d9e;--blue:#5ab8ff;--green:#3be58a;--purple:#a78bfa}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Trebuchet MS','Segoe UI',system-ui,-apple-system,sans-serif;color:var(--ink);min-height:100vh;
+  background:radial-gradient(1100px 600px at 50% -10%,#3a1d6e 0%,#140f26 55%,#0b0816 100%) fixed;-webkit-user-select:none;user-select:none}
+#app{max-width:980px;margin:0 auto;padding:12px 12px 40px}
+button,select,input{font-family:inherit;font-size:14px;color:var(--ink)}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:not-allowed}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+h1{margin:0 0 4px;font-size:26px;color:var(--gold);text-shadow:0 0 14px rgba(255,210,74,.35)}
+.sub{color:var(--dim);font-size:13px;margin-bottom:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:700}
+.btn:hover:not(:disabled){filter:brightness(1.25)}
+.btn.gold{background:linear-gradient(135deg,var(--gold),#ff9f1c);color:#2a1a00;border-color:transparent}
+.btn.danger.armed{background:#e5384f;border-color:transparent}
+select,input[type=text]{background:#0f0b20;border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-width:0}
+input[type=text]{flex:1 1 160px}
+select{flex:1 1 160px}
+.lbl{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)}
+input{-webkit-user-select:text;user-select:text}
+input[type=number]{background:#0f0b20;border:1px solid var(--line);border-radius:10px;padding:8px 6px;width:72px;text-align:center;font-weight:800;color:var(--gold)}
+.status{font-size:13px;color:var(--green);margin-left:auto}
+.status.bad{color:#ff9aa8}
+.ctl{display:flex;align-items:center;gap:8px}
+.ctl output{min-width:34px;font-weight:800;color:var(--gold)}
+input[type=range]{accent-color:var(--gold);width:130px}
+.play{background:linear-gradient(180deg,#3be58a,#14a85a);color:#04281a;border:none;border-radius:12px;padding:11px 26px;font-weight:900;font-size:17px;letter-spacing:1px;box-shadow:0 4px 0 #0b6d3a}
+.play.on{background:linear-gradient(180deg,#ff7a8a,#e5384f);color:#fff;box-shadow:0 4px 0 #8f1f31}
+.play:active{transform:translateY(2px)}
+.seq{display:grid;grid-template-columns:54px repeat(16,minmax(0,1fr));gap:3px;touch-action:none}
+.rl{display:flex;align-items:center;font-size:12px;font-weight:800;color:var(--dim);white-space:nowrap}
+.cell{aspect-ratio:1/1;min-height:18px;border-radius:5px;background:#241c40;border:1px solid rgba(255,255,255,.06);cursor:pointer}
+.cell.q{background:#2e2552}
+.cell.ph{outline:2px solid rgba(255,255,255,.55);outline-offset:-2px}
+.cell.on{border-color:transparent}
+.cell.on.d{background:var(--pink);box-shadow:0 0 8px rgba(255,93,158,.6)}
+.cell.on.b{background:var(--gold);box-shadow:0 0 8px rgba(255,210,74,.6)}
+.cell.on.n{background:var(--blue);box-shadow:0 0 8px rgba(90,184,255,.6)}
+.gap{height:8px;grid-column:1/-1}
+.hint{color:var(--dim);font-size:12px;margin-top:10px}
+@media(max-width:520px){.seq{grid-template-columns:42px repeat(16,minmax(0,1fr));gap:2px}.rl{font-size:9px}.cell{min-height:14px;border-radius:3px}input[type=range]{width:100px}}
+</style>
 </head>
 <body>
-  <iframe src="https://jaxxedarchive.netlify.app/musicmaker/" allowfullscreen></iframe>
-<style>
-.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
-.jx-btn:hover{opacity:1}
-#jx-home{top:10px;left:10px;background:none}
-#jx-fs{top:10px;left:56px}
-.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
-.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-</style>
-<a id="jx-home" class="jx-btn" popover="manual" href="../" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
-<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<div id="app">
+  <div class="card">
+    <h1>🎵 Music Maker</h1>
+    <div class="sub">Tap or drag on the grid to make a beat and melody. Your projects save automatically.</div>
+    <div class="bar">
+      <span class="lbl">Project</span>
+      <select id="proj" aria-label="Choose a project"></select>
+      <input type="text" id="name" maxlength="40" placeholder="Project name" aria-label="Project name">
+    </div>
+    <div class="bar" style="margin-top:8px">
+      <button class="btn gold" id="saveBtn">💾 Save</button>
+      <button class="btn" id="newBtn">＋ New</button>
+      <button class="btn" id="dupBtn">⧉ Duplicate</button>
+      <button class="btn danger" id="delBtn">🗑 Delete</button>
+      <span class="status" id="status"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="bar" style="gap:16px">
+      <button class="play" id="playBtn">▶ PLAY</button>
+      <div class="ctl"><span class="lbl">Tempo</span><input type="range" id="bpm" min="60" max="200" step="1"><input type="number" id="bpmN" min="40" max="300" step="1" inputmode="numeric" aria-label="Exact tempo in BPM"></div>
+      <div class="ctl"><span class="lbl">Volume</span><input type="range" id="vol" min="0" max="100" step="1"></div>
+      <div class="ctl"><span class="lbl">Instrument</span>
+        <select id="wave" style="flex:none">
+          <option value="piano">Piano</option><option value="epiano">Electric piano</option><option value="strings">Strings</option>
+          <option value="organ">Organ</option><option value="bell">Bell</option><option value="flute">Flute</option><option value="pluck">Pluck</option>
+          <option value="triangle">Soft synth</option><option value="sine">Pure sine</option><option value="square">Retro square</option><option value="sawtooth">Buzzy saw</option>
+        </select>
+      </div>
+      <button class="btn danger" id="clearBtn">Clear grid</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="seq" id="seq"></div>
+    <div class="hint">Top four rows are drums, then 808 bass (each new 808 cuts the one before it), then melody notes (a pentatonic scale, so everything sounds good together). The instrument menu changes the melody sound. Press Space to play or stop.</div>
+  </div>
+</div>
+
 <script>
 (function(){
-var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
-// keep both buttons in the browser's top layer, above anything lock.js adds
-function bump(){
-  [home,b].forEach(function(el){
-    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+'use strict';
+
+/* ---------- constants ---------- */
+var KEY='musicmaker', STEPS=16;
+var WAVES=['piano','epiano','strings','organ','bell','flute','pluck','triangle','sine','square','sawtooth'];
+var ROWS=[
+  {n:'Kick',t:'d',k:'kick'},{n:'Snare',t:'d',k:'snare'},{n:'Hi-hat',t:'d',k:'hat'},{n:'Clap',t:'d',k:'clap'},
+  {n:'C6',t:'n',f:1046.5},{n:'A5',t:'n',f:880},{n:'G5',t:'n',f:783.99},{n:'E5',t:'n',f:659.25},
+  {n:'D5',t:'n',f:587.33},{n:'C5',t:'n',f:523.25},{n:'A4',t:'n',f:440},{n:'G4',t:'n',f:392},
+  {n:'808 G2',t:'b',f:98},{n:'808 E2',t:'b',f:82.41},{n:'808 D2',t:'b',f:73.42},{n:'808 C2',t:'b',f:65.41},{n:'808 A1',t:'b',f:55}
+];
+// order the rows are shown in (data order stays the same so older saved projects still load correctly)
+var DISPLAY=[0,1,2,3,12,13,14,15,16,4,5,6,7,8,9,10,11];
+function $(id){return document.getElementById(id)}
+
+/* ---------- projects + saving ----------
+   All projects live in one JSON object in localStorage under one key.
+   Every save is read back and compared to confirm it was really written. */
+function uid(){return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function emptyGrid(){return ROWS.map(function(){var a=[];for(var i=0;i<STEPS;i++)a.push(0);return a})}
+function newProject(name,starter){
+  var p={id:uid(),name:name,created:Date.now(),updated:Date.now(),bpm:110,vol:80,wave:'piano',grid:emptyGrid()};
+  if(starter){
+    [0,4,8,12].forEach(function(s){p.grid[0][s]=1});
+    [4,12].forEach(function(s){p.grid[1][s]=1});
+    [2,6,10,14].forEach(function(s){p.grid[2][s]=1});
+    [[9,0],[7,3],[6,6],[9,8],[5,10],[7,12]].forEach(function(x){p.grid[x[0]][x[1]]=1});
+    [[15,0],[15,6],[16,10]].forEach(function(x){p.grid[x[0]][x[1]]=1});
+  }
+  return p;
+}
+function num(v,def,min,max){return(typeof v==='number'&&isFinite(v)&&v>=min&&v<=max)?v:def}
+// validates one saved project; anything missing or invalid falls back to a default
+function cleanProject(o,id){
+  if(!o||typeof o!=='object'||Array.isArray(o))return null;
+  var p={id:id,
+    name:(typeof o.name==='string'&&o.name.trim())?o.name.slice(0,40):'Untitled',
+    created:num(o.created,Date.now(),0,1e15),
+    updated:num(o.updated,Date.now(),0,1e15),
+    bpm:Math.round(num(o.bpm,110,40,300)),
+    vol:Math.round(num(o.vol,80,0,100)),
+    wave:(WAVES.indexOf(o.wave)>=0)?o.wave:'triangle',
+    grid:emptyGrid()};
+  if(Array.isArray(o.grid)){
+    for(var r=0;r<ROWS.length;r++){
+      var row=o.grid[r]; if(!Array.isArray(row))continue;
+      for(var s=0;s<STEPS;s++)p.grid[r][s]=(row[s]===1)?1:0;
+    }
+  }
+  return p;
+}
+function allFinite(v){
+  if(typeof v==='number')return isFinite(v);
+  if(v&&typeof v==='object'){for(var k in v){if(!allFinite(v[k]))return false}}
+  return true;
+}
+function readRaw(){try{return window.localStorage.getItem(KEY)}catch(e){return null}}
+function loadStore(){
+  var st={projects:{},current:null}, raw=readRaw(), o=null;
+  if(raw){
+    try{o=JSON.parse(raw)}catch(e){o=null}
+    if(!o||typeof o!=='object'){ // unreadable save: keep a copy instead of silently destroying it
+      try{window.localStorage.setItem(KEY+'.corrupt',raw)}catch(e){}
+      o=null;
+    }
+  }
+  if(o&&o.projects&&typeof o.projects==='object'){
+    for(var id in o.projects){var p=cleanProject(o.projects[id],id);if(p)st.projects[id]=p}
+    if(typeof o.current==='string'&&st.projects[o.current])st.current=o.current;
+  }
+  var ids=Object.keys(st.projects);
+  if(!ids.length){var np=newProject('My First Song',true);st.projects[np.id]=np;ids=[np.id]}
+  if(!st.current)st.current=ids[0];
+  return st;
+}
+var store=loadStore();
+function P(){return store.projects[store.current]}
+function ids(){return Object.keys(store.projects).sort(function(a,b){return store.projects[a].created-store.projects[b].created})}
+
+var saveOk=true, lastSave=0;
+function healthy(){
+  try{return !!store&&allFinite(store)&&!!store.projects[store.current]}catch(e){return false}
+}
+function setStatus(ok){
+  var el=$('status');
+  if(ok){var d=new Date();el.textContent='Saved ✓ '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});el.className='status'}
+  else{el.textContent='⚠️ Saving is blocked in this browser, so progress may be lost.';el.className='status bad'}
+}
+// returns true if the save was written AND read back correctly
+function save(){
+  if(!healthy())return false; // never overwrite a good save with a broken state
+  var ok=false;
+  try{
+    P().updated=Date.now();
+    var data=JSON.stringify(store);
+    window.localStorage.setItem(KEY,data);
+    ok=(window.localStorage.getItem(KEY)===data);
+  }catch(e){ok=false}
+  saveOk=ok; setStatus(ok);
+  return ok;
+}
+function requestPersist(){
+  try{if(navigator.storage&&navigator.storage.persist){var p=navigator.storage.persist();if(p&&p.catch)p.catch(function(){})}}catch(e){}
+}
+
+/* ---------- audio ---------- */
+var ac=null, master=null, noiseBuf=null;
+function ensureAudio(){
+  try{
+    if(!ac){
+      ac=new (window.AudioContext||window.webkitAudioContext)();
+      master=ac.createGain();
+      var comp=ac.createDynamicsCompressor();
+      comp.threshold.value=-14;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.2;
+      master.connect(comp);comp.connect(ac.destination);
+      noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+      var d=noiseBuf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    }
+    if(ac.state==='suspended')ac.resume();
+    master.gain.value=P().vol/100;
+    return true;
+  }catch(e){return false}
+}
+function env(g,t,peak,dur){g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur)}
+function noise(t,dur,type,freq,peak,q){
+  var s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+  s.buffer=noiseBuf;f.type=type;f.frequency.value=freq;if(q)f.Q.value=q;
+  s.connect(f);f.connect(g);g.connect(master);env(g,t,peak,dur);s.start(t);s.stop(t+dur+.02);
+}
+function tone(t,freq,dur,type,peak,endFreq){
+  var o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(freq,t);
+  if(endFreq)o.frequency.exponentialRampToValueAtTime(endFreq,t+dur);
+  o.connect(g);g.connect(master);env(g,t,peak,dur);o.start(t);o.stop(t+dur+.02);
+}
+// one oscillator with its own attack/decay envelope
+function partial(t,freq,type,peak,attack,dur){
+  var o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.value=freq;o.connect(g);g.connect(master);
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+attack);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.start(t);o.stop(t+dur+.03);
+}
+
+/* ---- melody instruments (all synthesized, no files) ---- */
+var INSTR={
+  piano:function(f,t){
+    var k=Math.min(1,Math.max(.35,Math.pow(440/f,.35)));
+    [[1,.5,1.8],[2,.26,1.1],[3,.14,.7],[4,.08,.45],[5,.04,.3]].forEach(function(p){partial(t,f*p[0],'sine',p[1],.004,p[2]*k+.15)});
+    noise(t,.025,'bandpass',Math.min(6000,f*4),.06,1);
+  },
+  epiano:function(f,t){
+    var o=ac.createOscillator(),m=ac.createOscillator(),mg=ac.createGain(),g=ac.createGain();
+    o.type='sine';m.type='sine';o.frequency.value=f;m.frequency.value=f;
+    mg.gain.setValueAtTime(f*1.4,t);mg.gain.exponentialRampToValueAtTime(f*.04,t+.7);
+    m.connect(mg);mg.connect(o.frequency);o.connect(g);g.connect(master);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(.4,t+.004);g.gain.exponentialRampToValueAtTime(0.0001,t+1.5);
+    o.start(t);m.start(t);o.stop(t+1.55);m.stop(t+1.55);
+    partial(t,f*2,'sine',.08,.003,.35);
+  },
+  strings:function(f,t,sl){
+    var dur=sl*3,lp=ac.createBiquadFilter(),g=ac.createGain();
+    lp.type='lowpass';lp.frequency.value=2200;lp.Q.value=.4;lp.connect(g);g.connect(master);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(.1,t+.1);g.gain.setValueAtTime(.1,t+dur);g.gain.exponentialRampToValueAtTime(0.0001,t+dur+.35);
+    [-7,0,7].forEach(function(c){var o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=c;o.connect(lp);o.start(t);o.stop(t+dur+.4)});
+  },
+  organ:function(f,t,sl){
+    var dur=sl*1.6;
+    [[1,.22],[2,.16],[3,.1],[4,.06]].forEach(function(p){
+      var o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f*p[0];o.connect(g);g.connect(master);
+      g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(p[1],t+.012);g.gain.setValueAtTime(p[1],t+dur);g.gain.exponentialRampToValueAtTime(0.0001,t+dur+.08);
+      o.start(t);o.stop(t+dur+.1);
+    });
+  },
+  bell:function(f,t){
+    [[1,.3,2.2],[2.76,.18,1.5],[5.4,.1,1.0],[8.93,.05,.6]].forEach(function(p){partial(t,f*p[0],'sine',p[1],.002,p[2])});
+  },
+  flute:function(f,t,sl){
+    var dur=sl*2,o=ac.createOscillator(),lfo=ac.createOscillator(),lg=ac.createGain(),g=ac.createGain();
+    o.type='sine';o.frequency.value=f;lfo.frequency.value=5.2;lg.gain.value=f*.007;lfo.connect(lg);lg.connect(o.frequency);
+    o.connect(g);g.connect(master);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(.3,t+.07);g.gain.setValueAtTime(.3,t+dur);g.gain.exponentialRampToValueAtTime(0.0001,t+dur+.15);
+    o.start(t);lfo.start(t);o.stop(t+dur+.2);lfo.stop(t+dur+.2);
+    noise(t,dur,'bandpass',f*2,.025,2);
+  },
+  pluck:function(f,t){
+    var o=ac.createOscillator(),lp=ac.createBiquadFilter(),g=ac.createGain();
+    o.type='sawtooth';o.frequency.value=f;lp.type='lowpass';lp.Q.value=2;
+    lp.frequency.setValueAtTime(5000,t);lp.frequency.exponentialRampToValueAtTime(350,t+.35);
+    o.connect(lp);lp.connect(g);g.connect(master);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(.4,t+.003);g.gain.exponentialRampToValueAtTime(0.0001,t+.7);
+    o.start(t);o.stop(t+.75);
+  }
+};
+function basicSynth(type,f,t,sl){
+  var o=ac.createOscillator(),g=ac.createGain(),dur=sl*1.7;
+  o.type=type;o.frequency.value=f;o.connect(g);g.connect(master);
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.28,t+.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.start(t);o.stop(t+dur+.02);
+}
+function playInst(f,t,sl){
+  var w=P().wave;
+  if(INSTR.hasOwnProperty(w))INSTR[w](f,t,sl);
+  else basicSynth(WAVES.indexOf(w)>=0?w:'triangle',f,t,sl);
+}
+
+/* ---- 808: sine sub with a pitch drop and saturation; each new 808 cuts the previous one ---- */
+var last808=null, driveCurve=null;
+function makeDrive(){var n=1024,c=new Float32Array(n);for(var i=0;i<n;i++){var x=i*2/n-1;c[i]=Math.tanh(x*3)}return c}
+function cut808(t){
+  if(!last808||t<=last808.t)return;
+  try{last808.ch.gain.cancelScheduledValues(t);last808.ch.gain.setValueAtTime(1,t);last808.ch.gain.linearRampToValueAtTime(0.0001,t+.012)}catch(e){}
+  last808=null;
+}
+function play808(f,t){
+  cut808(t);
+  if(!driveCurve)driveCurve=makeDrive();
+  var o=ac.createOscillator(),e=ac.createGain(),pre=ac.createGain(),sh=ac.createWaveShaper(),ch=ac.createGain(),post=ac.createGain();
+  o.type='sine';o.frequency.setValueAtTime(f*2.6,t);o.frequency.exponentialRampToValueAtTime(f,t+.07);
+  e.gain.setValueAtTime(0.0001,t);e.gain.linearRampToValueAtTime(1,t+.004);
+  e.gain.exponentialRampToValueAtTime(.6,t+.4);e.gain.exponentialRampToValueAtTime(0.0001,t+1.6);
+  pre.gain.value=1.8;sh.curve=driveCurve;sh.oversample='2x';post.gain.value=.7;
+  o.connect(e);e.connect(pre);pre.connect(sh);sh.connect(ch);ch.connect(post);post.connect(master);
+  o.start(t);o.stop(t+1.65);
+  if(!last808)last808={ch:ch,t:t};
+}
+
+/* ---- drums ---- */
+function hit(r,t,stepLen){
+  var row=ROWS[r];
+  if(row.t==='n')playInst(row.f,t,stepLen);
+  else if(row.t==='b')play808(row.f,t);
+  else if(row.k==='kick'){tone(t,150,.35,'sine',.95,40)}
+  else if(row.k==='snare'){ // tight, bright, snappy snare with a short room tail
+    noise(t,.14,'highpass',1900,.95);
+    noise(t,.045,'bandpass',4200,.8,1.2);
+    tone(t,230,.075,'triangle',.5,150);
+    tone(t,340,.05,'sine',.25,220);
+    noise(t+.012,.22,'bandpass',3200,.16,.9);
+  }
+  else if(row.k==='hat'){noise(t,.05,'highpass',7000,.3)}
+  else if(row.k==='clap'){ // layered bursts plus a tail, much louder than before
+    noise(t,.03,'bandpass',1100,1.5,.9);
+    noise(t+.011,.03,'bandpass',1100,1.5,.9);
+    noise(t+.022,.03,'bandpass',1100,1.5,.9);
+    noise(t+.034,.2,'bandpass',1100,1.3,.9);
+    noise(t,.15,'highpass',2500,.35);
+  }
+}
+
+/* ---------- sequencer / playback ---------- */
+var playing=false, step=0, nextTime=0, timer=null, cells=[], cols=[], phCol=-1;
+function stepLen(){return 60/P().bpm/4}
+function showPlayhead(c){
+  if(phCol>=0)cols[phCol].forEach(function(e){e.classList.remove('ph')});
+  phCol=c;
+  if(c>=0)cols[c].forEach(function(e){e.classList.add('ph')});
+}
+function schedule(){
+  while(nextTime<ac.currentTime+0.12){
+    var s=step,t=nextTime,g=P().grid;
+    for(var r=0;r<ROWS.length;r++){if(g[r][s])hit(r,t,stepLen())}
+    (function(s,t){setTimeout(function(){if(playing)showPlayhead(s)},Math.max(0,(t-ac.currentTime)*1000))})(s,t);
+    nextTime+=stepLen();step=(step+1)%STEPS;
+  }
+}
+function play(){
+  if(playing||!ensureAudio())return;
+  playing=true;step=0;nextTime=ac.currentTime+0.06;
+  timer=setInterval(schedule,25);schedule();
+  $('playBtn').textContent='■ STOP';$('playBtn').classList.add('on');
+}
+function stop(){
+  if(!playing)return;
+  playing=false;clearInterval(timer);timer=null;showPlayhead(-1);
+  if(ac)cut808(ac.currentTime+.005);
+  $('playBtn').textContent='▶ PLAY';$('playBtn').classList.remove('on');
+}
+
+/* ---------- grid UI ---------- */
+function buildGrid(){
+  var seq=$('seq');seq.innerHTML='';cells=[];cols=[];
+  for(var s=0;s<STEPS;s++)cols.push([]);
+  DISPLAY.forEach(function(r,di){
+    var row=ROWS[r];
+    if(di===4||di===9){var gp=document.createElement('div');gp.className='gap';seq.appendChild(gp)}
+    var l=document.createElement('div');l.className='rl';l.textContent=row.n;seq.appendChild(l);
+    cells[r]=[];
+    for(var s=0;s<STEPS;s++){
+      var c=document.createElement('div');
+      c.className='cell '+row.t+((Math.floor(s/4)%2)?' q':'');
+      c.setAttribute('data-r',r);c.setAttribute('data-s',s);
+      seq.appendChild(c);cells[r][s]=c;cols[s].push(c);
+    }
   });
 }
-bump();
-addEventListener('load',bump);
-new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
-setTimeout(bump,1000);setTimeout(bump,3000);
-if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
-b.addEventListener('mousedown',function(e){e.preventDefault()});
-b.addEventListener('click',function(){
-  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
-  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
-  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
-  b.blur();
+function paintCells(){
+  var g=P().grid;
+  for(var r=0;r<ROWS.length;r++)for(var s=0;s<STEPS;s++)cells[r][s].classList.toggle('on',!!g[r][s]);
+}
+function setCell(r,s,v,preview){
+  var g=P().grid;
+  if(g[r][s]===v)return;
+  g[r][s]=v;cells[r][s].classList.toggle('on',!!v);
+  if(v&&preview&&ensureAudio())hit(r,ac.currentTime+0.01,stepLen());
+}
+var painting=null;
+function cellAt(x,y){var e=document.elementFromPoint(x,y);return e&&e.classList&&e.classList.contains('cell')?e:null}
+$('seq').addEventListener('pointerdown',function(e){
+  var c=e.target.closest?e.target.closest('.cell'):null;if(!c)return;
+  e.preventDefault();ensureAudio();
+  var r=+c.getAttribute('data-r'),s=+c.getAttribute('data-s');
+  painting=P().grid[r][s]?0:1;setCell(r,s,painting,true);
 });
+window.addEventListener('pointermove',function(e){
+  if(painting===null)return;
+  var c=cellAt(e.clientX,e.clientY);if(!c)return;
+  setCell(+c.getAttribute('data-r'),+c.getAttribute('data-s'),painting,true);
+});
+function endPaint(){if(painting!==null){painting=null;save()}}
+window.addEventListener('pointerup',endPaint);
+window.addEventListener('pointercancel',endPaint);
+
+/* ---------- project controls ---------- */
+function fillProjects(){
+  var sel=$('proj');sel.innerHTML='';
+  ids().forEach(function(id){
+    var o=document.createElement('option');o.value=id;o.textContent=store.projects[id].name;
+    if(id===store.current)o.selected=true;sel.appendChild(o);
+  });
+}
+function syncControls(){
+  var p=P();
+  $('name').value=p.name;$('bpm').value=p.bpm;$('bpmN').value=p.bpm;
+  $('vol').value=p.vol;$('wave').value=p.wave;
+  if(master)master.gain.value=p.vol/100;
+  fillProjects();paintCells();
+}
+function switchTo(id){
+  if(!store.projects[id])return;
+  stop();save();store.current=id;syncControls();save();
+}
+$('proj').addEventListener('change',function(){switchTo(this.value)});
+$('name').addEventListener('input',function(){
+  var v=this.value.slice(0,40);P().name=v.trim()?v:'Untitled';
+  var opt=$('proj').querySelector('option[value="'+store.current+'"]');if(opt)opt.textContent=P().name;
+});
+$('name').addEventListener('change',function(){save()});
+$('saveBtn').addEventListener('click',function(){save()});
+$('newBtn').addEventListener('click',function(){
+  stop();save();
+  var n=ids().length+1,p=newProject('Untitled '+n,false);
+  store.projects[p.id]=p;store.current=p.id;syncControls();save();
+  $('name').focus();$('name').select();
+});
+$('dupBtn').addEventListener('click',function(){
+  stop();save();
+  var src=P(),p=cleanProject(JSON.parse(JSON.stringify(src)),uid());
+  p.name=(src.name+' copy').slice(0,40);p.created=Date.now();
+  store.projects[p.id]=p;store.current=p.id;syncControls();save();
+});
+// two-click confirm (no popups) for destructive buttons
+function armed(btn,label,armedLabel,fn){
+  var on=false,tm=null;
+  btn.addEventListener('click',function(){
+    if(!on){on=true;btn.textContent=armedLabel;btn.classList.add('armed');
+      tm=setTimeout(function(){on=false;btn.textContent=label;btn.classList.remove('armed')},3500);return}
+    clearTimeout(tm);on=false;btn.textContent=label;btn.classList.remove('armed');fn();
+  });
+}
+armed($('delBtn'),'🗑 Delete','⚠️ Click again to delete',function(){
+  stop();
+  delete store.projects[store.current];
+  var left=ids();
+  if(!left.length){var p=newProject('Untitled 1',false);store.projects[p.id]=p;left=[p.id]}
+  store.current=left[0];syncControls();save();
+});
+armed($('clearBtn'),'Clear grid','⚠️ Click again to clear',function(){
+  P().grid=emptyGrid();paintCells();save();
+});
+
+/* ---------- transport controls ---------- */
+$('playBtn').addEventListener('click',function(){playing?stop():play()});
+$('bpm').addEventListener('input',function(){P().bpm=+this.value;$('bpmN').value=this.value});
+// typing an exact tempo (40 to 300): applies as soon as the number is valid, and is tidied up when you finish
+$('bpmN').addEventListener('input',function(){var v=parseFloat(this.value);if(isFinite(v)&&v>=40&&v<=300){P().bpm=Math.round(v);$('bpm').value=P().bpm}});
+$('bpmN').addEventListener('change',function(){
+  var v=parseFloat(this.value);if(!isFinite(v))v=P().bpm;
+  v=Math.round(Math.min(300,Math.max(40,v)));P().bpm=v;this.value=v;$('bpm').value=v;save();
+});
+$('bpmN').addEventListener('keydown',function(e){if(e.key==='Enter')this.blur()});
+$('bpm').addEventListener('change',function(){save()});
+$('vol').addEventListener('input',function(){P().vol=+this.value;if(master)master.gain.value=P().vol/100});
+$('vol').addEventListener('change',function(){save()});
+$('wave').addEventListener('change',function(){if(WAVES.indexOf(this.value)>=0){P().wave=this.value;save()}});
+document.addEventListener('keydown',function(e){
+  if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA|BUTTON/.test((e.target&&e.target.tagName)||'')){e.preventDefault();playing?stop():play()}
+});
+
+/* ---------- init + saving triggers ---------- */
+requestPersist();
+buildGrid();syncControls();
+save(); // once at startup
+// every 5 seconds, and whenever the page might be going away
+// (Safari/iPad often skip beforeunload, so all three are used)
+setInterval(save,5000);
+window.addEventListener('pagehide',save);
+window.addEventListener('beforeunload',save);
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='hidden'){save();stop()}
+});
+
 })();
 </script>
+
+<script src="../shared/lock.js" data-game="Music Maker"></script>
 </body>
 </html>

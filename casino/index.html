@@ -1,63 +1,1193 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Casino</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
-    iframe {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-    }
-  </style>
-<link rel="icon" type="image/gif" href="../favicon.gif">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucky Fake Casino</title>
+<style>
+:root{
+  --bg:#0e0b1a; --panel:#1a1530; --panel2:#251d45; --line:rgba(255,255,255,.12);
+  --gold:#ffd24a; --gold2:#ff9f1c; --green:#1fae63; --red:#e5384f; --text:#f3eefc; --muted:#a79fc4;
+  --accent:#ffd24a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Trebuchet MS','Segoe UI',system-ui,-apple-system,sans-serif;
+  color:var(--text);
+  background:radial-gradient(1200px 600px at 50% -10%,#3a1d6e 0%,#140f26 55%,#0b0816 100%) fixed;
+  min-height:100vh;
+}
+#app{max-width:1000px;margin:0 auto;padding:12px 12px 40px}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.45}
+.hidden{display:none!important}
+
+/* header */
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;
+  background:linear-gradient(135deg,#2a1f55,#171230);border:1px solid var(--line);border-radius:18px;padding:12px 16px}
+.brand{font-size:24px;font-weight:800;letter-spacing:.5px;user-select:none;color:var(--gold);text-shadow:0 0 14px rgba(255,210,74,.35)}
+.badge{font-size:11px;font-weight:700;letter-spacing:1px;color:#1b1330;background:var(--gold);padding:3px 10px;border-radius:999px}
+.wallet{text-align:right;margin-left:auto}
+.bal-label{font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+.bal{font-size:32px;font-weight:900;color:#7dffb0;text-shadow:0 0 16px rgba(125,255,176,.35);line-height:1.1}
+.bal.pulse-up{animation:pulseUp .6s}
+.inc{font-size:12px;color:var(--muted);min-height:15px}
+.icon-btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:12px;width:42px;height:42px;font-size:18px}
+
+.broke{margin-top:10px;background:#3b1220;border:1px solid #7c2a43;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+
+/* tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.tabs button{flex:1 1 auto;background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:10px 12px;border-radius:12px;font-weight:700;font-size:14px}
+.tabs button.active{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1a00;border-color:transparent}
+.tab{display:none}
+.tab.active{display:block}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.sec-title{margin:18px 0 10px;font-size:18px;color:var(--gold)}
+.muted{color:var(--muted)}
+
+/* buttons */
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-weight:700;font-size:14px}
+.btn:hover:not(:disabled){filter:brightness(1.2)}
+.btn.gold{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1a00;border-color:transparent}
+.spin{background:linear-gradient(180deg,#3be58a,#14a85a);border:none;color:#04281a;font-size:22px;font-weight:900;letter-spacing:2px;padding:14px 34px;border-radius:14px;box-shadow:0 5px 0 #0b6d3a,0 0 20px rgba(59,229,138,.35)}
+.spin:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #0b6d3a}
+.auto{background:var(--panel2);border:1px solid var(--line);color:var(--text);font-weight:800;padding:14px 18px;border-radius:14px;font-size:16px}
+.auto.on{background:var(--red);border-color:transparent}
+
+/* machine picker */
+.machines{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.mach{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 12px;text-align:left;color:var(--text)}
+.mach.sel{border-color:var(--gold);background:linear-gradient(135deg,#33276b,#1c1538)}
+.mach .m-ico{font-size:26px}
+.mach .m-name{font-weight:800}
+.mach .m-sub{font-size:12px;color:var(--muted)}
+.mach .lock{font-size:12px;color:var(--gold);font-weight:700;margin-top:2px}
+
+/* slot card */
+.slot-card{--accent:#ffd24a;background:linear-gradient(180deg,#221a45,#150f2b);border:1px solid var(--line);border-radius:22px;padding:16px;text-align:center}
+.slot-card[data-theme="sevens"]{--accent:#ff5d73}
+.slot-card[data-theme="mega"]{--accent:#7aa8ff}
+.slot-title{font-size:22px;font-weight:900;color:var(--accent);margin-bottom:10px;text-shadow:0 0 14px color-mix(in srgb,var(--accent) 45%,transparent)}
+.reels{display:flex;gap:10px;justify-content:center;padding:16px;border-radius:18px;background:linear-gradient(#0a0716,#1c1236);
+  border:3px solid var(--accent);box-shadow:inset 0 0 30px #000,0 0 30px color-mix(in srgb,var(--accent) 30%,transparent);max-width:560px;margin:0 auto}
+.reel{width:92px;height:104px;background:linear-gradient(#e6e0f3,#fff 40%,#d6cdec);border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-size:58px;box-shadow:inset 0 0 14px rgba(0,0,0,.5);overflow:hidden;position:relative}
+.reels.five .reel{width:70px;height:92px;font-size:44px}
+.reel .sym{display:block;line-height:1}
+.reel.spinning .sym{filter:blur(2px);animation:shake .09s infinite}
+.reel.stop{animation:thud .2s}
+.reel.win{animation:glow .6s infinite alternate}
+@keyframes shake{0%{transform:translateY(-4px)}50%{transform:translateY(5px)}100%{transform:translateY(-4px)}}
+@keyframes thud{0%{transform:translateY(-8px)}60%{transform:translateY(3px)}100%{transform:none}}
+@keyframes glow{from{box-shadow:inset 0 0 14px rgba(0,0,0,.5),0 0 0 3px var(--gold),0 0 10px var(--gold)}to{box-shadow:inset 0 0 14px rgba(0,0,0,.5),0 0 0 4px var(--gold),0 0 26px 6px var(--gold)}}
+.msg{min-height:48px;margin:14px auto 4px;max-width:560px;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.msg.win{color:#7dffb0}.msg.lose{color:#ff9aa8}.msg.info{color:var(--muted)}
+.bet-row{display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:8px}
+.bet-controls{display:flex;align-items:center;gap:6px;background:#0f0b20;border:1px solid var(--line);border-radius:14px;padding:6px}
+.bet-val{min-width:110px;font-size:22px;font-weight:900;color:var(--gold)}
+.bet-controls .btn{padding:9px 12px}
+.spin-row{display:flex;gap:10px;align-items:center}
+.slot-info{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:12px}
+.link{background:none;border:none;color:var(--accent);font-weight:700;margin-top:10px;font-size:14px;text-decoration:underline}
+.paytable{margin:10px auto 0;max-width:560px;text-align:left;font-size:14px}
+.paytable table{width:100%;border-collapse:collapse}
+.paytable td,.paytable th{padding:5px 8px;border-bottom:1px solid var(--line)}
+.paytable th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:1px;text-align:left}
+.paytable .big{font-size:20px}
+
+/* roulette */
+.rou-wrap{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;align-items:start}
+@media(max-width:760px){.rou-wrap{grid-template-columns:1fr}}
+.wheel-box{text-align:center}
+#wheel{width:100%;max-width:320px;height:auto;aspect-ratio:1/1;display:block;margin:0 auto}
+.rou-result{width:74px;height:74px;border-radius:50%;margin:10px auto 6px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;border:4px solid var(--gold);background:#2a2440;color:#fff}
+.rou-result.red{background:#c4202f}.rou-result.black{background:#15121c}.rou-result.green{background:#0e8a4a}
+.hist{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;min-height:26px}
+.hist span{width:26px;height:26px;border-radius:50%;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.4)}
+.hist .red{background:#c4202f}.hist .black{background:#15121c}.hist .green{background:#0e8a4a}
+.chip-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.chip{width:50px;height:50px;border-radius:50%;border:4px dashed rgba(255,255,255,.75);font-weight:900;font-size:12px;color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+.chip.sel{outline:3px solid var(--gold);outline-offset:2px;transform:translateY(-3px)}
+.board{display:grid;grid-template-columns:1.2fr repeat(12,1fr);gap:3px;user-select:none}
+.spot{position:relative;display:flex;align-items:center;justify-content:center;padding:9px 0;border-radius:6px;font-weight:800;
+  font-size:clamp(10px,2.2vw,15px);cursor:pointer;border:1px solid rgba(255,255,255,.18);color:#fff;text-align:center;min-height:38px}
+.spot.red{background:#b3202f}.spot.black{background:#17141f}.spot.green{background:#0e8a4a}.spot.out{background:#225f38;font-size:clamp(9px,1.9vw,13px)}
+.spot:hover{filter:brightness(1.3)}
+.badge-chip{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#111;border:3px solid var(--gold);
+  border-radius:50%;min-width:30px;height:30px;padding:0 4px;display:none;align-items:center;justify-content:center;font-size:10px;font-weight:900;box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.badge-chip.on{display:flex}
+.rou-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.rou-total{font-size:16px;margin-bottom:10px}
+.rou-total b{color:var(--gold)}
+
+/* shop */
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.shop-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.shop-head{display:flex;gap:10px;align-items:center}
+.shop-ico{font-size:30px;width:48px;height:48px;border-radius:12px;background:var(--panel2);display:flex;align-items:center;justify-content:center}
+.shop-name{font-weight:800}
+.shop-lvl{font-size:12px;color:var(--muted)}
+.pips{display:flex;gap:4px}
+.pips span{flex:1;height:7px;border-radius:4px;background:#37305a}
+.pips span.on{background:var(--gold)}
+.shop-now{font-size:14px}
+.shop-next{font-size:13px;color:var(--muted)}
+.buy{margin-top:auto;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1a00;border:none;padding:10px;border-radius:10px;font-weight:800;font-size:15px}
+.buy.owned{background:#2c6d49;color:#fff}
+
+.hbtns{display:flex;gap:8px}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat .k{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-size:22px;font-weight:800;margin-top:4px}
+.pos{color:#7dffb0}.neg{color:#ff9aa8}
+
+/* goal */
+.goal{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.goal-top{display:flex;justify-content:space-between;font-size:13px;font-weight:800;color:var(--gold);margin-bottom:6px}
+.goal-track{height:14px;border-radius:999px;background:#0f0b20;border:1px solid var(--line);overflow:hidden}
+.goal-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#3be58a,#ffd24a);transition:width .6s ease}
+.goal-fill.done{background:linear-gradient(90deg,#ffd24a,#ff9f1c,#ffd24a);animation:shine 2s linear infinite;background-size:200% 100%}
+@keyframes shine{from{background-position:0 0}to{background-position:200% 0}}
+.overlay{position:fixed;inset:0;background:rgba(5,3,12,.8);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px}
+.overlay-card{background:linear-gradient(160deg,#33276b,#17102f);border:3px solid var(--gold);border-radius:22px;padding:28px 24px;text-align:center;max-width:420px;box-shadow:0 0 60px rgba(255,210,74,.4)}
+.overlay-card h2{margin:6px 0;font-size:34px;color:var(--gold)}
+.overlay-card p{color:var(--text);line-height:1.5;margin:8px 0 18px}
+.trophy{font-size:72px;animation:thud .6s}
+
+/* toasts + confetti */
+#toasts{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(94vw,520px)}
+.toast{background:#2a2250;border:1px solid var(--gold);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.5);animation:tin .25s}
+.toast.good{border-color:#3be58a}.toast.bad{border-color:#ff5d73}
+@keyframes tin{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+#confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:80}
+.coin{position:absolute;top:-40px;font-size:26px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(115vh) rotate(540deg)}}
+
+@media(max-width:520px){
+  .brand{font-size:19px}.bal{font-size:26px}
+  .reel{width:68px;height:82px;font-size:42px}
+  .reels.five .reel{width:52px;height:70px;font-size:34px}
+  .reels{gap:6px;padding:10px}
+  .spin{padding:12px 24px;font-size:19px}
+}
+</style>
 </head>
 <body>
-  <iframe src="https://jaxxedarchive.netlify.app/casino/" allowfullscreen></iframe>
-<style>
-.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
-.jx-btn:hover{opacity:1}
-#jx-home{top:10px;left:10px;background:none}
-#jx-fs{top:10px;left:56px}
-.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
-.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-</style>
-<a id="jx-home" class="jx-btn" popover="manual" href="../" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
-<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<div id="app">
+
+  <header class="top">
+    <div class="brand" id="logo">🎰 Lucky Fake Casino</div>
+    <div class="badge">FAKE MONEY • JUST FOR FUN</div>
+    <div class="wallet">
+      <div class="bal-label">Balance</div>
+      <div class="bal" id="balance">$1,000</div>
+      <div class="inc" id="incomeLine"></div>
+    </div>
+    <div class="hbtns">
+      <button class="icon-btn" id="muteBtn" title="Sound on/off">🔊</button>
+      <button class="icon-btn" id="fsBtn" title="Fullscreen">⛶</button>
+    </div>
+  </header>
+
+  <div class="broke hidden" id="brokeBar">
+    <span>😅 You're out of cash! Here's a little something to get you going.</span>
+    <button class="btn gold" id="handoutBtn">Claim $200 handout</button>
+  </div>
+
+  <div class="goal" id="goal">
+    <div class="goal-top"><span id="goalLabel">🏆 Goal: $10,000,000</span><span id="goalPct">0%</span></div>
+    <div class="goal-track"><div class="goal-fill" id="goalFill"></div></div>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="slots" class="active">🎰 Slots</button>
+    <button data-tab="roulette">🎡 Roulette</button>
+    <button data-tab="upgrades">⬆️ Upgrades</button>
+    <button data-tab="stats">📊 Stats</button>
+  </nav>
+
+  <!-- SLOTS -->
+  <section id="tab-slots" class="tab active">
+    <div class="machines" id="machinePicker"></div>
+    <div class="slot-card" id="slotCard" data-theme="fruit">
+      <div class="slot-title" id="slotTitle">Fruit Frenzy</div>
+      <div class="reels" id="reels"></div>
+      <div class="msg info" id="slotMsg">Place your bet and hit SPIN!</div>
+      <div class="bet-row">
+        <div class="bet-controls">
+          <button class="btn" id="betMin">MIN</button>
+          <button class="btn" id="betDown">−</button>
+          <div class="bet-val" id="betVal">$100</div>
+          <button class="btn" id="betUp">+</button>
+          <button class="btn" id="betMax">MAX</button>
+        </div>
+        <div class="spin-row">
+          <button class="spin" id="spinBtn">SPIN</button>
+          <button class="auto" id="autoBtn">AUTO 🔒</button>
+        </div>
+      </div>
+      <div class="slot-info">
+        <span id="maxBetInfo"></span>
+        <span id="freeSpinInfo"></span>
+        <span id="loyaltyInfo"></span>
+      </div>
+      <button class="link" id="paytableToggle">📋 Show payouts</button>
+      <div class="paytable hidden" id="paytable"></div>
+    </div>
+  </section>
+
+  <!-- ROULETTE -->
+  <section id="tab-roulette" class="tab">
+    <div class="card">
+      <div class="rou-wrap">
+        <div class="wheel-box">
+          <canvas id="wheel" width="320" height="320"></canvas>
+          <div class="rou-result" id="rouResult">—</div>
+          <div class="hist" id="rouHistory"></div>
+        </div>
+        <div>
+          <div class="chip-row" id="chipRow"></div>
+          <div class="board" id="board"></div>
+          <div class="rou-actions">
+            <button class="btn" id="rUndo">↩ Undo</button>
+            <button class="btn" id="rClear">Clear</button>
+            <button class="btn" id="rRepeat">🔁 Repeat last</button>
+            <button class="btn" id="rDouble">2× bets</button>
+          </div>
+          <div class="rou-total">Total bet: <b id="rTotal">$0</b> <span class="muted" id="rLimit"></span></div>
+          <button class="spin" id="rSpin">SPIN WHEEL</button>
+          <div class="msg info" id="rouMsg">Tap the table to place chips, then spin!</div>
+        </div>
+      </div>
+      <p class="muted" style="font-size:13px;margin:6px 0 0">Payouts: single number 35:1 • dozens 2:1 • red/black, odd/even, 1-18 / 19-36 pay 1:1. European wheel (one green 0).</p>
+    </div>
+  </section>
+
+  <!-- UPGRADES -->
+  <section id="tab-upgrades" class="tab">
+    <div id="shop"></div>
+  </section>
+
+  <!-- STATS -->
+  <section id="tab-stats" class="tab">
+    <div class="stats" id="statsGrid"></div>
+    <div style="margin-top:16px">
+      <button class="btn" id="resetBtn">🗑️ Reset all progress</button>
+    </div>
+  </section>
+</div>
+
+<div class="overlay hidden" id="goalOverlay">
+  <div class="overlay-card">
+    <div class="trophy">🏆</div>
+    <h2>YOU DID IT!</h2>
+    <p id="goalText"></p>
+    <button class="btn gold" id="goalClose">Keep playing</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<div id="confetti"></div>
+
 <script>
 (function(){
-var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
-// keep both buttons in the browser's top layer, above anything lock.js adds
-function bump(){
-  [home,b].forEach(function(el){
-    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+'use strict';
+
+/* =====================================================
+   EASY EDIT ZONE — the two secret phrases
+   There is no menu: players just type a phrase anywhere
+   on the page. Capitals, spaces and punctuation don't
+   matter. Each phrase works only once per player.
+   ===================================================== */
+var SECRETS = [
+  { id:'triple',   phrase:'jaxson is the best person ever',
+    msg:'Your money just TRIPLED!',
+    apply:function(){ var gain=Math.floor(state.balance*2); state.balance+=gain; return '+'+fmt(gain); } },
+  { id:'billions', phrase:'oh potato snout and then your lungs fall out',
+    msg:'FIVE BILLION DOLLARS!',
+    apply:function(){ state.balance+=5000000000; return '+'+fmt(5000000000); } }
+];
+
+/* ---------- storage ----------
+   The whole game state is saved as JSON in localStorage under one key.
+   Every save is read back and compared to confirm it was really written. */
+var SAVE_KEY = 'casino';                 // the one localStorage key for this game
+var OLD_KEY = 'luckyFakeCasino_v1';      // previous key, read once so existing progress is not lost
+var START_MONEY = 1000;
+function defaults(){
+  return {
+    balance:START_MONEY, bet:100, chip:100, muted:false, goalReached:false,
+    upg:{income:0,luck:0,payout:0,maxbet:0,speed:0,auto:0,loyalty:0,zero:0},
+    unlocked:{fruit:true,sevens:false,mega:false},
+    freeSpins:0, loyaltyCount:0, redeemed:[], rhist:[],
+    stats:{spins:0,rspins:0,wagered:0,won:0,biggest:0,rerolls:0}
+  };
+}
+function merge(base, src){
+  if(!src || typeof src!=='object') return base;
+  for(var k in base){
+    if(!(k in src)) continue;
+    var b=base[k], s=src[k];
+    if(Array.isArray(b)){ if(Array.isArray(s)) base[k]=s; }
+    else if(b && typeof b==='object'){ base[k]=merge(b,s); }
+    else if(typeof b===typeof s){ base[k]=s; }
+  }
+  return base;
+}
+// true only if every number inside the value is a real, finite number
+function allFinite(v){
+  if(typeof v==='number') return isFinite(v);
+  if(v && typeof v==='object'){ for(var k in v){ if(!allFinite(v[k])) return false; } }
+  return true;
+}
+function readRaw(key){ try{ return window.localStorage.getItem(key); }catch(e){ return null; } }
+function parseSave(raw){
+  if(!raw) return null;
+  try{ var o=JSON.parse(raw); return (o && typeof o==='object' && !Array.isArray(o))?o:null; }catch(e){ return null; }
+}
+function loadState(){
+  var raw=readRaw(SAVE_KEY), o=parseSave(raw);
+  if(!o && raw){ // unreadable save: keep a copy instead of silently destroying it
+    try{ window.localStorage.setItem(SAVE_KEY+'.corrupt',raw); }catch(e){}
+  }
+  if(!o) o=parseSave(readRaw(OLD_KEY)); // older save from before the key change
+  return merge(defaults(),o);
+}
+// Checks every field of a loaded state; anything invalid falls back to its default.
+// (Called at startup, after the upgrade/bet tables below have been defined.)
+function sanitize(s){
+  var d=defaults();
+  function num(v,def,min,max){ return (typeof v==='number' && isFinite(v) && v>=min && (max===undefined||v<=max))?v:def; }
+  function whole(v,def,min,max){ return Math.floor(num(v,def,min,max)); }
+  s.balance=num(s.balance,START_MONEY,0);
+  s.bet=(BET_STEPS.indexOf(s.bet)>=0)?s.bet:d.bet;
+  s.chip=(CHIPS.indexOf(s.chip)>=0)?s.chip:d.chip;
+  s.muted=(s.muted===true); s.goalReached=(s.goalReached===true);
+  UPGRADES.forEach(function(u){ s.upg[u.id]=whole(s.upg[u.id],0,0,u.max); });
+  s.unlocked.fruit=true; s.unlocked.sevens=(s.unlocked.sevens===true); s.unlocked.mega=(s.unlocked.mega===true);
+  s.freeSpins=whole(s.freeSpins,0,0); s.loyaltyCount=whole(s.loyaltyCount,0,0);
+  s.redeemed=(Array.isArray(s.redeemed)?s.redeemed:[]).filter(function(x){ return typeof x==='string'; });
+  s.rhist=(Array.isArray(s.rhist)?s.rhist:[]).filter(function(x){ return typeof x==='number' && x>=0 && x<=36 && x%1===0; }).slice(0,12);
+  for(var k in d.stats) s.stats[k]=num(s.stats[k],0,0);
+  return s;
+}
+var state = loadState();
+
+var saveOk = true;
+// the live game state is "healthy" when nothing important is NaN/Infinity or negative
+function stateHealthy(){
+  try{ return !!state && typeof state==='object' && allFinite(state) && state.balance>=0; }catch(e){ return false; }
+}
+// returns true if the save was written AND read back correctly
+function save(){
+  if(!stateHealthy()) return false;      // never overwrite a good save with a broken state
+  var ok=false;
+  try{
+    var data=JSON.stringify(state);
+    window.localStorage.setItem(SAVE_KEY,data);
+    ok=(window.localStorage.getItem(SAVE_KEY)===data);
+  }catch(e){ ok=false; }
+  if(!ok && saveOk) toast('⚠️ Saving is blocked or failing in this browser, so progress may be lost.','bad');
+  saveOk=ok;
+  return ok;
+}
+function clearSave(){
+  try{ window.localStorage.removeItem(SAVE_KEY); }catch(e){}
+  try{ window.localStorage.removeItem(OLD_KEY); }catch(e){}
+  try{ window.localStorage.removeItem(SAVE_KEY+'.corrupt'); }catch(e){}
+}
+function requestPersist(){
+  try{
+    if(navigator.storage && navigator.storage.persist){
+      var p=navigator.storage.persist();
+      if(p && p.catch) p.catch(function(){});
+    }
+  }catch(e){}
+}
+
+/* ---------- helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function fmt(n){
+  n=Math.floor(Number(n)||0); var neg=n<0, a=Math.abs(n), s;
+  if(a>=1e12) s=(a/1e12).toFixed(2)+'T';
+  else s=a.toLocaleString('en-US');
+  return (neg?'-':'')+'$'+s;
+}
+function short(n){ if(n>=1e6) return '$'+(n/1e6)+'M'; if(n>=1e3) return '$'+(n/1e3)+'K'; return '$'+n; }
+function multText(m){ return (m%1===0?String(m):m.toFixed(1))+'×'; }
+function rnd(n){ return Math.floor(Math.random()*n); }
+
+/* ---------- upgrade tables ---------- */
+var INCOME=[0,5,15,40,100,250,600,1500,4000,10000,25000];
+var LUCK_P=[0,.06,.12,.18,.24,.30];
+var MAXBET=[100,250,500,1000,2500,5000,10000,50000,100000];
+var SPEED=[1,.75,.55,.4];
+var LOYALTY_N=[0,12,9,7,5];
+var ZERO=[0,.5,.75,1];
+var PAYOUT_STEP=0.04;
+
+var UPGRADES=[
+ {id:'income',icon:'💸',name:'Passive Income',max:10,costs:[750,2000,5000,12000,30000,75000,200000,500000,1500000,4000000],
+  now:function(l){return l?'Earning '+fmt(INCOME[l])+' every second':'No passive income yet';},
+  next:function(l){return 'Earn '+fmt(INCOME[l+1])+' every second';}},
+ {id:'luck',icon:'🍀',name:'Lucky Charm',max:5,costs:[1500,6000,20000,75000,250000],
+  now:function(l){return l?Math.round(LUCK_P[l]*100)+'% chance a losing slot spin is re-spun free':'No luck bonus yet';},
+  next:function(l){return Math.round(LUCK_P[l+1]*100)+'% chance to re-spin a loss free';}},
+ {id:'payout',icon:'📈',name:'Slot Payout Boost',max:8,costs:[2000,5000,12000,30000,75000,150000,400000,1000000],
+  now:function(l){return l?'+'+Math.round(l*PAYOUT_STEP*100)+'% on all slot winnings':'Normal slot payouts';},
+  next:function(l){return '+'+Math.round((l+1)*PAYOUT_STEP*100)+'% on all slot winnings';}},
+ {id:'maxbet',icon:'🎩',name:'High Roller Table',max:8,costs:[500,1500,4000,10000,30000,100000,300000,1000000],
+  now:function(l){return 'Max bet '+fmt(MAXBET[l]);},
+  next:function(l){return 'Max bet '+fmt(MAXBET[l+1]);}},
+ {id:'speed',icon:'⚡',name:'Quick Spin',max:3,costs:[1000,5000,25000],
+  now:function(l){return l?'Games play '+Math.round((1-SPEED[l])*100)+'% faster':'Normal speed';},
+  next:function(l){return 'Games play '+Math.round((1-SPEED[l+1])*100)+'% faster';}},
+ {id:'auto',icon:'🔁',name:'Auto-Spin',max:1,costs:[3000],
+  now:function(l){return l?'Unlocked — use the AUTO button on slots':'Locked';},
+  next:function(){return 'Unlocks the AUTO button on slot machines';}},
+ {id:'loyalty',icon:'🎁',name:'Loyalty Rewards',max:4,costs:[2500,8000,30000,100000],
+  now:function(l){return l?'Free slot spin every '+LOYALTY_N[l]+' spins':'No rewards yet';},
+  next:function(l){return 'Free slot spin every '+LOYALTY_N[l+1]+' spins';}},
+ {id:'zero',icon:'🛡️',name:'Zero Shield',max:3,costs:[4000,20000,100000],
+  now:function(l){return l?'If the ball lands on 0, get '+Math.round(ZERO[l]*100)+'% of your losing bets back':'No protection on 0';},
+  next:function(l){return 'Get '+Math.round(ZERO[l+1]*100)+'% of losing bets back when 0 hits';}}
+];
+function upgById(id){ for(var i=0;i<UPGRADES.length;i++) if(UPGRADES[i].id===id) return UPGRADES[i]; return null; }
+
+/* ---------- slot machines ---------- */
+function S(arr){ return arr.map(function(x){ return {s:x[0],w:x[1]}; }); }
+var MACHINES={
+  fruit:{ name:'Fruit Frenzy', icon:'🍒', blurb:'3 reels • easy wins', reels:3, type:'line', cost:0,
+    sym:S([['🍒',30],['🍋',25],['🍊',20],['🍇',13],['🔔',7],['⭐',4],['💎',1]]),
+    pay3:{'🍒':7,'🍋':11,'🍊':18,'🍇':35,'🔔':70,'⭐':175,'💎':550},
+    pair:{'🍒':1.5} },
+  sevens:{ name:'Lucky Sevens', icon:'7️⃣', blurb:'3 reels • big jackpots', reels:3, type:'line', cost:2500,
+    sym:S([['🍒',32],['🍋',26],['🍀',18],['🔔',12],['💰',7],['7️⃣',4],['💎',1]]),
+    pay3:{'🍒':8,'🍋':15,'🍀':30,'🔔':60,'💰':120,'7️⃣':400,'💎':1500},
+    pair:{'7️⃣':3,'💰':1.5} },
+  mega:{ name:'Mega Jackpot', icon:'👑', blurb:'5 reels • match 3+ anywhere', reels:5, type:'count', cost:20000,
+    sym:S([['🍒',26],['🍋',22],['🍉',18],['🔔',14],['🍀',9],['⭐',6],['💎',3],['👑',2]]),
+    pay:{'🍒':[2,5,15],'🍋':[2.5,7,25],'🍉':[3.5,10,40],'🔔':[5,15,60],'🍀':[8,30,120],'⭐':[15,60,300],'💎':[40,150,800],'👑':[80,400,3000]} }
+};
+Object.keys(MACHINES).forEach(function(k){
+  var m=MACHINES[k]; m.total=m.sym.reduce(function(a,x){return a+x.w;},0);
+});
+function pickSym(m){
+  var r=Math.random()*m.total;
+  for(var i=0;i<m.sym.length;i++){ r-=m.sym[i].w; if(r<0) return m.sym[i].s; }
+  return m.sym[0].s;
+}
+function rollReels(m){ var a=[]; for(var i=0;i<m.reels;i++) a.push(pickSym(m)); return a; }
+function evalSpin(m,r){
+  var c={}, best={mult:0,sym:null,label:''};
+  r.forEach(function(x){ c[x]=(c[x]||0)+1; });
+  if(m.type==='line'){
+    if(r[0]===r[1] && r[1]===r[2]) return {mult:m.pay3[r[0]],sym:r[0],label:'Three '+r[0]+'!'};
+    for(var k in m.pair){ if(c[k]===2 && m.pair[k]>best.mult) best={mult:m.pair[k],sym:k,label:'Pair of '+k}; }
+    return best;
+  }
+  for(var s in c){
+    if(c[s]>=3){
+      var mult=m.pay[s][c[s]-3];
+      if(mult>best.mult) best={mult:mult,sym:s,label:c[s]+'× '+s+'!'};
+    }
+  }
+  return best;
+}
+
+/* ---------- roulette constants ---------- */
+var ORDER=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+var REDS={1:1,3:1,5:1,7:1,9:1,12:1,14:1,16:1,18:1,19:1,21:1,23:1,25:1,27:1,30:1,32:1,34:1,36:1};
+function colorOf(n){ return n===0?'green':(REDS[n]?'red':'black'); }
+var CHIPS=[5,25,100,500,1000,5000,25000,100000];
+var CHIP_COLORS={5:'#c0392b',25:'#27ae60',100:'#2c3e50',500:'#8e44ad',1000:'#d68910',5000:'#16a0b0',25000:'#b03a8c',100000:'#1c1c1c'};
+var BET_STEPS=[5,10,25,50,100,250,500,1000,2500,5000,10000,25000,50000,100000];
+var MIN_BET=5;
+
+/* ---------- UI utils ---------- */
+function toast(text,kind){
+  var d=document.createElement('div'); d.className='toast '+(kind||''); d.textContent=text;
+  $('toasts').appendChild(d);
+  setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); },3400);
+  while($('toasts').children.length>3) $('toasts').removeChild($('toasts').firstChild);
+}
+function confetti(n){
+  var box=$('confetti'), em=['🪙','💰','✨','🎉','💎'];
+  for(var i=0;i<n;i++){
+    (function(){
+      var c=document.createElement('span'); c.className='coin'; c.textContent=em[rnd(em.length)];
+      c.style.left=(Math.random()*100)+'%';
+      c.style.animationDuration=(1.6+Math.random()*1.6)+'s';
+      c.style.animationDelay=(Math.random()*.5)+'s';
+      c.style.fontSize=(18+rnd(18))+'px';
+      box.appendChild(c); setTimeout(function(){ if(c.parentNode) c.parentNode.removeChild(c); },3800);
+    })();
+  }
+}
+var audioCtx=null;
+function beep(freq,dur,type,vol){
+  if(state.muted) return;
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain(), t=audioCtx.currentTime, v=vol||0.05;
+    o.type=type||'sine'; o.frequency.value=freq; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.start(t); o.stop(t+dur+0.02);
+  }catch(e){}
+}
+function winSound(big){
+  var notes=big?[523,659,784,1047,1319]:[523,784];
+  notes.forEach(function(f,i){ setTimeout(function(){ beep(f,.2,'triangle',.06); },i*110); });
+}
+function loseSound(){ beep(200,.25,'sawtooth',.03); }
+function setMsg(id,text,cls){ var e=$(id); e.textContent=text; e.className='msg '+(cls||'info'); }
+
+/* ---------- runtime flags ---------- */
+var curTab='slots', curMachine='fruit', slotBusy=false, rouBusy=false, autoOn=false;
+var rBets={}, rStack=[], rLast=null, wheelAngle=0, lastBall=null;
+
+/* ---------- the goal ---------- */
+var GOAL=10000000;
+function renderGoal(){
+  var done=state.goalReached, pct=Math.max(0,Math.min(100,state.balance/GOAL*100));
+  $('goalFill').style.width=(done?100:pct)+'%';
+  $('goalFill').className='goal-fill'+(done?' done':'');
+  $('goalLabel').textContent=done?'🏆 Goal reached!':'🏆 Goal: '+fmt(GOAL);
+  $('goalPct').textContent=done?'✅ Complete':(pct<10?pct.toFixed(1):Math.floor(pct))+'%';
+}
+function checkGoal(){
+  renderGoal();
+  if(!state.goalReached && state.balance>=GOAL && !slotBusy && !rouBusy){
+    state.goalReached=true; renderGoal(); save();
+    var n=state.stats.spins+state.stats.rspins;
+    $('goalText').textContent='You reached '+fmt(GOAL)+(n>0?' after '+n.toLocaleString('en-US')+(n===1?' spin!':' spins!'):' without even spinning. 😏')+' Keep playing as long as you like.';
+    $('goalOverlay').classList.remove('hidden');
+    winSound(true); confetti(120);
+  }
+}
+
+/* ---------- master refresh ---------- */
+function maxBet(){ return MAXBET[state.upg.maxbet]; }
+function incomePerSec(){ return INCOME[state.upg.income]; }
+
+function refreshBalance(){
+  $('balance').textContent=fmt(state.balance);
+  checkGoal();
+  var inc=incomePerSec();
+  $('incomeLine').textContent=inc?('+'+fmt(inc)+'/sec passive income'):'';
+  $('brokeBar').classList.toggle('hidden', !(state.balance<MIN_BET && state.freeSpins===0 && !slotBusy && !rouBusy));
+  var btns=document.querySelectorAll('#shop button[data-cost]');
+  for(var i=0;i<btns.length;i++) btns[i].disabled = state.balance < Number(btns[i].getAttribute('data-cost'));
+}
+function pulseBalance(){
+  var b=$('balance'); b.classList.remove('pulse-up'); void b.offsetWidth; b.classList.add('pulse-up');
+}
+function refreshSlotUI(){
+  $('betVal').textContent=fmt(state.bet);
+  $('maxBetInfo').textContent='Table limit: '+fmt(maxBet());
+  $('freeSpinInfo').textContent=state.freeSpins>0?('🎁 Free spins: '+state.freeSpins):'';
+  var LN=LOYALTY_N[state.upg.loyalty];
+  $('loyaltyInfo').textContent=LN?('🎁 Free spin in '+(LN-state.loyaltyCount)+' spins'):'';
+  $('spinBtn').textContent=state.freeSpins>0?'FREE SPIN':'SPIN';
+  $('spinBtn').disabled=slotBusy||rouBusy;
+  ['betMin','betDown','betUp','betMax'].forEach(function(id){ $(id).disabled=slotBusy; });
+  var a=$('autoBtn');
+  a.textContent=state.upg.auto?(autoOn?'STOP':'AUTO'):'AUTO 🔒';
+  a.className='auto'+(autoOn?' on':'');
+  a.disabled=false;
+  renderMachinePicker();
+}
+function refreshAll(){
+  refreshBalance(); refreshSlotUI(); renderRoulette();
+  if(curTab==='stats') renderStats();
+  save();
+}
+
+/* ---------- bet handling (slots) ---------- */
+function clampBet(){
+  var mb=maxBet();
+  if(state.bet>mb){
+    for(var i=BET_STEPS.length-1;i>=0;i--) if(BET_STEPS[i]<=mb){ state.bet=BET_STEPS[i]; break; }
+  }
+  if(state.bet<MIN_BET) state.bet=MIN_BET;
+}
+function lowerBetToBalance(){
+  if(state.freeSpins>0) return;
+  if(state.bet>state.balance){
+    var b=MIN_BET;
+    for(var i=0;i<BET_STEPS.length;i++) if(BET_STEPS[i]<=state.balance) b=BET_STEPS[i];
+    state.bet=b;
+  }
+}
+function betUp(){
+  var mb=maxBet(), nxt=null;
+  for(var i=0;i<BET_STEPS.length;i++) if(BET_STEPS[i]>state.bet){ nxt=BET_STEPS[i]; break; }
+  if(nxt===null || nxt>mb){ toast('That is the table limit — buy High Roller Table to bet more!'); return; }
+  state.bet=nxt; refreshSlotUI(); save();
+}
+function betDown(){
+  for(var i=BET_STEPS.length-1;i>=0;i--) if(BET_STEPS[i]<state.bet){ state.bet=BET_STEPS[i]; break; }
+  refreshSlotUI(); save();
+}
+function betMaxSet(){
+  var cap=Math.min(maxBet(),state.balance), b=MIN_BET;
+  for(var i=0;i<BET_STEPS.length;i++) if(BET_STEPS[i]<=cap) b=BET_STEPS[i];
+  state.bet=b; refreshSlotUI(); save();
+}
+
+/* ---------- machine picker / reels / paytable ---------- */
+function renderMachinePicker(){
+  var h='';
+  ['fruit','sevens','mega'].forEach(function(id){
+    var m=MACHINES[id], owned=state.unlocked[id];
+    h+='<button class="mach'+(id===curMachine?' sel':'')+'" data-m="'+id+'"'+((slotBusy||rouBusy)?' disabled':'')+'>'+
+       '<div class="m-ico">'+m.icon+'</div><div class="m-name">'+m.name+'</div><div class="m-sub">'+m.blurb+'</div>'+
+       (owned?'':'<div class="lock">🔒 Unlock for '+fmt(m.cost)+'</div>')+'</button>';
+  });
+  $('machinePicker').innerHTML=h;
+}
+function buildReels(){
+  var m=MACHINES[curMachine], box=$('reels');
+  box.innerHTML=''; box.className='reels'+(m.reels===5?' five':'');
+  for(var i=0;i<m.reels;i++){
+    var r=document.createElement('div'); r.className='reel';
+    var sp=document.createElement('span'); sp.className='sym'; sp.textContent=m.sym[rnd(m.sym.length)].s;
+    r.appendChild(sp); box.appendChild(r);
+  }
+  $('slotTitle').textContent=m.icon+' '+m.name;
+  $('slotCard').setAttribute('data-theme',curMachine);
+}
+function renderPaytable(){
+  var m=MACHINES[curMachine], h='';
+  if(m.type==='line'){
+    h+='<table><tr><th>Combo</th><th>Pays</th></tr>';
+    var keys=Object.keys(m.pay3).reverse();
+    keys.forEach(function(s){ h+='<tr><td class="big">'+s+s+s+'</td><td>'+multText(m.pay3[s])+' your bet</td></tr>'; });
+    for(var k in m.pair){ h+='<tr><td class="big">'+k+k+' <span class="muted" style="font-size:12px">(exactly two)</span></td><td>'+multText(m.pair[k])+' your bet</td></tr>'; }
+    h+='</table>';
+  }else{
+    h+='<table><tr><th>Symbol</th><th>3 match</th><th>4 match</th><th>5 match</th></tr>';
+    Object.keys(m.pay).reverse().forEach(function(s){
+      var p=m.pay[s]; h+='<tr><td class="big">'+s+'</td><td>'+multText(p[0])+'</td><td>'+multText(p[1])+'</td><td>'+multText(p[2])+'</td></tr>';
+    });
+    h+='</table><p class="muted" style="font-size:12px">Matching symbols can land anywhere on the reels.</p>';
+  }
+  var pb=1+state.upg.payout*PAYOUT_STEP;
+  if(state.upg.payout) h+='<p class="muted" style="font-size:12px">Your Payout Boost adds +'+Math.round(state.upg.payout*PAYOUT_STEP*100)+'% on top of these.</p>';
+  $('paytable').innerHTML=h;
+}
+function selectMachine(id){
+  if(slotBusy||rouBusy) return;
+  if(!state.unlocked[id]){
+    var m=MACHINES[id];
+    if(state.balance>=m.cost){ buyUnlock(id); }
+    else toast('You need '+fmt(m.cost)+' to unlock '+m.name+'.','bad');
+    return;
+  }
+  stopAuto();
+  curMachine=id; buildReels(); renderPaytable();
+  setMsg('slotMsg','Place your bet and hit SPIN!','info');
+  refreshSlotUI();
+}
+
+/* ---------- slot spin ---------- */
+function stopAuto(){ if(autoOn){ autoOn=false; refreshSlotUI(); } }
+function toggleAuto(){
+  if(!state.upg.auto){ toast('Buy the Auto-Spin upgrade first!'); return; }
+  if(autoOn){ stopAuto(); return; }
+  autoOn=true; refreshSlotUI(); slotSpin();
+}
+function slotSpin(){
+  if(slotBusy||rouBusy) return;
+  var key=curMachine, m=MACHINES[key];
+  if(!state.unlocked[key]) return;
+  clampBet();
+  var free=false, bet=state.bet;
+  if(state.freeSpins>0){ free=true; state.freeSpins--; }
+  else{
+    if(state.balance<bet){ toast('Not enough money for that bet!','bad'); stopAuto(); lowerBetToBalance(); refreshAll(); return; }
+    state.balance-=bet; state.stats.wagered+=bet;
+  }
+  state.stats.spins++;
+  var LN=LOYALTY_N[state.upg.loyalty];
+  if(!free && LN){
+    state.loyaltyCount++;
+    if(state.loyaltyCount>=LN){ state.loyaltyCount=0; state.freeSpins++; toast('🎁 Loyalty reward: +1 free spin!','good'); }
+  } else if(!LN){ state.loyaltyCount=0; }
+
+  var result=rollReels(m), ev=evalSpin(m,result), rerolled=false;
+  if(ev.mult===0 && Math.random()<LUCK_P[state.upg.luck]){ result=rollReels(m); ev=evalSpin(m,result); rerolled=true; }
+
+  slotBusy=true; setMsg('slotMsg','Spinning…','info'); refreshSlotUI(); refreshBalance();
+  animateReels(m,result,function(){ finishSlot(m,bet,free,ev,rerolled); });
+}
+function animateReels(m,final,done){
+  var els=[].slice.call($('reels').children), sp=SPEED[state.upg.speed];
+  var baseT=900*sp, gap=(m.reels===5?240:330)*sp, stopped=0;
+  els.forEach(function(el){ el.classList.remove('win'); el.classList.add('spinning'); });
+  els.forEach(function(el,i){
+    var iv=setInterval(function(){ el.firstChild.textContent=m.sym[rnd(m.sym.length)].s; },70);
+    setTimeout(function(){
+      clearInterval(iv);
+      el.firstChild.textContent=final[i];
+      el.classList.remove('spinning'); el.classList.add('stop');
+      setTimeout(function(){ el.classList.remove('stop'); },220);
+      beep(300+i*70,.07,'square',.035);
+      stopped++;
+      if(stopped===els.length) setTimeout(done,160);
+    }, baseT+i*gap);
   });
 }
-bump();
-addEventListener('load',bump);
-new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
-setTimeout(bump,1000);setTimeout(bump,3000);
-if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
-b.addEventListener('mousedown',function(e){e.preventDefault()});
-b.addEventListener('click',function(){
-  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
-  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
-  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
-  b.blur();
+function finishSlot(m,bet,free,ev,rerolled){
+  var payout=0;
+  if(ev.mult>0) payout=Math.floor(bet*ev.mult*(1+state.upg.payout*PAYOUT_STEP));
+  state.balance+=payout; state.stats.won+=payout;
+  if(payout>state.stats.biggest) state.stats.biggest=payout;
+  if(rerolled) state.stats.rerolls++;
+  var prefix=rerolled?'🍀 Lucky Charm re-spun your loss! ':'';
+  if(payout>0){
+    [].slice.call($('reels').children).forEach(function(el){ if(el.firstChild.textContent===ev.sym) el.classList.add('win'); });
+    var big=ev.mult>=25;
+    setMsg('slotMsg',prefix+(big?'🔥 BIG WIN! ':'🎉 ')+ev.label+' You won '+fmt(payout)+' ('+multText(ev.mult)+')','win');
+    pulseBalance(); winSound(big);
+    if(big) confetti(ev.mult>=100?70:40); else if(ev.mult>=5) confetti(12);
+  }else{
+    setMsg('slotMsg',prefix+(rerolled?'Still nothing… ':'No win this time. ')+(free?'':'Try again!'),'lose');
+    loseSound();
+  }
+  slotBusy=false; lowerBetToBalance(); refreshAll();
+  if(autoOn){
+    if(state.freeSpins>0 || state.balance>=state.bet){
+      setTimeout(function(){ if(autoOn && curTab==='slots') slotSpin(); },500*SPEED[state.upg.speed]+150);
+    }else{ stopAuto(); toast('Auto-spin stopped — not enough money.'); }
+  }
+}
+
+/* ---------- roulette: board ---------- */
+var spotEls={};
+function buildBoard(){
+  var board=$('board'); board.innerHTML=''; spotEls={};
+  function addSpot(key,label,cls,col,row){
+    var d=document.createElement('div'); d.className='spot '+cls; d.setAttribute('data-key',key);
+    d.style.gridColumn=col; d.style.gridRow=row;
+    var t=document.createElement('span'); t.textContent=label; d.appendChild(t);
+    var b=document.createElement('span'); b.className='badge-chip'; d.appendChild(b);
+    board.appendChild(d); spotEls[key]={el:d,badge:b};
+  }
+  addSpot('n0','0','green','1','1 / span 3');
+  for(var n=1;n<=36;n++){
+    var col=Math.ceil(n/3)+1, row=3-((n-1)%3);
+    addSpot('n'+n,String(n),colorOf(n),String(col),String(row));
+  }
+  addSpot('d1','1st 12','out','2 / span 4','4');
+  addSpot('d2','2nd 12','out','6 / span 4','4');
+  addSpot('d3','3rd 12','out','10 / span 4','4');
+  var outs=[['low','1-18','out'],['even','EVEN','out'],['red','RED ◆','red'],['black','BLACK ◆','black'],['odd','ODD','out'],['high','19-36','out']];
+  outs.forEach(function(o,i){ addSpot(o[0],o[1],o[2],(2+i*2)+' / span 2','5'); });
+
+  var cr=$('chipRow'); cr.innerHTML='';
+  var lbl=document.createElement('span'); lbl.className='muted'; lbl.style.fontSize='13px'; lbl.textContent='Chip:'; cr.appendChild(lbl);
+  CHIPS.forEach(function(v){
+    var c=document.createElement('button'); c.className='chip'; c.setAttribute('data-chip',v);
+    c.style.background=CHIP_COLORS[v]; c.textContent=short(v); cr.appendChild(c);
+  });
+}
+function sumBets(){ var t=0; for(var k in rBets) t+=rBets[k]; return t; }
+function renderRoulette(){
+  for(var k in spotEls){
+    var a=rBets[k]||0, b=spotEls[k].badge;
+    if(a>0){ b.textContent=short(a); b.classList.add('on'); } else { b.classList.remove('on'); }
+  }
+  var chips=document.querySelectorAll('#chipRow .chip');
+  for(var i=0;i<chips.length;i++){
+    var v=Number(chips[i].getAttribute('data-chip'));
+    chips[i].classList.toggle('sel', v===state.chip);
+    chips[i].disabled=rouBusy;
+  }
+  $('rTotal').textContent=fmt(sumBets());
+  $('rLimit').textContent='(max '+fmt(maxBet())+' per spot)';
+  var empty=sumBets()===0;
+  $('rSpin').disabled=rouBusy||slotBusy||empty;
+  $('rUndo').disabled=rouBusy||rStack.length===0;
+  $('rClear').disabled=rouBusy||empty;
+  $('rRepeat').disabled=rouBusy||!rLast;
+  $('rDouble').disabled=rouBusy||empty;
+}
+function placeBet(key){
+  if(rouBusy||slotBusy) return;
+  var amt=state.chip;
+  if(sumBets()+amt>state.balance){ toast('Not enough money for that chip!','bad'); return; }
+  if((rBets[key]||0)+amt>maxBet()){ toast('Table limit is '+fmt(maxBet())+' per spot. Buy High Roller Table for more!'); return; }
+  rBets[key]=(rBets[key]||0)+amt; rStack.push({key:key,amt:amt});
+  beep(600,.04,'square',.03); renderRoulette();
+}
+function undoBet(){
+  var last=rStack.pop(); if(!last) return;
+  rBets[last.key]-=last.amt; if(rBets[last.key]<=0) delete rBets[last.key];
+  renderRoulette();
+}
+function clearBets(){ rBets={}; rStack=[]; renderRoulette(); }
+function repeatBets(){
+  if(!rLast||rouBusy) return;
+  var t=0, k; for(k in rLast) t+=rLast[k];
+  if(t>state.balance){ toast('Not enough money to repeat that bet.','bad'); return; }
+  for(k in rLast) if(rLast[k]>maxBet()){ toast('That bet is over the table limit now.'); return; }
+  rBets={}; rStack=[];
+  for(k in rLast){ rBets[k]=rLast[k]; rStack.push({key:k,amt:rLast[k]}); }
+  renderRoulette();
+}
+function doubleBets(){
+  var t=sumBets(), k;
+  if(t*2>state.balance){ toast('Not enough money to double up.','bad'); return; }
+  for(k in rBets) if(rBets[k]*2>maxBet()){ toast('Doubling would pass the table limit.'); return; }
+  var add=[]; for(k in rBets) add.push({key:k,amt:rBets[k]});
+  add.forEach(function(x){ rBets[x.key]+=x.amt; rStack.push({key:x.key,amt:x.amt}); });
+  renderRoulette();
+}
+
+/* ---------- roulette: wheel drawing ---------- */
+var wc=$('wheel'), wctx=wc.getContext('2d');
+(function(){ var dpr=Math.min(window.devicePixelRatio||1,2); wc.width=320*dpr; wc.height=320*dpr; wctx.setTransform(dpr,0,0,dpr,0,0); })();
+function colorHex(n){ return n===0?'#0e8a4a':(REDS[n]?'#c4202f':'#15121c'); }
+function drawWheel(wAng,ballAng,ballR){
+  var ctx=wctx, c=160, TAU=Math.PI*2, seg=TAU/37, i;
+  ctx.clearRect(0,0,320,320);
+  var g=ctx.createRadialGradient(c,c,120,c,c,158);
+  g.addColorStop(0,'#5a3a1a'); g.addColorStop(.5,'#d3a64f'); g.addColorStop(1,'#4a2e12');
+  ctx.beginPath(); ctx.arc(c,c,158,0,TAU); ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); ctx.arc(c,c,134,0,TAU); ctx.fillStyle='#120e1f'; ctx.fill();
+  ctx.lineWidth=2; ctx.strokeStyle='#e8c46a'; ctx.stroke();
+  for(i=0;i<37;i++){
+    var n=ORDER[i], a0=wAng+i*seg-Math.PI/2, a1=a0+seg, am=a0+seg/2;
+    ctx.beginPath(); ctx.arc(c,c,116,a0,a1); ctx.arc(c,c,74,a1,a0,true); ctx.closePath();
+    ctx.fillStyle=colorHex(n); ctx.fill(); ctx.lineWidth=1; ctx.strokeStyle='#d8b45a'; ctx.stroke();
+    ctx.save(); ctx.translate(c+Math.cos(am)*92,c+Math.sin(am)*92); ctx.rotate(am+Math.PI/2);
+    ctx.fillStyle='#fff'; ctx.font='bold 10px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(String(n),0,0); ctx.restore();
+  }
+  var hg=ctx.createRadialGradient(c,c,5,c,c,74);
+  hg.addColorStop(0,'#3b2a5e'); hg.addColorStop(1,'#1a1230');
+  ctx.beginPath(); ctx.arc(c,c,74,0,TAU); ctx.fillStyle=hg; ctx.fill();
+  ctx.save(); ctx.translate(c,c); ctx.rotate(wAng); ctx.strokeStyle='#e8c46a'; ctx.lineWidth=5; ctx.lineCap='round';
+  for(i=0;i<4;i++){ ctx.rotate(Math.PI/2); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-52); ctx.stroke(); ctx.beginPath(); ctx.arc(0,-56,6,0,TAU); ctx.fillStyle='#e8c46a'; ctx.fill(); }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(c,c,14,0,TAU); ctx.fillStyle='#ffd24a'; ctx.fill();
+  if(ballAng!==null && ballAng!==undefined){
+    var bx=c+Math.cos(ballAng)*ballR, by=c+Math.sin(ballAng)*ballR;
+    ctx.beginPath(); ctx.arc(bx+1.5,by+2,6.5,0,TAU); ctx.fillStyle='rgba(0,0,0,.4)'; ctx.fill();
+    var bg=ctx.createRadialGradient(bx-2,by-2,1,bx,by,7);
+    bg.addColorStop(0,'#ffffff'); bg.addColorStop(1,'#b9b9c9');
+    ctx.beginPath(); ctx.arc(bx,by,6.5,0,TAU); ctx.fillStyle=bg; ctx.fill();
+  }
+}
+function redrawIdle(){ drawWheel(wheelAngle, lastBall?lastBall.ang:null, lastBall?lastBall.r:0); }
+
+function animateWheel(num,done){
+  var TAU=Math.PI*2, seg=TAU/37, k=ORDER.indexOf(num);
+  var dur=5600*SPEED[state.upg.speed];
+  var w0=wheelAngle, wTotal=TAU*(3+Math.random()*1.5), wFinal=w0+wTotal;
+  var bFinal=wFinal+k*seg+seg/2-Math.PI/2;
+  var bRot=TAU*(5+Math.random()*1.5);
+  var t0=performance.now(), lastTick=-1;
+  function frame(now){
+    var t=(now-t0)/dur; if(t>1) t=1;
+    var e1=1-Math.pow(1-t,3), e2=1-Math.pow(1-t,2.4);
+    wheelAngle=w0+wTotal*e1;
+    var bAng=bFinal+bRot*(1-e2), bR=125, dropStart=.62;
+    if(t>dropStart){
+      var u=(t-dropStart)/(1-dropStart), s=u*u*(3-2*u);
+      bR=125-(125-104)*s+(1-u)*Math.abs(Math.sin(u*Math.PI*4))*5;
+    }
+    var tick=Math.floor(bAng/seg);
+    if(tick!==lastTick && t<.98){ lastTick=tick; if(t>dropStart) beep(900,.02,'square',.015); }
+    lastBall={ang:bAng,r:bR};
+    drawWheel(wheelAngle,bAng,bR);
+    if(t<1) requestAnimationFrame(frame); else done();
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- roulette: spin + payout ---------- */
+var PAYMULT={red:2,black:2,odd:2,even:2,low:2,high:2,d1:3,d2:3,d3:3};
+function betWins(key,n){
+  if(key.charAt(0)==='n') return parseInt(key.slice(1),10)===n;
+  if(n===0) return false;
+  switch(key){
+    case 'red': return !!REDS[n];
+    case 'black': return !REDS[n];
+    case 'odd': return n%2===1;
+    case 'even': return n%2===0;
+    case 'low': return n<=18;
+    case 'high': return n>=19;
+    case 'd1': return n<=12;
+    case 'd2': return n>=13 && n<=24;
+    case 'd3': return n>=25;
+  }
+  return false;
+}
+function rouSpin(){
+  if(rouBusy||slotBusy) return;
+  var total=sumBets();
+  if(total<=0){ toast('Place a bet first!'); return; }
+  if(total>state.balance){ toast('Not enough money for those bets.','bad'); return; }
+  stopAuto();
+  state.balance-=total; state.stats.wagered+=total; state.stats.rspins++;
+  rLast={}; for(var k in rBets) rLast[k]=rBets[k];
+  var bets=rLast, num=rnd(37);
+  rouBusy=true; setMsg('rouMsg','No more bets… the wheel is spinning!','info');
+  $('rouResult').textContent='…'; $('rouResult').className='rou-result';
+  rBets={}; rStack=[]; refreshAll();
+  animateWheel(num,function(){ finishRoulette(num,bets,total); });
+}
+function finishRoulette(n,bets,total){
+  var payout=0, k, shield=ZERO[state.upg.zero], refunded=0;
+  for(k in bets){
+    if(betWins(k,n)) payout+=bets[k]*(k.charAt(0)==='n'?36:PAYMULT[k]);
+    else if(n===0 && shield>0){ var r=Math.floor(bets[k]*shield); payout+=r; refunded+=r; }
+  }
+  state.balance+=payout; state.stats.won+=payout;
+  if(payout>state.stats.biggest) state.stats.biggest=payout;
+  state.rhist.unshift(n); if(state.rhist.length>12) state.rhist.length=12;
+  var col=colorOf(n), colName=col.charAt(0).toUpperCase()+col.slice(1);
+  $('rouResult').textContent=String(n); $('rouResult').className='rou-result '+col;
+  var net=payout-total, msg, cls;
+  if(net>0){ msg='🎉 '+n+' '+colName+'! You won '+fmt(payout)+' (net +'+fmt(net)+')'; cls='win'; pulseBalance(); winSound(net>=total*10); if(net>=total*10) confetti(50); else confetti(14); }
+  else if(payout===0){ msg=n+' '+colName+'. You lost '+fmt(total)+'.'; cls='lose'; loseSound(); }
+  else{
+    msg=n+' '+colName+'. You got '+fmt(payout)+' back (net '+(net<0?'-':'+')+fmt(Math.abs(net))+')'+(refunded?' 🛡️ Zero Shield saved '+fmt(refunded):'');
+    cls=net<0?'lose':'win'; if(net>=0) winSound(false); else loseSound();
+  }
+  setMsg('rouMsg',msg,cls);
+  rouBusy=false; lowerBetToBalance(); renderHistory(); refreshAll();
+}
+function renderHistory(){
+  var h=''; state.rhist.forEach(function(n){ h+='<span class="'+colorOf(n)+'">'+n+'</span>'; });
+  $('rouHistory').innerHTML=h;
+}
+
+/* ---------- shop ---------- */
+function renderShop(){
+  var h='<h3 class="sec-title" style="margin-top:4px">Upgrades</h3><div class="shop-grid">';
+  UPGRADES.forEach(function(u){
+    var l=state.upg[u.id], maxed=l>=u.max, cost=maxed?0:u.costs[l], pips='';
+    for(var i=0;i<u.max;i++) pips+='<span class="'+(i<l?'on':'')+'"></span>';
+    h+='<div class="shop-card"><div class="shop-head"><div class="shop-ico">'+u.icon+'</div><div><div class="shop-name">'+u.name+'</div>'+
+       '<div class="shop-lvl">Level '+l+' / '+u.max+'</div></div></div><div class="pips">'+pips+'</div>'+
+       '<div class="shop-now">'+u.now(l)+'</div>'+
+       '<div class="shop-next">'+(maxed?'✅ Maxed out!':'Next: '+u.next(l))+'</div>'+
+       (maxed?'<button class="buy owned" disabled>MAXED</button>':
+        '<button class="buy" data-buy="'+u.id+'" data-cost="'+cost+'"'+(state.balance<cost?' disabled':'')+'>Buy — '+fmt(cost)+'</button>')+'</div>';
+  });
+  h+='</div><h3 class="sec-title">Slot Machines</h3><div class="shop-grid">';
+  ['sevens','mega'].forEach(function(id){
+    var m=MACHINES[id], owned=state.unlocked[id];
+    h+='<div class="shop-card"><div class="shop-head"><div class="shop-ico">'+m.icon+'</div><div><div class="shop-name">'+m.name+'</div>'+
+       '<div class="shop-lvl">'+m.blurb+'</div></div></div>'+
+       (owned?'<button class="buy owned" disabled>✅ UNLOCKED</button>':
+        '<button class="buy" data-unlock="'+id+'" data-cost="'+m.cost+'"'+(state.balance<m.cost?' disabled':'')+'>Unlock — '+fmt(m.cost)+'</button>')+'</div>';
+  });
+  h+='</div>';
+  $('shop').innerHTML=h;
+}
+function buyUpgrade(id){
+  var u=upgById(id); if(!u) return;
+  var l=state.upg[id]; if(l>=u.max) return;
+  var cost=u.costs[l];
+  if(state.balance<cost){ toast('Not enough money!','bad'); return; }
+  state.balance-=cost; state.upg[id]=l+1;
+  toast(u.icon+' '+u.name+' upgraded to level '+(l+1)+'!','good'); beep(700,.1,'triangle',.05); setTimeout(function(){ beep(1000,.15,'triangle',.05); },90);
+  if(id==='maxbet') clampBet();
+  renderShop(); renderPaytable(); refreshAll();
+}
+function buyUnlock(id){
+  var m=MACHINES[id];
+  if(state.unlocked[id]) return;
+  if(state.balance<m.cost){ toast('Not enough money!','bad'); return; }
+  state.balance-=m.cost; state.unlocked[id]=true;
+  toast('🎰 '+m.name+' unlocked!','good'); winSound(false); confetti(20);
+  renderShop();
+  if(!slotBusy && !rouBusy){ curMachine=id; stopAuto(); buildReels(); renderPaytable(); setMsg('slotMsg','Place your bet and hit SPIN!','info'); }
+  refreshAll();
+}
+
+/* ---------- secret phrases (typed anywhere, no menu) ---------- */
+var typed='';
+function normPhrase(s){ return String(s).toLowerCase().replace(/[^a-z0-9]/g,''); }
+var typedKeep=SECRETS.reduce(function(m,s){ return Math.max(m,normPhrase(s.phrase).length); },0)+10;
+function unlockSecret(sec){
+  if(state.redeemed.indexOf(sec.id)>=0){ toast('That secret has already been used.','bad'); return; }
+  state.redeemed.push(sec.id);
+  var gain=sec.apply();
+  toast('✨ '+sec.msg+' ('+gain+')','good');
+  winSound(true); confetti(90); pulseBalance(); refreshAll();
+}
+document.addEventListener('keydown',function(e){
+  if(!e.key || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key==='Backspace'){ typed=typed.slice(0,-1); return; }
+  if(e.key.length!==1) return;
+  var ch=e.key.toLowerCase();
+  if(!/[a-z0-9]/.test(ch)) return;          // spaces and punctuation are ignored
+  typed=(typed+ch).slice(-typedKeep);
+  for(var i=0;i<SECRETS.length;i++){
+    var p=normPhrase(SECRETS[i].phrase);
+    if(typed.slice(-p.length)===p){ typed=''; unlockSecret(SECRETS[i]); return; }
+  }
 });
+
+/* ---------- stats ---------- */
+function renderStats(){
+  var st=state.stats, net=st.won-st.wagered;
+  function box(k,v,cls){ return '<div class="stat"><div class="k">'+k+'</div><div class="v '+(cls||'')+'">'+v+'</div></div>'; }
+  $('statsGrid').innerHTML=
+    box('Balance',fmt(state.balance))+
+    box('Net profit (games)',(net>=0?'+':'-')+fmt(Math.abs(net)).replace('-',''),net>=0?'pos':'neg')+
+    box('Total wagered',fmt(st.wagered))+
+    box('Total won',fmt(st.won))+
+    box('Biggest win',fmt(st.biggest))+
+    box('Slot spins',st.spins.toLocaleString('en-US'))+
+    box('Roulette spins',st.rspins.toLocaleString('en-US'))+
+    box('Lucky re-spins',st.rerolls.toLocaleString('en-US'))+
+    box('Free spins banked',String(state.freeSpins))+
+    box('Passive income',fmt(incomePerSec())+'/sec')+
+    box('Goal ('+fmt(GOAL)+')',state.goalReached?'Reached ✅':Math.floor(Math.max(0,state.balance)/GOAL*100)+'%');
+}
+
+/* ---------- tabs ---------- */
+function showTab(name){
+  curTab=name;
+  var btns=document.querySelectorAll('#tabs button');
+  for(var i=0;i<btns.length;i++) btns[i].classList.toggle('active',btns[i].getAttribute('data-tab')===name);
+  var secs=document.querySelectorAll('.tab');
+  for(var j=0;j<secs.length;j++) secs[j].classList.toggle('active',secs[j].id==='tab-'+name);
+  if(name!=='slots') stopAuto();
+  if(name==='upgrades') renderShop();
+  if(name==='stats') renderStats();
+  if(name==='roulette'){ redrawIdle(); renderHistory(); }
+}
+
+/* ---------- reset (two-click confirm, no popups) ---------- */
+var resetArmed=false, resetTimer=null;
+function resetClick(){
+  var b=$('resetBtn');
+  if(!resetArmed){
+    resetArmed=true; b.textContent='⚠️ Click again to erase EVERYTHING';
+    resetTimer=setTimeout(function(){ resetArmed=false; b.textContent='🗑️ Reset all progress'; },4000);
+    return;
+  }
+  clearTimeout(resetTimer); resetArmed=false; b.textContent='🗑️ Reset all progress';
+  clearSave(); typed=''; state=defaults(); rBets={}; rStack=[]; rLast=null; lastBall=null; autoOn=false;
+  curMachine='fruit'; buildReels(); renderPaytable(); renderHistory();
+  $('rouResult').textContent='—'; $('rouResult').className='rou-result';
+  setMsg('slotMsg','Fresh start! Place your bet and hit SPIN!','info');
+  setMsg('rouMsg','Tap the table to place chips, then spin!','info');
+  renderShop(); renderStats(); refreshAll(); redrawIdle();
+  toast('Progress reset. Good luck!','good');
+}
+
+/* ---------- init + events ---------- */
+requestPersist();
+state=sanitize(state);
+buildBoard(); buildReels(); renderPaytable(); renderShop(); renderHistory();
+clampBet(); lowerBetToBalance(); redrawIdle(); refreshAll();
+save(); // once at startup, which also migrates an old save to the new key
+$('muteBtn').textContent=state.muted?'🔇':'🔊';
+
+var tabBtns=document.querySelectorAll('#tabs button');
+for(var ti=0;ti<tabBtns.length;ti++) tabBtns[ti].addEventListener('click',function(){ showTab(this.getAttribute('data-tab')); });
+
+$('machinePicker').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-m]'); if(b) selectMachine(b.getAttribute('data-m'));
+});
+$('betMin').addEventListener('click',function(){ state.bet=MIN_BET; refreshSlotUI(); save(); });
+$('betDown').addEventListener('click',betDown);
+$('betUp').addEventListener('click',betUp);
+$('betMax').addEventListener('click',betMaxSet);
+$('spinBtn').addEventListener('click',slotSpin);
+$('autoBtn').addEventListener('click',toggleAuto);
+$('paytableToggle').addEventListener('click',function(){
+  var p=$('paytable'); p.classList.toggle('hidden');
+  this.textContent=p.classList.contains('hidden')?'📋 Show payouts':'📋 Hide payouts';
+});
+
+$('board').addEventListener('click',function(e){
+  var s=e.target.closest('.spot'); if(s) placeBet(s.getAttribute('data-key'));
+});
+$('chipRow').addEventListener('click',function(e){
+  var c=e.target.closest('.chip'); if(!c||rouBusy) return;
+  state.chip=Number(c.getAttribute('data-chip')); renderRoulette(); save();
+});
+$('rUndo').addEventListener('click',undoBet);
+$('rClear').addEventListener('click',clearBets);
+$('rRepeat').addEventListener('click',repeatBets);
+$('rDouble').addEventListener('click',doubleBets);
+$('rSpin').addEventListener('click',rouSpin);
+
+$('shop').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b||b.disabled) return;
+  if(b.hasAttribute('data-buy')) buyUpgrade(b.getAttribute('data-buy'));
+  else if(b.hasAttribute('data-unlock')) buyUnlock(b.getAttribute('data-unlock'));
+});
+
+$('handoutBtn').addEventListener('click',function(){
+  if(state.balance<MIN_BET){ state.balance+=200; toast('💵 Here is $200. Spend it wisely!','good'); lowerBetToBalance(); refreshAll(); }
+});
+$('muteBtn').addEventListener('click',function(){
+  state.muted=!state.muted; this.textContent=state.muted?'🔇':'🔊'; save();
+});
+$('resetBtn').addEventListener('click',resetClick);
+$('goalClose').addEventListener('click',function(){ $('goalOverlay').classList.add('hidden'); });
+$('goalOverlay').addEventListener('click',function(e){ if(e.target===this) this.classList.add('hidden'); });
+
+/* fullscreen */
+function fsElement(){ return document.fullscreenElement||document.webkitFullscreenElement||null; }
+function updateFsBtn(){
+  var on=!!fsElement(), b=$('fsBtn');
+  b.textContent=on?'✕':'⛶'; b.title=on?'Exit fullscreen':'Fullscreen';
+}
+function fsFail(){ toast('Fullscreen is blocked here. Try pressing F11 or opening the page on its own.'); }
+function toggleFullscreen(){
+  var de=document.documentElement;
+  try{
+    if(fsElement()){
+      var ex=document.exitFullscreen||document.webkitExitFullscreen;
+      if(ex) ex.call(document);
+    }else{
+      var req=de.requestFullscreen||de.webkitRequestFullscreen;
+      if(!req){ fsFail(); return; }
+      var p=req.call(de);
+      if(p && p.catch) p.catch(fsFail);
+    }
+  }catch(err){ fsFail(); }
+}
+$('fsBtn').addEventListener('click',toggleFullscreen);
+document.addEventListener('fullscreenchange',updateFsBtn);
+document.addEventListener('webkitfullscreenchange',updateFsBtn);
+
+/* passive income */
+setInterval(function(){
+  var inc=incomePerSec();
+  if(inc>0){ state.balance+=inc; refreshBalance(); if(curTab==='stats') renderStats(); save(); }
+},1000);
+
+/* saving: every 5 seconds, and whenever the page might be going away
+   (Safari/iPad often skip beforeunload, so all three are used) */
+setInterval(function(){ save(); },5000);
+window.addEventListener('pagehide',function(){ save(); });
+window.addEventListener('beforeunload',function(){ save(); });
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='hidden') save();
+});
+
 })();
 </script>
 </body>
 </html>
+
+<script src="../shared/lock.js" data-game="Casino"></script>

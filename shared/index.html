@@ -1,0 +1,2333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site Notice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body { padding: 4px 4px 6px; }
+
+  /* The notification bar (banner / poll box that gets embedded in other pages) never shows a
+     scrollbar. The admin page is left alone because it needs to scroll. */
+  html:not(.adminMode),
+  html:not(.adminMode) body {
+    overflow-x: hidden;
+    scrollbar-width: none;            /* Firefox */
+    -ms-overflow-style: none;         /* old Edge */
+  }
+  html:not(.adminMode)::-webkit-scrollbar,
+  html:not(.adminMode) body::-webkit-scrollbar {
+    display: none;                    /* Chrome, Safari, new Edge */
+    width: 0;
+    height: 0;
+  }
+  .hidden { display: none !important; }
+  button {
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ---------- Banner (everyone sees this) ---------- */
+  #banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #7c3aed;
+    color: #fff;
+    border: 2px solid #2e1065;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 #2e1065;
+    font-size: 16px;
+    font-weight: 600;
+    animation: pop .3s ease-out;
+  }
+  #bannerText { overflow-wrap: anywhere; }
+  #bannerClose {
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+    padding: 8px 10px;
+  }
+  @keyframes pop {
+    from { transform: scale(.96); opacity: 0; }
+    to   { transform: none; opacity: 1; }
+  }
+
+  /* ---------- Site look: add &style=site to the embed address ----------
+     Only the main site embed uses this. Games and the menu keep the original look because
+     every rule below needs html.siteStyle, which is only added when the address has &style=site. */
+  html.siteStyle, html.siteStyle body { background: transparent !important; }
+  html.siteStyle body { padding: 2px 4px; }
+  html.siteStyle #banner {
+    padding: 10px 16px;
+    background: #160a2b;
+    color: #f3e8ff;
+    border: 1px solid rgba(155, 47, 247, .7);
+    border-radius: 14px;
+    box-shadow: none;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  html.siteStyle #bannerClose { color: #c77dff; }
+  html.siteStyle #bannerClose:hover { color: #fff; }
+  html.siteStyle #pollCard {
+    background: #160a2b;
+    color: #f3e8ff;
+    border: 1px solid rgba(155, 47, 247, .7);
+    border-radius: 14px;
+    box-shadow: none;
+  }
+  html.siteStyle #pollClose { color: #c77dff; }
+  html.siteStyle .pollOpt {
+    background: transparent;
+    color: #e0aaff;
+    border: 1px solid #9b2ff7;
+    border-radius: 10px;
+  }
+  html.siteStyle .pollOpt:hover:not(:disabled) { background: rgba(155, 47, 247, .25); }
+  html.siteStyle .pollOpt.mine { background: #9b2ff7; color: #fff; }
+  html.siteStyle #pollBar { background: rgba(199, 125, 255, .25); }
+  html.siteStyle #pollBarFill { background: #c77dff; }
+
+  /* ---------- Admin page (?mode=admin) ----------
+     No button. The page opens on the code box; once the code is accepted, the panels
+     fill the whole page. */
+  html.adminMode, html.adminMode body { background: #6d28d9; }
+  html.adminMode body {
+    padding: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  html.adminMode #setupError { color: #fecaca; font-weight: 600; padding: 16px; }
+  html.adminMode #debug { margin: 8px; }
+  #admin { width: 100%; }
+  #panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px 32px;
+    color: #fff;
+  }
+  /* Before the code is entered, the code box sits in the middle of the page */
+  #panel:not(.signedIn) { justify-content: center; }
+  /* Once signed in, the status line stays in view while the page scrolls */
+  #panel.signedIn #status { position: sticky; top: 0; z-index: 5; padding: 6px 0; background: #6d28d9; }
+  #menuView { width: 100%; max-width: 1600px; margin: 0 auto; }
+  @media (max-width: 640px) {
+    #panel { padding: 16px; }
+  }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  input[type=password], input[type=search], textarea {
+    width: 100%;
+    padding: 10px;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+    font: inherit;
+    font-size: 16px; /* 16px or bigger stops iPhone Safari from zooming in on tap */
+    resize: vertical;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type=password]:focus, input[type=search]:focus, textarea:focus {
+    outline: 3px solid #fde68a;
+    outline-offset: 1px;
+  }
+  ::placeholder { color: #8b7aa8; opacity: 1; }
+  .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .btn {
+    min-height: 44px;
+    padding: 7px 14px;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+    font-weight: 600;
+  }
+  .btn:hover { background: #ede9fe; }
+  .btn.primary { background: #fde68a; color: #2e1065; }
+  .btn.primary:hover { background: #fcd34d; }
+  #status { min-height: 18px; margin-bottom: 8px; font-size: 13px; font-weight: 600; text-align: center; }
+
+  /* Sign-in box: centered on the page */
+  #lockView { width: 100%; max-width: 360px; margin: 0 auto; }
+
+  /* Opened menu: two columns (message / lock / traffic  |  sounds) */
+  .menuCols { display: flex; gap: 32px; align-items: stretch; }  /* stretch so the dashed divider runs the full height */
+  .menuCol { flex: 1 1 0; min-width: 0; }
+  @media (max-width: 640px) {
+    .menuCols { flex-direction: column; }
+    .menuCol + .menuCol { padding-left: 0; border-left: 0; }
+  }
+  .menuCol + .menuCol { padding-left: 32px; border-left: 2px dashed rgba(255,255,255,.35); }
+  #soundSection { margin-top: 0; padding-top: 0; border-top: 0; }
+  #status.err { color: #fecaca; }
+  #status.ok  { color: #bbf7d0; }
+
+  .section { margin-top: 14px; padding-top: 10px; border-top: 2px dashed rgba(255,255,255,.35); }
+  .linkBtn {
+    border: 0;
+    background: transparent;
+    color: #fde68a;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    padding: 4px;
+  }
+
+  /* Sound search box (a clear button sits inside it on the right) */
+  .searchWrap { position: relative; margin-bottom: 8px; }
+  #soundSearch { padding-right: 44px; }
+  #soundSearch::-webkit-search-cancel-button,
+  #soundSearch::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+  #soundSearchClear {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #5b21b6;
+    font-size: 16px;
+    line-height: 1;
+  }
+  #soundSearchClear:hover { background: #ede9fe; }
+  #soundCount { font-weight: 600; color: #fde68a; }
+
+  #soundList {
+    max-height: 420px;                 /* fallback */
+    max-height: max(320px, calc(100vh - 290px));   /* grows with the page */
+    max-height: max(320px, calc(100dvh - 290px));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+  }
+  /* Wider, easier-to-grab scrollbar (Chrome, Edge, Safari) */
+  #soundList::-webkit-scrollbar { width: 18px; }
+  #soundList::-webkit-scrollbar-track { background: #f1ecfb; }
+  #soundList::-webkit-scrollbar-thumb {
+    background: #7c3aed;
+    border: 4px solid #f1ecfb;
+    border-radius: 10px;
+    min-height: 48px;
+  }
+  #soundList .note { padding: 12px; font-size: 14px; color: #5b4a78; }
+  .soundBtn {
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid #e5dcfa;
+    background: #fff;
+    color: #2e1065;
+    text-align: left;
+    font-size: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .soundBtn:last-child { border-bottom: 0; }
+  .soundBtn:hover { background: #f5f3ff; }
+  .soundBtn:active { background: #ddd0ff; }
+  .soundBtn mark { background: #fde68a; color: #2e1065; border-radius: 3px; padding: 0 1px; }
+
+  #trafficList {
+    max-height: 260px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+  }
+  #trafficList .note { padding: 10px; font-size: 13px; color: #5b4a78; }
+  #trafficList .trow {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 10px;
+    border-bottom: 1px solid #e5dcfa;
+    font-size: 14px;
+  }
+  #trafficList .trow:last-child { border-bottom: 0; }
+  #trafficList .trow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #trafficList .trow b { flex: none; color: #5b21b6; }
+  #trafficTotal { font-weight: 600; color: #fde68a; }
+
+  /* ---------- Recent traffic (visits per game over the last 1 to 24 hours) ---------- */
+  #visitsTotal { font-weight: 600; color: #fde68a; }
+  #visitsChips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chip {
+    min-height: 40px;
+    min-width: 52px;
+    padding: 6px 12px;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+    font-weight: 700;
+  }
+  .chip:hover { background: #ede9fe; }
+  .chip.on { background: #fde68a; }
+  #visitsSlider { display: block; width: 100%; margin: 4px 0 2px; accent-color: #fde68a; height: 32px; }
+  #visitsSlider.dim { opacity: .4; }
+  #visitsLabel { font-size: 12px; margin-bottom: 8px; opacity: .9; }
+  #visitsList {
+    max-height: 320px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+  }
+  #visitsList .note { padding: 10px; font-size: 13px; color: #5b4a78; }
+  #visitsList .vrow { position: relative; padding: 9px 10px; border-bottom: 1px solid #e5dcfa; font-size: 14px; overflow: hidden; }
+  #visitsList .vrow:last-child { border-bottom: 0; }
+  #visitsList .vbar { position: absolute; left: 0; top: 0; bottom: 0; background: #ede9fe; z-index: 0; }
+  #visitsList .vtop { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 10px; }
+  #visitsList .vtop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #visitsList .vtop b { flex: none; color: #5b21b6; font-variant-numeric: tabular-nums; }
+  #visitsList .vrank { display: inline-block; min-width: 22px; color: #8b7aa8; font-weight: 700; }
+  #visitsList .vrow.menuRow { background: #faf8ff; color: #5b4a78; }
+  #visitsList .vrow.menuRow .vtop b { color: #5b4a78; }
+
+  /* ---------- Poll card (everyone sees this while a poll is running) ---------- */
+  #pollCard {
+    padding: 10px 14px 12px;
+    background: #7c3aed;
+    color: #fff;
+    border: 2px solid #2e1065;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 #2e1065;
+    animation: pop .3s ease-out;
+  }
+  #banner:not(.hidden) + #pollCard { margin-top: 8px; }
+  #pollCard .pollTop { display: flex; align-items: flex-start; gap: 8px; }
+  #pollQ { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+  #pollTime { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #pollClose {
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    padding: 4px 6px;
+    margin: -4px -6px 0 0;
+  }
+  #pollOpts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .pollOpt {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .pollOpt.mine { background: #fde68a; }
+  .pollOpt.mine::before { content: "\2713\00a0"; }
+  .pollOpt:disabled { opacity: .7; cursor: default; }
+  #pollMsg { margin-top: 8px; font-size: 13px; }
+  #pollBar { height: 6px; margin-top: 10px; background: rgba(255,255,255,.3); border-radius: 3px; overflow: hidden; }
+  #pollBarFill { height: 100%; width: 100%; background: #fde68a; transition: width .25s linear; }
+
+  /* ---------- Poll results (admin panel) ---------- */
+  #loadingCount { font-weight: 600; color: #fde68a; }
+  #loadingSection .btn:disabled { opacity: .6; cursor: default; }
+  #pollAdminQ { font-weight: 600; margin: 2px 0 8px; overflow-wrap: anywhere; }
+  #pollAdminState { font-weight: 600; color: #fde68a; }
+  #pollAdminRes .prow { margin-bottom: 8px; }
+  #pollAdminRes .ptop { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+  #pollAdminRes .ptop span { overflow-wrap: anywhere; }
+  #pollAdminRes .ptop b { flex: none; color: #fde68a; }
+  #pollAdminRes .track { height: 10px; margin-top: 3px; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.4); border-radius: 6px; overflow: hidden; }
+  #pollAdminRes .fill { height: 100%; background: #c4b5fd; }
+  #pollAdminRes .lead .fill { background: #fde68a; }
+  #pollAdminRes .note { font-size: 13px; color: #ede9fe; }
+  .hint { margin-top: 8px; font-size: 12px; color: #ede9fe; }
+  .hint code { padding: 1px 4px; background: rgba(0,0,0,.25); color: #fff; border-radius: 4px; font-size: 12px; }
+
+  /* ---------- Count mode: ?mode=count ----------
+     Plain purple text, no box, transparent background, so it can sit inside another page.
+     Small by default (20px); &size=30 makes it bigger. It also shrinks to fit a very small
+     box, and the page never shows a scrollbar. */
+  html.countMode { overflow: hidden; }
+  html.countMode body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+  }
+  #count {
+    text-align: center;
+    font-size: min(var(--count-size, 20px), 9vw, 55vh);
+    font-weight: 800;
+    line-height: 1.1;
+    color: #7c3aed;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+    -webkit-user-select: none;
+    user-select: none;
+    animation: pop .3s ease-out;
+  }
+  #countNum { font-size: 1.25em; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Lock screen (games only; never the menu or admin) ---------- */
+  #lockScreen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2147483647;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+    padding: 12px;
+    background: #000;
+    color: #fff;
+    text-align: center;
+    font-size: 20px;            /* fallback for older Safari */
+    font-size: clamp(14px, 4vw, 32px);
+    font-weight: 600;
+  }
+  #lockBtn.on { background: #b00020; color: #fff; border-color: #2e1065; }
+  #lockState { font-size: 13px; margin-top: 6px; color: #ede9fe; }
+  .row.tight { margin-top: 0; }
+
+  /* ---------- Jumpscare ----------
+     Fills this box. On pages that have lock.js, lock.js shows the same thing across the whole page.
+     Three layers so the animations don't fight over "transform":
+       #jumpscare       black background
+       #jumpscareShake  shakes + flickers
+       #jumpscareImg    jumps at the screen when it appears */
+  #jumpscare {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2147483647;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    overflow: hidden;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #jumpscareShake {
+    width: 100%;
+    height: 100%;
+    animation: jsShake .1s linear infinite, jsFlicker 1.5s linear infinite;
+  }
+  #jumpscareImg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    animation: jsJump .18s cubic-bezier(.2, 1.6, .4, 1) both;
+  }
+  @keyframes jsJump {
+    0%   { transform: scale(.15); opacity: 0; }
+    60%  { transform: scale(1.35); opacity: 1; }
+    100% { transform: scale(1.12); opacity: 1; }
+  }
+  @keyframes jsShake {
+    0%   { transform: translate(0, 0) rotate(0); }
+    25%  { transform: translate(-1.2%, .8%) rotate(-.8deg); }
+    50%  { transform: translate(1%, -1%) rotate(.7deg); }
+    75%  { transform: translate(-.8%, -.6%) rotate(-.5deg); }
+    100% { transform: translate(0, 0) rotate(0); }
+  }
+  /* 3 quick dips every 1.5 seconds = 2 flickers a second, which stays under the
+     "no more than 3 flashes per second" guideline for photosensitive viewers. */
+  @keyframes jsFlicker {
+    0%, 10%, 36%, 46%, 70%, 79%, 100% { opacity: 1; }
+    5%  { opacity: .2; }
+    41% { opacity: .3; }
+    74% { opacity: .15; }
+  }
+  #roleBadge { font-size: 12px; font-weight: 600; color: #fde68a; margin-bottom: 8px; }
+
+  #setupError { font-size: 13px; color: #b00020; padding: 6px; }
+
+  /* Only shown when the address ends in ?debug=1 */
+  #debug {
+    margin-top: 8px;
+    padding: 8px;
+    background: #fff;
+    color: #222;
+    border: 1px solid #999;
+    border-radius: 6px;
+    font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+</style>
+</head>
+<body>
+
+<div id="setupError" class="hidden"></div>
+
+<!-- Full black lock screen, shown on game pages when the admin turns the lock on -->
+<div id="lockScreen" class="hidden" role="alert">This device has been locked.</div>
+
+<!-- Jumpscare picture, shown while the admin's jumpscare audio plays (must stay after the lock screen so it sits on top) -->
+<div id="jumpscare" class="hidden" aria-hidden="true"><div id="jumpscareShake"><img id="jumpscareImg" alt=""></div></div>
+
+<!-- Banner mode: ?mode=banner (or no mode at all) -->
+<div id="banner" class="hidden" role="status" aria-live="polite">
+  <span id="bannerText"></span>
+  <button id="bannerClose" type="button" aria-label="Dismiss">&#10005;</button>
+</div>
+
+<!-- Poll card: shown while an admin poll is running -->
+<div id="pollCard" class="hidden" role="group" aria-label="Poll">
+  <div class="pollTop">
+    <span id="pollQ"></span>
+    <span id="pollTime"></span>
+    <button id="pollClose" type="button" aria-label="Dismiss poll">&#10005;</button>
+  </div>
+  <div id="pollOpts"></div>
+  <div id="pollMsg" class="hidden"></div>
+  <div id="pollBar"><div id="pollBarFill"></div></div>
+</div>
+
+<!-- Admin mode: ?mode=admin -->
+<div id="admin" class="hidden">
+  <div id="panel">
+    <div id="status"></div>
+
+    <div id="lockView">
+      <label for="code">Enter code</label>
+      <input id="code" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <div class="row">
+        <button id="unlockBtn" class="btn primary" type="button">Unlock</button>
+      </div>
+    </div>
+
+    <div id="menuView" class="hidden">
+      <div class="menuCols">
+        <!-- Left column: message, lock, live traffic -->
+        <div class="menuCol">
+          <label for="msg">Message to show everyone</label>
+          <textarea id="msg" rows="3" maxlength="500" placeholder="Type your message..."></textarea>
+          <div class="row">
+            <button id="sendBtn" class="btn primary" type="button">Send</button>
+            <button id="clearBtn" class="btn" type="button">Clear</button>
+          </div>
+          <div class="hint">
+            To send a poll, end the message with the options in [ ] and the seconds in [ ], like
+            <code>Should I add a poll? [yes, no, maybe so] [30]</code>
+            (2 to 8 options; the seconds part is optional and defaults to 30).
+          </div>
+
+          <div id="roleBadge" class="hidden">Moderator access: notifications and live traffic only.</div>
+
+          <div class="section hidden" id="pollSection">
+            <label>Poll <span id="pollAdminState"></span></label>
+            <div id="pollAdminQ"></div>
+            <div id="pollAdminRes"></div>
+            <div class="row">
+              <button id="pollEndBtn" class="btn" type="button">End now</button>
+              <button id="pollCancelBtn" class="btn" type="button">Cancel poll</button>
+              <button id="pollClearBtn" class="btn" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div class="section" id="lockSection">
+            <label>Lock game screens</label>
+            <div class="row tight">
+              <button id="lockBtn" class="btn" type="button">&#128274; Lock all games</button>
+              <button id="jumpscareBtn" class="btn" type="button">&#128561; Jumpscare everyone</button>
+              <button id="glitchBtn" class="btn" type="button">&#128250; Glitch everyone</button>
+            </div>
+            <div id="lockState"></div>
+          </div>
+
+          <div class="section hidden" id="loadingSection">
+            <label for="loadingList">Loading screen sentences <span id="loadingCount"></span></label>
+            <textarea id="loadingList" rows="7" maxlength="10000" disabled
+                      placeholder="One sentence per line, like:&#10;Warming up the pixels...&#10;Feeding the hamsters..."></textarea>
+            <div class="row">
+              <button id="loadingSaveBtn" class="btn primary" type="button" disabled>Save sentences</button>
+              <button id="loadingUndoBtn" class="btn hidden" type="button">Undo changes</button>
+            </div>
+            <div class="hint">One sentence per line. Each time a game loads, it shows a random one.</div>
+          </div>
+
+          <div class="section">
+            <label>Live traffic <span id="trafficTotal"></span></label>
+            <div id="trafficList"></div>
+          </div>
+
+          <div class="section" id="visitsSection">
+            <label>Recent traffic <span id="visitsTotal"></span></label>
+            <div id="visitsChips" role="group" aria-label="Time frame">
+              <button type="button" class="chip" data-h="1">1h</button>
+              <button type="button" class="chip" data-h="3">3h</button>
+              <button type="button" class="chip" data-h="6">6h</button>
+              <button type="button" class="chip" data-h="12">12h</button>
+              <button type="button" class="chip" data-h="24">24h</button>
+              <button type="button" class="chip" data-h="all">All time</button>
+            </div>
+            <input id="visitsSlider" type="range" min="1" max="24" step="1" value="24" aria-label="Hours to look back">
+            <div id="visitsLabel"></div>
+            <div id="visitsList"></div>
+            <div class="hint">Every time a game is opened counts as one visit. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per game that only grows, and it started counting when this feature was added.</div>
+          </div>
+        </div>
+
+        <!-- Right column: sounds -->
+        <div class="menuCol" id="soundCol">
+          <div class="section" id="soundSection">
+            <label>Sounds <span id="soundCount"></span> <button id="refreshBtn" class="linkBtn" type="button">refresh</button></label>
+            <div class="searchWrap">
+              <input id="soundSearch" type="search" placeholder="Search sounds..." aria-label="Search sounds"
+                     autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+              <button id="soundSearchClear" class="hidden" type="button" aria-label="Clear search">&#10005;</button>
+            </div>
+            <div id="soundList"></div>
+            <div class="row">
+              <button id="stopSoundBtn" class="btn" type="button">&#9632; Stop sound</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="signOutBtn" class="btn" type="button">Sign out</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Count mode: ?mode=count (plain text, transparent background; stays hidden until the first number arrives) -->
+<div id="count" class="hidden"><span id="countNum"></span> <span id="countLabel">people online</span></div>
+
+<div id="debug" class="hidden"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, onValue, set, push, update, serverTimestamp, increment, onDisconnect, goOffline, goOnline }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  // Your Firebase config lives in firebase-config.js (next to this file).
+
+  const BUILD = "2026-11-27-b"; // shows up in ?debug=1 so you can tell which version a page is running
+  const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
+  const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
+
+  // Jumpscare files: keep both next to this index.html.
+  const JUMPSCARE_AUDIO = "jumpscare.mp3";
+  const JUMPSCARE_IMAGE = "jumpscare.png";
+  const JUMPSCARE_FALLBACK_SECONDS = 3; // how long to show it if the audio's length can't be read
+  const JUMPSCARE_MAX_SECONDS = 60;     // safety net so it can never get stuck on screen
+  const JUMPSCARE_FADE_SECONDS = 1;     // the jumpscare fades out into the page over the last this-many seconds of the audio
+
+  // Sent through the sound node to make game screens glitch. No such audio file exists and nothing
+  // plays: lock.js sees this name and shows a silent, visual-only glitch. Must match lock.js.
+  const GLITCH_SIGNAL = "__glitch__.mp3";
+
+  let memDismissed = null; // fallback when the browser blocks storage inside embeds (common on iPhone/iPad)
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  // ?mode=admin  -> admin panel      ?mode=count -> how many people are on the site right now
+  // anything else (or no mode)  -> the banner that games and the menu embed
+  const mode = params.get("mode") === "admin" ? "admin" : params.get("mode") === "count" ? "count" : "banner";
+  if (mode === "admin") document.documentElement.classList.add("adminMode"); // full-page purple admin page
+  // &style=site on the embed address -> the purple site look (banner mode only; games never use it)
+  if (mode === "banner" && params.get("style") === "site") document.documentElement.classList.add("siteStyle");
+
+  // Optional: add &page=Menu to the embed address on a page (for example your game
+  // menu) and every visitor on that page is counted in the admin's Live traffic list
+  // under that name. Leave it off on pages that already report themselves (the games).
+  // Firebase doesn't allow . $ # [ ] / in names, so those get swapped for dashes.
+  const cleanName = (s) => String(s || "")
+    .replace(/[.$#\[\]\/\u0000-\u001f\u007f]/g, "-")
+    .trim()
+    .slice(0, 60);
+
+  // &page=auto : use the name of the page this box is embedded in (taken from the
+  // address of the parent page, e.g. .../menu.html -> "menu"). Handy if you don't
+  // want to type a name for each embed. Using &page=Menu is still the most reliable.
+  function autoPageName() {
+    try {
+      const u = new URL(document.referrer);
+      const parts = u.pathname.split("/").filter(Boolean);
+      let last = parts.pop() || "";
+      if (/^index\.html?$/i.test(last)) last = parts.pop() || "";
+      last = last.replace(/\.html?$/i, "");
+      return decodeURIComponent(last) || u.hostname;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  const rawPage = String(params.get("page") || "").trim();
+  const PAGE_NAME = cleanName(rawPage.toLowerCase() === "auto" ? autoPageName() : rawPage);
+  // The menu is never locked and never gets the jumpscare (games do).
+  const IS_MENU = /^(game[ _-]?)?menu$/i.test(PAGE_NAME);
+
+  // ------------------------------------------------------------
+  // Debug box: add ?debug=1 to the page address to see what the page is doing
+  // ------------------------------------------------------------
+  const DEBUG = params.get("debug") === "1";
+  const debugLines = {};
+  function dbg(key, val) {
+    if (!DEBUG) return;
+    debugLines[key] = val;
+    const el = $("debug");
+    el.classList.remove("hidden");
+    el.textContent = Object.keys(debugLines).map((k) => k + ": " + debugLines[k]).join("\n");
+  }
+  window.addEventListener("error", (e) => dbg("script error", e.message));
+  window.addEventListener("unhandledrejection", (e) =>
+    dbg("promise error", String((e.reason && e.reason.message) || e.reason)));
+
+  function showSetupError(msg) {
+    const el = $("setupError");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  const withTimeout = (p, ms) =>
+    Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+
+  // Firebase hands back a list like ["yes","no"] as an array (or sometimes as {0:"yes",1:"no"}).
+  function toArr(v) {
+    if (Array.isArray(v)) return v.map(String);
+    if (v && typeof v === "object") return Object.keys(v).sort((a, b) => a - b).map((k) => String(v[k]));
+    return [];
+  }
+
+  // ------------------------------------------------------------
+  // Polls. Typing   Question? [option 1, option 2, option 3] [30]   in the admin's
+  // message box starts a poll instead of a plain notification.
+  //   - the first [ ] holds 2 to 8 options separated by commas
+  //   - the second [ ] is how long people have: 30, 30s, 2m ... (optional, default 30 seconds)
+  // Returns null for an ordinary message, {error} if it looks like a poll but is wrong,
+  // or {question, options, seconds}.
+  // ------------------------------------------------------------
+  const POLL_DEFAULT_SECONDS = 30, POLL_MIN_SECONDS = 5, POLL_MAX_SECONDS = 3600;
+  const POLL_MAX_OPTIONS = 8, POLL_MAX_OPTION_LENGTH = 60;
+
+  function parsePoll(text) {
+    const m = text.match(/^([\s\S]*?)\s*\[([^\[\]]*)\]\s*(?:\[\s*(\d+)\s*(s|secs?|seconds?|m|mins?|minutes?)?\s*\])?\s*$/i);
+    if (!m) return null;
+    const options = m[2].split(",").map((s) => s.trim()).filter(Boolean);
+    const hasTime = m[3] !== undefined;
+    // One word in brackets at the end of a normal message ("see you [soon]") is not a poll.
+    if (options.length < 2 && !hasTime) return null;
+
+    const question = m[1].trim();
+    if (!question) return { error: "Type the poll question before the [options]." };
+    if (options.length < 2) return { error: "A poll needs at least 2 options, like [yes, no]." };
+    if (options.length > POLL_MAX_OPTIONS) return { error: "A poll can have up to " + POLL_MAX_OPTIONS + " options." };
+    if (options.some((o) => o.length > POLL_MAX_OPTION_LENGTH)) {
+      return { error: "Each option can be up to " + POLL_MAX_OPTION_LENGTH + " characters." };
+    }
+    const lower = options.map((o) => o.toLowerCase());
+    if (new Set(lower).size !== lower.length) return { error: "Each option has to be different." };
+
+    let seconds = POLL_DEFAULT_SECONDS;
+    if (hasTime) {
+      seconds = parseInt(m[3], 10) * (/^m/i.test(m[4] || "") ? 60 : 1);
+      if (!(seconds >= POLL_MIN_SECONDS && seconds <= POLL_MAX_SECONDS)) {
+        return { error: "Poll time has to be between " + POLL_MIN_SECONDS + " seconds and 60 minutes." };
+      }
+    }
+    return { question, options, seconds };
+  }
+
+  async function main() {
+    dbg("build", BUILD);
+    dbg("mode", mode);
+    dbg("inside an iframe", String(window.self !== window.top));
+    dbg("sandboxed without same-origin", String(window.origin === "null"));
+    try {
+      localStorage.setItem("t", "1");
+      localStorage.removeItem("t");
+      dbg("browser storage", "works");
+    } catch (e) {
+      dbg("browser storage", "blocked (normal inside embeds)");
+    }
+
+    let firebaseConfig;
+    try {
+      // The ?v= part makes sure an old copy of the config is never reused.
+      ({ firebaseConfig } = await import("./firebase-config.js?v=" + Date.now()));
+    } catch (e) {
+      dbg("config file", "failed to load: " + (e && e.message));
+      showSetupError("Can't find firebase-config.js. Upload it to the same place as index.html.");
+      return;
+    }
+    if (!firebaseConfig) {
+      dbg("config file", "loaded, but it doesn't export firebaseConfig");
+      showSetupError("firebase-config.js needs to start with: export const firebaseConfig = {");
+      return;
+    }
+    if (String(firebaseConfig.databaseURL || "").startsWith("PASTE")) {
+      dbg("config file", "still has PASTE_ placeholders");
+      showSetupError("Setup not finished: paste your Firebase config into firebase-config.js.");
+      return;
+    }
+    dbg("config file", "ok");
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    if (mode === "admin") startAdmin(db);
+    else if (mode === "count") startCount(db, firebaseConfig.databaseURL);
+    else startBanner(db, firebaseConfig.databaseURL);
+  }
+
+  // ------------------------------------------------------------
+  // Banner: shows the current message to every visitor
+  // ------------------------------------------------------------
+  // Every notification the visitor has closed is remembered (the last 30), so a closed one
+  // never comes back, not after a reload and not after a poll takes its place and ends.
+  const memDismissedList = [];
+  function isDismissed(id) {
+    id = String(id);
+    if (memDismissedList.indexOf(id) !== -1) return true;
+    try {
+      const arr = JSON.parse(localStorage.getItem("siteNoticeDismissedList") || "[]");
+      if (Array.isArray(arr) && arr.map(String).indexOf(id) !== -1) return true;
+      if (String(localStorage.getItem("siteNoticeDismissed")) === id) return true; // saved by older versions
+    } catch (e) {}
+    return false;
+  }
+  function addDismissed(id) {
+    id = String(id);
+    if (memDismissedList.indexOf(id) === -1) memDismissedList.push(id);
+    try {
+      let arr = JSON.parse(localStorage.getItem("siteNoticeDismissedList") || "[]");
+      if (!Array.isArray(arr)) arr = [];
+      if (arr.indexOf(id) === -1) arr.push(id);
+      localStorage.setItem("siteNoticeDismissedList", JSON.stringify(arr.slice(-30)));
+    } catch (e) {}
+  }
+
+  function startBanner(db, dbUrl) {
+    const banner = $("banner");
+    const bannerText = $("bannerText");
+    let connected = false;
+    let lastData = null;
+    let pollUi = null; // the poll card (see startPollViewer)
+
+    // The menu (?page=menu) is never locked, and neither is admin mode (it doesn't run this code).
+    const EXEMPT = IS_MENU;
+    let lockedNow = false;
+    let lastPosted = false;
+
+    // Tells the page this box is embedded in (needs the small snippet on the game page).
+    function postLock() {
+      if (window.self === window.top) return;
+      try { window.parent.postMessage({ type: "site-notice-lock", locked: lockedNow }, "*"); } catch (e) {}
+      lastPosted = lockedNow;
+    }
+    setInterval(() => { if (lockedNow) postLock(); }, 3000); // in case the game page loaded late
+
+    function applyLock(v) {
+      lockedNow = !EXEMPT && !!v && v.locked === true;
+      $("lockScreen").classList.toggle("hidden", !lockedNow);
+      dbg("locked", lockedNow ? "yes" : (EXEMPT ? "no (menu is exempt)" : "no"));
+      if (lockedNow !== lastPosted) postLock();
+      return lockedNow;
+    }
+
+    function render(v) {
+      if (applyLock(v)) { banner.classList.add("hidden"); return; }
+      if (!v || !v.text) { banner.classList.add("hidden"); return; }
+      if (isDismissed(v.id)) { banner.classList.add("hidden"); return; }
+      if (pollUi && pollUi.showing()) { banner.classList.add("hidden"); return; } // a poll replaces the notification while it's up
+      bannerText.textContent = v.text; // textContent, so messages can't inject HTML
+      banner.classList.remove("hidden");
+    }
+
+    $("bannerClose").addEventListener("click", () => {
+      if (lastData) addDismissed(lastData.id);
+      banner.classList.add("hidden");
+    });
+
+    // Polls (the card is hidden while the lock screen is up)
+    pollUi = startPollViewer(db, dbUrl, () => lockedNow, () => render(lastData));
+
+    // Live updates
+    onValue(ref(db, ".info/connected"), (snap) => {
+      connected = snap.val() === true;
+      dbg("live connection", connected ? "connected" : "not connected");
+    });
+    onValue(
+      ref(db, "message/public"),
+      (snap) => {
+        lastData = snap.val();
+        dbg("current message", lastData ? JSON.stringify(lastData) : "(none)");
+        render(lastData);
+      },
+      (err) => { console.error(err); dbg("message error", (err && (err.code || err.message)) || String(err)); }
+    );
+
+    // Fallback: if the live connection isn't up (for example the free plan's
+    // 100-connection cap is full), read the message with a plain request instead.
+    // (Sounds only work over the live connection.)
+    async function poll() {
+      if (document.hidden) return;
+      if (pollUi) pollUi.refresh();
+      try {
+        const r = await fetch(dbUrl.replace(/\/$/, "") + "/message/public.json?t=" + Date.now(), { cache: "no-store" });
+        dbg("fallback read", r.ok ? "ok" : "http " + r.status);
+        if (r.ok) { lastData = await r.json(); render(lastData); }
+      } catch (e) {
+        dbg("fallback read", "failed: " + (e && e.message));
+      }
+    }
+    poll();
+    setInterval(poll, 10000); // iPads and iPhones can drop the live connection quietly, so also check every 10s
+
+    // Free up connection slots from background tabs
+    let offlineTimer = null;
+    function wake() {
+      clearTimeout(offlineTimer);
+      goOnline(db);
+      poll();
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        offlineTimer = setTimeout(() => goOffline(db), 30000);
+      } else {
+        wake();
+      }
+    });
+    // iPhones and iPads freeze pages in the background, so catch up the moment one wakes
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
+    document.addEventListener("touchstart", () => { poll(); }, { passive: true });
+    window.addEventListener("online", wake);
+
+    startSound(db);
+    startPresence(db);
+  }
+
+  // ------------------------------------------------------------
+  // Poll card: what everyone else sees while the admin's poll is running.
+  // The poll lives at poll/public: {id, question, options[], seconds, endsAt, status}
+  // (status is "open", "closed" or "canceled"). Each device writes its own answer to
+  // pollVotes/<poll id>/<device id> = option number, so one device is one vote and
+  // changing your mind just replaces it. Times are compared using Firebase's server
+  // clock, so a device with the wrong time of day still counts down correctly.
+  // ------------------------------------------------------------
+  function startPollViewer(db, dbUrl, isLocked, onChange) {
+    const card = $("pollCard"), qEl = $("pollQ"), timeEl = $("pollTime");
+    const optsEl = $("pollOpts"), msgEl = $("pollMsg"), fill = $("pollBarFill");
+    const LINGER_MS = 3500;   // how long "Poll closed" stays up after the poll ends
+
+    let data = null;          // latest poll/public
+    let offset = 0;           // server clock minus this device's clock
+    let builtFor = null;      // poll id the option buttons were built for
+    let dismissedId = null;   // poll the visitor closed with the X
+    let myChoice = null;      // option number I picked for this poll
+    let voteState = "";       // "", "sending", "sent" or "failed"
+
+    // One id per device, so reloading the page doesn't add a second vote (when storage is allowed).
+    let memVoter = null, memChoice = null;
+    function voterId() {
+      try {
+        let v = localStorage.getItem("sitePollVoter");
+        if (!v) { v = newVoterId(); localStorage.setItem("sitePollVoter", v); }
+        return v;
+      } catch (e) {
+        return memVoter || (memVoter = newVoterId());
+      }
+    }
+    function newVoterId() { return "v" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); }
+    function readChoice(id) {
+      let raw = memChoice;
+      try { raw = localStorage.getItem("sitePollChoice") || raw; } catch (e) {}
+      try { const c = JSON.parse(raw); return c && c.id === id && Number.isInteger(c.idx) ? c.idx : null; } catch (e) { return null; }
+    }
+    function saveChoice(id, idx) {
+      memChoice = JSON.stringify({ id, idx });
+      try { localStorage.setItem("sitePollChoice", memChoice); } catch (e) {}
+    }
+
+    function hide() { card.classList.add("hidden"); }
+
+    // A poll the visitor closed with the X stays closed after a reload too
+    function closedBefore(id) {
+      if (dismissedId === id) return true;
+      try { return Number(localStorage.getItem("sitePollDismissed")) === id; } catch (e) { return false; }
+    }
+    // True while the poll card should be on screen (running, or just closed and lingering).
+    // The notification stays hidden for exactly this long.
+    function showing() {
+      const opts = data ? toArr(data.options) : [];
+      const valid = data && typeof data.id === "number" && data.question && opts.length >= 2 &&
+                    typeof data.endsAt === "number";
+      if (!valid || data.status === "canceled" || isLocked() || closedBefore(data.id)) return false;
+      const now = Date.now() + offset;
+      const ended = data.status !== "open" || now >= data.endsAt;
+      return !(ended && now > data.endsAt + LINGER_MS);
+    }
+
+    let wasShowing = false;
+    function render() {
+      const on = showing();
+      if (on !== wasShowing) { wasShowing = on; if (onChange) onChange(); } // swap poll <-> notification
+      if (!on) { hide(); return; }
+
+      const opts = toArr(data.options);
+      const now = Date.now() + offset;
+      const ended = data.status !== "open" || now >= data.endsAt;
+
+      // New poll: build the buttons and pick up an answer given before a page reload
+      if (builtFor !== data.id) {
+        builtFor = data.id;
+        myChoice = readChoice(data.id);
+        voteState = myChoice !== null ? "sent" : "";
+        optsEl.textContent = "";
+        opts.forEach((label, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "pollOpt";
+          b.textContent = label;
+          b.addEventListener("click", () => vote(i));
+          optsEl.appendChild(b);
+        });
+        qEl.textContent = data.question;
+      }
+
+      const total = (Number(data.seconds) || 30) * 1000;
+      const left = Math.max(0, Math.min(data.endsAt - now, total));
+      timeEl.textContent = ended ? "Closed" : Math.ceil(left / 1000) + "s";
+      fill.style.width = (ended ? 0 : (left / total) * 100) + "%";
+      Array.prototype.forEach.call(optsEl.children, (b, i) => {
+        b.classList.toggle("mine", i === myChoice);
+        b.disabled = ended;
+      });
+
+      let msg = "";
+      if (ended) msg = myChoice !== null ? "Poll closed. Thanks for voting!" : "Poll closed.";
+      else if (voteState === "failed") msg = "Couldn't send your vote. Tap an option to try again.";
+      else if (voteState === "sent") msg = "Vote sent. You can change it until time runs out.";
+      msgEl.textContent = msg;
+      msgEl.classList.toggle("hidden", !msg);
+      card.classList.remove("hidden");
+    }
+
+    async function vote(i) {
+      if (!data || data.status !== "open" || Date.now() + offset >= data.endsAt) return;
+      const id = data.id;
+      myChoice = i;
+      saveChoice(id, i);
+      voteState = "sending";
+      render();
+      const voter = voterId();
+      let ok = true;
+      try {
+        await withTimeout(set(ref(db, "pollVotes/" + id + "/" + voter), i), 4000);
+      } catch (e) {
+        // The live connection may be down (iPads do that): send it as a plain web request instead.
+        try {
+          const r = await fetch(dbUrl.replace(/\/$/, "") + "/pollVotes/" + id + "/" + voter + ".json",
+            { method: "PUT", body: String(i) });
+          if (!r.ok) throw new Error("http " + r.status);
+        } catch (e2) {
+          ok = false;
+          dbg("poll vote", "failed: " + ((e2 && e2.message) || e2));
+        }
+      }
+      if (data && data.id === id) { voteState = ok ? "sent" : "failed"; render(); }
+    }
+
+    function setData(v) {
+      data = v && typeof v === "object" ? v : null;
+      dbg("poll", data ? JSON.stringify(data) : "(none)");
+      render();
+    }
+
+    $("pollClose").addEventListener("click", () => {
+      if (data) {
+        dismissedId = data.id;
+        try { localStorage.setItem("sitePollDismissed", String(data.id)); } catch (e) {}
+      }
+      hide();
+      render(); // brings the notification back (unless it was closed earlier)
+    });
+
+    onValue(ref(db, ".info/serverTimeOffset"), (snap) => { offset = Number(snap.val()) || 0; });
+    onValue(
+      ref(db, "poll/public"),
+      (snap) => setData(snap.val()),
+      (err) => { console.error(err); dbg("poll error", (err && (err.code || err.message)) || String(err)); }
+    );
+    setInterval(render, 250); // keeps the countdown moving and removes the card when the poll is over
+
+    return {
+      showing,
+      // Plain web request, for when the live connection isn't up. Called by the banner's own check.
+      async refresh() {
+        try {
+          const r = await fetch(dbUrl.replace(/\/$/, "") + "/poll/public.json?t=" + Date.now(), { cache: "no-store" });
+          if (r.ok) setData(await r.json());
+        } catch (e) {}
+      }
+    };
+  }
+
+  // ------------------------------------------------------------
+  // Presence: only runs when the address has &page=Something.
+  // Adds one entry at presence/<page>/<random id> while this page is open.
+  // Firebase deletes it by itself when the visitor closes the page, loses
+  // connection, or the 30-second background-tab timer above takes them offline;
+  // it's written again the moment they come back. This reuses the connection the
+  // banner already has, so it doesn't use any extra connection slots.
+  // ------------------------------------------------------------
+  // Recent traffic: saves one visit (name + the server's time) each time a page with &page=Name opens.
+  // Opening the same page again within 30 seconds doesn't count twice.
+  function logVisit(db) {
+    if (!PAGE_NAME) return;
+    const k = "siteVisitAt:" + PAGE_NAME, now = Date.now();
+    let last = 0;
+    try { last = Number(sessionStorage.getItem(k)) || 0; } catch (e) {}
+    if (last && now - last >= 0 && now - last < 30000) { dbg("visit", "not saved again (opened less than 30s ago)"); return; }
+    try { sessionStorage.setItem(k, String(now)); } catch (e) {}
+    set(push(ref(db, "visits/" + PAGE_NAME)), serverTimestamp()).then(
+      () => dbg("visit", "saved for " + PAGE_NAME),
+      (e) => dbg("visit", "failed: " + ((e && (e.code || e.message)) || e))
+    );
+    // All time: one number per game that goes up by 1 (the server does the adding, so two
+    // people opening a game at the same moment are both counted). It's a separate write so
+    // the 24-hour list keeps working even if the visitTotals rules haven't been published yet.
+    set(ref(db, "visitTotals/" + PAGE_NAME), increment(1)).then(
+      () => dbg("visit total", "counted for " + PAGE_NAME),
+      (e) => dbg("visit total", "failed: " + ((e && (e.code || e.message)) || e))
+    );
+  }
+
+  function startPresence(db) {
+    if (!PAGE_NAME) return;
+    logVisit(db);
+    const me = push(ref(db, "presence/" + PAGE_NAME)); // makes a unique id, writes nothing yet
+    dbg("presence page", PAGE_NAME);
+    onValue(ref(db, ".info/connected"), (snap) => {
+      if (snap.val() !== true) return;
+      // Runs every time the connection (re)opens. Same id each time, so no duplicates.
+      onDisconnect(me).remove()
+        .then(() => set(me, true))
+        .then(
+          () => dbg("presence", "reported as " + PAGE_NAME),
+          (e) => dbg("presence", "failed: " + ((e && (e.code || e.message)) || e))
+        );
+    });
+  }
+
+  // ------------------------------------------------------------
+  // Count mode (?mode=count): how many people are on the site right now, games and menu
+  // together, as plain text on a transparent background so it can sit inside another page
+  // (embed it with an iframe, the same way the banner is embedded). Options on the address:
+  //   &size=30   text size in pixels (default 20; it still shrinks if the box is too small for it)
+  // It reads the same presence list as the admin's Live traffic box and adds it up. It only
+  // watches: it doesn't report itself (so it never adds to the count) and it doesn't play
+  // sounds, show the lock screen or show jumpscares.
+  // No code is needed. Every page can already read the presence list.
+  // Nothing shows until the first number arrives, so visitors never see an error or a wrong
+  // number; if the list can't be read the page just stays empty (add &debug=1 to see why).
+  // Two ways to read it, like the banner: a live connection (instant) plus a plain web
+  // request every few seconds, so it keeps working if the live connection is full or drops.
+  // ------------------------------------------------------------
+  function startCount(db, dbUrl) {
+    const rootEl = document.documentElement;
+    rootEl.classList.add("countMode");
+    const px = parseInt(params.get("size"), 10);
+    if (px >= 10 && px <= 300) rootEl.style.setProperty("--count-size", px + "px");
+    document.title = "People online";
+
+    const box = $("count"), numEl = $("countNum"), labelEl = $("countLabel");
+    const CHECK_MS = 5000;   // how often the plain web request runs
+    let liveAt = 0;          // when the live connection last reported the list
+    let shown = null;        // the number on screen
+
+    function show(n) {
+      if (n === shown) return;
+      shown = n;
+      numEl.textContent = String(n);
+      labelEl.textContent = n === 1 ? "person online" : "people online";
+      document.title = n + " online";
+      box.classList.remove("hidden");
+      dbg("online now", String(n));
+    }
+
+    // Live connection
+    onValue(ref(db, ".info/connected"), (snap) => {
+      dbg("live connection", snap.val() === true ? "connected" : "not connected");
+    });
+    onValue(
+      ref(db, "presence"),
+      (snap) => {
+        let sum = 0;
+        // Keep the braces: if this callback returned a number, Firebase would stop counting after the first game.
+        snap.forEach((g) => { sum += g.size; });
+        liveAt = Date.now();
+        show(sum);
+      },
+      (err) => {
+        console.error(err);
+        dbg("presence error", (err && (err.code || err.message)) || String(err));
+      }
+    );
+
+    // Plain web request: {"Crates": {"-Nabc": true, ...}, "Menu": {...}} -> add up the inner lists
+    async function check() {
+      if (document.hidden) return;
+      const started = Date.now();
+      try {
+        const r = await fetch(dbUrl.replace(/\/$/, "") + "/presence.json?t=" + started, { cache: "no-store" });
+        if (!r.ok) throw new Error("http " + r.status + (r.status === 401 ? " (database rules don't allow reading presence)" : ""));
+        const v = await r.json();
+        dbg("web request", "ok");
+        if (liveAt >= started) return;  // the live connection reported at the same moment or later: it is at least as new
+        let sum = 0;
+        if (v && typeof v === "object") {
+          Object.keys(v).forEach((k) => {
+            const g = v[k];
+            if (g && typeof g === "object") sum += Object.keys(g).length;
+          });
+        }
+        show(sum);
+      } catch (e) {
+        dbg("web request", "FAILED: " + ((e && e.message) || e));
+      }
+    }
+    check();
+    setInterval(check, CHECK_MS);
+
+    // Free up the connection slot while the tab is hidden; catch up the moment it's back
+    let offlineTimer = null;
+    function wake() {
+      clearTimeout(offlineTimer);
+      goOnline(db);
+      check();
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) offlineTimer = setTimeout(() => goOffline(db), 30000);
+      else wake();
+    });
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", wake);
+  }
+
+  // ------------------------------------------------------------
+  // Sound: plays whatever the admin picks, on every open page.
+  // There's no button. The page asks the browser for permission to
+  // play sound as soon as it loads, and if the browser says "not
+  // until the visitor touches the page", it quietly gets permission
+  // the first time they tap, click or press a key on the box.
+  // ------------------------------------------------------------
+  function soundUrl(file) {
+    if (typeof file !== "string" || !file.trim()) return null;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(file) || file.startsWith("//")) return null; // relative paths only
+    const encoded = file.replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/");
+    try {
+      const u = new URL(encoded, location.href);
+      return u.origin === location.origin ? u.href : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function makeSilentWav() {
+    const sampleRate = 8000, samples = 80;
+    const buf = new ArrayBuffer(44 + samples * 2);
+    const v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + samples * 2, true); w(8, "WAVE"); w(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, "data"); v.setUint32(40, samples * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  }
+
+  // ------------------------------------------------------------
+  // Jumpscare. The admin's jumpscare button sends the sound "jumpscare.mp3" to everyone, so
+  // it travels the same way sounds do (no database rule changes). When a page sees that
+  // file it plays it and shows jumpscare.png, jumping at the screen and flickering, for
+  // exactly as long as the audio lasts.
+  // ------------------------------------------------------------
+  const isJumpscareFile = (f) => typeof f === "string" && f.trim().toLowerCase() === JUMPSCARE_AUDIO;
+
+  function makeJumpscareView() {
+    const box = $("jumpscare");
+    const img = $("jumpscareImg");
+    let run = 0;          // goes up every time a jumpscare starts or stops, so a late timer can tell it's out of date
+    let timer = null;
+    let detach = null;
+    let preloaded = false;
+    let warm = null;
+    let raf = 0;          // the fade-out loop
+    let endAt = null;     // fallback end time (ms) when the audio could not play
+
+    img.addEventListener("error", () => { img.style.visibility = "hidden"; }); // missing picture: black screen + sound
+    img.addEventListener("load", () => { img.style.visibility = ""; });
+
+    // Fetch the picture and the sound a moment after the page loads, so the scare is instant later.
+    function preload() {
+      if (preloaded) return;
+      preloaded = true;
+      try { img.src = new URL(JUMPSCARE_IMAGE, location.href).href; } catch (e) {}
+      const u = soundUrl(JUMPSCARE_AUDIO);
+      if (u) { try { warm = new Audio(); warm.preload = "auto"; warm.src = u; } catch (e) {} }
+    }
+    if (!IS_MENU) setTimeout(preload, 2000);   // the menu never shows the jumpscare, so it never needs these files
+
+    // Runs every frame while the jumpscare is up. In the last JUMPSCARE_FADE_SECONDS of the audio the whole
+    // jumpscare (picture and black backdrop) fades away, revealing the page. It follows the audio's own
+    // clock, so it stays in sync even if the sound started late.
+    function fadeTick(mine, audio) {
+      if (run !== mine) return;
+      let left = null;
+      if (endAt !== null) left = (endAt - Date.now()) / 1000;
+      else if (!audio.paused && isFinite(audio.duration) && audio.duration > 0) {
+        left = Math.min(audio.duration, JUMPSCARE_MAX_SECONDS) - audio.currentTime;
+      }
+      if (left !== null && left <= -0.5) { stop(); return; } // safety net: it has faded out but never ended
+      if (left !== null && left < JUMPSCARE_FADE_SECONDS) {
+        box.style.opacity = String(Math.max(0, left / JUMPSCARE_FADE_SECONDS));
+      }
+      raf = requestAnimationFrame(() => fadeTick(mine, audio));
+    }
+
+    function stop() {
+      run++;
+      clearTimeout(timer);
+      timer = null;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      endAt = null;
+      box.style.opacity = "";
+      if (detach) { detach(); detach = null; }
+      box.classList.add("hidden");
+    }
+
+    // `audio` is the element about to play jumpscare.mp3. The picture goes away when it ends.
+    // Returns a token for audioFailed().
+    function start(audio) {
+      stop();
+      preload();
+      const mine = run;
+      const end = () => { if (run === mine) stop(); };
+      audio.addEventListener("ended", end);
+      detach = () => audio.removeEventListener("ended", end);
+      timer = setTimeout(end, JUMPSCARE_MAX_SECONDS * 1000);
+      box.classList.remove("hidden"); // un-hiding restarts the CSS animations
+      raf = requestAnimationFrame(() => fadeTick(mine, audio));
+      return mine;
+    }
+
+    // The browser wouldn't play the audio (it needs a tap first, or the file is missing).
+    // Still show the picture for as long as the audio would have lasted.
+    function audioFailed(audio, mine) {
+      if (run !== mine) return;
+      let armed = false;
+      const arm = () => {
+        if (armed || run !== mine) return;
+        armed = true;
+        const d = audio.duration;
+        const sec = isFinite(d) && d > 0 ? Math.min(d, JUMPSCARE_MAX_SECONDS) : JUMPSCARE_FALLBACK_SECONDS;
+        clearTimeout(timer);
+        endAt = Date.now() + sec * 1000;
+        timer = setTimeout(() => { if (run === mine) stop(); }, sec * 1000);
+      };
+      if (audio.readyState >= 1) arm();
+      else {
+        audio.addEventListener("loadedmetadata", arm, { once: true });
+        setTimeout(arm, 1500);
+      }
+    }
+
+    return { start, stop, audioFailed };
+  }
+
+  // On a page that has lock.js, hand the jumpscare to the page itself so it fills the whole
+  // screen instead of just this small box. lock.js answers right away; if nobody answers,
+  // the box shows the jumpscare itself.
+  function askParent(id, ifNoAnswer) {
+    let answered = false;
+    const onMsg = (e) => {
+      const d = e.data;
+      if (e.source === window.parent && d && d.type === "site-notice-jumpscare-ack" && d.id === id) answered = true;
+    };
+    window.addEventListener("message", onMsg);
+    try { window.parent.postMessage({ type: "site-notice-jumpscare", id }, "*"); } catch (e) {}
+    setTimeout(() => {
+      window.removeEventListener("message", onMsg);
+      if (!answered) ifNoAnswer();
+    }, 400);
+  }
+
+  function tellParentStop() {
+    if (window.self === window.top) return;
+    try { window.parent.postMessage({ type: "site-notice-jumpscare-stop" }, "*"); } catch (e) {}
+  }
+
+  function startSound(db) {
+    const audio = new Audio();
+    audio.preload = "auto";
+    let unlocked = false;   // has the browser allowed this page to make sound?
+    let unlocking = false;
+    let baselineSet = false;
+    let lastId = null;
+    let silentUrl = null;
+    const jump = makeJumpscareView();
+
+    // Any tap, click or key press on the box counts as the "OK to play sound" gesture.
+    const GESTURES = ["click", "touchend", "keydown"];
+    let listening = false;
+    function addGestureListeners() {
+      if (listening) return;
+      listening = true;
+      GESTURES.forEach((t) => document.addEventListener(t, unlock, true));
+    }
+    function removeGestureListeners() {
+      listening = false;
+      GESTURES.forEach((t) => document.removeEventListener(t, unlock, true));
+    }
+
+    // Plays a silent blip. If the browser allows it, this page can make sound from now on.
+    function unlock() {
+      if (unlocked || unlocking) return;
+      unlocking = true;
+      if (!silentUrl) silentUrl = makeSilentWav();
+      audio.src = silentUrl;
+      Promise.resolve(audio.play())
+        .then(() => {
+          unlocked = true;
+          unlocking = false;
+          removeGestureListeners();
+          dbg("sound allowed by browser", "yes");
+        })
+        .catch(() => {
+          unlocking = false;
+          addGestureListeners();
+          dbg("sound allowed by browser", "not yet (needs a tap or click on this box first)");
+        });
+    }
+
+    // Plays jumpscare.mp3 and shows the picture until the audio ends.
+    function handleJumpscare(id, url) {
+      const playHere = () => {
+        audio.src = url;
+        const token = jump.start(audio);
+        const p = audio.play();
+        if (p && p.then) {
+          p.then(() => dbg("last sound", "playing jumpscare"))
+           .catch((e) => {
+             if (!(e && e.name === "AbortError")) jump.audioFailed(audio, token); // still show the picture
+             unlocked = false;
+             addGestureListeners(); // the next tap on the box will allow sound again
+             dbg("last sound", "jumpscare audio blocked by the browser (" + ((e && e.name) || "error") + ")");
+           });
+        }
+      };
+      if (window.self === window.top) playHere();
+      else askParent(id, playHere); // inside a page with lock.js, that page shows it full screen instead
+    }
+
+    function handleSound(v) {
+      const id = v && typeof v.id === "number" ? v.id : null;
+      dbg("sound value", v ? JSON.stringify(v) : "(none)");
+      // The first value we see is whatever was already there when the page loaded: don't play it.
+      if (!baselineSet) { baselineSet = true; lastId = id; return; }
+      if (id === null || id === lastId) return;
+      lastId = id;
+
+      if (!v.file) { audio.pause(); jump.stop(); tellParentStop(); return; }  // admin pressed Stop
+      if (v.file === GLITCH_SIGNAL) return;  // visual only, and lock.js on the game page shows it
+      if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
+      const url = soundUrl(v.file);
+      if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
+
+      if (isJumpscareFile(v.file)) {
+        // The menu never gets the jumpscare (neither the picture nor the sound), just like it never gets locked.
+        if (IS_MENU) dbg("last sound", "jumpscare skipped (the menu is exempt)");
+        else handleJumpscare(id, url);
+        return;
+      }
+
+      jump.stop(); // a different sound replaces the jumpscare audio, so its picture goes too
+      audio.src = url;
+      const p = audio.play();
+      if (p && p.then) {
+        p.then(() => dbg("last sound", "playing " + v.file))
+         .catch((e) => {
+           unlocked = false;
+           addGestureListeners(); // the next tap on the box will allow sound again
+           dbg("last sound", "blocked by the browser (" + ((e && e.name) || "error") + ")");
+         });
+      }
+    }
+
+    onValue(
+      ref(db, "sound/public"),
+      (snap) => handleSound(snap.val()),
+      (err) => { console.error(err); dbg("sound error", (err && (err.code || err.message)) || String(err)); }
+    );
+
+    // Ask for sound permission right away. Some browsers say yes.
+    unlock();
+  }
+
+  // ------------------------------------------------------------
+  // Finding audio files (admin only): they are listed in sounds.json, next to this page,
+  // e.g. ["boom.mp3", "memes/vine.mp3"]. Add each new sound to that list.
+  // ------------------------------------------------------------
+  async function listAudio() {
+    const r = await fetch("sounds.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("no-list");
+    const data = await r.json();
+    if (!Array.isArray(data)) throw new Error("no-list");
+    return data
+      .filter((p) => typeof p === "string" && AUDIO_EXT.test(p))
+      .sort((a, b) => a.localeCompare(b));
+  }
+
+  // ------------------------------------------------------------
+  // Admin page: code box, then the full-page panels (message, poll, lock, traffic, sounds)
+  // The code is NOT in this file. It's checked by the database
+  // rules on Firebase's servers.
+  // ------------------------------------------------------------
+  function startAdmin(db) {
+    $("admin").classList.remove("hidden");
+
+    const panel = $("panel");
+    const lockView = $("lockView");
+    const menuView = $("menuView");
+    const status = $("status");
+    const codeInput = $("code");
+    const msgInput = $("msg");
+    const soundList = $("soundList");
+    const soundSearch = $("soundSearch");
+    let allSounds = []; // every audio file in sounds.json (the search filters this list)
+    let key = null; // kept in memory only, never saved
+    let role = null; // "admin" (everything) or "mod" (notifications + live traffic only)
+    let stopTraffic = null; // call this to stop watching live traffic
+    let stopVisits = null;  // call this to stop watching recent traffic
+
+    // poll state (see the "polls" section below)
+    let pollState = null;   // latest poll/public value
+    let stopPoll = null;    // stops watching poll/public
+    let stopVotes = null;   // stops watching the votes for the current poll
+    let votesFor = null;    // id of the poll the votes are being watched for
+    let voteCounts = [];    // votes per option
+    let voteError = false;  // couldn't read votes
+    let pollTimer = null;   // keeps the "12s left" label moving
+    let stopOffset = null;  // stops watching the server clock
+    let serverOffset = 0;   // server clock minus this device's clock
+    let lastPollSig = "";   // what the results list currently shows
+    const serverNow = () => Date.now() + serverOffset;
+
+    const setStatus = (msg, kind) => { status.textContent = msg || ""; status.className = kind || ""; };
+    const isDenied = (e) =>
+      String((e && (e.code || e.message)) || "").toUpperCase().includes("PERMISSION_DENIED");
+    // Ignores capitals, extra spaces and a trailing period
+    const normalize = (s) => s.trim().toLowerCase().replace(/\s+/g, " ").replace(/[\s.]+$/, "");
+
+    function applyRole() {
+      const isAdmin = role === "admin";
+      $("soundCol").classList.toggle("hidden", !isAdmin);
+      $("lockSection").classList.toggle("hidden", !isAdmin);
+      $("loadingSection").classList.toggle("hidden", !isAdmin);
+      $("roleBadge").classList.toggle("hidden", role !== "mod");
+    }
+
+    function signOut() {
+      key = null;
+      role = null;
+      codeInput.value = "";
+      msgInput.value = "";
+      soundList.textContent = "";
+      soundSearch.value = "";
+      allSounds = [];
+      $("soundCount").textContent = "";
+      $("soundSearchClear").classList.add("hidden");
+      setStatus("");
+      menuView.classList.add("hidden");
+      lockView.classList.remove("hidden");
+      panel.classList.remove("signedIn");
+      if (stopTraffic) { stopTraffic(); stopTraffic = null; }
+      stopVisitsWatch();
+      if (stopMsg) { stopMsg(); stopMsg = null; }
+      msgState = null;
+      stopLoadingWatch();
+      stopPollWatch();
+      $("trafficList").textContent = "";
+      $("trafficTotal").textContent = "";
+      $("visitsList").textContent = "";
+      $("visitsTotal").textContent = "";
+      goOffline(db); // free the connection slot
+      window.scrollTo(0, 0);
+      codeInput.focus();
+    }
+
+    $("signOutBtn").addEventListener("click", signOut);
+
+    async function unlock() {
+      const attempt = normalize(codeInput.value);
+      if (!attempt) return;
+      setStatus("Checking...");
+      try {
+        goOnline(db);
+        // The database only accepts these writes if the code matches. "ping" is admin-only;
+        // "modping" accepts the admin code or the moderator code. No codes live in this file.
+        const probe = (node) => withTimeout(set(ref(db, node), { key: attempt, t: Date.now() }), 8000);
+        try {
+          await probe("ping");
+          role = "admin";
+        } catch (e1) {
+          if (!isDenied(e1)) throw e1;
+          await probe("modping"); // throws "denied" too if the code is wrong
+          role = "mod";
+        }
+        key = attempt;
+        applyRole();
+        codeInput.value = "";
+        lockView.classList.add("hidden");
+        menuView.classList.remove("hidden");
+        panel.classList.add("signedIn");
+        setStatus("");
+        msgInput.focus();
+        if (role === "admin") { loadSounds(); startLoadingWatch(); }
+        startTraffic();
+        startVisits();
+        startMsgWatch();
+        startPollWatch();
+      } catch (e) {
+        setStatus(isDenied(e) ? "Wrong code." : "Couldn't reach the server. Try again.", "err");
+      }
+    }
+    $("unlockBtn").addEventListener("click", unlock);
+    codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") unlock(); });
+    codeInput.focus(); // the page opens straight on the code box
+
+    // Writes to /message or /sound. Firebase checks the code again on its side.
+    async function publish(node, publicData, okText, deniedText) {
+      setStatus("Sending...");
+      try {
+        goOnline(db);
+        await withTimeout(set(ref(db, node), { key, public: publicData }), 8000);
+        setStatus(okText, "ok");
+      } catch (e) {
+        setStatus(
+          isDenied(e) ? (deniedText || "Code rejected. Close and unlock again.") : "Couldn't reach the server. Try again.",
+          "err"
+        );
+      }
+    }
+
+    // ----- lock: stored inside message/public as "locked", so sending or clearing a
+    // message keeps whatever lock state is currently set -----
+    let msgState = null;   // latest message/public value
+    let stopMsg = null;    // call this to stop watching it
+    const isLocked = () => !!(msgState && msgState.locked === true);
+
+    function updateLockUi() {
+      const on = isLocked();
+      const btn = $("lockBtn");
+      btn.classList.toggle("on", on);
+      btn.innerHTML = on ? "&#128275; Unlock all games" : "&#128274; Lock all games";
+      $("lockState").textContent = on
+        ? "Games are LOCKED (black screen). The menu is not affected."
+        : "Games are unlocked.";
+    }
+
+    function startMsgWatch() {
+      if (stopMsg) stopMsg();
+      stopMsg = onValue(
+        ref(db, "message/public"),
+        (snap) => { msgState = snap.val(); updateLockUi(); },
+        (err) => { console.error(err); }
+      );
+    }
+
+    const keepLock = () => (msgState && typeof msgState.locked === "boolean" ? { locked: msgState.locked } : {});
+
+    $("lockBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      const cur = msgState || {};
+      const next = !isLocked();
+      publish(
+        "message",
+        { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next },
+        next ? "Games locked." : "Games unlocked.",
+        "Rejected. The database rules may need to allow a \"locked\" field in message/public."
+      );
+    });
+
+    $("sendBtn").addEventListener("click", () => {
+      const text = msgInput.value.trim();
+      if (!text) { setStatus("Type a message first.", "err"); return; }
+
+      // "Question? [yes, no] [30]" starts a poll instead of a notification
+      const poll = parsePoll(text);
+      if (poll && poll.error) { setStatus(poll.error, "err"); return; }
+      if (poll) {
+        publish(
+          "poll",
+          {
+            id: Date.now(),
+            question: poll.question,
+            options: poll.options,
+            seconds: poll.seconds,
+            endsAt: serverNow() + poll.seconds * 1000,
+            status: "open"
+          },
+          "Poll sent! Everyone has " + poll.seconds + " seconds to answer.",
+          pollDenied
+        );
+        return;
+      }
+
+      if (text.length > 300) { setStatus("Notifications can be up to 300 characters (polls can be longer).", "err"); return; }
+      publish("message", Object.assign({ text, id: Date.now() }, keepLock()), "Sent! Everyone will see it in a few seconds.");
+    });
+    $("clearBtn").addEventListener("click", () => {
+      publish("message", Object.assign({ text: "", id: Date.now() }, keepLock()), "Cleared.");
+    });
+
+    // ----- loading screen sentences: loading/public = {id, text}, one sentence per line.
+    // lock.js shows a random one each time a game loads. -----
+    const LOADING_MAX_LENGTH = 200;   // per sentence
+    const loadingInput = $("loadingList");
+    let stopLoading = null;   // call this to stop watching the saved list
+    let savedList = null;     // the list as saved in the database (null until it has been read)
+    let loadingDirty = false; // unsaved typing in the box: don't overwrite it
+    const tidyList = (t) => String(t || "").split("\n").map((s) => s.trim()).filter(Boolean).join("\n");
+
+    function updateLoadingUi() {
+      const ready = savedList !== null;
+      const n = tidyList(loadingInput.value).split("\n").filter(Boolean).length;
+      loadingInput.disabled = !ready;
+      $("loadingSaveBtn").disabled = !ready || !loadingDirty;
+      $("loadingUndoBtn").classList.toggle("hidden", !loadingDirty);
+      $("loadingCount").textContent = ready ? "· " + n + (loadingDirty ? " (not saved yet)" : " saved") : "";
+    }
+
+    function startLoadingWatch() {
+      stopLoadingWatch();
+      stopLoading = onValue(
+        ref(db, "loading/public"),
+        (snap) => {
+          const v = snap.val();
+          savedList = v && typeof v.text === "string" ? v.text : "";
+          if (!loadingDirty || tidyList(loadingInput.value) === savedList) {
+            loadingInput.value = savedList;
+            loadingDirty = false;
+          }
+          updateLoadingUi();
+        },
+        (err) => {
+          console.error(err);
+          $("loadingCount").textContent = "· can't read the list. Add the \"loading\" database rules.";
+        }
+      );
+    }
+
+    function stopLoadingWatch() {
+      if (stopLoading) { stopLoading(); stopLoading = null; }
+      savedList = null;
+      loadingDirty = false;
+      loadingInput.value = "";
+      updateLoadingUi();
+    }
+
+    loadingInput.addEventListener("input", () => {
+      loadingDirty = loadingInput.value !== savedList;
+      updateLoadingUi();
+    });
+    $("loadingUndoBtn").addEventListener("click", () => {
+      loadingInput.value = savedList || "";
+      loadingDirty = false;
+      updateLoadingUi();
+    });
+    $("loadingSaveBtn").addEventListener("click", () => {
+      if (role !== "admin" || savedList === null) return;
+      const text = tidyList(loadingInput.value);
+      if (text.split("\n").some((s) => s.length > LOADING_MAX_LENGTH)) {
+        setStatus("Each sentence can be up to " + LOADING_MAX_LENGTH + " characters.", "err");
+        return;
+      }
+      publish("loading", { id: Date.now(), text }, "Loading sentences saved.",
+        "Rejected. Add the \"loading\" rules to your Firebase database rules and publish them.");
+    });
+
+    // ----- polls: live results, end early, cancel, clear -----
+    const pollDenied = "Rejected. Add the poll rules (poll and pollVotes) to your Firebase database rules and publish them.";
+
+    function startPollWatch() {
+      stopPollWatch();
+      stopOffset = onValue(ref(db, ".info/serverTimeOffset"), (snap) => { serverOffset = Number(snap.val()) || 0; });
+      stopPoll = onValue(
+        ref(db, "poll/public"),
+        (snap) => { pollState = snap.val(); watchVotes(); renderPollAdmin(); },
+        (err) => { console.error(err); }
+      );
+      pollTimer = setInterval(renderPollAdmin, 500);
+    }
+
+    function stopPollWatch() {
+      if (stopPoll) { stopPoll(); stopPoll = null; }
+      if (stopVotes) { stopVotes(); stopVotes = null; }
+      if (stopOffset) { stopOffset(); stopOffset = null; }
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      votesFor = null;
+      voteCounts = [];
+      voteError = false;
+      pollState = null;
+      lastPollSig = "";
+      $("pollAdminRes").textContent = "";
+      $("pollSection").classList.add("hidden");
+    }
+
+    // Watches the answers for whichever poll is current and keeps a count per option.
+    function watchVotes() {
+      const id = pollState && typeof pollState.id === "number" ? pollState.id : null;
+      if (id === votesFor) return;
+      if (stopVotes) { stopVotes(); stopVotes = null; }
+      votesFor = id;
+      voteCounts = [];
+      voteError = false;
+      if (id === null) return;
+      stopVotes = onValue(
+        ref(db, "pollVotes/" + id),
+        (snap) => {
+          const n = toArr(pollState && pollState.options).length;
+          const counts = new Array(n).fill(0);
+          snap.forEach((c) => {
+            const v = c.val();
+            if (Number.isInteger(v) && v >= 0 && v < n) counts[v]++;
+          });
+          voteCounts = counts;
+          voteError = false;
+          renderPollAdmin();
+        },
+        (err) => { console.error(err); voteError = true; renderPollAdmin(); }
+      );
+    }
+
+    function renderPollAdmin() {
+      const section = $("pollSection");
+      const p = pollState;
+      const opts = p ? toArr(p.options) : [];
+      if (!p || !p.question || opts.length < 2) { section.classList.add("hidden"); return; }
+      section.classList.remove("hidden");
+
+      const left = (p.endsAt || 0) - serverNow();
+      const open = p.status === "open" && left > 0;
+      const canceled = p.status === "canceled";
+      $("pollAdminState").textContent =
+        "· " + (canceled ? "canceled" : open ? Math.ceil(left / 1000) + "s left" : "ended");
+      $("pollEndBtn").classList.toggle("hidden", !open);
+      $("pollCancelBtn").classList.toggle("hidden", !open);
+      $("pollClearBtn").classList.toggle("hidden", open);
+
+      // Only rebuild the list when something in it changed
+      const counts = opts.map((_, i) => voteCounts[i] || 0);
+      const sig = JSON.stringify([p.id, p.question, opts, counts, voteError]);
+      if (sig === lastPollSig) return;
+      lastPollSig = sig;
+
+      $("pollAdminQ").textContent = p.question;
+      const box = $("pollAdminRes");
+      box.textContent = "";
+      if (voteError) {
+        const d = document.createElement("div");
+        d.className = "note";
+        d.textContent = "Can't read the votes. Make sure you published the poll database rules.";
+        box.appendChild(d);
+        return;
+      }
+      const total = counts.reduce((a, b) => a + b, 0);
+      const top = Math.max.apply(null, counts);
+      opts.forEach((label, i) => {
+        const pct = total ? Math.round((counts[i] / total) * 100) : 0;
+        const row = document.createElement("div");
+        row.className = "prow" + (total && counts[i] === top ? " lead" : "");
+        const head = document.createElement("div");
+        head.className = "ptop";
+        const nm = document.createElement("span");
+        nm.textContent = label;
+        const ct = document.createElement("b");
+        ct.textContent = counts[i] + " (" + pct + "%)";
+        head.append(nm, ct);
+        const track = document.createElement("div");
+        track.className = "track";
+        const bar = document.createElement("div");
+        bar.className = "fill";
+        bar.style.width = pct + "%";
+        track.appendChild(bar);
+        row.append(head, track);
+        box.appendChild(row);
+      });
+      const sum = document.createElement("div");
+      sum.className = "note";
+      sum.textContent = total + (total === 1 ? " vote" : " votes");
+      box.appendChild(sum);
+    }
+
+    $("pollEndBtn").addEventListener("click", () => {
+      if (!pollState) return;
+      publish("poll", Object.assign({}, pollState, { status: "closed", endsAt: serverNow() }), "Poll ended.", pollDenied);
+    });
+    $("pollCancelBtn").addEventListener("click", () => {
+      if (!pollState) return;
+      publish("poll", Object.assign({}, pollState, { status: "canceled" }), "Poll canceled.", pollDenied);
+    });
+    $("pollClearBtn").addEventListener("click", () => {
+      publish("poll", null, "Poll cleared.", pollDenied);
+    });
+
+    // ----- sounds -----
+    const soundDenied = "Rejected. Make sure you published the updated database rules.";
+
+    function addNote(text) {
+      const d = document.createElement("div");
+      d.className = "note";
+      d.textContent = text;
+      soundList.appendChild(d);
+    }
+
+    // Lowercase, with _ - . / turned into spaces one-for-one, so "fart_reverb.mp3" is found by
+    // "fart reverb" and the positions still line up with the real file name (for highlighting).
+    const searchForm = (s) => String(s).toLowerCase().replace(/[_\-.\/]/g, " ");
+    const searchTerms = () => searchForm(soundSearch.value).split(/\s+/).filter(Boolean);
+
+    // Fills a sound button: the play arrow, then the file name with the matching letters highlighted.
+    function fillSoundLabel(btn, file, terms) {
+      btn.textContent = "";
+      btn.appendChild(document.createTextNode("▶ "));
+      const hay = searchForm(file);
+      const marks = new Array(file.length).fill(false);
+      if (terms.length && hay.length === file.length) {
+        for (const t of terms) {
+          let at = hay.indexOf(t);
+          while (at !== -1) {
+            for (let i = at; i < at + t.length; i++) marks[i] = true;
+            at = hay.indexOf(t, at + t.length);
+          }
+        }
+      }
+      let i = 0;
+      while (i < file.length) {
+        let j = i;
+        while (j < file.length && marks[j] === marks[i]) j++;
+        const piece = file.slice(i, j);
+        if (marks[i]) {
+          const m = document.createElement("mark");
+          m.textContent = piece;
+          btn.appendChild(m);
+        } else {
+          btn.appendChild(document.createTextNode(piece));
+        }
+        i = j;
+      }
+    }
+
+    // Shows the sounds that match the search box (all of them when it's empty).
+    // Every word you type has to appear somewhere in the file name or folder.
+    function renderSounds() {
+      $("soundSearchClear").classList.toggle("hidden", !soundSearch.value);
+      if (!allSounds.length) return; // loadSounds shows its own message in that case
+      const terms = searchTerms();
+      const hits = terms.length
+        ? allSounds.filter((f) => { const h = searchForm(f); return terms.every((t) => h.includes(t)); })
+        : allSounds;
+      $("soundCount").textContent = "· " + (terms.length ? hits.length + " of " + allSounds.length : allSounds.length);
+      soundList.textContent = "";
+      soundList.scrollTop = 0;
+      if (!hits.length) { addNote("No sounds match \"" + soundSearch.value.trim() + "\"."); return; }
+      for (const f of hits) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "soundBtn";
+        fillSoundLabel(b, f, terms);
+        b.title = f;
+        b.addEventListener("click", () =>
+          publish("sound", { file: f, id: Date.now() }, "Playing " + f + " for everyone.", soundDenied)
+        );
+        soundList.appendChild(b);
+      }
+    }
+
+    async function loadSounds() {
+      allSounds = [];
+      $("soundCount").textContent = "";
+      soundList.textContent = "";
+      addNote("Loading sounds...");
+      try {
+        const files = await listAudio();
+        soundList.textContent = "";
+        if (!files.length) { addNote("No audio files listed in sounds.json yet."); return; }
+        allSounds = files;
+        renderSounds(); // keeps whatever is typed in the search box, so refresh doesn't lose your search
+      } catch (e) {
+        allSounds = [];
+        $("soundCount").textContent = "";
+        soundList.textContent = "";
+        const m = e && e.message;
+        addNote(m === "no-list" ? "No sounds.json found next to this page." : "Couldn't read sounds.json. Check that it is a valid list.");
+      }
+    }
+    // ----- live traffic: how many people have each game (or the menu) open right now -----
+    function startTraffic() {
+      if (stopTraffic) stopTraffic();
+      const list = $("trafficList");
+      const total = $("trafficTotal");
+      const note = (t) => {
+        list.textContent = "";
+        const d = document.createElement("div");
+        d.className = "note";
+        d.textContent = t;
+        list.appendChild(d);
+      };
+      note("Loading...");
+      stopTraffic = onValue(
+        ref(db, "presence"),
+        (snap) => {
+          try {
+            const rows = [];
+            let sum = 0;
+            snap.forEach((g) => {
+              // In the current Firebase SDK a snapshot has a .size property
+              // (the old g.numChildren() no longer exists and threw an error here).
+              const n = g.size;
+              if (n > 0) { rows.push({ name: g.key, n }); sum += n; }
+            });
+            total.textContent = sum ? "· " + sum + " online" : "";
+            if (!rows.length) { note("Nobody is online right now."); return; }
+            rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+            list.textContent = "";
+            for (const r of rows) {
+              const row = document.createElement("div");
+              row.className = "trow";
+              const nm = document.createElement("span");
+              nm.textContent = /^(game )?menu$/i.test(r.name) ? r.name + " (choosing a game)" : r.name;
+              const ct = document.createElement("b");
+              ct.textContent = String(r.n);
+              row.append(nm, ct);
+              list.appendChild(row);
+            }
+          } catch (e) {
+            // Show the problem instead of sitting on "Loading..." forever.
+            console.error(e);
+            note("Couldn't show traffic: " + ((e && e.message) || e));
+          }
+        },
+        (err) => {
+          console.error(err);
+          dbg("traffic error", (err && (err.code || err.message)) || String(err));
+          note("Can't read traffic. Make sure you published the updated database rules.");
+        }
+      );
+    }
+
+    // ----- recent traffic: how many times each game was opened in the last 1 to 24 hours -----
+    // Every visit is saved at visits/<game>/<id> as the server's time. This adds them up for the chosen
+    // time frame. There is no server to run a timer, so this panel does the deleting: it removes visits
+    // older than 24 hours when you sign in and every 10 minutes while it stays open.
+    const VISIT_KEEP_MS = 24 * 3600 * 1000;
+    let visitHours = 24;      // time frame currently shown
+    let visitData = null;     // { gameName: [{ id, t }, ...] } from the last read (null until it arrives)
+    let visitError = false;
+    let visitTick = null;     // keeps the window sliding forward and clears old visits
+    let lastClean = 0;
+    let visitAll = false;     // true = "All time" is selected (uses the running totals instead)
+    let totalsData = null;    // { gameName: number } from visitTotals (null until it arrives)
+    let totalsError = false;
+    let stopTotals = null;    // stops watching visitTotals
+
+    try {
+      const saved = Number(localStorage.getItem("adminVisitHours"));
+      if (saved >= 1 && saved <= 24) visitHours = Math.round(saved);
+      visitAll = localStorage.getItem("adminVisitAll") === "1";
+    } catch (e) {}
+
+    function renderVisits() {
+      const list = $("visitsList"), total = $("visitsTotal"), label = $("visitsLabel");
+      $("visitsSlider").value = String(visitHours);
+      $("visitsSlider").classList.toggle("dim", visitAll);
+      $("visitsChips").querySelectorAll(".chip").forEach((c) => {
+        c.classList.toggle("on", c.dataset.h === "all" ? visitAll : (!visitAll && Number(c.dataset.h) === visitHours));
+      });
+      label.textContent = visitAll
+        ? "Showing all time"
+        : "Showing the last " + (visitHours === 1 ? "hour" : visitHours + " hours");
+      const note = (t) => {
+        list.textContent = "";
+        const d = document.createElement("div");
+        d.className = "note";
+        d.textContent = t;
+        list.appendChild(d);
+      };
+      if (visitAll) {
+        if (totalsError) { total.textContent = ""; note("Can't read all-time traffic. Add the \"visitTotals\" rules to your Firebase database rules and publish them."); return; }
+        if (!totalsData) { note("Loading..."); return; }
+      } else {
+        if (visitError) { total.textContent = ""; note("Can't read recent traffic. Add the \"visits\" rules to your Firebase database rules and publish them."); return; }
+        if (!visitData) { note("Loading..."); return; }
+      }
+
+      // counts: { gameName: number of visits } for whichever view is selected
+      const counts = {};
+      if (visitAll) {
+        for (const name of Object.keys(totalsData)) counts[name] = totalsData[name];
+      } else {
+        const cutoff = serverNow() - visitHours * 3600 * 1000;
+        for (const name of Object.keys(visitData)) {
+          let n = 0;
+          for (const v of visitData[name]) if (v.t >= cutoff) n++;
+          if (n) counts[name] = n;
+        }
+      }
+
+      const rows = [];
+      let sum = 0, menuCount = 0, menuName = "";
+      for (const name of Object.keys(counts)) {
+        const n = counts[name];
+        // The menu is only where people pick a game, so it's kept out of the ranking and the total
+        if (/^(game[ _-]?)?menu$/i.test(name)) { menuCount += n; menuName = name; continue; }
+        rows.push({ name, n });
+        sum += n;
+      }
+      total.textContent = sum ? "· " + sum.toLocaleString() + (sum === 1 ? " visit" : " visits") : "";
+      if (!rows.length && !menuCount) { note(visitAll ? "No all-time visits counted yet." : "No visits in this time frame."); return; }
+      rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+      list.textContent = "";
+      const top = rows.length ? rows[0].n : 1;
+      rows.forEach((r, i) => {
+        const row = document.createElement("div");
+        row.className = "vrow";
+        const bar = document.createElement("div");
+        bar.className = "vbar";
+        bar.style.width = Math.max(2, Math.round((r.n / top) * 100)) + "%";
+        const line = document.createElement("div");
+        line.className = "vtop";
+        const nm = document.createElement("span");
+        const rk = document.createElement("span");
+        rk.className = "vrank";
+        rk.textContent = "#" + (i + 1);
+        nm.append(rk, document.createTextNode(r.name));
+        const ct = document.createElement("b");
+        ct.textContent = r.n.toLocaleString() + " (" + Math.round((r.n / sum) * 100) + "%)";
+        line.append(nm, ct);
+        row.append(bar, line);
+        list.appendChild(row);
+      });
+      if (menuCount) {
+        const row = document.createElement("div");
+        row.className = "vrow menuRow";
+        const line = document.createElement("div");
+        line.className = "vtop";
+        const nm = document.createElement("span");
+        nm.textContent = menuName + " (choosing a game)";
+        const ct = document.createElement("b");
+        ct.textContent = menuCount.toLocaleString();
+        line.append(nm, ct);
+        row.appendChild(line);
+        list.appendChild(row);
+      }
+    }
+
+    // Deletes visits older than 24 hours (the database only lets this remove entries that old)
+    async function cleanVisits() {
+      if (!visitData) return;
+      const cutoff = serverNow() - VISIT_KEEP_MS - 60000;
+      const gone = {};
+      let n = 0;
+      for (const name of Object.keys(visitData)) {
+        for (const v of visitData[name]) {
+          if (v.t < cutoff) { gone[name + "/" + v.id] = null; n++; }
+        }
+      }
+      if (!n) return;
+      const paths = Object.keys(gone);
+      try {
+        for (let i = 0; i < paths.length; i += 300) {
+          const part = {};
+          for (const p of paths.slice(i, i + 300)) part[p] = null;
+          await update(ref(db, "visits"), part);
+        }
+        dbg("visits cleanup", "removed " + n);
+      } catch (e) {
+        console.error(e);
+        dbg("visits cleanup", "failed: " + ((e && (e.code || e.message)) || e));
+      }
+    }
+
+    function startVisits() {
+      stopVisitsWatch();
+      visitData = null;
+      visitError = false;
+      totalsData = null;
+      totalsError = false;
+      renderVisits();
+      // All-time totals: one small number per game, so this costs almost nothing to download
+      stopTotals = onValue(
+        ref(db, "visitTotals"),
+        (snap) => {
+          try {
+            const data = {};
+            snap.forEach((g) => { const n = Number(g.val()); if (n > 0) data[g.key] = n; });
+            totalsData = data;
+            totalsError = false;
+            renderVisits();
+          } catch (e) {
+            console.error(e);
+          }
+        },
+        (err) => {
+          console.error(err);
+          dbg("visit totals error", (err && (err.code || err.message)) || String(err));
+          totalsError = true;
+          renderVisits();
+        }
+      );
+      stopVisits = onValue(
+        ref(db, "visits"),
+        (snap) => {
+          try {
+            const data = {};
+            snap.forEach((g) => {
+              const arr = [];
+              g.forEach((v) => { const t = Number(v.val()); if (t > 0) arr.push({ id: v.key, t }); });
+              if (arr.length) data[g.key] = arr;
+            });
+            visitData = data;
+            visitError = false;
+            renderVisits();
+            if (Date.now() - lastClean > 60000) { lastClean = Date.now(); cleanVisits(); }
+          } catch (e) {
+            console.error(e);
+          }
+        },
+        (err) => {
+          console.error(err);
+          dbg("visits error", (err && (err.code || err.message)) || String(err));
+          visitError = true;
+          renderVisits();
+        }
+      );
+      lastClean = 0;
+      visitTick = setInterval(() => {
+        renderVisits(); // moves the time window forward
+        if (Date.now() - lastClean > 10 * 60 * 1000) { lastClean = Date.now(); cleanVisits(); }
+      }, 30000);
+    }
+
+    function stopVisitsWatch() {
+      if (stopVisits) { stopVisits(); stopVisits = null; }
+      if (stopTotals) { stopTotals(); stopTotals = null; }
+      if (visitTick) { clearInterval(visitTick); visitTick = null; }
+      visitData = null;
+      totalsData = null;
+    }
+
+    function setVisitHours(h) {
+      visitHours = Math.min(24, Math.max(1, Math.round(h) || 24));
+      visitAll = false;
+      try {
+        localStorage.setItem("adminVisitHours", String(visitHours));
+        localStorage.setItem("adminVisitAll", "0");
+      } catch (e) {}
+      renderVisits();
+    }
+    function setVisitAll() {
+      visitAll = true;
+      try { localStorage.setItem("adminVisitAll", "1"); } catch (e) {}
+      renderVisits();
+    }
+    $("visitsChips").addEventListener("click", (e) => {
+      const b = e.target.closest(".chip");
+      if (!b) return;
+      if (b.dataset.h === "all") setVisitAll();
+      else setVisitHours(Number(b.dataset.h));
+    });
+    $("visitsSlider").addEventListener("input", (e) => setVisitHours(Number(e.target.value)));
+
+    $("refreshBtn").addEventListener("click", loadSounds);
+    soundSearch.addEventListener("input", renderSounds);
+    soundSearch.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { soundSearch.value = ""; renderSounds(); }
+    });
+    $("soundSearchClear").addEventListener("click", () => {
+      soundSearch.value = "";
+      renderSounds();
+      soundSearch.focus();
+    });
+    $("stopSoundBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      publish("sound", { file: "", id: Date.now() }, "Stopped.", soundDenied);
+    });
+
+    // Jumpscare: sends jumpscare.mp3 to everyone through the sound node. Every page shows the
+    // picture for as long as the audio lasts. "Stop sound" cuts it short.
+    $("jumpscareBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      publish("sound", { file: JUMPSCARE_AUDIO, id: Date.now() }, "Jumpscare sent to everyone!", soundDenied);
+    });
+
+    // Glitch: a silent visual hiccup on every game. It travels through the sound node like the
+    // jumpscare, so no database rule changes are needed. A sound that is playing carries on.
+    $("glitchBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      publish("sound", { file: GLITCH_SIGNAL, id: Date.now() }, "Glitch sent to all games!", soundDenied);
+    });
+  }
+
+  main();
+</script>
+</body>
+</html>

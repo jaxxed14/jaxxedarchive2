@@ -270,7 +270,7 @@
 
     <!-- players online -->
     <div class="online">
-      <iframe src="https://jaxxedarchive.netlify.app/?mode=count" title="Players online" scrolling="no" loading="eager"></iframe>
+      <iframe src="shared/?mode=count" title="Players online" scrolling="no" loading="eager"></iframe>
     </div>
 
     <!-- current time -->
@@ -781,8 +781,8 @@
 })();
 </script>
 
-<!-- notifications: same script the games use -->
-<script src="https://jaxxedarchive.netlify.app/lock.js" data-game="Home"></script>
+<!-- notifications: same script the games use. "Menu" is never locked or jumpscared -->
+<script src="shared/lock.js" data-game="Menu" data-style="site"></script>
 
 </body>
 </html>

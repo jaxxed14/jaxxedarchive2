@@ -1,0 +1,1423 @@
+/*
+ * lock.js  -  build 2026-11-27-a
+ *
+ * ONE script that does everything on a game page: the loading screen, the purple notification bar, polls, the
+ * sounds, the jumpscare (with its fade-out), the silent screen glitch and the black lock screen.
+ * It also reports the game's name to the "Live traffic" list in the admin panel, and saves one
+ * "visit" every time the page is opened (shown in the admin's "Recent traffic" list).
+ *
+ * This file lives in the site's "shared" folder. Each game only needs ONE line,
+ * anywhere in the page (as near the top as you can, so the loading screen appears right away). Change "Crates" to the name you want to see in Live traffic:
+ *
+ *     <script src="../shared/lock.js" data-game="Crates"></script>
+ *
+ * (The home page uses src="shared/lock.js" data-game="Menu".)
+ *
+ * Because every game loads this one file, changing it updates every game the next time
+ * it is opened or reloaded.
+ * Nothing inside the games ever needs to be edited again.
+ *
+ * Optional extras on that same line:
+ *     data-cover="true"   the notification covers the whole game (tap the X to dismiss)
+ *                         instead of being a bar across the top
+ *     data-lock="off"     this page never gets locked, jumpscared or glitched (the menu is
+ *                         already exempt: just name it "Menu" with data-game="Menu")
+ *     data-loading="off"  no loading screen on this page (the menu never has one)
+ *     data-loading-seconds="3"  shortest time the loading screen stays up (default 3, up to 15)
+ *     data-style="site"     the dark purple look for the notification and polls (home page)
+ *     data-debug="1"      shows a little green status box (you can also add ?debug=1 to
+ *                         the game's address) - handy to see why something isn't working
+ *
+ * Keep these files in the same folder as this file:
+ *     jumpscare.png, jumpscare.mp3, the sound files, sounds.json, firebase-config.js, index.html
+ */
+(function () {
+  "use strict";
+
+  // If the page includes this script twice, only the first copy runs.
+  if (window.__siteNoticeLoaded) return;
+  window.__siteNoticeLoaded = true;
+
+  var BUILD = "2026-11-27-b";
+
+  // ===========================================================================
+  // SETTINGS (same values as your firebase-config.js)
+  // ===========================================================================
+  var DB_URL = "https://jaxxedarchive-default-rtdb.firebaseio.com";
+  var PROJECT_ID = "jaxxedarchive";
+  var FALLBACK_SITE = location.origin + "/shared/";   // used only if this script's own address can't be read
+  var SDK_URL = "https://www.gstatic.com/firebasejs/10.12.2/";
+
+  var JS_AUDIO = "jumpscare.mp3";
+  var JS_IMAGE = "jumpscare.png";
+  var JS_FADE_S = 1;            // the jumpscare fades out into the game over the last this-many seconds of its audio
+  var JS_FALLBACK_S = 3;        // how long to show it if the audio's length can't be read
+  var JS_MAX_S = 60;            // safety net so it can never get stuck on screen
+  var GLITCH_SIGNAL = "__glitch__.mp3";  // sent like a sound, but means "glitch the screen" (no such file; must match index.html)
+  var SOUND_MAX_AGE_MS = 45000; // ignore a sound older than this (a device that just woke up)
+  var CHECK_MS = 5000;          // plain-web-request check, in case the live connection quietly drops (iPads do that)
+
+  var LOAD_MIN_S = 3;           // the loading screen stays up at least this long...
+  var LOAD_MAX_S = 15;          // ...and never longer than this, even if the game is still loading
+  var LOAD_READ_MS = 1800;      // shortest time a sentence is on screen, so it can be read
+  var LOAD_WAIT_MS = 1500;      // how long to wait for the newest sentence list before using the saved copy
+
+  var Z = 2147483647;
+  var FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+
+  // ===========================================================================
+  // This script's own <script> tag: gives us its folder and the options
+  // ===========================================================================
+  var thisScript = document.currentScript;
+  if (!thisScript) {
+    var tags = document.getElementsByTagName("script");
+    for (var ti = tags.length - 1; ti >= 0; ti--) {
+      if (/(^|\/)lock\.js([?#]|$)/.test(tags[ti].getAttribute("src") || "")) { thisScript = tags[ti]; break; }
+    }
+  }
+  var selfUrl = null;
+  try { selfUrl = new URL(thisScript.src); } catch (e) {}
+
+  // Files (jumpscare.png, sounds...) are looked for in the same folder this script came from.
+  var base = FALLBACK_SITE;
+  try { if (selfUrl && /^https?:$/.test(selfUrl.protocol)) base = new URL(".", selfUrl.href).href; } catch (e) {}
+  var baseOrigin = "";
+  try { baseOrigin = new URL(base).origin; } catch (e) {}
+  function assetUrl(name) { try { return new URL(name, base).href; } catch (e) { return name; } }
+
+  // Options come from data-xxx="..." on the script tag (or ?xxx=... on its address)
+  function opt(name) {
+    var v = null;
+    try { if (thisScript && thisScript.hasAttribute("data-" + name)) v = thisScript.getAttribute("data-" + name); } catch (e) {}
+    if (v === null) { try { if (selfUrl && selfUrl.searchParams.has(name)) v = selfUrl.searchParams.get(name); } catch (e) {} }
+    return v === null ? "" : String(v).replace(/^\s+|\s+$/g, "");
+  }
+  function flag(name) {
+    var v = null;
+    try { if (thisScript && thisScript.hasAttribute("data-" + name)) v = thisScript.getAttribute("data-" + name); } catch (e) {}
+    if (v === null) { try { if (selfUrl && selfUrl.searchParams.has(name)) v = selfUrl.searchParams.get(name); } catch (e) {} }
+    return v !== null && !/^(0|false|no|off)$/i.test(String(v).replace(/^\s+|\s+$/g, ""));
+  }
+  var pageParams = null;
+  try { pageParams = new URLSearchParams(location.search); } catch (e) {}
+  function pageParam(n) { try { return pageParams ? String(pageParams.get(n) || "").replace(/^\s+|\s+$/g, "") : ""; } catch (e) { return ""; } }
+
+  var cover = flag("cover");
+  var siteStyle = opt("style") === "site";
+  var DEBUG = flag("debug") || pageParam("debug") === "1";
+
+  // Firebase doesn't allow . $ # [ ] / in names, so those are swapped for dashes
+  function cleanName(s) {
+    return String(s || "").replace(/[.$#\[\]\/\u0000-\u001f\u007f]/g, "-").replace(/^\s+|\s+$/g, "").slice(0, 60);
+  }
+  // The name shown in the admin's Live traffic list
+  function gameName() {
+    return cleanName(opt("game") || opt("name") || document.title) || "Unknown game";
+  }
+  // The menu is never locked and never gets the jumpscare
+  var MENU_RE = /^(game[ _-]?)?menu$/i;
+  function isExempt() {
+    return /^(off|false|no|0)$/i.test(opt("lock")) || MENU_RE.test(pageParam("page")) || MENU_RE.test(gameName());
+  }
+
+  // ===========================================================================
+  // Small helpers
+  // ===========================================================================
+  function el(tag, css) { var e = document.createElement(tag); if (css) e.style.cssText = css; return e; }
+  function root() { return document.documentElement; }   // not <body>: games that replace the body can't remove our stuff
+  function onReady(fn) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn); else fn();
+  }
+  function stopEvent(e) { e.preventDefault(); e.stopPropagation(); }
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, ms); })]);
+  }
+  // Firebase hands back a list like ["yes","no"] as an array (or sometimes as {0:"yes",1:"no"}).
+  function toArr(v) {
+    if (Array.isArray(v)) return v.map(String);
+    if (v && typeof v === "object") return Object.keys(v).sort(function (a, b) { return a - b; }).map(function (k) { return String(v[k]); });
+    return [];
+  }
+  // A game in full screen hides everything we draw, so leave full screen first
+  function leaveFullscreen() {
+    try {
+      var d = document;
+      if (d.fullscreenElement || d.webkitFullscreenElement) {
+        var p = (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
+    try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+  }
+  function pauseMedia() {
+    try {
+      var m = document.querySelectorAll("audio,video");
+      for (var i = 0; i < m.length; i++) if (!m[i].paused) m[i].pause();
+    } catch (e) {}
+  }
+
+  // ===========================================================================
+  // Debug box (only with data-debug="1" or ?debug=1)
+  // ===========================================================================
+  var dbgEl = null, dbgData = {}, dbgOrder = [];
+  function dbg(k, v) {
+    if (!DEBUG) return;
+    if (!Object.prototype.hasOwnProperty.call(dbgData, k)) dbgOrder.push(k);
+    dbgData[k] = v;
+    if (!dbgEl) {
+      dbgEl = el("div", "position:fixed;left:4px;bottom:4px;max-width:96%;z-index:" + Z + ";padding:6px 8px;background:rgba(0,0,0,.85);" +
+        "color:#7CFC00;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;" +
+        "pointer-events:none;border-radius:6px;");
+    }
+    dbgEl.textContent = dbgOrder.map(function (x) { return x + ": " + dbgData[x]; }).join("\n");
+    if (!dbgEl.parentNode) root().appendChild(dbgEl);
+  }
+
+  // ===========================================================================
+  // State shared by the parts below
+  // ===========================================================================
+  var live = null;          // the Firebase live connection (null until loaded, or if the page blocks it)
+  var liveAt = {};          // when the live connection last reported each node, so an older plain request can't undo it
+  var serverOffset = 0;     // server clock minus this device's clock
+  var msg = null;           // latest message/public: {text, id, locked}
+  var locked = false;
+  var pollData = null;      // latest poll/public
+  var lockEl = null, prevOverflow = null;
+  var jsBox = null, jsTimer = null, jsRun = 0, jsRaf = 0, jsEndAt = null, jsDetach = null, jsStyle = null, jsWarm = null;
+  var stack = null, box = null, uiBuilt = false;
+  var loadEl = null;        // the loading screen, while it's up
+
+  var audio = new Audio();
+  audio.preload = "auto";
+  var unlocked = false, unlocking = false, soundActive = false, silentUrl = null;
+  audio.addEventListener("ended", function () { soundActive = false; });
+  audio.addEventListener("error", function () { soundActive = false; });
+
+  // ===========================================================================
+  // LOCK SCREEN
+  // ===========================================================================
+  function buildLock() {
+    lockEl = el("div",
+      "position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:" + Z + ";" +
+      "background:#000;color:#fff;display:flex;align-items:center;justify-content:center;" +
+      "text-align:center;padding:16px;box-sizing:border-box;" +
+      "font:600 24px/1.3 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;" +
+      "-webkit-user-select:none;user-select:none;touch-action:none;");
+    lockEl.setAttribute("role", "alert");
+    lockEl.textContent = "This device has been locked.";
+    // Stop taps from reaching the game underneath
+    ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu", "wheel"].forEach(function (t) {
+      lockEl.addEventListener(t, stopEvent, { passive: false });
+    });
+  }
+
+  function attachLock() {
+    var r = root();
+    // keep a jumpscare that is on screen right now above the lock screen
+    if (jsBox && jsBox.parentNode === r && jsBox.style.display === "flex") r.insertBefore(lockEl, jsBox);
+    else r.appendChild(lockEl);
+    if (dbgEl && dbgEl.parentNode === r) r.appendChild(dbgEl);
+  }
+
+  function ours(n) { return !!n && (n === lockEl || n === jsBox || n === stack || n === box || n === dbgEl); }
+
+  // Called every second while locked: put the lock screen back if the game removed it or covered it
+  function keepLock() {
+    if (!lockEl) return;
+    var r = root();
+    if (lockEl.parentNode !== r || !ours(r.lastElementChild)) attachLock();
+  }
+
+  function showLock() {
+    loadRemove();
+    glitchStop();
+    if (!lockEl) buildLock();
+    attachLock();
+    if (prevOverflow === null) { prevOverflow = root().style.overflow; root().style.overflow = "hidden"; }
+    leaveFullscreen();
+    pauseMedia();
+  }
+
+  function hideLock() {
+    if (lockEl && lockEl.parentNode) lockEl.parentNode.removeChild(lockEl);
+    if (prevOverflow !== null) { root().style.overflow = prevOverflow; prevOverflow = null; }
+  }
+
+  function setLocked(on) {
+    on = !!on && !isExempt();
+    dbg("locked", on ? "YES" : (isExempt() ? "no (this page is exempt)" : "no"));
+    if (on === locked) { if (on) keepLock(); return; }
+    locked = on;
+    if (on) showLock(); else hideLock();
+    renderNotice();
+    renderPoll();
+  }
+
+  // While locked or loading, plain keys don't reach the game (browser shortcuts like Ctrl+R and F5 still work)
+  function blockKey(e) {
+    if (!locked && !loadEl) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key || "")) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+  }
+
+  // ===========================================================================
+  // LOADING SCREEN: "Loading...", a spinner and a random sentence from the admin's list
+  // (loading/public = {id, text}, one sentence per line). The last list seen is saved on the
+  // device, so a sentence still shows if the newest one can't be fetched quickly.
+  // ===========================================================================
+  var loadTimer = null;
+
+  function loadRemove() {
+    clearInterval(loadTimer);
+    if (loadEl && loadEl.parentNode) loadEl.parentNode.removeChild(loadEl);
+    loadEl = null;
+  }
+
+  function toSentences(text) {
+    return String(text || "").split("\n").map(function (s) { return s.replace(/^\s+|\s+$/g, ""); }).filter(Boolean);
+  }
+
+  // A random sentence, but not the same one twice in a row
+  function randomSentence(list) {
+    var last = null;
+    try { last = localStorage.getItem("siteLoadingLast"); } catch (e) {}
+    var choices = list.filter(function (s) { return s !== last; });
+    if (!choices.length) choices = list;
+    var s = choices.length ? choices[Math.floor(Math.random() * choices.length)] : "";
+    try { localStorage.setItem("siteLoadingLast", s); } catch (e) {}
+    return s;
+  }
+
+  function loadStart() {
+    if (/^(off|false|no|0)$/i.test(opt("loading")) || MENU_RE.test(pageParam("page")) || MENU_RE.test(gameName())) return;
+
+    var font = el("link");
+    font.rel = "stylesheet";
+    font.href = "https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&display=swap";
+    var style = el("style");
+    style.textContent = "@keyframes snSpin{to{transform:rotate(360deg)}}";
+    (document.head || root()).appendChild(font);
+    (document.head || root()).appendChild(style);
+
+    var text = "margin:0;padding:0;color:#fff;font-family:Montserrat," + FONT + ";letter-spacing:normal;text-transform:none;text-shadow:none;";
+    loadEl = el("div",
+      "position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:" + Z + ";box-sizing:border-box;padding:24px;" +
+      "display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;" +
+      "background:#6d28d9;background:radial-gradient(circle at 50% 40%,#7c3aed 0%,#5b21b6 55%,#2e1065 100%);" +
+      "-webkit-user-select:none;user-select:none;touch-action:none;opacity:1;transition:opacity .4s ease;");
+    loadEl.setAttribute("role", "status");
+    var spinner = el("div", "flex:none;width:64px;height:64px;box-sizing:border-box;border-radius:50%;" +
+      "border:7px solid rgba(255,255,255,.22);border-top-color:#fde68a;animation:snSpin .9s linear infinite;");
+    var title = el("div", text + "margin-top:24px;font-size:32px;font-weight:800;line-height:1.2;");
+    title.textContent = "Loading...";
+    var line = el("div", text + "margin-top:14px;max-width:560px;min-height:3em;font-size:18px;font-weight:600;line-height:1.5;" +
+      "color:#ede9fe;overflow-wrap:anywhere;word-wrap:break-word;opacity:0;transition:opacity .3s ease;");
+    loadEl.appendChild(spinner); loadEl.appendChild(title); loadEl.appendChild(line);
+    // Stop taps from reaching the game underneath
+    ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu", "wheel"].forEach(function (t) {
+      loadEl.addEventListener(t, stopEvent, { passive: false });
+    });
+    root().appendChild(loadEl);
+
+    var began = Date.now(), picked = false, shownAt = null;
+    function show(list) {
+      if (picked) return;                 // one sentence per load: it never swaps while being read
+      picked = true;
+      var s = randomSentence(list);
+      if (!s) return;
+      line.textContent = s;               // textContent: sentences can't inject HTML
+      line.style.opacity = "1";
+      shownAt = Date.now();
+    }
+    function showSaved() {
+      var saved = "";
+      try { saved = localStorage.getItem("siteLoadingList") || ""; } catch (e) {}
+      show(toSentences(saved));
+    }
+    setTimeout(showSaved, LOAD_WAIT_MS);
+    try {
+      fetch(DB_URL + "/loading/public.json?t=" + began, { cache: "no-store" }).then(function (r) {
+        if (!r.ok) throw new Error("http " + r.status + (r.status === 401 ? " (database rules don't allow reading this)" : ""));
+        return r.json();
+      }).then(function (v) {
+        var all = v && typeof v.text === "string" ? v.text : "";
+        try { localStorage.setItem("siteLoadingList", all); } catch (e) {}
+        dbg("loading sentences", String(toSentences(all).length));
+        show(toSentences(all));
+      }).catch(function (e) {
+        dbg("loading sentences", "FAILED: " + ((e && e.message) || e));
+        showSaved();
+      });
+    } catch (e) { showSaved(); }
+
+    var min = parseFloat(opt("loading-seconds"));
+    min = (min >= 0 && min <= LOAD_MAX_S ? min : LOAD_MIN_S) * 1000;
+    var pageLoaded = document.readyState === "complete";
+    window.addEventListener("load", function () { pageLoaded = true; });
+
+    loadTimer = setInterval(function () {
+      if (!loadEl) return;
+      if (loadEl.parentNode !== root()) root().appendChild(loadEl);   // the game removed it
+      var now = Date.now(), ready = pageLoaded && now - began >= min && (shownAt === null || now - shownAt >= LOAD_READ_MS);
+      if (!ready && now - began < LOAD_MAX_S * 1000) return;
+      // fade out, then remove
+      clearInterval(loadTimer);
+      var leaving = loadEl;
+      leaving.style.opacity = "0";
+      leaving.style.pointerEvents = "none";
+      setTimeout(function () { if (loadEl === leaving) loadRemove(); }, 450);
+    }, 100);
+  }
+
+  // ===========================================================================
+  // SOUND (plays whatever the admin picks) + audio permission
+  // ===========================================================================
+  // A tiny silent sound, used to get the browser's permission to play audio (iPads/iPhones need it)
+  function makeSilentWav() {
+    var n = 80, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 16000, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+  }
+
+  function unlock() {
+    if (unlocked || unlocking || soundActive || document.hidden) return;
+    unlocking = true;
+    if (!silentUrl) silentUrl = makeSilentWav();
+    audio.src = silentUrl;
+    var p;
+    try { p = audio.play(); } catch (e) {}
+    Promise.resolve(p).then(function () { unlocked = true; unlocking = false; dbg("sound allowed by browser", "yes"); },
+      function () { unlocking = false; dbg("sound allowed by browser", "not yet (needs a tap or click on the page)"); });
+  }
+  // Any click, tap or key press on the game lets sound play. These are registered first so they
+  // still run while the page is locked.
+  ["pointerdown", "click", "touchend", "keydown"].forEach(function (t) { window.addEventListener(t, unlock, true); });
+  window.addEventListener("keydown", blockKey, true);
+  window.addEventListener("keyup", blockKey, true);
+  window.addEventListener("keypress", blockKey, true);
+  // If the game is inside another frame, clicks on it never reach this page,
+  // so keep quietly retrying; the browser says yes once the player has touched the game.
+  window.addEventListener("blur", function () { setTimeout(unlock, 50); });
+  setInterval(function () { if (!unlocked) unlock(); }, 2000);
+
+  function soundUrl(file) {
+    if (typeof file !== "string" || !file.replace(/\s/g, "")) return null;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(file) || file.indexOf("//") === 0) return null;   // relative paths only
+    try {
+      var u = new URL(file.replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/"), base);
+      return u.origin === baseOrigin ? u.href : null;
+    } catch (e) { return null; }
+  }
+  function isScareFile(f) { return typeof f === "string" && f.replace(/^\s+|\s+$/g, "").toLowerCase() === JS_AUDIO; }
+
+  var soundBaseline = false, lastSoundId = null;
+
+  function gotSound(v) {
+    var id = v && typeof v === "object" && typeof v.id === "number" ? v.id : null;
+    dbg("sound", v ? JSON.stringify(v) : "(none)");
+    // The first value we see is whatever was already there when the page opened: don't play it.
+    if (!soundBaseline) { soundBaseline = true; lastSoundId = id; return; }
+    if (id === null || id === lastSoundId) return;
+    lastSoundId = id;
+    if (!v.file) { stopSound(); return; }                                   // "Stop sound" was pressed
+    if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
+    if (v.file === GLITCH_SIGNAL) { glitchStart(id); return; }              // silent: a sound that's playing carries on
+    playSound(v.file);
+  }
+
+  function stopSound() {
+    jsStop();                                                               // also pauses the audio
+    glitchStop();
+  }
+
+  function playSound(file) {
+    var scare = isScareFile(file);
+    // The menu never gets the jumpscare (neither the picture nor the sound), just like it never
+    // gets locked. Other sounds still play there as usual.
+    if (scare && isExempt()) { dbg("last sound", "jumpscare skipped (this page is exempt)"); return; }
+    var url = scare ? assetUrl(JS_AUDIO) : soundUrl(file);
+    if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
+    var token = 0;
+    if (scare) token = jsStart(); else jsStop();   // a different sound replaces the jumpscare, picture and all
+    soundActive = true;
+    audio.src = url;
+    var p;
+    try { p = audio.play(); } catch (e) { p = Promise.reject(e); }
+    if (p && p.then) {
+      p.then(function () {
+        unlocked = true;
+        dbg("last sound", "playing " + file);
+      }, function (e) {
+        var aborted = e && e.name === "AbortError";   // replaced by another sound: not a real failure
+        if (!aborted) { soundActive = false; unlocked = false; }   // next tap on the game re-enables sound
+        if (scare && !aborted) jsAudioFailed(token);  // blocked or missing: still show the picture
+        dbg("last sound", aborted ? "replaced" : "blocked by the browser (" + ((e && e.name) || "error") + ")");
+      });
+    }
+  }
+
+  // ===========================================================================
+  // JUMPSCARE: the picture jumps at the screen and flickers for as long as the audio lasts,
+  // then fades away over the last JS_FADE_S seconds, revealing the game (or the lock screen).
+  // ===========================================================================
+  function jsBuild() {
+    if (jsBox) return;
+    jsStyle = el("style");
+    jsStyle.textContent =
+      "@keyframes snJsJump{0%{transform:scale(.15);opacity:0}60%{transform:scale(1.35);opacity:1}100%{transform:scale(1.12);opacity:1}}" +
+      "@keyframes snJsShake{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(-1.2%,.8%) rotate(-.8deg)}" +
+      "50%{transform:translate(1%,-1%) rotate(.7deg)}75%{transform:translate(-.8%,-.6%) rotate(-.5deg)}100%{transform:translate(0,0) rotate(0)}}" +
+      // 3 quick dips every 1.5 seconds = 2 flickers a second, under the "no more than 3 flashes
+      // per second" guideline for people who are sensitive to flashing
+      "@keyframes snJsFlicker{0%,10%,36%,46%,70%,79%,100%{opacity:1}5%{opacity:.2}41%{opacity:.3}74%{opacity:.15}}";
+    (document.head || root()).appendChild(jsStyle);
+
+    jsBox = el("div",
+      "display:none;position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:" + Z + ";" +
+      "background:#000;overflow:hidden;align-items:center;justify-content:center;" +
+      "-webkit-user-select:none;user-select:none;touch-action:none;");
+    jsBox.setAttribute("aria-hidden", "true");
+    var shake = el("div", "width:100%;height:100%;animation:snJsShake .1s linear infinite,snJsFlicker 1.5s linear infinite;");
+    var img = el("img", "display:block;width:100%;height:100%;object-fit:contain;animation:snJsJump .18s cubic-bezier(.2,1.6,.4,1) both;");
+    img.alt = "";
+    img.draggable = false;
+    img.onerror = function () { img.style.visibility = "hidden"; };   // picture not found: black screen + sound
+    img.onload = function () { img.style.visibility = ""; };
+    img.src = assetUrl(JS_IMAGE);
+    shake.appendChild(img);
+    jsBox.appendChild(shake);
+    // Stop taps from reaching the game underneath
+    ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu"].forEach(function (t) {
+      jsBox.addEventListener(t, stopEvent, { passive: false });
+    });
+
+    // Download the sound ahead of time so the scare is instant later
+    try { jsWarm = new Audio(); jsWarm.preload = "auto"; jsWarm.src = assetUrl(JS_AUDIO); } catch (e) {}
+  }
+
+  function jsStop() {
+    jsRun++;
+    clearTimeout(jsTimer);
+    jsTimer = null;
+    if (jsRaf) { cancelAnimationFrame(jsRaf); jsRaf = 0; }
+    jsEndAt = null;
+    if (jsDetach) { jsDetach(); jsDetach = null; }
+    if (jsBox) { jsBox.style.opacity = ""; jsBox.style.display = "none"; }
+    try { audio.pause(); } catch (e) {}
+    soundActive = false;
+  }
+
+  function jsEnd(mine) { if (jsRun === mine) jsStop(); }
+
+  // Runs every frame while a jumpscare is up. In the last JS_FADE_S seconds of the audio the whole
+  // jumpscare (picture and black backdrop) fades away. It follows the audio's own clock, so it stays
+  // in sync even if the sound started late. If the audio couldn't play, it follows the fallback timer.
+  function jsFadeTick(mine) {
+    if (jsRun !== mine || !jsBox) return;
+    var left = null;
+    if (jsEndAt !== null) {
+      left = (jsEndAt - Date.now()) / 1000;
+    } else if (!audio.paused && isFinite(audio.duration) && audio.duration > 0) {
+      left = Math.min(audio.duration, JS_MAX_S) - audio.currentTime;
+    }
+    if (left !== null && left <= -0.5) { jsStop(); return; }          // safety net: it has faded out but never ended
+    if (left !== null && left < JS_FADE_S) jsBox.style.opacity = String(Math.max(0, left / JS_FADE_S));
+    jsRaf = requestAnimationFrame(function () { jsFadeTick(mine); });
+  }
+
+  // Shows the picture; it goes away when the audio ends. Returns a token for jsAudioFailed().
+  function jsStart() {
+    jsBuild();
+    jsStop();
+    glitchStop();
+    leaveFullscreen();
+    var mine = jsRun;
+    function onEnded() { jsEnd(mine); }
+    audio.addEventListener("ended", onEnded);
+    jsDetach = function () { audio.removeEventListener("ended", onEnded); };
+    jsTimer = setTimeout(function () { jsEnd(mine); }, JS_MAX_S * 1000);
+    root().appendChild(jsBox);                              // last in the page = on top
+    jsRaf = requestAnimationFrame(function () { jsFadeTick(mine); });
+    jsBox.style.display = "flex";                           // showing it restarts the animations
+    return mine;
+  }
+
+  // The browser wouldn't play the audio (it needs a tap first, or the file is missing).
+  // Still show the picture (and fade it) for as long as the audio would have lasted.
+  function jsAudioFailed(mine) {
+    if (jsRun !== mine) return;
+    var armed = false;
+    function arm() {
+      if (armed || jsRun !== mine) return;
+      armed = true;
+      var d = audio.duration;
+      var sec = (isFinite(d) && d > 0) ? Math.min(d, JS_MAX_S) : JS_FALLBACK_S;
+      clearTimeout(jsTimer);
+      jsEndAt = Date.now() + sec * 1000;
+      jsTimer = setTimeout(function () { jsEnd(mine); }, sec * 1000);
+    }
+    function onMeta() { audio.removeEventListener("loadedmetadata", onMeta); arm(); }
+    if (audio.readyState >= 1) arm();
+    else { audio.addEventListener("loadedmetadata", onMeta); setTimeout(arm, 1500); }
+  }
+
+  // ===========================================================================
+  // GLITCH: a short, silent, purely visual hiccup that looks like the game itself stumbled.
+  // Every glitch is put together at random: which effects, how many, their order, shapes, places,
+  // strength and timing. The game keeps running underneath and taps / keys still reach it.
+  //   - canvas games: the damage is drawn on a temporary copy laid over the canvas (the game's
+  //     own drawing is never touched)
+  //   - everything else (page-built games, games in a frame from another site): the page jolts or
+  //     stretches, blurry unloaded-looking patches appear, parts drop out or slip out of place
+  // ===========================================================================
+  var glitchRun = 0;        // goes up when a glitch starts or stops, so late timers know they're out of date
+  var glitchTimers = [];
+  var glitchUndo = [];      // everything that has to be put back to normal
+  var GLITCH_MARK = "data-sn-glitch";   // marks a canvas in use, so a second copy of this script leaves it alone
+  var GLITCH_DONE = "data-sn-glitched"; // which glitch a canvas last showed, so that copy can't repeat it
+  var COPY_STYLES = ["padding-top", "padding-right", "padding-bottom", "padding-left",
+    "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "border-radius",
+    "object-fit", "object-position", "image-rendering", "transform", "transform-origin", "translate", "rotate", "scale",
+    "filter", "mix-blend-mode", "opacity", "z-index",
+    "background-color", "background-image", "background-size", "background-position", "background-repeat"];
+
+  function between(a, b) { return a + Math.random() * (b - a); }
+  function either() { return Math.random() < 0.5 ? -1 : 1; }
+  function whole(a, b) { return Math.floor(between(a, b + 1)); }       // a whole number from a to b
+  function pick(list) { return list[whole(0, list.length - 1)]; }
+  function someOf(list, n) {                                           // up to n different items
+    var rest = list.slice(), out = [];
+    while (rest.length && out.length < n) out.push(rest.splice(whole(0, rest.length - 1), 1)[0]);
+    return out;
+  }
+
+  // Puts a new glitch together: 2 to 7 effects picked at random, each lasting a random while, with
+  // random gaps (sometimes back to back, sometimes long enough for the game to look fine again).
+  // kinds = [[effect, shortest ms, longest ms, only once?], ...]
+  function randomPlan(kinds) {
+    var pool = kinds.slice(), steps = [], at = 0, last = null;
+    function notLast(k) { return k !== last; }
+    for (var n = whole(2, 7); n > 0; n--) {
+      var choices = pool.filter(notLast);
+      if (!choices.length) break;
+      last = pick(choices);
+      if (last[3]) pool.splice(pool.indexOf(last), 1);
+      if (steps.length) at += Math.random() < 0.35 ? whole(0, 40) : whole(70, 480);
+      var hold = whole(last[1], last[2]);
+      steps.push({ at: at, hold: hold, effect: last[0] });
+      at += hold;
+    }
+    return { steps: steps, end: at + 150 };
+  }
+
+  function later(mine, ms, fn) {
+    glitchTimers.push(setTimeout(function () { if (glitchRun === mine) fn(); }, ms));
+  }
+
+  // Changes one style for a moment. Returns a function that puts it back (safe to call twice).
+  function swapStyle(e, name, value) {
+    var old = e.style.getPropertyValue(name), pri = e.style.getPropertyPriority(name), done = false;
+    e.style.setProperty(name, value, "important");
+    return function () {
+      if (done) return;
+      done = true;
+      if (old) e.style.setProperty(name, old, pri); else e.style.removeProperty(name);
+    };
+  }
+
+  function glitchStop() {
+    glitchRun++;
+    glitchTimers.forEach(clearTimeout);
+    glitchTimers = [];
+    var undo = glitchUndo;
+    glitchUndo = [];
+    for (var i = undo.length - 1; i >= 0; i--) { try { undo[i](); } catch (e) {} }
+  }
+
+  // How much of an element is on screen, in square pixels (0 if it's hidden)
+  function visibleArea(e) {
+    try {
+      var w = e.ownerDocument.defaultView, cs = w.getComputedStyle(e), r = e.getBoundingClientRect();
+      if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return 0;
+      return Math.max(0, Math.min(r.right, w.innerWidth) - Math.max(r.left, 0)) *
+             Math.max(0, Math.min(r.bottom, w.innerHeight) - Math.max(r.top, 0));
+    } catch (e2) { return 0; }
+  }
+
+  // Every canvas on the page, including ones inside frames from this site and inside web
+  // components (Flash players such as Ruffle draw inside one)
+  function findCanvases(doc, out, depth) {
+    var all = doc.querySelectorAll("*");
+    for (var i = 0; i < all.length && i < 5000; i++) {
+      var n = all[i];
+      if (String(n.tagName).toLowerCase() === "canvas") out.push(n);
+      if (depth >= 4) continue;
+      if (n.shadowRoot) findCanvases(n.shadowRoot, out, depth + 1);
+      if (n.tagName === "IFRAME") { try { if (n.contentDocument) findCanvases(n.contentDocument, out, depth + 1); } catch (e) {} }
+    }
+    return out;
+  }
+
+  // A copy of what the canvas is showing right now, or null if there's nothing to copy
+  function grabFrame(src) {
+    try {
+      var c = el("canvas");
+      c.width = src.width; c.height = src.height;
+      c.getContext("2d").drawImage(src, 0, 0);
+      var t = el("canvas");
+      t.width = t.height = 32;
+      var g = t.getContext("2d");
+      g.drawImage(c, 0, 0, 32, 32);
+      var p;
+      try { p = g.getImageData(0, 0, 32, 32).data; }
+      catch (e) { return c; }          // holds pictures from another site: can't be checked, but can still be shown
+      for (var i = 4; i < p.length; i++) if (p[i] !== p[i % 4]) return c;
+      return null;                     // one flat colour: usually a 3D canvas that couldn't be read
+    } catch (e2) { return null; }
+  }
+
+  // ---- canvas damage. Each maker returns a freshly randomised drawing function:
+  //      g draws on the copy, now = this frame, old = a stale frame ----
+  function makeHang() { return function (g, now) { g.drawImage(now, 0, 0); }; }
+
+  // jumps back to an earlier picture for a moment
+  function makeRewind() { return function (g, now, old) { g.drawImage(old, 0, 0, now.width, now.height); }; }
+
+  function makeTear() {
+    var bands = [];
+    for (var n = whole(1, 4); n > 0; n--) {
+      bands.push({ y: between(0.02, 0.9), h: between(0.008, 0.18), dx: either() * between(0.008, 0.08) });
+    }
+    return function (g, now) {
+      var W = now.width, H = now.height;
+      g.drawImage(now, 0, 0);
+      bands.forEach(function (b) {
+        var y = Math.floor(b.y * H), h = Math.min(H - y, Math.max(2, Math.round(b.h * H)));
+        var dx = Math.round(b.dx * W) || 1;
+        g.clearRect(0, y, W, h);
+        g.drawImage(now, 0, y, W, h, dx, y, W, h);
+        g.drawImage(now, 0, y, W, h, dx > 0 ? dx - W : dx + W, y, W, h);   // wraps round to the other side
+      });
+    };
+  }
+
+  function makeBlocks() {
+    var blocks = [], grid = whole(24, 70);
+    for (var c = whole(1, 3); c > 0; c--) {
+      var cx = between(0, 0.9), cy = between(0, 0.9), spread = between(0.04, 0.22), shape = whole(0, 2);
+      for (var n = whole(2, 9); n > 0; n--) {
+        blocks.push({
+          x: cx + between(-spread, spread), y: cy + between(-spread, spread),
+          w: shape === 1 ? between(0.1, 0.38) : between(0.025, 0.13),                               // 1 = long strips
+          h: shape === 1 ? between(0.008, 0.03) : shape === 2 ? between(0.08, 0.2) : between(0.025, 0.09),  // 2 = tall
+          ox: either() * between(0.02, 0.15), oy: either() * between(0.01, 0.1)
+        });
+      }
+    }
+    return function (g, now, old) {
+      var W = now.width, H = now.height, tile = Math.max(6, Math.round(Math.max(W, H) / grid));
+      function snap(v) { return Math.round(v / tile) * tile; }
+      g.drawImage(now, 0, 0);
+      blocks.forEach(function (b) {
+        var w = Math.min(W, Math.max(tile, snap(b.w * W))), h = Math.min(H, Math.max(tile, snap(b.h * H)));
+        var x = Math.max(0, Math.min(W - w, snap(b.x * W))), y = Math.max(0, Math.min(H - h, snap(b.y * H)));
+        var sx = Math.max(0, Math.min(W - w, x + snap(b.ox * W))), sy = Math.max(0, Math.min(H - h, y + snap(b.oy * H)));
+        g.clearRect(x, y, w, h);
+        g.drawImage(old, sx * old.width / W, sy * old.height / H, w * old.width / W, h * old.height / H, x, y, w, h);
+      });
+    };
+  }
+
+  // drawn at the wrong size, like a game that miscalculated the screen
+  function makeWrongSize() {
+    var sx = 1 + either() * between(0.025, 0.08), sy = Math.random() < 0.6 ? sx : 1 + either() * between(0.02, 0.07);
+    var ax = pick([0, 0.5, 1]), ay = pick([0, 0.5, 1]);     // the point that stays put
+    return function (g, now) {
+      g.drawImage(now, now.width * ax * (1 - sx), now.height * ay * (1 - sy), now.width * sx, now.height * sy);
+    };
+  }
+
+  // earlier pictures left behind, like a game that forgot to clear the screen
+  function makeSmear() {
+    var angle = between(0, Math.PI * 2), gap = between(0.006, 0.022), copies = whole(3, 6);
+    return function (g, now) {
+      for (var i = 0; i < copies; i++) {
+        g.drawImage(now, Math.round(Math.cos(angle) * gap * i * now.width), Math.round(Math.sin(angle) * gap * i * now.height));
+      }
+    };
+  }
+
+  // one line of pixels stretched across a patch, like a broken texture
+  function makeStreak() {
+    var flat = Math.random() < 0.65, at = between(0.05, 0.75), len = between(0.04, 0.22);
+    var from = between(0, 0.5), span = between(0.25, 0.5);
+    return function (g, now) {
+      var W = now.width, H = now.height;
+      var x = Math.floor((flat ? from : at) * W), y = Math.floor((flat ? at : from) * H);
+      var w = Math.max(1, Math.floor((flat ? span : len) * W)), h = Math.max(1, Math.floor((flat ? len : span) * H));
+      g.drawImage(now, 0, 0);
+      g.clearRect(x, y, w, h);
+      g.drawImage(now, x, y, flat ? w : 1, flat ? 1 : h, x, y, w, h);
+    };
+  }
+
+  // the whole picture slips sideways or up / down and wraps round
+  function makeRoll() {
+    var upDown = Math.random() < 0.5, part = either() * between(0.015, 0.09);
+    return function (g, now) {
+      var dx = upDown ? 0 : Math.round(part * now.width), dy = upDown ? Math.round(part * now.height) : 0;
+      var back = part > 0 ? 1 : -1;
+      g.drawImage(now, dx, dy);
+      g.drawImage(now, dx - (upDown ? 0 : back * now.width), dy - (upDown ? back * now.height : 0));
+    };
+  }
+
+  // Lays the damaged copy exactly over the canvas for "hold" milliseconds. It goes right after the
+  // canvas in the page, so score counters and buttons drawn above the game stay above it.
+  function showCopy(mine, layer, hold, draw) {
+    var src = layer.src;
+    if (layer.clear) layer.clear();      // the previous effect, if it's still up
+    if (!src.parentNode) return;
+    var frame = grabFrame(src);
+    if (frame) layer.last = frame;
+    var cs = src.ownerDocument.defaultView.getComputedStyle(src);
+    var copy = src.ownerDocument.createElement("canvas");
+    copy.width = layer.last.width;
+    copy.height = layer.last.height;
+    function set(n, v) { copy.style.setProperty(n, v, "important"); }
+    COPY_STYLES.forEach(function (n) { set(n, cs.getPropertyValue(n)); });
+    set("position", cs.position === "fixed" ? "fixed" : "absolute");
+    set("left", src.offsetLeft + "px"); set("top", src.offsetTop + "px"); set("right", "auto"); set("bottom", "auto");
+    set("width", src.offsetWidth + "px"); set("height", src.offsetHeight + "px");
+    set("min-width", "0"); set("min-height", "0"); set("max-width", "none"); set("max-height", "none");
+    set("box-sizing", "border-box"); set("border-style", "solid"); set("border-color", "transparent");
+    set("margin", "0"); set("display", "block"); set("visibility", "visible");
+    set("transition", "none"); set("animation", "none"); set("pointer-events", "none");
+    draw(copy.getContext("2d"), layer.last, layer.first);
+    src.parentNode.insertBefore(copy, src.nextSibling);
+    // nudge it into place if the page's layout put it somewhere slightly different
+    var a = src.getBoundingClientRect(), b = copy.getBoundingClientRect();
+    if (Math.abs(a.left - b.left) > 0.5) set("left", (src.offsetLeft + a.left - b.left) + "px");
+    if (Math.abs(a.top - b.top) > 0.5) set("top", (src.offsetTop + a.top - b.top) + "px");
+    // Hide the real canvas meanwhile (see-through games would otherwise show double). It still gets taps.
+    var noFade = swapStyle(src, "transition-property", "none");
+    var unhide = swapStyle(src, "opacity", "0");
+    function remove() {
+      if (copy.parentNode) copy.parentNode.removeChild(copy);
+      unhide();
+      void src.offsetWidth;      // apply that before the game's own fade settings come back
+      noFade();
+    }
+    layer.clear = remove;
+    glitchUndo.push(remove);
+    later(mine, hold, remove);
+  }
+
+  function playCanvasGlitch(mine, layers) {
+    var plan = randomPlan([
+      [makeHang, 90, 550], [makeRewind, 40, 170], [makeTear, 40, 200], [makeBlocks, 60, 300],
+      [makeWrongSize, 35, 120], [makeSmear, 40, 160], [makeStreak, 50, 220], [makeRoll, 30, 100]
+    ]);
+    plan.steps.forEach(function (s) {
+      var draw = s.effect();
+      later(mine, s.at, function () {
+        layers.forEach(function (layer) {
+          // drawn inside the canvas's own animation frame, which is when 3D games can be copied
+          layer.src.ownerDocument.defaultView.requestAnimationFrame(function () {
+            if (glitchRun !== mine) return;
+            try { showCopy(mine, layer, s.hold, draw); } catch (e) { dbg("last glitch", "error: " + ((e && e.message) || e)); }
+          });
+        });
+      });
+    });
+    later(mine, plan.end, glitchStop);
+    dbg("last glitch", "canvas (" + layers.length + "), " + plan.steps.length + " effects");
+  }
+
+  // Take a first copy of each canvas. If none can be copied, use the page version instead.
+  function probeCanvases(mine, layers, tries) {
+    var waiting = layers.length;
+    layers.forEach(function (layer) {
+      layer.src.ownerDocument.defaultView.requestAnimationFrame(function () {
+        if (glitchRun !== mine) return;
+        if (!layer.first) layer.first = layer.last = grabFrame(layer.src);
+        if (--waiting) return;
+        var ready = layers.filter(function (x) { return x.first; });
+        if (ready.length) playCanvasGlitch(mine, ready);
+        else if (tries > 1) probeCanvases(mine, layers, tries - 1);
+        else playPageGlitch(mine);
+      });
+    });
+  }
+
+  // The big things on the page, or failing that, everything on it
+  function pageTargets() {
+    var min = window.innerWidth * window.innerHeight * 0.15;
+    var found = Array.prototype.filter.call(document.querySelectorAll("iframe,canvas,video,embed,object,ruffle-player"),
+      function (e) { return !ours(e) && visibleArea(e) >= min; });
+    if (!found.length && document.body) {
+      found = Array.prototype.filter.call(document.body.children,
+        function (e) { return !ours(e) && !/^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test(e.tagName) && visibleArea(e) > 0; });
+    }
+    return found.slice(0, 40);
+  }
+
+  // Smaller things inside the page (buttons, pieces, labels) that can go missing or slip out of place
+  function pagePieces() {
+    if (!document.body) return [];
+    var max = window.innerWidth * window.innerHeight * 0.2, all = document.body.querySelectorAll("*"), found = [];
+    for (var i = 0; i < all.length && i < 1500; i++) {
+      var a = visibleArea(all[i]);
+      if (a > 150 && a < max) found.push(all[i]);
+    }
+    return found;
+  }
+
+  // Changes one style on one element for a moment, snapping there and back rather than fading
+  function touch(mine, t, hold, name, value) {
+    // leave alone anything that's mid-change or already uses this style itself
+    if (t.__snBusy) return;
+    var cur = t.ownerDocument.defaultView.getComputedStyle(t).getPropertyValue(name);
+    if (cur && cur !== "none") return;
+    t.__snBusy = true;
+    var noFade = swapStyle(t, "transition-property", "none"), change = swapStyle(t, name, value), done = false;
+    function undo() {
+      if (done) return;
+      done = true;
+      change();
+      void t.offsetWidth;
+      noFade();
+      t.__snBusy = false;
+    }
+    glitchUndo.push(undo);
+    later(mine, hold, undo);
+  }
+
+  // Where the blurry patches go: 1 to 3 groups, each a jagged clump, thin strips or loose boxes
+  function randomPatches(W, H) {
+    var out = [];
+    for (var group = whole(1, 3); group > 0; group--) {
+      var shape = whole(0, 2), x = between(0, 0.85) * W, y = between(0, 0.85) * H, size = whole(32, 130), n;
+      if (shape === 0) {
+        for (n = whole(2, 7); n > 0; n--) {
+          out.push([x, y, size, size]);
+          if (Math.random() < 0.5) x += either() * size; else y += either() * size;
+        }
+      } else if (shape === 1) {
+        for (n = whole(1, 4); n > 0; n--) out.push([x + between(-90, 90), y + between(-80, 80), between(0.15, 0.6) * W, between(6, 34)]);
+      } else {
+        for (n = whole(1, 4); n > 0; n--) out.push([x + between(-140, 140), y + between(-110, 110), between(30, 220), between(24, 160)]);
+      }
+    }
+    return out;
+  }
+
+  // blurry patches, like parts of the screen that haven't loaded in
+  function showPatches(mine, shapes, hold) {
+    var full = document.fullscreenElement || document.webkitFullscreenElement;
+    var host = full && !/^(CANVAS|IFRAME|VIDEO)$/.test(full.tagName) ? full : root();
+    var blur = "blur(" + whole(2, 9) + "px)", shade = between(0.08, 0.28).toFixed(2);
+    shapes.forEach(function (p) {
+      var d = el("div", "position:fixed;pointer-events:none;z-index:" + (Z - 2) + ";left:" + Math.round(p[0]) + "px;top:" +
+        Math.round(p[1]) + "px;width:" + Math.round(p[2]) + "px;height:" + Math.round(p[3]) + "px;background:rgba(0,0,0," +
+        shade + ");-webkit-backdrop-filter:" + blur + ";backdrop-filter:" + blur + ";");
+      d.setAttribute(GLITCH_MARK, "tile");
+      host.appendChild(d);
+      function remove() { if (d.parentNode) d.parentNode.removeChild(d); }
+      glitchUndo.push(remove);
+      later(mine, hold, remove);
+    });
+  }
+
+  function playPageGlitch(mine) {
+    var targets = pageTargets(), pieces = pagePieces();
+    // Each effect picks its random details, then returns what to do for "hold" milliseconds
+    function change(list, name, value) {
+      return function (hold) {
+        list.forEach(function (t) { touch(mine, t, hold, name, typeof value === "function" ? value() : value); });
+      };
+    }
+    function jolt() {
+      var x = Math.random() < 0.75 ? either() * whole(3, 22) : 0;
+      var y = !x || Math.random() < 0.35 ? either() * whole(3, 16) : 0;
+      return change(targets, "translate", x + "px " + y + "px");
+    }
+    function stretch() {
+      var x = 1 + either() * between(0.012, 0.05), y = Math.random() < 0.5 ? x : 1 + either() * between(0.006, 0.03);
+      return change(targets, "scale", x.toFixed(3) + " " + y.toFixed(3));
+    }
+    function dropOut() {       // one side, or a band across the middle, isn't drawn
+      var a = whole(15, 55), b = a + whole(8, 30);
+      return change(targets, "clip-path", pick([
+        "inset(" + a + "% 0 0 0)", "inset(0 0 " + a + "% 0)", "inset(0 " + a + "% 0 0)", "inset(0 0 0 " + a + "%)",
+        "polygon(0 0,100% 0,100% " + a + "%,0 " + a + "%,0 " + b + "%,100% " + b + "%,100% 100%,0 100%)"
+      ]));
+    }
+    function patches() {
+      var shapes = randomPatches(window.innerWidth, window.innerHeight);
+      return function (hold) { showPatches(mine, shapes, hold); };
+    }
+    function missing() { return change(someOf(pieces, whole(1, 8)), "filter", "opacity(0)"); }
+    function slipped() {
+      return change(someOf(pieces, whole(2, 10)), "translate",
+        function () { return either() * whole(4, 28) + "px " + either() * whole(0, 14) + "px"; });
+    }
+
+    var kinds = [[jolt, 30, 140], [stretch, 40, 150], [dropOut, 40, 160, true], [patches, 90, 600]];
+    if (pieces.length >= 4) kinds.push([missing, 70, 400], [slipped, 60, 320]);
+    var plan = randomPlan(kinds);
+    plan.steps.forEach(function (s) {
+      var run = s.effect();
+      later(mine, s.at, function () { run(s.hold); });
+    });
+    later(mine, plan.end, glitchStop);
+    dbg("last glitch", "page (" + targets.length + "), " + plan.steps.length + " effects");
+  }
+
+  function glitchStart(id) {
+    // not on the menu or other exempt pages, the lock screen, a jumpscare or a hidden tab
+    if (isExempt() || locked || document.hidden || (jsBox && jsBox.style.display === "flex")) {
+      dbg("last glitch", "skipped");
+      return;
+    }
+    glitchStop();
+    var mine = glitchRun, min = window.innerWidth * window.innerHeight * 0.15, big = [], taken = false;
+    try {
+      findCanvases(document, [], 0).forEach(function (c) {
+        if (!c.width || !c.height || visibleArea(c) < min) return;
+        // a canvas that is itself full screen can't have a copy laid over it
+        if (c.ownerDocument.fullscreenElement === c || c.ownerDocument.webkitFullscreenElement === c) return;
+        if (c.hasAttribute(GLITCH_MARK) || c.getAttribute(GLITCH_DONE) === String(id)) { taken = true; return; }
+        big.push(c);
+      });
+    } catch (e) {}
+    if (!big.length) { if (!taken) playPageGlitch(mine); return; }
+    big = big.slice(-4);       // games drawn in layers: the top few
+    big.forEach(function (c) {
+      c.setAttribute(GLITCH_MARK, "1");
+      c.setAttribute(GLITCH_DONE, String(id));
+      glitchUndo.push(function () { c.removeAttribute(GLITCH_MARK); });
+    });
+    probeCanvases(mine, big.map(function (c) { return { src: c, first: null, last: null }; }), 4);
+  }
+
+  // ===========================================================================
+  // NOTIFICATION BAR + POLL CARD
+  // ===========================================================================
+  var noteText, noteClose, pollCard, pollQ, pollTime, pollX, pollOpts, pollMsg, pollFill;
+  var dismissedMsgId = null;
+  var LINGER_MS = 3500;       // how long "Poll closed" stays up after the poll ends
+  var OPT_STYLE = "flex:1 1 auto;min-height:44px;padding:8px 14px;margin:0 8px 8px 0;border:2px solid #2e1065;border-radius:8px;" +
+    "color:#2e1065;font-size:16px;font-weight:600;overflow-wrap:anywhere;cursor:pointer;font-family:" + FONT + ";";
+  var builtFor = null, pollDismissed = null, myChoice = null, voteState = "";
+  var memVoter = null, memChoice = null, memDismissed = null;
+
+  // Every notification the player has closed is remembered (the last 30), so a closed one never
+  // comes back: not after a reload, not after a poll takes its place and ends.
+  var memDismissedList = [], memPollDismissed = null;
+  function readDismissedList() {
+    var list = memDismissedList.slice();
+    try {
+      var raw = localStorage.getItem("siteNoticeDismissedList");
+      var arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) list = list.concat(arr.map(String));
+      var old = localStorage.getItem("siteNoticeDismissed");   // value saved by older versions
+      if (old) list.push(String(old));
+    } catch (e) {}
+    return list;
+  }
+  function isDismissed(id) { return readDismissedList().indexOf(String(id)) !== -1; }
+  function addDismissed(id) {
+    id = String(id);
+    if (memDismissedList.indexOf(id) === -1) memDismissedList.push(id);
+    try {
+      var raw = localStorage.getItem("siteNoticeDismissedList"), arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) arr = [];
+      if (arr.indexOf(id) === -1) arr.push(id);
+      localStorage.setItem("siteNoticeDismissedList", JSON.stringify(arr.slice(-30)));
+    } catch (e) {}
+  }
+  // A poll the player closed stays closed after a reload too
+  function getPollDismissed() { try { return Number(localStorage.getItem("sitePollDismissed")) || memPollDismissed; } catch (e) { return memPollDismissed; } }
+  function setPollDismissed(id) { memPollDismissed = id; try { localStorage.setItem("sitePollDismissed", String(id)); } catch (e) {} }
+
+  function buildUi() {
+    if (uiBuilt) return;
+    uiBuilt = true;
+
+    // The purple bar and the poll card share one stack at the top of the game.
+    stack = el("div", "position:fixed;top:8px;left:8px;right:8px;z-index:" + (Z - 1) + ";pointer-events:none;font-family:" + FONT + ";");
+    box = el("div", cover
+      ? "position:fixed;top:0;left:0;right:0;bottom:0;z-index:" + (Z - 1) + ";display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(20,0,50,.75);font-family:" + FONT + ";"
+      : "display:none;margin-bottom:8px;pointer-events:none;font-family:" + FONT + ";");
+    var bar = el("div", "pointer-events:auto;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;" +
+      "background:#7c3aed;color:#fff;border:2px solid #2e1065;border-radius:12px;box-shadow:0 3px 0 #2e1065;" +
+      "font-size:" + (cover ? "22px" : "16px") + ";font-weight:600;line-height:1.3;box-sizing:border-box;" + (cover ? "max-width:90%;" : ""));
+    noteText = el("span", "flex:1;min-width:0;overflow-wrap:anywhere;word-wrap:break-word;");
+    noteClose = el("button", "flex:none;margin-left:12px;border:0;background:transparent;color:#fff;font-size:20px;line-height:1;padding:8px 10px;cursor:pointer;font-family:inherit;");
+    noteClose.type = "button";
+    noteClose.textContent = "✕";
+    noteClose.setAttribute("aria-label", "Dismiss");
+    noteClose.addEventListener("click", function () {
+      if (msg) { dismissedMsgId = msg.id; addDismissed(msg.id); }
+      box.style.display = "none";
+    });
+    if (siteStyle) {
+      bar.style.background = "#160a2b"; bar.style.color = "#f3e8ff"; bar.style.border = "1px solid rgba(155,47,247,.7)";
+      bar.style.borderRadius = "14px"; bar.style.boxShadow = "none"; bar.style.fontWeight = "500";
+      noteClose.style.color = "#c77dff";
+    }
+    bar.appendChild(noteText);
+    bar.appendChild(noteClose);
+    box.appendChild(bar);
+
+    // poll card
+    pollCard = el("div", "display:none;pointer-events:auto;padding:10px 14px 12px;box-sizing:border-box;background:#7c3aed;color:#fff;" +
+      "border:2px solid #2e1065;border-radius:12px;box-shadow:0 3px 0 #2e1065;font-family:" + FONT + ";");
+    if (siteStyle) {
+      pollCard.style.background = "#160a2b"; pollCard.style.color = "#f3e8ff"; pollCard.style.border = "1px solid rgba(155,47,247,.7)";
+      pollCard.style.borderRadius = "14px"; pollCard.style.boxShadow = "none";
+    }
+    var pollTop = el("div", "display:flex;align-items:flex-start;");
+    pollQ = el("span", "flex:1;min-width:0;font-size:16px;font-weight:600;overflow-wrap:anywhere;");
+    pollTime = el("span", "flex:none;margin-left:8px;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;");
+    pollX = el("button", "flex:none;border:0;background:transparent;color:#fff;font-size:18px;line-height:1;padding:4px 6px;margin:-4px -6px 0 4px;cursor:pointer;font-family:inherit;");
+    pollX.type = "button";
+    pollX.textContent = "✕";
+    pollX.setAttribute("aria-label", "Dismiss poll");
+    pollX.addEventListener("click", function () {
+      if (pollData) { pollDismissed = pollData.id; setPollDismissed(pollData.id); }
+      pollCard.style.display = "none";
+      renderNotice();   // the notification comes back (unless it was closed earlier)
+    });
+    pollOpts = el("div", "display:flex;flex-wrap:wrap;margin-top:10px;");
+    pollMsg = el("div", "display:none;margin-top:2px;font-size:13px;");
+    var track = el("div", "height:6px;margin-top:10px;background:rgba(255,255,255,.3);border-radius:3px;overflow:hidden;");
+    pollFill = el("div", "height:100%;width:100%;background:#fde68a;transition:width .25s linear;");
+    track.appendChild(pollFill);
+    pollTop.appendChild(pollQ); pollTop.appendChild(pollTime); pollTop.appendChild(pollX);
+    pollCard.appendChild(pollTop); pollCard.appendChild(pollOpts); pollCard.appendChild(pollMsg); pollCard.appendChild(track);
+
+    if (cover) root().appendChild(box); else stack.appendChild(box);
+    stack.appendChild(pollCard);
+    root().appendChild(stack);
+
+    renderNotice();
+    renderPoll();
+  }
+
+  function gotMessage(v) {
+    msg = v && typeof v === "object" ? v : null;
+    dbg("message", msg ? JSON.stringify(msg) : "(none)");
+    setLocked(!!msg && msg.locked === true);
+    renderNotice();
+  }
+
+  function renderNotice() {
+    if (!uiBuilt) return;
+    var v = msg;
+    if (locked || !v || !v.text) { box.style.display = "none"; return; }
+    if (String(v.id) === String(dismissedMsgId) || isDismissed(v.id)) { box.style.display = "none"; return; }
+    if (pollShowing()) { box.style.display = "none"; return; }   // a poll replaces the notification while it's up
+    noteText.textContent = String(v.text);                  // textContent: messages can't inject HTML
+    box.style.display = cover ? "flex" : "block";
+  }
+
+  // ---- polls: poll/public = {id, question, options[], seconds, endsAt, status} ----
+  // Each device writes its answer to pollVotes/<poll id>/<device id>, so one device is one vote
+  // (changing your mind replaces it).
+  function newVoterId() { return "v" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); }
+  function voterId() {
+    try {
+      var v = localStorage.getItem("sitePollVoter");
+      if (!v) { v = newVoterId(); localStorage.setItem("sitePollVoter", v); }
+      return v;
+    } catch (e) { return memVoter || (memVoter = newVoterId()); }
+  }
+  function readChoice(id) {
+    var raw = memChoice;
+    try { raw = localStorage.getItem("sitePollChoice") || raw; } catch (e) {}
+    try { var c = JSON.parse(raw); return c && c.id === id && typeof c.idx === "number" && c.idx % 1 === 0 ? c.idx : null; } catch (e) { return null; }
+  }
+  function saveChoice(id, idx) {
+    memChoice = JSON.stringify({ id: id, idx: idx });
+    try { localStorage.setItem("sitePollChoice", memChoice); } catch (e) {}
+  }
+
+  function gotPoll(v) {
+    pollData = v && typeof v === "object" ? v : null;
+    dbg("poll", pollData ? JSON.stringify(pollData) : "(none)");
+    renderPoll();
+  }
+
+  // True while the poll card should be on screen (poll running, or just closed and still lingering).
+  // The notification bar stays hidden for exactly this long.
+  function pollShowing() {
+    var d = pollData;
+    if (!d || locked) return false;
+    var opts = toArr(d.options);
+    if (!(typeof d.id === "number" && d.question && opts.length >= 2 && typeof d.endsAt === "number")) return false;
+    if (d.status === "canceled" || pollDismissed === d.id || getPollDismissed() === d.id) return false;
+    var now = Date.now() + serverOffset;
+    var ended = d.status !== "open" || now >= d.endsAt;
+    return !(ended && now > d.endsAt + LINGER_MS);
+  }
+
+  var lastPollShowing = false;
+  function renderPoll() {
+    if (!uiBuilt) return;
+    var showing = pollShowing();
+    if (showing !== lastPollShowing) { lastPollShowing = showing; renderNotice(); }   // swap poll <-> notification
+    if (!showing) { pollCard.style.display = "none"; return; }
+
+    var d = pollData, opts = toArr(d.options);
+    var now = Date.now() + serverOffset;
+    var ended = d.status !== "open" || now >= d.endsAt;
+
+    // New poll: build the buttons and pick up an answer given before a page reload
+    if (builtFor !== d.id) {
+      builtFor = d.id;
+      myChoice = readChoice(d.id);
+      voteState = myChoice !== null ? "sent" : "";
+      pollOpts.textContent = "";
+      opts.forEach(function (label, i) {
+        var b = el("button");
+        b.type = "button";
+        b.textContent = label;
+        b.addEventListener("click", function () { vote(i); });
+        pollOpts.appendChild(b);
+      });
+      pollQ.textContent = d.question;
+    }
+
+    var total = (Number(d.seconds) || 30) * 1000;
+    var left = Math.max(0, Math.min(d.endsAt - now, total));
+    pollTime.textContent = ended ? "Closed" : Math.ceil(left / 1000) + "s";
+    pollFill.style.width = (ended ? 0 : (left / total) * 100) + "%";
+    Array.prototype.forEach.call(pollOpts.children, function (b, i) {
+      var mine = i === myChoice;
+      var look = siteStyle
+        ? "background:" + (mine ? "#9b2ff7" : "transparent") + ";color:" + (mine ? "#fff" : "#e0aaff") + ";border:1px solid #9b2ff7;border-radius:10px;"
+        : "background:" + (mine ? "#fde68a" : "#fff") + ";";
+      b.style.cssText = OPT_STYLE + look + (ended ? "opacity:.7;cursor:default;" : "");
+      b.disabled = ended;
+      var want = (mine ? "✓ " : "") + opts[i];
+      if (b.textContent !== want) b.textContent = want;
+    });
+
+    var m = "";
+    if (ended) m = myChoice !== null ? "Poll closed. Thanks for voting!" : "Poll closed.";
+    else if (voteState === "failed") m = "Couldn't send your vote. Tap an option to try again.";
+    else if (voteState === "sent") m = "Vote sent. You can change it until time runs out.";
+    pollMsg.textContent = m;
+    pollMsg.style.display = m ? "block" : "none";
+    pollCard.style.display = "block";
+  }
+
+  function vote(i) {
+    var d = pollData;
+    if (!d || d.status !== "open" || Date.now() + serverOffset >= d.endsAt) return;
+    var id = d.id, voter = voterId(), path = "pollVotes/" + id + "/" + voter;
+    myChoice = i;
+    saveChoice(id, i);
+    voteState = "sending";
+    renderPoll();
+
+    function viaWeb() {   // plain web request, for when the live connection isn't up
+      return fetch(DB_URL + "/" + path + ".json", { method: "PUT", body: String(i) }).then(function (r) {
+        if (!r.ok) throw new Error("http " + r.status);
+      });
+    }
+    var sent = live ? withTimeout(live.set(live.ref(live.db, path), i), 4000).catch(viaWeb) : viaWeb();
+    sent.then(function () { return true; }, function (e) { dbg("poll vote", "failed: " + ((e && e.message) || e)); return false; })
+      .then(function (ok) {
+        if (pollData && pollData.id === id) { voteState = ok ? "sent" : "failed"; renderPoll(); }
+      });
+  }
+  setInterval(function () { if (pollData) renderPoll(); }, 250);   // keeps the countdown moving
+
+  // ===========================================================================
+  // GETTING THE NEWS FROM FIREBASE
+  // Two ways, so nothing is missed: a live connection (instant), and a plain web request every
+  // few seconds (works even when the live connection is full or has quietly dropped).
+  // ===========================================================================
+  function restGet(path, cb) {
+    var started = Date.now();
+    fetch(DB_URL + "/" + path + ".json?t=" + started, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status + (r.status === 401 ? " (database rules don't allow reading this)" : ""));
+      return r.json();
+    }).then(function (v) {
+      dbg("web request " + path, "ok");
+      if ((liveAt[path] || 0) > started) return;   // the live connection already told us something newer
+      cb(v);
+    }).catch(function (e) {
+      dbg("web request " + path, "FAILED: " + ((e && e.message) || e));
+    });
+  }
+
+  var lastCheck = 0;
+  function check() {
+    if (document.hidden) return;
+    var t = Date.now();
+    if (t - lastCheck < 1500) return;
+    lastCheck = t;
+    restGet("message/public", gotMessage);
+    restGet("sound/public", gotSound);
+    restGet("poll/public", gotPoll);
+  }
+
+  function loadLive() {
+    var imp;
+    try { imp = new Function("u", "return import(u)"); }   // inside Function() so very old browsers can still read this file
+    catch (e) { dbg("live connection", "off (this page doesn't allow it): plain requests only"); return; }
+    Promise.all([imp(SDK_URL + "firebase-app.js"), imp(SDK_URL + "firebase-database.js")]).then(function (m) {
+      var cfg = { databaseURL: DB_URL, projectId: PROJECT_ID }, app;
+      try { app = m[0].initializeApp(cfg, "site-notice"); } catch (e) { app = m[0].getApp("site-notice"); }
+      var d = m[1];
+      live = { db: d.getDatabase(app), ref: d.ref, onValue: d.onValue, set: d.set, push: d.push,
+               onDisconnect: d.onDisconnect, goOffline: d.goOffline, goOnline: d.goOnline };
+      startLive();
+    }).catch(function (e) {
+      dbg("live connection", "off: " + ((e && e.message) || e) + " (plain requests only)");
+    });
+  }
+
+  function startLive() {
+    var L = live;
+    function watch(path, cb) {
+      L.onValue(L.ref(L.db, path), function (s) { liveAt[path] = Date.now(); cb(s.val()); },
+        function (err) { dbg("live " + path, "error: " + ((err && (err.code || err.message)) || err)); });
+    }
+    L.onValue(L.ref(L.db, ".info/serverTimeOffset"), function (s) { serverOffset = Number(s.val()) || 0; });
+    watch("message/public", gotMessage);
+    watch("poll/public", gotPoll);
+    watch("sound/public", gotSound);
+    onReady(startPresence);
+  }
+
+  // ===========================================================================
+  // LIVE TRAFFIC: adds one entry at presence/<game name>/<random id> while this page is open.
+  // Firebase removes it by itself when the page closes or loses its connection.
+  // ===========================================================================
+  function startPresence() {
+    if (!live) return;
+    var L = live, name = gameName();
+    var me = L.push(L.ref(L.db, "presence/" + name));   // makes a unique id, writes nothing yet
+    dbg("traffic name", name);
+    L.onValue(L.ref(L.db, ".info/connected"), function (s) {
+      var up = s.val() === true;
+      dbg("live connection", up ? "connected" : "not connected");
+      if (!up) return;
+      // Runs every time the connection (re)opens. Same id each time, so no duplicates.
+      L.onDisconnect(me).remove().then(function () { return L.set(me, true); }).then(
+        function () { dbg("presence", "reported as " + name); },
+        function (e) { dbg("presence", "failed: " + ((e && (e.code || e.message)) || e)); });
+    });
+  }
+
+  // ===========================================================================
+  // RECENT TRAFFIC: saves one visit (the game's name + the server's time) every time this page
+  // is opened. The admin panel adds them up for the last 1 to 24 hours; anything older than 24
+  // hours is deleted from there. It also adds 1 to visitTotals/<game> for the All time view. Uses a plain web request, so it works even when the live
+  // connection is blocked. Reloading within VISIT_GUARD_MS doesn't count twice.
+  // ===========================================================================
+  var VISIT_GUARD_MS = 30000;
+  var visitLogged = false;
+  function logVisit() {
+    if (visitLogged) return;
+    visitLogged = true;
+    var name = gameName(), key = "siteVisitAt:" + name, now = Date.now(), last = 0;
+    try { last = Number(sessionStorage.getItem(key)) || 0; } catch (e) {}
+    if (last && now - last >= 0 && now - last < VISIT_GUARD_MS) { dbg("visit", "not saved again (opened less than 30s ago)"); return; }
+    try { sessionStorage.setItem(key, String(now)); } catch (e) {}
+    try {
+      fetch(DB_URL + "/visits/" + encodeURIComponent(name) + ".json", {
+        method: "POST",
+        body: JSON.stringify({ ".sv": "timestamp" }),   // the server writes its own clock, so a wrong device clock can't skew the numbers
+        keepalive: true
+      }).then(function (r) {
+        if (!r.ok) throw new Error("http " + r.status + (r.status === 401 ? " (database rules don't allow saving visits)" : ""));
+        dbg("visit", "saved for " + name);
+      }).catch(function (e) { dbg("visit", "failed: " + ((e && e.message) || e)); });
+    } catch (e) { dbg("visit", "failed: " + ((e && e.message) || e)); }
+    // All time: one running number per game. The server adds 1 itself, so two people opening
+    // the game at the same moment are both counted. It's a separate request so the 24-hour
+    // list keeps working even if the visitTotals rules haven't been published yet.
+    try {
+      fetch(DB_URL + "/visitTotals/" + encodeURIComponent(name) + ".json", {
+        method: "PUT",
+        body: JSON.stringify({ ".sv": { "increment": 1 } }),
+        keepalive: true
+      }).then(function (r) {
+        if (!r.ok) throw new Error("http " + r.status + (r.status === 401 ? " (database rules don't allow saving visit totals)" : ""));
+        dbg("visit total", "counted for " + name);
+      }).catch(function (e) { dbg("visit total", "failed: " + ((e && e.message) || e)); });
+    } catch (e) { dbg("visit total", "failed: " + ((e && e.message) || e)); }
+  }
+
+  // ===========================================================================
+  // Old pages that still have the Site Notice box (index.html) embedded can hand a jumpscare to
+  // this script so it fills the whole screen instead of just the small box.
+  // ===========================================================================
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (!d || typeof d !== "object") return;
+    try { if (!e.source || e.source === window || e.source.parent !== window) return; } catch (x) { return; }   // only a box embedded directly in this page
+    if (d.type === "site-notice-jumpscare" && typeof d.id === "number") {
+      try { e.source.postMessage({ type: "site-notice-jumpscare-ack", id: d.id }, "*"); } catch (x) {}
+      soundBaseline = true;
+      gotSound({ file: JS_AUDIO, id: d.id });
+    } else if (d.type === "site-notice-jumpscare-stop") {
+      stopSound();
+    }
+  });
+
+  // ===========================================================================
+  // GO
+  // ===========================================================================
+  dbg("build", BUILD);
+  dbg("loaded from", base);
+  dbg("page counts as", isExempt() ? "exempt (never locked or jumpscared)" : "a game");
+
+  loadStart();   // first, so it covers the game as early as possible
+
+  // Free up the connection while the tab is hidden for a while; catch up the moment it's back
+  var offTimer = null;
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      offTimer = setTimeout(function () { if (live) live.goOffline(live.db); }, 30000);
+    } else {
+      clearTimeout(offTimer);
+      if (live) live.goOnline(live.db);
+      check();
+    }
+  });
+  // iPhones and iPads freeze pages in the background, so check right away when one wakes
+  window.addEventListener("pageshow", check);
+  window.addEventListener("focus", check);
+  window.addEventListener("online", check);
+
+  // Every second: keep the lock on if the game removed it, and keep our bars attached
+  setInterval(function () {
+    if (locked) { keepLock(); pauseMedia(); }
+    var r = root();
+    if (stack && stack.parentNode !== r) r.appendChild(stack);
+    if (cover && box && box.parentNode !== r) r.appendChild(box);
+  }, 1000);
+
+  setInterval(check, CHECK_MS);
+  check();
+  loadLive();
+  onReady(function () {
+    logVisit();
+    dbg("traffic name", gameName());
+    dbg("page counts as", isExempt() ? "exempt (never locked or jumpscared)" : "a game");
+    buildUi();
+    if (!isExempt()) setTimeout(jsBuild, 1500);   // load the jumpscare picture and sound a moment after the page opens (the menu never needs them)
+  });
+})();
