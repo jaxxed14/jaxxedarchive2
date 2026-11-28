@@ -2389,21 +2389,14 @@
     // The database only lets this page delete visits older than 24 hours, and a delete can't carry the
     // admin code the way the other admin buttons do. So pressing Clear first writes a stamp to
     // trafficClear ({ key, t: server time }), which only the real code can write, and the database
-    // rules let visits / visitTotals be changed for 30 seconds after the newest stamp. These are the
-    // rules to add (Firebase console > Realtime Database > Rules), then Publish:
-    //
-    //   "trafficClear": {                       <- copy your "ping" block, paste it next to it, rename it
-    //     ".read": false,
-    //     ".write": ...same .write as your "ping" block...,
-    //     ".validate": "newData.hasChildren(['key', 't'])"
-    //   },
-    //   "visits":      { ...keep what is there...,  ".write": "root.child('trafficClear/t').val() > now - 30000" },
-    //   "visitTotals": { ...keep what is there...,  ".write": "root.child('trafficClear/t').val() > now - 30000" }
-    //
-    // (If "visits" or "visitTotals" already has a ".write" on that same line level, join the two with ||.)
-    const CLEAR_DENIED = "Rejected. Add the traffic-clear rules to your Firebase database rules and publish them "
-      + "(a \"trafficClear\" node, plus a write rule on \"visits\" and \"visitTotals\"). Until then you can delete "
-      + "those two nodes in the Firebase console.";
+    // rules let visits / visitTotals be changed for 30 seconds after the newest stamp. What the rules need
+    // (Firebase console > Realtime Database > Rules, then Publish):
+    //   - a "trafficClear" node: the same .write as "ping"; .validate needs key and t, and t === now
+    //   - "visits" and "visitTotals" each get:  ".write": "root.child('trafficClear/t').val() > now - 30000"
+    //   - visitTotals/$game .validate also accepts any number >= 0 during that same 30 seconds
+    //     (it normally only lets a total go up by exactly 1, so lowering one needs this)
+    const CLEAR_DENIED = "Rejected. Publish the updated database rules (they add a \"trafficClear\" node and let "
+      + "\"visits\" and \"visitTotals\" be cleared). Until then you can delete those two nodes in the Firebase console.";
     const isMenuName = (s) => /^(game[ _-]?)?menu$/i.test(s);
     let clearArmed = null;    // the range that was armed ("all" or the hours), null = not armed
     let clearBusy = false;
@@ -2483,13 +2476,9 @@
           await stampClear();
           await withTimeout(set(ref(db, "visitTotals"), null), 15000);
         } else {
-          for (let i = 0; i < plan.paths.length; i += 300) {
-            const part = {};
-            for (const p of plan.paths.slice(i, i + 300)) part[p] = null;
-            await stampClear();   // a fresh 30 seconds for every batch
-            await withTimeout(update(ref(db, "visits"), part), 15000);
-          }
-          // every deleted visit was also added to its game's all-time total, so take those off again
+          // every deleted visit was also added to its game's all-time total, so take those off too.
+          // The totals go first: it is the step the rules are strictest about, so if the rules aren't
+          // right yet this fails before anything has been deleted.
           const fix = {};
           for (const g of Object.keys(plan.perGame)) {
             const next = Math.max(0, ((totalsData && totalsData[g]) || 0) - plan.perGame[g]);
@@ -2497,6 +2486,12 @@
           }
           await stampClear();
           await withTimeout(update(ref(db, "visitTotals"), fix), 15000);
+          for (let i = 0; i < plan.paths.length; i += 300) {
+            const part = {};
+            for (const p of plan.paths.slice(i, i + 300)) part[p] = null;
+            await stampClear();   // a fresh 30 seconds for every batch
+            await withTimeout(update(ref(db, "visits"), part), 15000);
+          }
         }
         setClearMsg("Deleted " + visitsWord(plan.count) + " (" + words + ").", "ok");
         dbg("traffic clear", "deleted " + plan.count + " (" + words + ")");
