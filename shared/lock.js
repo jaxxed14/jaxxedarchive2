@@ -30,7 +30,7 @@
  *                         the game's address) - handy to see why something isn't working
  *
  * Keep these files in the same folder as this file:
- *     jumpscare.png, jumpscare.mp3, the sound files, sounds.json, firebase-config.js, index.html
+ *     jumpscare.png, jumpscare.mp3, the sound files, firebase-config.js, index.html
  */
 (function () {
   "use strict";

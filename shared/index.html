@@ -1581,16 +1581,46 @@
   }
 
   // ------------------------------------------------------------
-  // Finding audio files (admin only): they are listed in sounds.json, next to this page,
-  // e.g. ["boom.mp3", "memes/vine.mp3"]. Add each new sound to that list.
+  // Finding audio files (admin only): nothing to keep up to date. The page asks GitHub for the list of
+  // files in the repo and shows every audio file inside SOUND_FOLDER (sub-folders too, like
+  // "memes/vine.mp3"). Upload a new sound to that folder and it shows up here after a refresh.
+  // GitHub allows about 60 of these checks an hour per network, which is plenty for one admin.
+  // If GitHub can't be reached, it falls back to a sounds.json next to this page, if there is one.
   // ------------------------------------------------------------
-  async function listAudio() {
+  const GITHUB_REPO = "jaxxed14/jaxxedarchive2";  // owner/name of the repo on GitHub
+  const GITHUB_BRANCH = "main";                   // the branch the site is published from
+  const SOUND_FOLDER = "shared";                  // folder in the repo holding this page and the sounds ("" = whole repo)
+  const NOT_SOUNDS = [JUMPSCARE_AUDIO];           // audio files that must not get a button
+
+  async function listFromGitHub() {
+    const r = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/git/trees/" + GITHUB_BRANCH + "?recursive=1", { cache: "no-store" });
+    if (!r.ok) throw new Error("github-" + r.status);
+    const data = await r.json();
+    if (!data || !Array.isArray(data.tree)) throw new Error("github-bad");
+    const prefix = SOUND_FOLDER ? SOUND_FOLDER.replace(/^\/+|\/+$/g, "") + "/" : "";
+    return data.tree
+      .filter((e) => e && e.type === "blob" && typeof e.path === "string" && e.path.startsWith(prefix))
+      .map((e) => e.path.slice(prefix.length));
+  }
+
+  async function listFromJson() {
     const r = await fetch("sounds.json?v=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error("no-list");
     const data = await r.json();
     if (!Array.isArray(data)) throw new Error("no-list");
-    return data
-      .filter((p) => typeof p === "string" && AUDIO_EXT.test(p))
+    return data;
+  }
+
+  async function listAudio() {
+    let files;
+    try {
+      files = await listFromGitHub();
+    } catch (e) {
+      dbg("sound list", "GitHub failed (" + ((e && e.message) || e) + "), trying sounds.json");
+      try { files = await listFromJson(); } catch (e2) { throw new Error("no-list"); }
+    }
+    return files
+      .filter((p) => typeof p === "string" && AUDIO_EXT.test(p) && !NOT_SOUNDS.includes(p))
       .sort((a, b) => a.localeCompare(b));
   }
 
@@ -1614,7 +1644,7 @@
     const msgInput = $("msg");
     const soundList = $("soundList");
     const soundSearch = $("soundSearch");
-    let allSounds = []; // every audio file in sounds.json (the search filters this list)
+    let allSounds = []; // every audio file found in the sounds folder (the search filters this list)
     let key = null; // the code for this session (also saved in this browser, see SAVE_NAME below)
     let role = null; // "admin" (everything) or "mod" (notifications + live traffic only)
     let stopTraffic = null; // call this to stop watching live traffic
@@ -2116,15 +2146,14 @@
       try {
         const files = await listAudio();
         soundList.textContent = "";
-        if (!files.length) { addNote("No audio files listed in sounds.json yet."); return; }
+        if (!files.length) { addNote("No audio files found in the sounds folder yet."); return; }
         allSounds = files;
         renderSounds(); // keeps whatever is typed in the search box, so refresh doesn't lose your search
       } catch (e) {
         allSounds = [];
         $("soundCount").textContent = "";
         soundList.textContent = "";
-        const m = e && e.message;
-        addNote(m === "no-list" ? "No sounds.json found next to this page." : "Couldn't read sounds.json. Check that it is a valid list.");
+        addNote("Couldn't get the list of sounds from GitHub (you may be offline, or checked too many times this hour). Try Refresh in a bit.");
       }
     }
     // ----- live traffic: how many people have each game (or the menu) open right now -----
