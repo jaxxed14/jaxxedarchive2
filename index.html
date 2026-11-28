@@ -3,1199 +3,2591 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#000000">
-<title>jaxxed</title>
-<link rel="icon" type="image/gif" href="favicon.gif">
-<script>document.documentElement.classList.add('js');</script>
-
+<title>Site Notice</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #000;
-    --side: clamp(20px, 7vw, 140px);   /* empty room left and right of the games */
-    --purple: #9900ff;
-    --violet: #b266ff;
-    --lavender: #dcbcff;
-    --ink: #f6ecff;
-    --card: rgba(22, 8, 44, .78);
-
-    /* "Welcome!" text (from Welcome text.html) */
-    --welcome-color: #9900ff;
-    --welcome-size: clamp(2.5rem, 8vw, 3.6rem);
-    --welcome-weight: 400;
-  }
-
   * { box-sizing: border-box; }
-  html { background: var(--bg); }
-
-  /* ───────────────────────── scrollbar ─────────────────────────
-     Chrome, Edge, Safari: the ::-webkit-scrollbar rules. Firefox: scrollbar-color (only used where the
-     webkit rules aren't supported, because Chrome would otherwise ignore the rounded gradient look). */
-  ::-webkit-scrollbar { width: 14px; height: 14px; }
-  ::-webkit-scrollbar-track { background: #07010f; border-left: 1px solid rgba(153, 0, 255, .18); }
-  ::-webkit-scrollbar-thumb {
-    border-radius: 999px; border: 3px solid #07010f; min-height: 48px;
-    background: linear-gradient(180deg, var(--violet), var(--purple));
-    box-shadow: 0 0 8px rgba(153, 0, 255, .55);
-  }
-  ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, var(--lavender), var(--violet)); }
-  ::-webkit-scrollbar-thumb:active { background: var(--lavender); }
-  ::-webkit-scrollbar-corner { background: #07010f; }
-  @supports not selector(::-webkit-scrollbar) {
-    html { scrollbar-color: var(--purple) #07010f; scrollbar-width: thin; }
-  }
-
-  body {
-    margin: 0; min-height: 100vh; background: var(--bg); color: #fff; text-align: center;
-    font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  /* ───────────────────────── top bar ───────────────────────── */
-  .brand {
-    position: absolute; z-index: 3; top: 14px; left: 18px;
-    display: flex; align-items: center; gap: 14px;
-    font-size: 20px; letter-spacing: .01em; color: #fff; text-decoration: none;
-  }
-  .brand img { width: 30px; height: 30px; display: block; filter: drop-shadow(0 0 8px rgba(153, 0, 255, .6)); }
-
-  /* ───────────────────────── hero ───────────────────────── */
-  .hero {
-    position: relative; isolation: isolate; overflow: hidden;
-    padding: clamp(58px, 7vw, 76px) 20px clamp(26px, 4vw, 38px);
-    border-bottom: 1px dashed rgba(255, 255, 255, .16);
-  }
-  .hero-inner { display: flex; flex-direction: column; align-items: center; gap: clamp(0px, .8vw, 6px); }
-
-  /* purple pixel-grid texture with big dark stars drifting over it */
-  .hero-bg { position: absolute; inset: 0; z-index: -1; background: #07020f; }
-  .hero-bg::before {
-    content: ""; position: absolute; inset: 0;
-    background-color: rgba(150, 60, 255, .5);
-    background-image:
-      linear-gradient(90deg, #07020f 1.5px, transparent 1.5px),
-      linear-gradient(#07020f 1.5px, transparent 1.5px);
-    background-size: 7px 7px;
-    -webkit-mask-image: radial-gradient(75% 95% at 50% 45%, #000 0%, rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .2) 100%);
-            mask-image: radial-gradient(75% 95% at 50% 45%, #000 0%, rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .2) 100%);
-    animation: hero-pulse 7s ease-in-out infinite;
-  }
-  .hero-bg::after {
-    content: ""; position: absolute; inset: 0;
-    background:
-      linear-gradient(to bottom, transparent 55%, rgba(0, 0, 0, .75)),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='%2307020f' fill-opacity='.86'%3E%3Cpath transform='translate(140 150) rotate(12)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(430 95) rotate(-20) scale(.62)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(360 400) rotate(30) scale(.95)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(50 480) rotate(-8) scale(.5)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3C/g%3E%3C/svg%3E");
-    background-size: 100% 100%, 560px 560px;
-    animation: hero-drift 140s linear infinite;
-  }
-  @keyframes hero-drift { to { background-position: 0 0, 560px 560px; } }
-  @keyframes hero-pulse { 50% { opacity: .72; } }
-
-  /* ── "Welcome!" (from Welcome text.html) ── */
-  .welcome {
+  html, body {
     margin: 0;
-    padding: 0.5em 0.6em;
-    font-family: "Montserrat", system-ui, sans-serif;
-    font-style: italic;
-    font-weight: var(--welcome-weight);
-    font-size: var(--welcome-size);
-    line-height: 1.1;
-    color: var(--welcome-color);
-    white-space: nowrap;
-    /* idle float starts once the letters have landed */
-    animation: float 5s ease-in-out 1.6s infinite;
+    padding: 0;
+    background: transparent;
+    font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
-  .welcome .ch {
-    display: inline-block;
-    text-shadow: 0 0 14px rgba(153, 0, 255, 0.45), 0 0 34px rgba(153, 0, 255, 0.2);
-    animation:
-      enter 1s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 75ms + 150ms) both,
-      glow 4s ease-in-out calc(var(--i) * 75ms + 1.2s) infinite;
-  }
-  @keyframes enter {
-    0%   { opacity: 0; transform: translateY(0.5em) skewX(-14deg) scale(0.9); filter: blur(10px); }
-    60%  { opacity: 1; filter: blur(0); }
-    100% { opacity: 1; transform: none; filter: blur(0); }
-  }
-  @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50%      { transform: translateY(-7px); }
-  }
-  @keyframes glow {
-    0%, 100% { text-shadow: 0 0 14px rgba(153, 0, 255, 0.4),  0 0 34px rgba(153, 0, 255, 0.15); }
-    50%      { text-shadow: 0 0 20px rgba(153, 0, 255, 0.65), 0 0 44px rgba(153, 0, 255, 0.3); }
-  }
-  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-  /* Animation effects off (or reduce motion): no movement/blur/float, soft fade + glow instead.
-     To force the full animation for everyone, add data-motion="full" to <html>. */
-  @media (prefers-reduced-motion: reduce) {
-    html:not([data-motion="full"]) .welcome { animation: none; }
-    html:not([data-motion="full"]) .welcome .ch {
-      animation:
-        fade 1.4s ease-out calc(var(--i) * 90ms + 150ms) both,
-        glow 5s ease-in-out calc(var(--i) * 90ms + 1.6s) infinite;
-    }
-  }
+  body { padding: 4px 4px 6px; }
 
-  /* ── players online (embed) ── */
-  .online { width: min(100%, 420px); }
-  .online iframe { display: block; width: 100%; height: 56px; border: 0; background: transparent; }
-
-  /* ── clock (embed code from Time.html is injected below) ── */
-  .clock { width: min(100%, 560px); }
-
-  /* ───────────────────────── games ───────────────────────── */
-  .rule {
-    width: min(100% - 2 * var(--side), 1500px); height: 2px; margin: 8px auto 0;
-    background: linear-gradient(90deg, transparent, var(--purple) 10%, var(--purple) 90%, transparent);
-    box-shadow: 0 0 14px rgba(153, 0, 255, .55);
+  /* The notification bar (banner / poll box that gets embedded in other pages) never shows a
+     scrollbar. The admin page is left alone because it needs to scroll. */
+  html:not(.adminMode),
+  html:not(.adminMode) body {
+    overflow-x: hidden;
+    scrollbar-width: none;            /* Firefox */
+    -ms-overflow-style: none;         /* old Edge */
   }
-  .games {
-    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 44px 0 100px;
-    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px;
+  html:not(.adminMode)::-webkit-scrollbar,
+  html:not(.adminMode) body::-webkit-scrollbar {
+    display: none;                    /* Chrome, Safari, new Edge */
+    width: 0;
+    height: 0;
   }
-
-  @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-
-  /* NOTE: card animations deliberately ignore `prefers-reduced-motion`, the same choice made for the clock,
-     so they always run. To honor the OS setting, wrap the animations/transforms below in a
-     @media (prefers-reduced-motion: no-preference) block. */
-  .card {
-    --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg;
-    position: relative; display: flex; flex-direction: column; text-align: left;
-    color: var(--lavender); text-decoration: none; border-radius: 18px;
-    background: var(--card);
-    box-shadow: 0 0 0 1px rgba(153, 0, 255, .3), 0 12px 30px -14px rgba(0, 0, 0, .95);
-    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
-    transition: transform .22s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease, color .25s ease;
+  .hidden { display: none !important; }
+  button {
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
-  /* spinning light along the border */
-  .card::before {
-    content: ""; position: absolute; inset: -1px; border-radius: 19px; padding: 2px; pointer-events: none;
-    background: conic-gradient(from var(--a), transparent 0 52%, var(--violet) 72%, #fff 84%, var(--purple) 92%, transparent);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-            mask-composite: exclude;
-    opacity: 0; transition: opacity .35s ease;
-    animation: spin 2.6s linear infinite paused;
-  }
-  /* soft spotlight that follows the cursor */
-  .card::after {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background: radial-gradient(240px circle at var(--mx) var(--my), rgba(178, 102, 255, .24), transparent 62%);
-    opacity: 0; transition: opacity .3s ease;
-  }
-  @keyframes spin { to { --a: 360deg; } }
 
-  .card-media {
-    position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden;
-    border-radius: 18px 18px 0 0; background: #0b0418;
+  /* ---------- Banner (everyone sees this) ---------- */
+  #banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #7c3aed;
+    color: #fff;
+    border: 2px solid #2e1065;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 #2e1065;
+    font-size: 16px;
+    font-weight: 600;
+    animation: pop .3s ease-out;
   }
-  .card-media img {
-    position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; object-fit: cover;
-    transition: transform .7s cubic-bezier(.2, .8, .2, 1), filter .4s ease;
+  #bannerText { overflow-wrap: anywhere; }
+  #bannerClose {
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+    padding: 8px 10px;
   }
-  /* sweeping shine + soft fade into the title bar */
-  .card-media::before {
-    content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
-    background: linear-gradient(to top, rgba(22, 8, 44, .85), transparent 38%);
-  }
-  .card-media::after {
-    content: ""; position: absolute; inset: -20% 0; z-index: 4; pointer-events: none;
-    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .26) 50%, transparent 62%);
-    transform: translateX(-130%); transition: transform .9s cubic-bezier(.2, .7, .2, 1);
+  @keyframes pop {
+    from { transform: scale(.96); opacity: 0; }
+    to   { transform: none; opacity: 1; }
   }
 
-  /* shown behind the picture, and on its own while a preview image doesn't exist yet */
-  .ph {
-    position: absolute; inset: 0; display: grid; place-items: center;
-    font-size: clamp(2.2rem, 5vw, 3.2rem); font-weight: 700; letter-spacing: .06em; color: rgba(255, 255, 255, .82);
-    text-shadow: 0 0 24px rgba(178, 102, 255, .8);
-    background:
-      linear-gradient(135deg, hsl(var(--h) 72% 24%), hsl(calc(var(--h) + 35) 75% 9%));
+  /* ---------- Site look: add &style=site to the embed address ----------
+     Only the main site embed uses this. Games and the menu keep the original look because
+     every rule below needs html.siteStyle, which is only added when the address has &style=site. */
+  html.siteStyle, html.siteStyle body { background: transparent !important; }
+  html.siteStyle body { padding: 2px 4px; }
+  html.siteStyle #banner {
+    padding: 10px 16px;
+    background: #160a2b;
+    color: #f3e8ff;
+    border: 1px solid rgba(155, 47, 247, .7);
+    border-radius: 14px;
+    box-shadow: none;
+    font-size: 15px;
+    font-weight: 500;
   }
-  .ph::before {
-    content: ""; position: absolute; inset: 0; opacity: .35;
-    background-image:
-      linear-gradient(90deg, rgba(0, 0, 0, .55) 1px, transparent 1px),
-      linear-gradient(rgba(0, 0, 0, .55) 1px, transparent 1px);
-    background-size: 9px 9px;
+  html.siteStyle #bannerClose { color: #c77dff; }
+  html.siteStyle #bannerClose:hover { color: #fff; }
+  html.siteStyle #pollCard {
+    background: #160a2b;
+    color: #f3e8ff;
+    border: 1px solid rgba(155, 47, 247, .7);
+    border-radius: 14px;
+    box-shadow: none;
   }
-  .ph span { position: relative; }
+  html.siteStyle #pollClose { color: #c77dff; }
+  html.siteStyle .pollOpt {
+    background: transparent;
+    color: #e0aaff;
+    border: 1px solid #9b2ff7;
+    border-radius: 10px;
+  }
+  html.siteStyle .pollOpt:hover:not(:disabled) { background: rgba(155, 47, 247, .25); }
+  html.siteStyle .pollOpt.mine { background: #9b2ff7; color: #fff; }
+  html.siteStyle #pollBar { background: rgba(199, 125, 255, .25); }
+  html.siteStyle #pollBarFill { background: #c77dff; }
 
-  .card-body {
-    position: relative; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 12px 12px 14px; font-size: .9rem; font-weight: 600; letter-spacing: .01em;
+  /* ---------- Admin page (?mode=admin) ----------
+     No button. The page opens on the code box; once the code is accepted, the panels
+     fill the whole page. */
+  html.adminMode, html.adminMode body { background: #6d28d9; }
+  html.adminMode body {
+    padding: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
   }
-  .card-go {
-    flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-    color: var(--lavender); background: rgba(153, 0, 255, .16); box-shadow: inset 0 0 0 1px rgba(178, 102, 255, .4);
-    opacity: .65; transform: translateX(-6px);
-    transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .3s ease, background .3s ease, box-shadow .3s ease, color .3s ease;
+  html.adminMode #setupError { color: #fecaca; font-weight: 600; padding: 16px; }
+  html.adminMode #debug { margin: 8px; }
+  #admin { width: 100%; }
+  #panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px 32px;
+    color: #fff;
+  }
+  /* Before the code is entered, the code box sits in the middle of the page */
+  #panel:not(.signedIn) { justify-content: center; }
+  /* Once signed in, the status line stays in view while the page scrolls */
+  #panel.signedIn #status { position: sticky; top: 0; z-index: 5; padding: 6px 0; background: #6d28d9; }
+  #menuView { width: 100%; max-width: 1600px; margin: 0 auto; }
+  @media (max-width: 640px) {
+    #panel { padding: 16px; }
+  }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  input[type=password], input[type=search], #code, textarea {
+    width: 100%;
+    padding: 10px;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+    font: inherit;
+    font-size: 16px; /* 16px or bigger stops iPhone Safari from zooming in on tap */
+    resize: vertical;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  /* Looks like a password box (dots) but isn't one, so Chrome never offers to save it as a password */
+  #code { -webkit-text-security: disc; text-security: disc; }
+  input[type=password]:focus, input[type=search]:focus, #code:focus, textarea:focus {
+    outline: 3px solid #fde68a;
+    outline-offset: 1px;
+  }
+  ::placeholder { color: #8b7aa8; opacity: 1; }
+  .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .btn {
+    min-height: 44px;
+    padding: 7px 14px;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+    font-weight: 600;
+  }
+  .btn:hover { background: #ede9fe; }
+  .btn.primary { background: #fde68a; color: #2e1065; }
+  .btn.primary:hover { background: #fcd34d; }
+  #status { min-height: 18px; margin-bottom: 8px; font-size: 13px; font-weight: 600; text-align: center; }
+
+  /* Sign-in box: centered on the page */
+  #lockView { width: 100%; max-width: 360px; margin: 0 auto; }
+
+  /* Opened menu: two columns (message / lock / traffic  |  sounds) */
+  .menuCols { display: flex; gap: 32px; align-items: stretch; }  /* stretch so the dashed divider runs the full height */
+  .menuCol { flex: 1 1 0; min-width: 0; }
+  @media (max-width: 640px) {
+    .menuCols { flex-direction: column; }
+    .menuCol + .menuCol { padding-left: 0; border-left: 0; }
+  }
+  .menuCol + .menuCol { padding-left: 32px; border-left: 2px dashed rgba(255,255,255,.35); }
+  #soundSection { margin-top: 0; padding-top: 0; border-top: 0; }
+  #status.err { color: #fecaca; }
+  #status.ok  { color: #bbf7d0; }
+
+  .section { margin-top: 14px; padding-top: 10px; border-top: 2px dashed rgba(255,255,255,.35); }
+  .linkBtn {
+    border: 0;
+    background: transparent;
+    color: #fde68a;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    padding: 4px;
   }
 
-  @media (hover: hover) {
-    .card:hover {
-      transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-8px) scale(1.015);
-      color: #fff;
-      box-shadow: 0 0 0 1px rgba(178, 102, 255, .55), 0 26px 50px -18px rgba(153, 0, 255, .65), 0 0 40px -8px rgba(153, 0, 255, .35);
-    }
-    .card:hover .card-media img { transform: scale(1.09); filter: saturate(1.15) brightness(1.06); }
-    .card:hover .card-media::after { transform: translateX(130%); }
+  /* Sound search box (a clear button sits inside it on the right) */
+  .searchWrap { position: relative; margin-bottom: 8px; }
+  #soundSearch { padding-right: 44px; }
+  #soundSearch::-webkit-search-cancel-button,
+  #soundSearch::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+  #soundSearchClear {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #5b21b6;
+    font-size: 16px;
+    line-height: 1;
   }
-  .card:hover::before, .card:focus-visible::before { opacity: 1; animation-play-state: running; }
-  .card:hover::after,  .card:focus-visible::after  { opacity: 1; }
-  .card:hover .card-go, .card:focus-visible .card-go {
-    opacity: 1; transform: translateX(0); color: #fff; background: var(--purple);
-    box-shadow: 0 0 18px rgba(153, 0, 255, .85);
+  #soundSearchClear:hover { background: #ede9fe; }
+  #soundCount { font-weight: 600; color: #fde68a; }
+
+  #soundList {
+    max-height: 420px;                 /* fallback */
+    max-height: max(320px, calc(100vh - 290px));   /* grows with the page */
+    max-height: max(320px, calc(100dvh - 290px));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
   }
-  .card:focus-visible { outline: 2px solid var(--violet); outline-offset: 5px; color: #fff; }
-  .card:active { transform: perspective(900px) translateY(-2px) scale(.985); transition-duration: .1s; }
+  /* Wider, easier-to-grab scrollbar (Chrome, Edge, Safari) */
+  #soundList::-webkit-scrollbar { width: 18px; }
+  #soundList::-webkit-scrollbar-track { background: #f1ecfb; }
+  #soundList::-webkit-scrollbar-thumb {
+    background: #7c3aed;
+    border: 4px solid #f1ecfb;
+    border-radius: 10px;
+    min-height: 48px;
+  }
+  #soundList .note { padding: 12px; font-size: 14px; color: #5b4a78; }
+  .soundBtn {
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid #e5dcfa;
+    background: #fff;
+    color: #2e1065;
+    text-align: left;
+    font-size: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .soundBtn:last-child { border-bottom: 0; }
+  .soundBtn:hover { background: #f5f3ff; }
+  .soundBtn:active { background: #ddd0ff; }
+  .soundBtn mark { background: #fde68a; color: #2e1065; border-radius: 3px; padding: 0 1px; }
 
-  /* cards rise in as they scroll into view (only when JS is running) */
-  .js .card:not(.in) { opacity: 0; }
-  .card.in { animation: card-in .85s cubic-bezier(.16, 1, .3, 1) var(--d, 0ms) backwards; }
-  @keyframes card-in { from { opacity: 0; transform: translateY(30px) scale(.95); } }
+  #trafficList {
+    max-height: 260px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+  }
+  #trafficList .note { padding: 10px; font-size: 13px; color: #5b4a78; }
+  #trafficList .trow {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 10px;
+    border-bottom: 1px solid #e5dcfa;
+    font-size: 14px;
+  }
+  #trafficList .trow:last-child { border-bottom: 0; }
+  #trafficList .trow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #trafficList .trow b { flex: none; color: #5b21b6; }
+  #trafficTotal { font-weight: 600; color: #fde68a; }
 
-  /* fewer per row on smaller screens */
-  @media (max-width: 1100px) { .games { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  @media (max-width: 800px)  { .games { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* ---------- Recent traffic (visits per game over the last 1 to 24 hours) ---------- */
+  #visitsTotal { font-weight: 600; color: #fde68a; }
+  #visitsChips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chip {
+    min-height: 40px;
+    min-width: 52px;
+    padding: 6px 12px;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+    font-weight: 700;
+  }
+  .chip:hover { background: #ede9fe; }
+  .chip.on { background: #fde68a; }
+  #visitsSlider { display: block; width: 100%; margin: 4px 0 2px; accent-color: #fde68a; height: 32px; }
+  #visitsSlider.dim { opacity: .4; }
+  #visitsLabel { font-size: 12px; margin-bottom: 8px; opacity: .9; }
+  #visitsList {
+    max-height: 320px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+  }
+  #visitsList .note { padding: 10px; font-size: 13px; color: #5b4a78; }
+  #visitsList .vrow { position: relative; padding: 9px 10px; border-bottom: 1px solid #e5dcfa; font-size: 14px; overflow: hidden; }
+  #visitsList .vrow:last-child { border-bottom: 0; }
+  #visitsList .vbar { position: absolute; left: 0; top: 0; bottom: 0; background: #ede9fe; z-index: 0; }
+  #visitsList .vtop { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 10px; }
+  #visitsList .vtop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #visitsList .vtop b { flex: none; color: #5b21b6; font-variant-numeric: tabular-nums; }
+  #visitsList .vrank { display: inline-block; min-width: 22px; color: #8b7aa8; font-weight: 700; }
+  #visitsList .vrow.menuRow { background: #faf8ff; color: #5b4a78; }
+  #visitsList .vrow.menuRow .vtop b { color: #5b4a78; }
 
-  @media (max-width: 560px) {
-    .brand { font-size: 17px; top: 12px; left: 14px; }
-    .games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 28px 0 90px; }
-    :root { --side: 14px; }
-    .card { border-radius: 14px; }
-    .card::before { border-radius: 15px; }
-    .card-media { border-radius: 14px 14px 0 0; }
-    .card-body { padding: 10px 11px 12px; gap: 6px; font-size: .84rem; }
-    .card-go { width: 24px; height: 24px; }
-    .card-go svg { width: 12px; height: 12px; }
-    .ph { font-size: 1.8rem; }
+  /* Clear traffic: deletes whatever range is selected above (admin only) */
+  #clearTraffic { margin-top: 10px; }
+  #clearTraffic .row { margin-top: 0; }
+  #clearTraffic .btn:disabled { opacity: .6; cursor: default; }
+  .btn.danger { border-color: #7f1d1d; color: #7f1d1d; }
+  .btn.danger:hover:not(:disabled) { background: #fee2e2; }
+  .btn.danger.armed { background: #dc2626; border-color: #7f1d1d; color: #fff; }
+  .btn.danger.armed:hover:not(:disabled) { background: #b91c1c; }
+  #clearMsg { min-height: 18px; margin-top: 8px; font-size: 13px; font-weight: 600; }
+  #clearMsg.err { color: #fecaca; }
+  #clearMsg.ok  { color: #bbf7d0; }
+
+  /* ---------- Poll card (everyone sees this while a poll is running) ---------- */
+  #pollCard {
+    padding: 10px 14px 12px;
+    background: #7c3aed;
+    color: #fff;
+    border: 2px solid #2e1065;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 #2e1065;
+    animation: pop .3s ease-out;
+  }
+  #banner:not(.hidden) + #pollCard { margin-top: 8px; }
+  #pollCard .pollTop { display: flex; align-items: flex-start; gap: 8px; }
+  #pollQ { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+  #pollTime { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #pollClose {
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    padding: 4px 6px;
+    margin: -4px -6px 0 0;
+  }
+  #pollOpts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .pollOpt {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 2px solid #2e1065;
+    border-radius: 8px;
+    background: #fff;
+    color: #2e1065;
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .pollOpt.mine { background: #fde68a; }
+  .pollOpt.mine::before { content: "\2713\00a0"; }
+  .pollOpt:disabled { opacity: .7; cursor: default; }
+  #pollMsg { margin-top: 8px; font-size: 13px; }
+  #pollBar { height: 6px; margin-top: 10px; background: rgba(255,255,255,.3); border-radius: 3px; overflow: hidden; }
+  #pollBarFill { height: 100%; width: 100%; background: #fde68a; transition: width .25s linear; }
+
+  /* ---------- Poll results (admin panel) ---------- */
+  #loadingCount { font-weight: 600; color: #fde68a; }
+  #loadingSection .btn:disabled { opacity: .6; cursor: default; }
+  #pollAdminQ { font-weight: 600; margin: 2px 0 8px; overflow-wrap: anywhere; }
+  #pollAdminState { font-weight: 600; color: #fde68a; }
+  #pollAdminRes .prow { margin-bottom: 8px; }
+  #pollAdminRes .ptop { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+  #pollAdminRes .ptop span { overflow-wrap: anywhere; }
+  #pollAdminRes .ptop b { flex: none; color: #fde68a; }
+  #pollAdminRes .track { height: 10px; margin-top: 3px; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.4); border-radius: 6px; overflow: hidden; }
+  #pollAdminRes .fill { height: 100%; background: #c4b5fd; }
+  #pollAdminRes .lead .fill { background: #fde68a; }
+  #pollAdminRes .note { font-size: 13px; color: #ede9fe; }
+  .hint { margin-top: 8px; font-size: 12px; color: #ede9fe; }
+  .hint code { padding: 1px 4px; background: rgba(0,0,0,.25); color: #fff; border-radius: 4px; font-size: 12px; }
+
+  /* ---------- Count mode: ?mode=count ----------
+     Plain purple text, no box, transparent background, so it can sit inside another page.
+     Small by default (20px); &size=30 makes it bigger. It also shrinks to fit a very small
+     box, and the page never shows a scrollbar. */
+  html.countMode { overflow: hidden; }
+  html.countMode body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+  }
+  #count {
+    text-align: center;
+    font-size: min(var(--count-size, 20px), 9vw, 55vh);
+    font-weight: 800;
+    line-height: 1.1;
+    color: #7c3aed;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+    -webkit-user-select: none;
+    user-select: none;
+    animation: pop .3s ease-out;
+  }
+  #countNum { font-size: 1.25em; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Lock screen (games only; never the menu or admin) ---------- */
+  #lockScreen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2147483647;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+    padding: 12px;
+    background: #000;
+    color: #fff;
+    text-align: center;
+    font-size: 20px;            /* fallback for older Safari */
+    font-size: clamp(14px, 4vw, 32px);
+    font-weight: 600;
+  }
+  #lockBtn.on { background: #b00020; color: #fff; border-color: #2e1065; }
+  #lockState { font-size: 13px; margin-top: 6px; color: #ede9fe; }
+  .row.tight { margin-top: 0; }
+
+  /* ---------- Jumpscare ----------
+     Fills this box. On pages that have lock.js, lock.js shows the same thing across the whole page.
+     Three layers so the animations don't fight over "transform":
+       #jumpscare       black background
+       #jumpscareShake  shakes + flickers
+       #jumpscareImg    jumps at the screen when it appears */
+  #jumpscare {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2147483647;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    overflow: hidden;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #jumpscareShake {
+    width: 100%;
+    height: 100%;
+    animation: jsShake .1s linear infinite, jsFlicker 1.5s linear infinite;
+  }
+  #jumpscareImg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    animation: jsJump .18s cubic-bezier(.2, 1.6, .4, 1) both;
+  }
+  @keyframes jsJump {
+    0%   { transform: scale(.15); opacity: 0; }
+    60%  { transform: scale(1.35); opacity: 1; }
+    100% { transform: scale(1.12); opacity: 1; }
+  }
+  @keyframes jsShake {
+    0%   { transform: translate(0, 0) rotate(0); }
+    25%  { transform: translate(-1.2%, .8%) rotate(-.8deg); }
+    50%  { transform: translate(1%, -1%) rotate(.7deg); }
+    75%  { transform: translate(-.8%, -.6%) rotate(-.5deg); }
+    100% { transform: translate(0, 0) rotate(0); }
+  }
+  /* 3 quick dips every 1.5 seconds = 2 flickers a second, which stays under the
+     "no more than 3 flashes per second" guideline for photosensitive viewers. */
+  @keyframes jsFlicker {
+    0%, 10%, 36%, 46%, 70%, 79%, 100% { opacity: 1; }
+    5%  { opacity: .2; }
+    41% { opacity: .3; }
+    74% { opacity: .15; }
+  }
+  #roleBadge { font-size: 12px; font-weight: 600; color: #fde68a; margin-bottom: 8px; }
+
+  #setupError { font-size: 13px; color: #b00020; padding: 6px; }
+
+  /* Only shown when the address ends in ?debug=1 */
+  #debug {
+    margin-top: 8px;
+    padding: 8px;
+    background: #fff;
+    color: #222;
+    border: 1px solid #999;
+    border-radius: 6px;
+    font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 </style>
 </head>
 <body>
-<!-- loading screen + notifications: same script the games use. It sits at the very top so the loading screen
-     covers the page right away. "Menu" is never locked or jumpscared. -->
-<script src="shared/lock.js?v=2026-11-28-d" data-game="Menu" data-style="site"></script>
 
-<a class="brand" href="./"><img src="favicon.gif" alt=""><span>jaxxed</span></a>
+<div id="setupError" class="hidden"></div>
 
-<header class="hero">
-  <div class="hero-bg" aria-hidden="true"></div>
-  <div class="hero-inner">
+<!-- Full black lock screen, shown on game pages when the admin turns the lock on -->
+<div id="lockScreen" class="hidden" role="alert">This device has been locked.</div>
 
-    <h1 class="welcome" aria-label="Welcome!">
-      <span class="ch" style="--i:0" aria-hidden="true">W</span><span class="ch" style="--i:1" aria-hidden="true">e</span><span class="ch" style="--i:2" aria-hidden="true">l</span><span class="ch" style="--i:3" aria-hidden="true">c</span><span class="ch" style="--i:4" aria-hidden="true">o</span><span class="ch" style="--i:5" aria-hidden="true">m</span><span class="ch" style="--i:6" aria-hidden="true">e</span><span class="ch" style="--i:7" aria-hidden="true">!</span>
-    </h1>
+<!-- Jumpscare picture, shown while the admin's jumpscare audio plays (must stay after the lock screen so it sits on top) -->
+<div id="jumpscare" class="hidden" aria-hidden="true"><div id="jumpscareShake"><img id="jumpscareImg" alt=""></div></div>
 
-    <!-- players online -->
-    <div class="online">
-      <iframe src="shared/?mode=count" title="Players online" scrolling="no" loading="eager"></iframe>
-    </div>
-
-    <!-- current time -->
-    <div class="clock">
-<style>
-  .pl-embed {
-    --pl-v1: #9a1aff;
-    --pl-v2: #b866ff;
-    --pl-v3: #6a00d8;
-    --pl-v4: #d65cff;
-    --pl-v5: #ecd6ff;
-
-    position: relative;
-    container-type: inline-size;
-    overflow-x: clip;
-    width: 100%;
-    font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: var(--pl-v5);
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
-  }
-  .pl-embed *, .pl-embed *::before, .pl-embed *::after { box-sizing: border-box; }
-  .pl-embed:not(.pl-ready) .pl-stage { opacity: 0; }
-
-  .pl-stage { display: flex; justify-content: center; padding: clamp(14px, 3.4cqw, 22px) 10px; }
-
-  /* the whole thing is one line of text (it wraps onto two only if the box is very narrow) */
-  .pl-line {
-    position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
-    gap: .3em .85em;
-    font-size: clamp(11px, 4.2cqw, 22px);
-    font-weight: 500; line-height: 1.4; letter-spacing: .02em;
-  }
-  .pl-grp { display: inline-flex; align-items: center; gap: .5em; white-space: nowrap; }
-
-  /* live dot */
-  .pl-dot {
-    position: relative; flex: none; width: .5em; height: .5em; border-radius: 50%;
-    background: var(--pl-v2); box-shadow: 0 0 .6em var(--pl-v1), 0 0 1.3em var(--pl-v1);
-  }
-  .pl-dot::after {
-    content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--pl-v2);
-    animation: pl-ping 2.4s cubic-bezier(0, 0, .2, 1) infinite;
-  }
-  @keyframes pl-ping { 0% { transform: scale(1); opacity: .9; } 80%, 100% { transform: scale(3.6); opacity: 0; } }
-
-  /* time */
-  .pl-time {
-    display: inline-flex; align-items: center; font-weight: 600; color: #f6ecff;
-    text-shadow:
-      0 0 .06em rgba(255,255,255,.55),
-      0 0 .3em  rgba(214,170,255,.9),
-      0 0 .75em rgba(154,26,255,.75),
-      0 0 1.5em rgba(106,0,216,.6);
-    animation: pl-glow 4.5s ease-in-out infinite;
-  }
-  @keyframes pl-glow {
-    50% {
-      text-shadow:
-        0 0 .08em rgba(255,255,255,.8),
-        0 0 .4em  rgba(236,214,255,1),
-        0 0 .95em rgba(154,26,255,.95),
-        0 0 1.9em rgba(106,0,216,.8);
-    }
-  }
-  .pl-d  { display: inline-grid; place-items: center; width: .67em; height: 1.25em; }
-  .pl-sw { display: inline-grid; place-items: center; }
-  .pl-d > span, .pl-sw > span { grid-area: 1 / 1; display: block; }
-
-  .pl-colon { display: inline-block; margin: 0 .03em; opacity: .4; transform: translateY(-.04em); }
-  .pl-nosec .pl-colon-s, .pl-nosec .pl-sec { display: none; }
-  .pl-sec { display: inline-flex; }
-
-  .pl-mer, .pl-zone { font-weight: 600; letter-spacing: .12em; text-shadow: 0 0 .8em rgba(154,26,255,.9); }
-  .pl-mer  { color: #dcbcff; }
-  .pl-zone { color: var(--pl-v2); font-size: .8em; letter-spacing: .2em; }
-  .pl-24 .pl-mer { display: none; }
-
-  .pl-sep { flex: none; width: .28em; height: .28em; border-radius: 50%; background: var(--pl-v2); box-shadow: 0 0 .8em var(--pl-v1); animation: pl-sep 3s ease-in-out infinite; }
-  @keyframes pl-sep { 50% { transform: scale(1.7); box-shadow: 0 0 1.2em var(--pl-v1), 0 0 2em var(--pl-v1); } }
-  @container (max-width: 340px) { .pl-sep { display: none; } }
-  .pl-nodate .pl-date, .pl-nodate .pl-sep { display: none; }
-
-  /* date */
-  .pl-date { color: #cdb2f7; font-weight: 500; text-shadow: 0 0 .9em rgba(154,26,255,.65); }
-  .pl-wd { font-weight: 700; color: #fff; letter-spacing: .08em; text-transform: uppercase; font-size: .9em; }
-  .pl-date .pl-dm { display: inline-flex; align-items: baseline; }
-  .pl-date .pl-yr { margin-left: .3em; }
-
-  /* hairline underneath, with a light that travels along it */
-  .pl-rule {
-    position: absolute; left: 2%; right: 2%; bottom: -.45em; height: 1px; overflow: hidden; pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgba(154,26,255,.5) 18%, rgba(154,26,255,.5) 82%, transparent);
-    box-shadow: 0 0 10px rgba(154,26,255,.55);
-  }
-  .pl-rule i {
-    position: absolute; top: 0; bottom: 0; left: 0; width: 24%;
-    background: linear-gradient(90deg, transparent, var(--pl-v2) 40%, #fff 55%, transparent);
-    transform: translateX(-110%);
-    animation: pl-travel 6.5s cubic-bezier(.5,.1,.3,1) infinite;
-  }
-  @keyframes pl-travel { 0% { transform: translateX(-110%); } 55%, 100% { transform: translateX(440%); } }
-
-  /* floating sparks */
-  .pl-sparks { position: absolute; left: -.6em; right: -.6em; top: -1.8em; bottom: -.3em; pointer-events: none; }
-  .pl-sparks i { position: absolute; top: 0; left: var(--x); width: var(--s); height: 100%; animation: pl-rise var(--d) linear var(--dl) infinite; }
-  .pl-sparks i::before {
-    content: ""; position: absolute; bottom: 0; left: 0; width: 100%; height: var(--s); border-radius: 50%;
-    background: #f3e8ff; box-shadow: 0 0 6px 1px rgba(184,102,255,.95);
-    animation: pl-twinkle 2.4s ease-in-out infinite; animation-delay: var(--dl);
-  }
-  @keyframes pl-rise {
-    0%   { transform: translate3d(0, 0, 0); opacity: 0; }
-    15%  { opacity: 1; }
-    80%  { opacity: .6; }
-    100% { transform: translate3d(var(--dx), -100%, 0); opacity: 0; }
-  }
-  @keyframes pl-twinkle { 0%, 100% { transform: scale(.6); opacity: .5; } 50% { transform: scale(1.3); opacity: 1; } }
-
-  .pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-  /* off-screen → pause idle animations */
-  .pl-embed.pl-paused *, .pl-embed.pl-paused *::before, .pl-embed.pl-paused *::after { animation-play-state: paused !important; }
-
-  /* NOTE: deliberately NO `prefers-reduced-motion` override — animations always run.
-     To honor the OS setting, set respectReducedMotion: true in the settings below. */
-  .pl-embed.pl-calm *, .pl-embed.pl-calm *::before, .pl-embed.pl-calm *::after { animation: none !important; transition: none !important; }
-</style>
-
-<div class="pl-embed" role="group" aria-label="Current time and date, Central Time">
-  <div class="pl-stage">
-    <div class="pl-line">
-      <div class="pl-sparks"></div>
-
-      <span class="pl-grp" aria-hidden="true">
-        <span class="pl-dot"></span>
-        <span class="pl-time">
-          <span class="pl-d" data-s="h1"></span><span class="pl-d" data-s="h2"></span><span class="pl-colon">:</span><span class="pl-d" data-s="m1"></span><span class="pl-d" data-s="m2"></span><span class="pl-colon pl-colon-s">:</span><span class="pl-sec"><span class="pl-d" data-s="s1"></span><span class="pl-d" data-s="s2"></span></span>
-        </span>
-        <span class="pl-mer"><span class="pl-sw" data-s="mer"></span></span>
-        <span class="pl-zone"><span class="pl-sw" data-s="zone"></span></span>
-      </span>
-
-      <i class="pl-sep" aria-hidden="true"></i>
-
-      <span class="pl-grp pl-date" aria-hidden="true">
-        <span class="pl-sw pl-wd" data-s="wd"></span>
-        <span class="pl-dm"><span class="pl-sw" data-s="md"></span><span>,</span><span class="pl-sw pl-yr" data-s="yr"></span></span>
-      </span>
-
-      <div class="pl-rule"><i></i></div>
-    </div>
-  </div>
-  <span class="pl-sr"></span>
+<!-- Banner mode: ?mode=banner (or no mode at all) -->
+<div id="banner" class="hidden" role="status" aria-live="polite">
+  <span id="bannerText"></span>
+  <button id="bannerClose" type="button" aria-label="Dismiss">&#10005;</button>
 </div>
 
-<script>
-(() => {
-  'use strict';
+<!-- Poll card: shown while an admin poll is running -->
+<div id="pollCard" class="hidden" role="group" aria-label="Poll">
+  <div class="pollTop">
+    <span id="pollQ"></span>
+    <span id="pollTime"></span>
+    <button id="pollClose" type="button" aria-label="Dismiss poll">&#10005;</button>
+  </div>
+  <div id="pollOpts"></div>
+  <div id="pollMsg" class="hidden"></div>
+  <div id="pollBar"><div id="pollBarFill"></div></div>
+</div>
 
-  /* ─────────────────────────  SETTINGS  ───────────────────────── */
-  const CONFIG = {
-    timeZone: 'America/Chicago',  // US Central. Shows CST in winter, CDT in summer.
-                                  // Want fixed CST all year (no daylight saving)?
-                                  //   timeZone: 'Etc/GMT+6',  zoneLabel: 'CST'
-    zoneLabel: 'auto',            // 'auto' = CST/CDT as appropriate, or any text you like
-    hour12: true,                 // false = 24-hour clock
-    showSeconds: true,            // false = just hours and minutes
-    dateStyle: 'short',           // 'short' = Mon, Nov 23, 2026 · 'long' = Monday, November 23, 2026 · 'none' = hide the date
-    sparks: 7,                    // floating particles (0 to turn off)
-    respectReducedMotion: false,  // false = animations always run, even if the visitor has Reduce Motion on
-  };
-  /* ─────────────────────────────────────────────────────────────── */
+<!-- Admin mode: ?mode=admin -->
+<div id="admin" class="hidden">
+  <div id="panel">
+    <div id="status"></div>
 
-  const long = CONFIG.dateStyle === 'long';
-  const dtf = new Intl.DateTimeFormat('en-US', {
-    timeZone: CONFIG.timeZone, hourCycle: CONFIG.hour12 ? 'h12' : 'h23',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-    weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', year: 'numeric',
-    timeZoneName: 'short',
-  });
+    <div id="lockView">
+      <label for="code">Enter code</label>
+      <input id="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+             data-lpignore="true" data-1p-ignore="true" data-form-type="other">
+      <div class="row">
+        <button id="unlockBtn" class="btn primary" type="button">Unlock</button>
+      </div>
+    </div>
 
-  function snapshot(date) {
-    const p = {};
-    for (const x of dtf.formatToParts(date)) p[x.type] = x.value;
+    <div id="menuView" class="hidden">
+      <div class="menuCols">
+        <!-- Left column: message, lock, live traffic -->
+        <div class="menuCol">
+          <label for="msg">Message to show everyone</label>
+          <textarea id="msg" rows="3" maxlength="500" placeholder="Type your message..."></textarea>
+          <div class="row">
+            <button id="sendBtn" class="btn primary" type="button">Send</button>
+            <button id="clearBtn" class="btn" type="button">Clear</button>
+          </div>
+          <div class="hint">
+            To send a poll, end the message with the options in [ ] and the seconds in [ ], like
+            <code>Should I add a poll? [yes, no, maybe so] [30]</code>
+            (2 to 8 options; the seconds part is optional and defaults to 30).
+          </div>
+
+          <div id="roleBadge" class="hidden">Moderator access: notifications and live traffic only.</div>
+
+          <div class="section hidden" id="pollSection">
+            <label>Poll <span id="pollAdminState"></span></label>
+            <div id="pollAdminQ"></div>
+            <div id="pollAdminRes"></div>
+            <div class="row">
+              <button id="pollEndBtn" class="btn" type="button">End now</button>
+              <button id="pollCancelBtn" class="btn" type="button">Cancel poll</button>
+              <button id="pollClearBtn" class="btn" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div class="section" id="lockSection">
+            <label>Lock game screens</label>
+            <div class="row tight">
+              <button id="lockBtn" class="btn" type="button">&#128274; Lock all games</button>
+              <button id="jumpscareBtn" class="btn" type="button">&#128561; Jumpscare everyone</button>
+              <button id="glitchBtn" class="btn" type="button">&#128250; Glitch everyone</button>
+            </div>
+            <div id="lockState"></div>
+          </div>
+
+          <div class="section hidden" id="loadingSection">
+            <label for="loadingList">Loading screen sentences <span id="loadingCount"></span></label>
+            <textarea id="loadingList" rows="7" maxlength="10000" disabled
+                      placeholder="One sentence per line, like:&#10;Warming up the pixels...&#10;Feeding the hamsters..."></textarea>
+            <div class="row">
+              <button id="loadingSaveBtn" class="btn primary" type="button" disabled>Save sentences</button>
+              <button id="loadingUndoBtn" class="btn hidden" type="button">Undo changes</button>
+            </div>
+            <div class="hint">One sentence per line. Each time a game loads, it shows a random one.</div>
+          </div>
+
+          <div class="section">
+            <label>Live traffic <span id="trafficTotal"></span></label>
+            <div id="trafficList"></div>
+          </div>
+
+          <div class="section" id="visitsSection">
+            <label>Recent traffic <span id="visitsTotal"></span></label>
+            <div id="visitsChips" role="group" aria-label="Time frame">
+              <button type="button" class="chip" data-h="1">1h</button>
+              <button type="button" class="chip" data-h="3">3h</button>
+              <button type="button" class="chip" data-h="6">6h</button>
+              <button type="button" class="chip" data-h="12">12h</button>
+              <button type="button" class="chip" data-h="24">24h</button>
+              <button type="button" class="chip" data-h="all">All time</button>
+            </div>
+            <input id="visitsSlider" type="range" min="1" max="24" step="1" value="24" aria-label="Hours to look back">
+            <div id="visitsLabel"></div>
+            <div id="visitsList"></div>
+            <div id="clearTraffic" class="hidden">
+              <div class="row">
+                <button id="clearTrafficBtn" class="btn danger" type="button" disabled>Clear traffic</button>
+                <button id="clearCancelBtn" class="btn hidden" type="button">Cancel</button>
+              </div>
+              <div id="clearMsg" role="status"></div>
+            </div>
+            <div class="hint">"People" is the number of different browsers. A visit is one person playing one game: refreshing or switching between games doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per game that only grows (until you clear it), and it started counting when this feature was added. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
+          </div>
+        </div>
+
+        <!-- Right column: sounds -->
+        <div class="menuCol" id="soundCol">
+          <div class="section" id="soundSection">
+            <label>Sounds <span id="soundCount"></span> <button id="refreshBtn" class="linkBtn" type="button">refresh</button></label>
+            <div class="searchWrap">
+              <input id="soundSearch" type="search" placeholder="Search sounds..." aria-label="Search sounds"
+                     autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+              <button id="soundSearchClear" class="hidden" type="button" aria-label="Clear search">&#10005;</button>
+            </div>
+            <div id="soundList"></div>
+            <div class="row">
+              <button id="stopSoundBtn" class="btn" type="button">&#9632; Stop sound</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="signOutBtn" class="btn" type="button">Sign out</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Count mode: ?mode=count (plain text, transparent background; stays hidden until the first number arrives) -->
+<div id="count" class="hidden"><span id="countNum"></span> <span id="countLabel">people online</span></div>
+
+<div id="debug" class="hidden"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, onValue, set, push, update, serverTimestamp, increment, onDisconnect, goOffline, goOnline }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  // Your Firebase config lives in firebase-config.js (next to this file).
+
+  const BUILD = "2026-11-28-b"; // shows up in ?debug=1 so you can tell which version a page is running
+  const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
+  const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
+
+  // Jumpscare files: keep both next to this index.html.
+  const JUMPSCARE_AUDIO = "jumpscare.mp3";
+  const JUMPSCARE_IMAGE = "jumpscare.png";
+  const JUMPSCARE_FALLBACK_SECONDS = 3; // how long to show it if the audio's length can't be read
+  const JUMPSCARE_MAX_SECONDS = 60;     // safety net so it can never get stuck on screen
+  const JUMPSCARE_FADE_SECONDS = 1;     // the jumpscare fades out into the page over the last this-many seconds of the audio
+
+  // Sent through the sound node to make game screens glitch. No such audio file exists and nothing
+  // plays: lock.js sees this name and shows a silent, visual-only glitch. Must match lock.js.
+  const GLITCH_SIGNAL = "__glitch__.mp3";
+
+  let memDismissed = null; // fallback when the browser blocks storage inside embeds (common on iPhone/iPad)
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  // ?mode=admin  -> admin panel      ?mode=count -> how many people are on the site right now
+  // anything else (or no mode)  -> the banner that games and the menu embed
+  const mode = params.get("mode") === "admin" ? "admin" : params.get("mode") === "count" ? "count" : "banner";
+  if (mode === "admin") document.documentElement.classList.add("adminMode"); // full-page purple admin page
+  // &style=site on the embed address -> the purple site look (banner mode only; games never use it)
+  if (mode === "banner" && params.get("style") === "site") document.documentElement.classList.add("siteStyle");
+
+  // Optional: add &page=Menu to the embed address on a page (for example your game
+  // menu) and every visitor on that page is counted in the admin's Live traffic list
+  // under that name. Leave it off on pages that already report themselves (the games).
+  // Firebase doesn't allow . $ # [ ] / in names, so those get swapped for dashes.
+  const cleanName = (s) => String(s || "")
+    .replace(/[.$#\[\]\/\u0000-\u001f\u007f]/g, "-")
+    .trim()
+    .slice(0, 60);
+
+  // &page=auto : use the name of the page this box is embedded in (taken from the
+  // address of the parent page, e.g. .../menu.html -> "menu"). Handy if you don't
+  // want to type a name for each embed. Using &page=Menu is still the most reliable.
+  function autoPageName() {
+    try {
+      const u = new URL(document.referrer);
+      const parts = u.pathname.split("/").filter(Boolean);
+      let last = parts.pop() || "";
+      if (/^index\.html?$/i.test(last)) last = parts.pop() || "";
+      last = last.replace(/\.html?$/i, "");
+      return decodeURIComponent(last) || u.hostname;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  const rawPage = String(params.get("page") || "").trim();
+  const PAGE_NAME = cleanName(rawPage.toLowerCase() === "auto" ? autoPageName() : rawPage);
+  // The menu is never locked and never gets the jumpscare (games do).
+  const IS_MENU = /^(game[ _-]?)?menu$/i.test(PAGE_NAME);
+
+  // ------------------------------------------------------------
+  // Debug box: add ?debug=1 to the page address to see what the page is doing
+  // ------------------------------------------------------------
+  const DEBUG = params.get("debug") === "1";
+  const debugLines = {};
+  function dbg(key, val) {
+    if (!DEBUG) return;
+    debugLines[key] = val;
+    const el = $("debug");
+    el.classList.remove("hidden");
+    el.textContent = Object.keys(debugLines).map((k) => k + ": " + debugLines[k]).join("\n");
+  }
+  window.addEventListener("error", (e) => dbg("script error", e.message));
+  window.addEventListener("unhandledrejection", (e) =>
+    dbg("promise error", String((e.reason && e.reason.message) || e.reason)));
+
+  function showSetupError(msg) {
+    const el = $("setupError");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  const withTimeout = (p, ms) =>
+    Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+
+  // Firebase hands back a list like ["yes","no"] as an array (or sometimes as {0:"yes",1:"no"}).
+  function toArr(v) {
+    if (Array.isArray(v)) return v.map(String);
+    if (v && typeof v === "object") return Object.keys(v).sort((a, b) => a - b).map((k) => String(v[k]));
+    return [];
+  }
+
+  // ------------------------------------------------------------
+  // Polls. Typing   Question? [option 1, option 2, option 3] [30]   in the admin's
+  // message box starts a poll instead of a plain notification.
+  //   - the first [ ] holds 2 to 8 options separated by commas
+  //   - the second [ ] is how long people have: 30, 30s, 2m ... (optional, default 30 seconds)
+  // Returns null for an ordinary message, {error} if it looks like a poll but is wrong,
+  // or {question, options, seconds}.
+  // ------------------------------------------------------------
+  const POLL_DEFAULT_SECONDS = 30, POLL_MIN_SECONDS = 5, POLL_MAX_SECONDS = 3600;
+  const POLL_MAX_OPTIONS = 8, POLL_MAX_OPTION_LENGTH = 60;
+
+  function parsePoll(text) {
+    const m = text.match(/^([\s\S]*?)\s*\[([^\[\]]*)\]\s*(?:\[\s*(\d+)\s*(s|secs?|seconds?|m|mins?|minutes?)?\s*\])?\s*$/i);
+    if (!m) return null;
+    const options = m[2].split(",").map((s) => s.trim()).filter(Boolean);
+    const hasTime = m[3] !== undefined;
+    // One word in brackets at the end of a normal message ("see you [soon]") is not a poll.
+    if (options.length < 2 && !hasTime) return null;
+
+    const question = m[1].trim();
+    if (!question) return { error: "Type the poll question before the [options]." };
+    if (options.length < 2) return { error: "A poll needs at least 2 options, like [yes, no]." };
+    if (options.length > POLL_MAX_OPTIONS) return { error: "A poll can have up to " + POLL_MAX_OPTIONS + " options." };
+    if (options.some((o) => o.length > POLL_MAX_OPTION_LENGTH)) {
+      return { error: "Each option can be up to " + POLL_MAX_OPTION_LENGTH + " characters." };
+    }
+    const lower = options.map((o) => o.toLowerCase());
+    if (new Set(lower).size !== lower.length) return { error: "Each option has to be different." };
+
+    let seconds = POLL_DEFAULT_SECONDS;
+    if (hasTime) {
+      seconds = parseInt(m[3], 10) * (/^m/i.test(m[4] || "") ? 60 : 1);
+      if (!(seconds >= POLL_MIN_SECONDS && seconds <= POLL_MAX_SECONDS)) {
+        return { error: "Poll time has to be between " + POLL_MIN_SECONDS + " seconds and 60 minutes." };
+      }
+    }
+    return { question, options, seconds };
+  }
+
+  async function main() {
+    dbg("build", BUILD);
+    dbg("mode", mode);
+    dbg("inside an iframe", String(window.self !== window.top));
+    dbg("sandboxed without same-origin", String(window.origin === "null"));
+    try {
+      localStorage.setItem("t", "1");
+      localStorage.removeItem("t");
+      dbg("browser storage", "works");
+    } catch (e) {
+      dbg("browser storage", "blocked (normal inside embeds)");
+    }
+
+    let firebaseConfig;
+    try {
+      // The ?v= part makes sure an old copy of the config is never reused.
+      ({ firebaseConfig } = await import("./firebase-config.js?v=" + Date.now()));
+    } catch (e) {
+      dbg("config file", "failed to load: " + (e && e.message));
+      showSetupError("Can't find firebase-config.js. Upload it to the same place as index.html.");
+      return;
+    }
+    if (!firebaseConfig) {
+      dbg("config file", "loaded, but it doesn't export firebaseConfig");
+      showSetupError("firebase-config.js needs to start with: export const firebaseConfig = {");
+      return;
+    }
+    if (String(firebaseConfig.databaseURL || "").startsWith("PASTE")) {
+      dbg("config file", "still has PASTE_ placeholders");
+      showSetupError("Setup not finished: paste your Firebase config into firebase-config.js.");
+      return;
+    }
+    dbg("config file", "ok");
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    if (mode === "admin") startAdmin(db);
+    else if (mode === "count") startCount(db, firebaseConfig.databaseURL);
+    else startBanner(db, firebaseConfig.databaseURL);
+  }
+
+  // ------------------------------------------------------------
+  // Banner: shows the current message to every visitor
+  // ------------------------------------------------------------
+  // Every notification the visitor has closed is remembered (the last 30), so a closed one
+  // never comes back, not after a reload and not after a poll takes its place and ends.
+  const memDismissedList = [];
+  function isDismissed(id) {
+    id = String(id);
+    if (memDismissedList.indexOf(id) !== -1) return true;
+    try {
+      const arr = JSON.parse(localStorage.getItem("siteNoticeDismissedList") || "[]");
+      if (Array.isArray(arr) && arr.map(String).indexOf(id) !== -1) return true;
+      if (String(localStorage.getItem("siteNoticeDismissed")) === id) return true; // saved by older versions
+    } catch (e) {}
+    return false;
+  }
+  function addDismissed(id) {
+    id = String(id);
+    if (memDismissedList.indexOf(id) === -1) memDismissedList.push(id);
+    try {
+      let arr = JSON.parse(localStorage.getItem("siteNoticeDismissedList") || "[]");
+      if (!Array.isArray(arr)) arr = [];
+      if (arr.indexOf(id) === -1) arr.push(id);
+      localStorage.setItem("siteNoticeDismissedList", JSON.stringify(arr.slice(-30)));
+    } catch (e) {}
+  }
+
+  function startBanner(db, dbUrl) {
+    const banner = $("banner");
+    const bannerText = $("bannerText");
+    let connected = false;
+    let lastData = null;
+    let pollUi = null; // the poll card (see startPollViewer)
+
+    // The menu (?page=menu) is never locked, and neither is admin mode (it doesn't run this code).
+    const EXEMPT = IS_MENU;
+    let lockedNow = false;
+    let lastPosted = false;
+
+    // Tells the page this box is embedded in (needs the small snippet on the game page).
+    function postLock() {
+      if (window.self === window.top) return;
+      try { window.parent.postMessage({ type: "site-notice-lock", locked: lockedNow }, "*"); } catch (e) {}
+      lastPosted = lockedNow;
+    }
+    setInterval(() => { if (lockedNow) postLock(); }, 3000); // in case the game page loaded late
+
+    function applyLock(v) {
+      lockedNow = !EXEMPT && !!v && v.locked === true;
+      $("lockScreen").classList.toggle("hidden", !lockedNow);
+      dbg("locked", lockedNow ? "yes" : (EXEMPT ? "no (menu is exempt)" : "no"));
+      if (lockedNow !== lastPosted) postLock();
+      return lockedNow;
+    }
+
+    function render(v) {
+      if (applyLock(v)) { banner.classList.add("hidden"); return; }
+      if (!v || !v.text) { banner.classList.add("hidden"); return; }
+      if (isDismissed(v.id)) { banner.classList.add("hidden"); return; }
+      if (pollUi && pollUi.showing()) { banner.classList.add("hidden"); return; } // a poll replaces the notification while it's up
+      bannerText.textContent = v.text; // textContent, so messages can't inject HTML
+      banner.classList.remove("hidden");
+    }
+
+    $("bannerClose").addEventListener("click", () => {
+      if (lastData) addDismissed(lastData.id);
+      banner.classList.add("hidden");
+    });
+
+    // Polls (the card is hidden while the lock screen is up)
+    pollUi = startPollViewer(db, dbUrl, () => lockedNow, () => render(lastData));
+
+    // Live updates
+    onValue(ref(db, ".info/connected"), (snap) => {
+      connected = snap.val() === true;
+      dbg("live connection", connected ? "connected" : "not connected");
+    });
+    onValue(
+      ref(db, "message/public"),
+      (snap) => {
+        lastData = snap.val();
+        dbg("current message", lastData ? JSON.stringify(lastData) : "(none)");
+        render(lastData);
+      },
+      (err) => { console.error(err); dbg("message error", (err && (err.code || err.message)) || String(err)); }
+    );
+
+    // Fallback: if the live connection isn't up (for example the free plan's
+    // 100-connection cap is full), read the message with a plain request instead.
+    // (Sounds only work over the live connection.)
+    async function poll() {
+      if (document.hidden) return;
+      if (pollUi) pollUi.refresh();
+      try {
+        const r = await fetch(dbUrl.replace(/\/$/, "") + "/message/public.json?t=" + Date.now(), { cache: "no-store" });
+        dbg("fallback read", r.ok ? "ok" : "http " + r.status);
+        if (r.ok) { lastData = await r.json(); render(lastData); }
+      } catch (e) {
+        dbg("fallback read", "failed: " + (e && e.message));
+      }
+    }
+    poll();
+    setInterval(poll, 10000); // iPads and iPhones can drop the live connection quietly, so also check every 10s
+
+    // Free up connection slots from background tabs
+    let offlineTimer = null;
+    function wake() {
+      clearTimeout(offlineTimer);
+      goOnline(db);
+      poll();
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        offlineTimer = setTimeout(() => goOffline(db), 30000);
+      } else {
+        wake();
+      }
+    });
+    // iPhones and iPads freeze pages in the background, so catch up the moment one wakes
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
+    document.addEventListener("touchstart", () => { poll(); }, { passive: true });
+    window.addEventListener("online", wake);
+
+    startSound(db);
+    startPresence(db, dbUrl);
+  }
+
+  // ------------------------------------------------------------
+  // Poll card: what everyone else sees while the admin's poll is running.
+  // The poll lives at poll/public: {id, question, options[], seconds, endsAt, status}
+  // (status is "open", "closed" or "canceled"). Each device writes its own answer to
+  // pollVotes/<poll id>/<device id> = option number, so one device is one vote and
+  // changing your mind just replaces it. Times are compared using Firebase's server
+  // clock, so a device with the wrong time of day still counts down correctly.
+  // ------------------------------------------------------------
+  function startPollViewer(db, dbUrl, isLocked, onChange) {
+    const card = $("pollCard"), qEl = $("pollQ"), timeEl = $("pollTime");
+    const optsEl = $("pollOpts"), msgEl = $("pollMsg"), fill = $("pollBarFill");
+    const LINGER_MS = 3500;   // how long "Poll closed" stays up after the poll ends
+
+    let data = null;          // latest poll/public
+    let offset = 0;           // server clock minus this device's clock
+    let builtFor = null;      // poll id the option buttons were built for
+    let dismissedId = null;   // poll the visitor closed with the X
+    let myChoice = null;      // option number I picked for this poll
+    let voteState = "";       // "", "sending", "sent" or "failed"
+
+    // One id per device, so reloading the page doesn't add a second vote (when storage is allowed).
+    let memVoter = null, memChoice = null;
+    function voterId() {
+      try {
+        let v = localStorage.getItem("sitePollVoter");
+        if (!v) { v = newVoterId(); localStorage.setItem("sitePollVoter", v); }
+        return v;
+      } catch (e) {
+        return memVoter || (memVoter = newVoterId());
+      }
+    }
+    function newVoterId() { return "v" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); }
+    function readChoice(id) {
+      let raw = memChoice;
+      try { raw = localStorage.getItem("sitePollChoice") || raw; } catch (e) {}
+      try { const c = JSON.parse(raw); return c && c.id === id && Number.isInteger(c.idx) ? c.idx : null; } catch (e) { return null; }
+    }
+    function saveChoice(id, idx) {
+      memChoice = JSON.stringify({ id, idx });
+      try { localStorage.setItem("sitePollChoice", memChoice); } catch (e) {}
+    }
+
+    function hide() { card.classList.add("hidden"); }
+
+    // A poll the visitor closed with the X stays closed after a reload too
+    function closedBefore(id) {
+      if (dismissedId === id) return true;
+      try { return Number(localStorage.getItem("sitePollDismissed")) === id; } catch (e) { return false; }
+    }
+    // True while the poll card should be on screen (running, or just closed and lingering).
+    // The notification stays hidden for exactly this long.
+    function showing() {
+      const opts = data ? toArr(data.options) : [];
+      const valid = data && typeof data.id === "number" && data.question && opts.length >= 2 &&
+                    typeof data.endsAt === "number";
+      if (!valid || data.status === "canceled" || isLocked() || closedBefore(data.id)) return false;
+      const now = Date.now() + offset;
+      const ended = data.status !== "open" || now >= data.endsAt;
+      return !(ended && now > data.endsAt + LINGER_MS);
+    }
+
+    let wasShowing = false;
+    function render() {
+      const on = showing();
+      if (on !== wasShowing) { wasShowing = on; if (onChange) onChange(); } // swap poll <-> notification
+      if (!on) { hide(); return; }
+
+      const opts = toArr(data.options);
+      const now = Date.now() + offset;
+      const ended = data.status !== "open" || now >= data.endsAt;
+
+      // New poll: build the buttons and pick up an answer given before a page reload
+      if (builtFor !== data.id) {
+        builtFor = data.id;
+        myChoice = readChoice(data.id);
+        voteState = myChoice !== null ? "sent" : "";
+        optsEl.textContent = "";
+        opts.forEach((label, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "pollOpt";
+          b.textContent = label;
+          b.addEventListener("click", () => vote(i));
+          optsEl.appendChild(b);
+        });
+        qEl.textContent = data.question;
+      }
+
+      const total = (Number(data.seconds) || 30) * 1000;
+      const left = Math.max(0, Math.min(data.endsAt - now, total));
+      timeEl.textContent = ended ? "Closed" : Math.ceil(left / 1000) + "s";
+      fill.style.width = (ended ? 0 : (left / total) * 100) + "%";
+      Array.prototype.forEach.call(optsEl.children, (b, i) => {
+        b.classList.toggle("mine", i === myChoice);
+        b.disabled = ended;
+      });
+
+      let msg = "";
+      if (ended) msg = myChoice !== null ? "Poll closed. Thanks for voting!" : "Poll closed.";
+      else if (voteState === "failed") msg = "Couldn't send your vote. Tap an option to try again.";
+      else if (voteState === "sent") msg = "Vote sent. You can change it until time runs out.";
+      msgEl.textContent = msg;
+      msgEl.classList.toggle("hidden", !msg);
+      card.classList.remove("hidden");
+    }
+
+    async function vote(i) {
+      if (!data || data.status !== "open" || Date.now() + offset >= data.endsAt) return;
+      const id = data.id;
+      myChoice = i;
+      saveChoice(id, i);
+      voteState = "sending";
+      render();
+      const voter = voterId();
+      let ok = true;
+      try {
+        await withTimeout(set(ref(db, "pollVotes/" + id + "/" + voter), i), 4000);
+      } catch (e) {
+        // The live connection may be down (iPads do that): send it as a plain web request instead.
+        try {
+          const r = await fetch(dbUrl.replace(/\/$/, "") + "/pollVotes/" + id + "/" + voter + ".json",
+            { method: "PUT", body: String(i) });
+          if (!r.ok) throw new Error("http " + r.status);
+        } catch (e2) {
+          ok = false;
+          dbg("poll vote", "failed: " + ((e2 && e2.message) || e2));
+        }
+      }
+      if (data && data.id === id) { voteState = ok ? "sent" : "failed"; render(); }
+    }
+
+    function setData(v) {
+      data = v && typeof v === "object" ? v : null;
+      dbg("poll", data ? JSON.stringify(data) : "(none)");
+      render();
+    }
+
+    $("pollClose").addEventListener("click", () => {
+      if (data) {
+        dismissedId = data.id;
+        try { localStorage.setItem("sitePollDismissed", String(data.id)); } catch (e) {}
+      }
+      hide();
+      render(); // brings the notification back (unless it was closed earlier)
+    });
+
+    onValue(ref(db, ".info/serverTimeOffset"), (snap) => { offset = Number(snap.val()) || 0; });
+    onValue(
+      ref(db, "poll/public"),
+      (snap) => setData(snap.val()),
+      (err) => { console.error(err); dbg("poll error", (err && (err.code || err.message)) || String(err)); }
+    );
+    setInterval(render, 250); // keeps the countdown moving and removes the card when the poll is over
+
     return {
-      h1: p.hour[0], h2: p.hour[1], m1: p.minute[0], m2: p.minute[1], s1: p.second[0], s2: p.second[1],
-      mer: CONFIG.hour12 ? (p.dayPeriod || '') : '',
-      zone: CONFIG.zoneLabel === 'auto' ? p.timeZoneName : CONFIG.zoneLabel,
-      wd: p.weekday, md: p.month + ' ' + p.day, yr: p.year,
+      showing,
+      // Plain web request, for when the live connection isn't up. Called by the banner's own check.
+      async refresh() {
+        try {
+          const r = await fetch(dbUrl.replace(/\/$/, "") + "/poll/public.json?t=" + Date.now(), { cache: "no-store" });
+          if (r.ok) setData(await r.json());
+        } catch (e) {}
+      }
     };
   }
 
-  const ORDER  = ['h1', 'h2', 'm1', 'm2', 's1', 's2', 'mer', 'zone', 'wd', 'md', 'yr'];
-  const PRESET = {
-    h1: { dist: .55, dur: 860 }, h2: { dist: .55, dur: 860 },
-    m1: { dist: .55, dur: 760 }, m2: { dist: .55, dur: 760 },
-    s1: { dist: .45, dur: 540 }, s2: { dist: .45, dur: 540 },
-  };
-  const TEXT = { dist: .6, dur: 700 };
-
-  function enter(el, o, delay) {
-    el.animate(
-      [{ transform: `translateY(${o.dist}em) scale(.8)` }, { transform: 'translateY(0) scale(1)' }],
-      { duration: o.dur, delay, easing: 'cubic-bezier(.2,1.25,.4,1)', fill: 'backwards' });
-    el.animate(
-      [{ opacity: 0, filter: 'blur(.2em) brightness(2.2)' }, { opacity: 1, filter: 'blur(0em) brightness(1)' }],
-      { duration: o.dur * .8, delay, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+  // ------------------------------------------------------------
+  // Presence: only runs when the address has &page=Something.
+  // Adds one entry at presence/<page>/<random id> while this page is open.
+  // Firebase deletes it by itself when the visitor closes the page, loses
+  // connection, or the 30-second background-tab timer above takes them offline;
+  // it's written again the moment they come back. This reuses the connection the
+  // banner already has, so it doesn't use any extra connection slots.
+  // ------------------------------------------------------------
+  // Recent traffic: counts one visit per person for each page with &page=Name, the same way lock.js
+  // does. Refreshing or moving around the site doesn't count again until the person has been away
+  // for 30 minutes. The storage name and format must match lock.js.
+  const VISIT_GAP_MS = 30 * 60 * 1000;
+  let visitMemory = null; // used if the browser blocks storage
+  function newVisitorId() {
+    let s = "";
+    while (s.length < 12) s += Math.random().toString(36).slice(2);
+    return s.slice(0, 12);
   }
-  function leave(el, o) {
-    const dur = o.dur * .55;
-    const a = el.animate(
-      [{ opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0em)' },
-       { opacity: 0, transform: `translateY(${-o.dist}em) scale(.8)`, filter: 'blur(.2em)' }],
-      { duration: dur, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' });
-    a.onfinish = () => el.remove();
-    setTimeout(() => el.remove(), dur + 250);
-  }
-
-  function init(root) {
-    const $ = (s) => root.querySelector(s);
-    const stage = $('.pl-stage'), line = $('.pl-line');
-    const calm = CONFIG.respectReducedMotion && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (calm) root.classList.add('pl-calm');
-    if (!CONFIG.hour12) root.classList.add('pl-24');
-    if (!CONFIG.showSeconds) root.classList.add('pl-nosec');
-    if (CONFIG.dateStyle === 'none') root.classList.add('pl-nodate');
-
-    const slots = {};
-    root.querySelectorAll('[data-s]').forEach(n => { slots[n.dataset.s] = { node: n, cur: null, val: null }; });
-
-    /* swap a slot's value with a roll animation; returns true if it changed */
-    function set(key, val, delay) {
-      const s = slots[key];
-      if (!s || s.val === val) return false;
-      s.val = val;
-      const el = document.createElement('span');
-      el.textContent = val;
-      const old = s.cur;
-      s.cur = el;
-      s.node.appendChild(el);
-      if (calm) { if (old) old.remove(); return true; }
-      const o = PRESET[key] || TEXT;
-      if (old) leave(old, o);
-      enter(el, o, delay || 0);
-      return true;
-    }
-
-    /* the colons flash on every tick */
-    const colons = root.querySelectorAll('.pl-colon');
-    function beat() {
-      if (calm) return;
-      colons.forEach((c, i) => c.animate([
-        { opacity: 1,  filter: 'brightness(1.7)' },
-        { opacity: .4, filter: 'brightness(1)', offset: .65 },
-        { opacity: .4, filter: 'brightness(1)' },
-      ], { duration: 1000, delay: i * 60, easing: 'ease-out', fill: 'backwards' }));
-    }
-
-    /* minute / hour change: the underline flares and the whole line brightens */
-    const rule = $('.pl-rule'), dot = $('.pl-dot');
-    function flare(strong) {
-      if (calm) return;
-      rule.animate(
-        [{ transform: 'scaleX(.12) scaleY(3.5)', filter: 'brightness(2.4)' }, { transform: 'scaleX(1) scaleY(1)', filter: 'brightness(1)' }],
-        { duration: strong ? 1500 : 950, easing: 'cubic-bezier(.16,1,.3,1)' });
-      line.animate(
-        [{ filter: `brightness(${strong ? 1.9 : 1.5})` }, { filter: 'brightness(1)' }],
-        { duration: strong ? 1300 : 800, easing: 'ease-out' });
-      if (strong) dot.animate([{ transform: 'scale(2.2)' }, { transform: 'scale(1)' }], { duration: 900, easing: 'cubic-bezier(.2,1.4,.4,1)' });
-    }
-
-    /* screen-reader text, updated once a minute */
-    const sr = $('.pl-sr');
-    let srText = '';
-
-    function render(first) {
-      const snap = snapshot(new Date());
-      const changed = {};
-      ORDER.forEach((k, i) => { changed[k] = set(k, snap[k], first ? i * 60 : 0); });
-
-      if (first) setTimeout(beat, 300); else beat();
-      if (!first && (changed.m1 || changed.m2)) flare(changed.h1 || changed.h2);
-
-      const text = `${snap.h1}${snap.h2}:${snap.m1}${snap.m2} ${snap.mer} ${snap.zone}, ${snap.wd}, ${snap.md}, ${snap.yr}`.replace('  ', ' ');
-      if (text !== srText) { srText = text; sr.textContent = text; }
-    }
-
-    function loop() {
-      render(false);
-      setTimeout(loop, 1000 - (Date.now() % 1000) + 6);     // wake just after the second turns
-    }
-
-    /* sparks */
-    const sparks = $('.pl-sparks');
-    for (let i = 0; i < CONFIG.sparks; i++) {
-      const s = document.createElement('i');
-      s.style.cssText =
-        `--x:${(Math.random() * 96 + 2).toFixed(1)}%;--s:${(1.5 + Math.random() * 2).toFixed(1)}px;` +
-        `--d:${(7 + Math.random() * 8).toFixed(1)}s;--dl:${(-Math.random() * 14).toFixed(1)}s;` +
-        `--dx:${Math.round((Math.random() - .5) * 30)}px`;
-      sparks.appendChild(s);
-    }
-
-    /* pause idle animations while off-screen */
-    let booted = false;
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(([e]) => root.classList.toggle('pl-paused', !e.isIntersecting)).observe(root);
-    }
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) render(false); });
-
-    /* start once the font is ready, so the entrance never flashes a fallback font */
-    function boot() {
-      if (booted) return;
-      booted = true;
-      root.classList.add('pl-ready');
-      if (!calm) stage.animate(
-        [{ opacity: 0, transform: 'translateY(12px)', filter: 'blur(8px)' },
-         { opacity: 1, transform: 'none', filter: 'blur(0px)' }],
-        { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
-      render(true);
-      setTimeout(loop, 1000 - (Date.now() % 1000) + 6);
-    }
-    const fontReady = (document.fonts && document.fonts.load)
-      ? Promise.race([document.fonts.load('600 1em "Montserrat"'), new Promise(r => setTimeout(r, 1500))])
-      : Promise.resolve();
-    fontReady.then(boot, boot);
+  function logVisit(db) {
+    if (!PAGE_NAME || document.hidden) return;
+    const now = Date.now();
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem("siteVisit")); } catch (e) {}
+    v = v || visitMemory;
+    const id = v && /^[a-z0-9]{12}$/.test(v.id) ? v.id : newVisitorId();
+    if (!v || !v.games || !(Math.abs(now - v.seen) < VISIT_GAP_MS)) v = { start: now, games: {} };
+    v.id = id;
+    v.seen = now;
+    const counted = Object.prototype.hasOwnProperty.call(v.games, PAGE_NAME);
+    v.games[PAGE_NAME] = 1;
+    visitMemory = v;
+    try { localStorage.setItem("siteVisit", JSON.stringify(v)); } catch (e) {}
+    if (counted) return;
+    const entry = "-v" + id + "-" + Number(v.start).toString(36);
+    set(ref(db, "visits/" + PAGE_NAME + "/" + entry), serverTimestamp()).then(
+      () => dbg("visit", "saved for " + PAGE_NAME),
+      (e) => dbg("visit", "failed: " + ((e && (e.code || e.message)) || e))
+    );
+    // All time: one number per game that goes up by 1 (the server does the adding, so two
+    // people opening a game at the same moment are both counted). It's a separate write so
+    // the 24-hour list keeps working even if the visitTotals rules haven't been published yet.
+    set(ref(db, "visitTotals/" + PAGE_NAME), increment(1)).then(
+      () => dbg("visit total", "counted for " + PAGE_NAME),
+      (e) => dbg("visit total", "failed: " + ((e && (e.code || e.message)) || e))
+    );
   }
 
-  document.querySelectorAll('.pl-embed').forEach(init);
-})();
-</script>
-    </div>
+  function startPresence(db, dbUrl) {
+    if (!PAGE_NAME) return;
+    logVisit(db);
+    setInterval(() => logVisit(db), 30000);
+    document.addEventListener("visibilitychange", () => logVisit(db));
+    const me = push(ref(db, "presence/" + PAGE_NAME)); // makes a unique id, writes nothing yet
+    dbg("presence page", PAGE_NAME);
+    let gone = false; // true once this page has been left
+    // Leaving doesn't always close the connection (the browser may keep the old page frozen),
+    // so delete the entry right away with a request that still gets sent as the page goes.
+    window.addEventListener("pagehide", () => {
+      gone = true;
+      const url = dbUrl.replace(/\/$/, "") + "/presence/" +
+        encodeURIComponent(PAGE_NAME) + "/" + me.key + ".json?x-http-method-override=DELETE";
+      try {
+        if (!(navigator.sendBeacon && navigator.sendBeacon(url))) fetch(url, { method: "POST", keepalive: true }).catch(() => {});
+      } catch (e) {}
+      goOffline(db);
+    });
+    // Came back with the Back button: reconnect, which reports this page again
+    window.addEventListener("pageshow", () => {
+      if (!gone) return;
+      gone = false;
+      goOnline(db);
+    });
+    onValue(ref(db, ".info/connected"), (snap) => {
+      if (snap.val() !== true) return;
+      // Runs every time the connection (re)opens. Same id each time, so no duplicates.
+      onDisconnect(me).remove()
+        .then(() => { if (!gone) return set(me, true); })
+        .then(
+          () => dbg("presence", "reported as " + PAGE_NAME),
+          (e) => dbg("presence", "failed: " + ((e && (e.code || e.message)) || e))
+        );
+    });
+  }
 
-  </div>
-</header>
+  // ------------------------------------------------------------
+  // Count mode (?mode=count): how many people are on the site right now, games and menu
+  // together, as plain text on a transparent background so it can sit inside another page
+  // (embed it with an iframe, the same way the banner is embedded). Options on the address:
+  //   &size=30   text size in pixels (default 20; it still shrinks if the box is too small for it)
+  // It reads the same presence list as the admin's Live traffic box and adds it up. It only
+  // watches: it doesn't report itself (so it never adds to the count) and it doesn't play
+  // sounds, show the lock screen or show jumpscares.
+  // No code is needed. Every page can already read the presence list.
+  // Nothing shows until the first number arrives, so visitors never see an error or a wrong
+  // number; if the list can't be read the page just stays empty (add &debug=1 to see why).
+  // Two ways to read it, like the banner: a live connection (instant) plus a plain web
+  // request every few seconds, so it keeps working if the live connection is full or drops.
+  // ------------------------------------------------------------
+  function startCount(db, dbUrl) {
+    const rootEl = document.documentElement;
+    rootEl.classList.add("countMode");
+    const px = parseInt(params.get("size"), 10);
+    if (px >= 10 && px <= 300) rootEl.style.setProperty("--count-size", px + "px");
+    document.title = "People online";
 
-<div class="rule" aria-hidden="true"></div>
+    const box = $("count"), numEl = $("countNum"), labelEl = $("countLabel");
+    const CHECK_MS = 5000;   // how often the plain web request runs
+    let liveAt = 0;          // when the live connection last reported the list
+    let shown = null;        // the number on screen
 
-<main class="games" id="games">
-  <a class="card" href="ballhog-fit-check/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>BFC</span></span>
-      <img src="images/ballhog-fit-check.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Ballhog Fit Check</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="snake/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>S</span></span>
-      <img src="images/snake.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Snake</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="nothing-but-net/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>NBN</span></span>
-      <img src="images/nothing-but-net.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Nothing But Net</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="worlds-easiest-game/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>WEG</span></span>
-      <img src="images/worlds-easiest-game.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">World&#x27;s Easiest Game</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="first-down-studio/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>FDS</span></span>
-      <img src="images/first-down-studio.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">First Down Studio</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="gta-vi/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>GTA</span></span>
-      <img src="images/gta-vi.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Grand Theft Auto VI</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="tetris/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>T</span></span>
-      <img src="images/tetris.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Tetris</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="stocks/" style="--h:290">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>S</span></span>
-      <img src="images/stocks.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Stocks</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="casino/" style="--h:312">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>C</span></span>
-      <img src="images/casino.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Casino</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="dunedash/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>DD</span></span>
-      <img src="images/dunedash.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Dune Dash</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="chess/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>C</span></span>
-      <img src="images/chess.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Chess</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="crates/" style="--h:248">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>C</span></span>
-      <img src="images/crates.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Crates</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="creepyguyclicker/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>CGC</span></span>
-      <img src="images/creepyguyclicker.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Creepy Guy Clicker</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="jumpinggeometry/" style="--h:330">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>JG</span></span>
-      <img src="images/jumpinggeometry.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Jumping Geometry</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="musicmaker/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>MM</span></span>
-      <img src="images/musicmaker.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Music Maker</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="slope/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>S</span></span>
-      <img src="images/slope.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Slope</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="duel-wordle/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>DW</span></span>
-      <img src="images/duel-wordle.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Duel Wordle</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-  <a class="card" href="walking-simulator/" style="--h:268">
-    <span class="card-media">
-      <span class="ph" aria-hidden="true"><span>WS</span></span>
-      <img src="images/walking-simulator.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
-    </span>
-    <span class="card-body"><span class="card-title">Walking Simulator</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-  </a>
-</main>
+    function show(n) {
+      if (n === shown) return;
+      shown = n;
+      numEl.textContent = String(n);
+      labelEl.textContent = n === 1 ? "person online" : "people online";
+      document.title = n + " online";
+      box.classList.remove("hidden");
+      dbg("online now", String(n));
+    }
 
-<script>
-(() => {
-  'use strict';
+    // Live connection
+    onValue(ref(db, ".info/connected"), (snap) => {
+      dbg("live connection", snap.val() === true ? "connected" : "not connected");
+    });
+    onValue(
+      ref(db, "presence"),
+      (snap) => {
+        let sum = 0;
+        // Keep the braces: if this callback returned a number, Firebase would stop counting after the first game.
+        snap.forEach((g) => { sum += g.size; });
+        liveAt = Date.now();
+        show(sum);
+      },
+      (err) => {
+        console.error(err);
+        dbg("presence error", (err && (err.code || err.message)) || String(err));
+      }
+    );
 
-  /* ── cards: rise in on scroll, tilt + spotlight under the mouse ── */
-  const cards = [...document.querySelectorAll('.card')];
+    // Plain web request: {"Crates": {"-Nabc": true, ...}, "Menu": {...}} -> add up the inner lists
+    async function check() {
+      if (document.hidden) return;
+      const started = Date.now();
+      try {
+        const r = await fetch(dbUrl.replace(/\/$/, "") + "/presence.json?t=" + started, { cache: "no-store" });
+        if (!r.ok) throw new Error("http " + r.status + (r.status === 401 ? " (database rules don't allow reading presence)" : ""));
+        const v = await r.json();
+        dbg("web request", "ok");
+        if (liveAt >= started) return;  // the live connection reported at the same moment or later: it is at least as new
+        let sum = 0;
+        if (v && typeof v === "object") {
+          Object.keys(v).forEach((k) => {
+            const g = v[k];
+            if (g && typeof g === "object") sum += Object.keys(g).length;
+          });
+        }
+        show(sum);
+      } catch (e) {
+        dbg("web request", "FAILED: " + ((e && e.message) || e));
+      }
+    }
+    check();
+    setInterval(check, CHECK_MS);
 
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
-      let n = 0;
-      entries.forEach((e) => {
-        if (!e.isIntersecting) return;
-        e.target.style.setProperty('--d', (n++ * 70) + 'ms');
-        e.target.classList.add('in');
-        io.unobserve(e.target);
+    // Free up the connection slot while the tab is hidden; catch up the moment it's back
+    let offlineTimer = null;
+    function wake() {
+      clearTimeout(offlineTimer);
+      goOnline(db);
+      check();
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) offlineTimer = setTimeout(() => goOffline(db), 30000);
+      else wake();
+    });
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", wake);
+  }
+
+  // ------------------------------------------------------------
+  // Sound: plays whatever the admin picks, on every open page.
+  // There's no button. The page asks the browser for permission to
+  // play sound as soon as it loads, and if the browser says "not
+  // until the visitor touches the page", it quietly gets permission
+  // the first time they tap, click or press a key on the box.
+  // ------------------------------------------------------------
+  function soundUrl(file) {
+    if (typeof file !== "string" || !file.trim()) return null;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(file) || file.startsWith("//")) return null; // relative paths only
+    const encoded = file.replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/");
+    try {
+      const u = new URL(encoded, location.href);
+      return u.origin === location.origin ? u.href : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function makeSilentWav() {
+    const sampleRate = 8000, samples = 80;
+    const buf = new ArrayBuffer(44 + samples * 2);
+    const v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + samples * 2, true); w(8, "WAVE"); w(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, "data"); v.setUint32(40, samples * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  }
+
+  // ------------------------------------------------------------
+  // Jumpscare. The admin's jumpscare button sends the sound "jumpscare.mp3" to everyone, so
+  // it travels the same way sounds do (no database rule changes). When a page sees that
+  // file it plays it and shows jumpscare.png, jumping at the screen and flickering, for
+  // exactly as long as the audio lasts.
+  // ------------------------------------------------------------
+  const isJumpscareFile = (f) => typeof f === "string" && f.trim().toLowerCase() === JUMPSCARE_AUDIO;
+
+  function makeJumpscareView() {
+    const box = $("jumpscare");
+    const img = $("jumpscareImg");
+    let run = 0;          // goes up every time a jumpscare starts or stops, so a late timer can tell it's out of date
+    let timer = null;
+    let detach = null;
+    let preloaded = false;
+    let warm = null;
+    let raf = 0;          // the fade-out loop
+    let endAt = null;     // fallback end time (ms) when the audio could not play
+
+    img.addEventListener("error", () => { img.style.visibility = "hidden"; }); // missing picture: black screen + sound
+    img.addEventListener("load", () => { img.style.visibility = ""; });
+
+    // Fetch the picture and the sound a moment after the page loads, so the scare is instant later.
+    function preload() {
+      if (preloaded) return;
+      preloaded = true;
+      try { img.src = new URL(JUMPSCARE_IMAGE, location.href).href; } catch (e) {}
+      const u = soundUrl(JUMPSCARE_AUDIO);
+      if (u) { try { warm = new Audio(); warm.preload = "auto"; warm.src = u; } catch (e) {} }
+    }
+    if (!IS_MENU) setTimeout(preload, 2000);   // the menu never shows the jumpscare, so it never needs these files
+
+    // Runs every frame while the jumpscare is up. In the last JUMPSCARE_FADE_SECONDS of the audio the whole
+    // jumpscare (picture and black backdrop) fades away, revealing the page. It follows the audio's own
+    // clock, so it stays in sync even if the sound started late.
+    function fadeTick(mine, audio) {
+      if (run !== mine) return;
+      let left = null;
+      if (endAt !== null) left = (endAt - Date.now()) / 1000;
+      else if (!audio.paused && isFinite(audio.duration) && audio.duration > 0) {
+        left = Math.min(audio.duration, JUMPSCARE_MAX_SECONDS) - audio.currentTime;
+      }
+      if (left !== null && left <= -0.5) { stop(); return; } // safety net: it has faded out but never ended
+      if (left !== null && left < JUMPSCARE_FADE_SECONDS) {
+        box.style.opacity = String(Math.max(0, left / JUMPSCARE_FADE_SECONDS));
+      }
+      raf = requestAnimationFrame(() => fadeTick(mine, audio));
+    }
+
+    function stop() {
+      run++;
+      clearTimeout(timer);
+      timer = null;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      endAt = null;
+      box.style.opacity = "";
+      if (detach) { detach(); detach = null; }
+      box.classList.add("hidden");
+    }
+
+    // `audio` is the element about to play jumpscare.mp3. The picture goes away when it ends.
+    // Returns a token for audioFailed().
+    function start(audio) {
+      stop();
+      preload();
+      const mine = run;
+      const end = () => { if (run === mine) stop(); };
+      audio.addEventListener("ended", end);
+      detach = () => audio.removeEventListener("ended", end);
+      timer = setTimeout(end, JUMPSCARE_MAX_SECONDS * 1000);
+      box.classList.remove("hidden"); // un-hiding restarts the CSS animations
+      raf = requestAnimationFrame(() => fadeTick(mine, audio));
+      return mine;
+    }
+
+    // The browser wouldn't play the audio (it needs a tap first, or the file is missing).
+    // Still show the picture for as long as the audio would have lasted.
+    function audioFailed(audio, mine) {
+      if (run !== mine) return;
+      let armed = false;
+      const arm = () => {
+        if (armed || run !== mine) return;
+        armed = true;
+        const d = audio.duration;
+        const sec = isFinite(d) && d > 0 ? Math.min(d, JUMPSCARE_MAX_SECONDS) : JUMPSCARE_FALLBACK_SECONDS;
+        clearTimeout(timer);
+        endAt = Date.now() + sec * 1000;
+        timer = setTimeout(() => { if (run === mine) stop(); }, sec * 1000);
+      };
+      if (audio.readyState >= 1) arm();
+      else {
+        audio.addEventListener("loadedmetadata", arm, { once: true });
+        setTimeout(arm, 1500);
+      }
+    }
+
+    return { start, stop, audioFailed };
+  }
+
+  // On a page that has lock.js, hand the jumpscare to the page itself so it fills the whole
+  // screen instead of just this small box. lock.js answers right away; if nobody answers,
+  // the box shows the jumpscare itself.
+  function askParent(id, ifNoAnswer) {
+    let answered = false;
+    const onMsg = (e) => {
+      const d = e.data;
+      if (e.source === window.parent && d && d.type === "site-notice-jumpscare-ack" && d.id === id) answered = true;
+    };
+    window.addEventListener("message", onMsg);
+    try { window.parent.postMessage({ type: "site-notice-jumpscare", id }, "*"); } catch (e) {}
+    setTimeout(() => {
+      window.removeEventListener("message", onMsg);
+      if (!answered) ifNoAnswer();
+    }, 400);
+  }
+
+  function tellParentStop() {
+    if (window.self === window.top) return;
+    try { window.parent.postMessage({ type: "site-notice-jumpscare-stop" }, "*"); } catch (e) {}
+  }
+
+  function startSound(db) {
+    const audio = new Audio();
+    audio.preload = "auto";
+    let unlocked = false;   // has the browser allowed this page to make sound?
+    let unlocking = false;
+    let baselineSet = false;
+    let lastId = null;
+    let silentUrl = null;
+    const jump = makeJumpscareView();
+
+    // Any tap, click or key press on the box counts as the "OK to play sound" gesture.
+    const GESTURES = ["click", "touchend", "keydown"];
+    let listening = false;
+    function addGestureListeners() {
+      if (listening) return;
+      listening = true;
+      GESTURES.forEach((t) => document.addEventListener(t, unlock, true));
+    }
+    function removeGestureListeners() {
+      listening = false;
+      GESTURES.forEach((t) => document.removeEventListener(t, unlock, true));
+    }
+
+    // Plays a silent blip. If the browser allows it, this page can make sound from now on.
+    function unlock() {
+      if (unlocked || unlocking) return;
+      unlocking = true;
+      if (!silentUrl) silentUrl = makeSilentWav();
+      audio.src = silentUrl;
+      Promise.resolve(audio.play())
+        .then(() => {
+          unlocked = true;
+          unlocking = false;
+          removeGestureListeners();
+          dbg("sound allowed by browser", "yes");
+        })
+        .catch(() => {
+          unlocking = false;
+          addGestureListeners();
+          dbg("sound allowed by browser", "not yet (needs a tap or click on this box first)");
+        });
+    }
+
+    // Plays jumpscare.mp3 and shows the picture until the audio ends.
+    function handleJumpscare(id, url) {
+      const playHere = () => {
+        audio.src = url;
+        const token = jump.start(audio);
+        const p = audio.play();
+        if (p && p.then) {
+          p.then(() => dbg("last sound", "playing jumpscare"))
+           .catch((e) => {
+             if (!(e && e.name === "AbortError")) jump.audioFailed(audio, token); // still show the picture
+             unlocked = false;
+             addGestureListeners(); // the next tap on the box will allow sound again
+             dbg("last sound", "jumpscare audio blocked by the browser (" + ((e && e.name) || "error") + ")");
+           });
+        }
+      };
+      if (window.self === window.top) playHere();
+      else askParent(id, playHere); // inside a page with lock.js, that page shows it full screen instead
+    }
+
+    function handleSound(v) {
+      const id = v && typeof v.id === "number" ? v.id : null;
+      dbg("sound value", v ? JSON.stringify(v) : "(none)");
+      // The first value we see is whatever was already there when the page loaded: don't play it.
+      if (!baselineSet) { baselineSet = true; lastId = id; return; }
+      if (id === null || id === lastId) return;
+      lastId = id;
+
+      if (!v.file) { audio.pause(); jump.stop(); tellParentStop(); return; }  // admin pressed Stop
+      if (v.file === GLITCH_SIGNAL) return;  // visual only, and lock.js on the game page shows it
+      if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
+      const url = soundUrl(v.file);
+      if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
+
+      if (isJumpscareFile(v.file)) {
+        // The menu never gets the jumpscare (neither the picture nor the sound), just like it never gets locked.
+        if (IS_MENU) dbg("last sound", "jumpscare skipped (the menu is exempt)");
+        else handleJumpscare(id, url);
+        return;
+      }
+
+      jump.stop(); // a different sound replaces the jumpscare audio, so its picture goes too
+      audio.src = url;
+      const p = audio.play();
+      if (p && p.then) {
+        p.then(() => dbg("last sound", "playing " + v.file))
+         .catch((e) => {
+           unlocked = false;
+           addGestureListeners(); // the next tap on the box will allow sound again
+           dbg("last sound", "blocked by the browser (" + ((e && e.name) || "error") + ")");
+         });
+      }
+    }
+
+    onValue(
+      ref(db, "sound/public"),
+      (snap) => handleSound(snap.val()),
+      (err) => { console.error(err); dbg("sound error", (err && (err.code || err.message)) || String(err)); }
+    );
+
+    // Ask for sound permission right away. Some browsers say yes.
+    unlock();
+  }
+
+  // ------------------------------------------------------------
+  // Finding audio files (admin only): they are listed in sounds.json, next to this page,
+  // e.g. ["boom.mp3", "memes/vine.mp3"]. Add each new sound to that list.
+  // ------------------------------------------------------------
+  async function listAudio() {
+    const r = await fetch("sounds.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("no-list");
+    const data = await r.json();
+    if (!Array.isArray(data)) throw new Error("no-list");
+    return data
+      .filter((p) => typeof p === "string" && AUDIO_EXT.test(p))
+      .sort((a, b) => a.localeCompare(b));
+  }
+
+  // ------------------------------------------------------------
+  // Admin page: code box, then the full-page panels (message, poll, lock, traffic, sounds)
+  // The code is NOT in this file. It's checked by the database
+  // rules on Firebase's servers.
+  // ------------------------------------------------------------
+  function startAdmin(db) {
+    $("admin").classList.remove("hidden");
+
+    const panel = $("panel");
+    const lockView = $("lockView");
+    const menuView = $("menuView");
+    const status = $("status");
+    const codeInput = $("code");
+    // A browser that can't mask a text box would show the code in plain letters, so it gets a password box instead.
+    if (!(window.CSS && CSS.supports && (CSS.supports("-webkit-text-security", "disc") || CSS.supports("text-security", "disc")))) {
+      codeInput.type = "password";
+    }
+    const msgInput = $("msg");
+    const soundList = $("soundList");
+    const soundSearch = $("soundSearch");
+    let allSounds = []; // every audio file in sounds.json (the search filters this list)
+    let key = null; // the code for this session (also saved in this browser, see SAVE_NAME below)
+    let role = null; // "admin" (everything) or "mod" (notifications + live traffic only)
+    let stopTraffic = null; // call this to stop watching live traffic
+    let stopVisits = null;  // call this to stop watching recent traffic
+
+    // poll state (see the "polls" section below)
+    let pollState = null;   // latest poll/public value
+    let stopPoll = null;    // stops watching poll/public
+    let stopVotes = null;   // stops watching the votes for the current poll
+    let votesFor = null;    // id of the poll the votes are being watched for
+    let voteCounts = [];    // votes per option
+    let voteError = false;  // couldn't read votes
+    let pollTimer = null;   // keeps the "12s left" label moving
+    let stopOffset = null;  // stops watching the server clock
+    let serverOffset = 0;   // server clock minus this device's clock
+    let lastPollSig = "";   // what the results list currently shows
+    const serverNow = () => Date.now() + serverOffset;
+
+    // Stay signed in: the code is remembered in this browser for SAVE_DAYS days (localStorage).
+    // If the browser blocks that (some embeds and private windows do), it is kept for as long as this
+    // tab stays open instead (sessionStorage), which still survives a refresh. The code is never put in
+    // a cookie, so it is never sent to the server. The database still checks the code every time, so a
+    // wrong or changed code just ends up at the code box.
+    const SAVE_NAME = "adminSavedCode";
+    const SAVE_DAYS = 30;
+    // Returns "browser" (kept for SAVE_DAYS days), "tab" (kept until the tab closes) or null (couldn't save).
+    function saveCode(code) {
+      const raw = JSON.stringify({ code, exp: Date.now() + SAVE_DAYS * 86400000 });
+      try { localStorage.setItem(SAVE_NAME, raw); if (localStorage.getItem(SAVE_NAME) === raw) return "browser"; } catch (e) {}
+      try { sessionStorage.setItem(SAVE_NAME, raw); if (sessionStorage.getItem(SAVE_NAME) === raw) return "tab"; } catch (e) {}
+      return null;
+    }
+    function loadSavedCode() {
+      for (const store of ["localStorage", "sessionStorage"]) {
+        try {
+          const s = JSON.parse(window[store].getItem(SAVE_NAME) || "null");
+          if (s && typeof s.code === "string" && s.exp > Date.now()) return s.code;
+        } catch (e) {}
+      }
+      return null;
+    }
+    function forgetCode() {
+      try { localStorage.removeItem(SAVE_NAME); } catch (e) {}
+      try { sessionStorage.removeItem(SAVE_NAME); } catch (e) {}
+    }
+
+    const setStatus = (msg, kind) => { status.textContent = msg || ""; status.className = kind || ""; };
+    const isDenied = (e) =>
+      String((e && (e.code || e.message)) || "").toUpperCase().includes("PERMISSION_DENIED");
+    // Ignores capitals, extra spaces and a trailing period
+    const normalize = (s) => s.trim().toLowerCase().replace(/\s+/g, " ").replace(/[\s.]+$/, "");
+
+    function applyRole() {
+      const isAdmin = role === "admin";
+      $("soundCol").classList.toggle("hidden", !isAdmin);
+      $("lockSection").classList.toggle("hidden", !isAdmin);
+      $("loadingSection").classList.toggle("hidden", !isAdmin);
+      $("clearTraffic").classList.toggle("hidden", !isAdmin);   // moderators can't clear traffic
+      $("roleBadge").classList.toggle("hidden", role !== "mod");
+    }
+
+    function signOut() {
+      forgetCode(); // signing out also forgets the saved code
+      key = null;
+      role = null;
+      codeInput.value = "";
+      msgInput.value = "";
+      soundList.textContent = "";
+      soundSearch.value = "";
+      allSounds = [];
+      $("soundCount").textContent = "";
+      $("soundSearchClear").classList.add("hidden");
+      setStatus("");
+      menuView.classList.add("hidden");
+      lockView.classList.remove("hidden");
+      panel.classList.remove("signedIn");
+      if (stopTraffic) { stopTraffic(); stopTraffic = null; }
+      stopVisitsWatch();
+      if (stopMsg) { stopMsg(); stopMsg = null; }
+      msgState = null;
+      stopLoadingWatch();
+      stopPollWatch();
+      $("trafficList").textContent = "";
+      $("trafficTotal").textContent = "";
+      $("visitsList").textContent = "";
+      $("visitsTotal").textContent = "";
+      resetClear();
+      goOffline(db); // free the connection slot
+      window.scrollTo(0, 0);
+      codeInput.focus();
+    }
+
+    $("signOutBtn").addEventListener("click", signOut);
+
+    async function unlock(saved) {
+      const auto = typeof saved === "string";   // true when signing in from the saved code
+      const attempt = auto ? saved : normalize(codeInput.value);
+      if (!attempt) return;
+      setStatus("Checking...");
+      try {
+        goOnline(db);
+        // The database only accepts these writes if the code matches. "ping" is admin-only;
+        // "modping" accepts the admin code or the moderator code. No codes live in this file.
+        const probe = (node) => withTimeout(set(ref(db, node), { key: attempt, t: Date.now() }), 8000);
+        try {
+          await probe("ping");
+          role = "admin";
+        } catch (e1) {
+          if (!isDenied(e1)) throw e1;
+          await probe("modping"); // throws "denied" too if the code is wrong
+          role = "mod";
+        }
+        key = attempt;
+        const where = saveCode(attempt);
+        dbg("saved sign-in", where === "browser" ? "saved for " + SAVE_DAYS + " days"
+                           : where === "tab" ? "saved for this tab only (browser blocks long-term storage)"
+                           : "NOT saved (browser blocked storage)");
+        applyRole();
+        codeInput.value = "";
+        lockView.classList.add("hidden");
+        menuView.classList.remove("hidden");
+        panel.classList.add("signedIn");
+        if (where === "browser") setStatus("");
+        else if (where === "tab") setStatus("Signed in. This browser only keeps the code until this tab is closed.", "ok");
+        else setStatus("Signed in, but this browser blocked saving the code, so it will ask again after a refresh.", "err");
+        msgInput.focus();
+        if (role === "admin") { loadSounds(); startLoadingWatch(); }
+        startTraffic();
+        startVisits();
+        startMsgWatch();
+        startPollWatch();
+      } catch (e) {
+        if (isDenied(e)) forgetCode(); // a wrong or changed code is never kept
+        setStatus(
+          isDenied(e) ? (auto ? "Saved sign-in expired. Enter the code again." : "Wrong code.")
+                      : "Couldn't reach the server. Try again.",
+          "err"
+        );
+      }
+    }
+    $("unlockBtn").addEventListener("click", () => unlock());
+    codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") unlock(); });
+    codeInput.focus(); // the page opens straight on the code box
+
+    // Writes to /message or /sound. Firebase checks the code again on its side.
+    async function publish(node, publicData, okText, deniedText) {
+      setStatus("Sending...");
+      try {
+        goOnline(db);
+        await withTimeout(set(ref(db, node), { key, public: publicData }), 8000);
+        setStatus(okText, "ok");
+      } catch (e) {
+        setStatus(
+          isDenied(e) ? (deniedText || "Code rejected. Close and unlock again.") : "Couldn't reach the server. Try again.",
+          "err"
+        );
+      }
+    }
+
+    // ----- lock: stored inside message/public as "locked", so sending or clearing a
+    // message keeps whatever lock state is currently set -----
+    let msgState = null;   // latest message/public value
+    let stopMsg = null;    // call this to stop watching it
+    const isLocked = () => !!(msgState && msgState.locked === true);
+
+    function updateLockUi() {
+      const on = isLocked();
+      const btn = $("lockBtn");
+      btn.classList.toggle("on", on);
+      btn.innerHTML = on ? "&#128275; Unlock all games" : "&#128274; Lock all games";
+      $("lockState").textContent = on
+        ? "Games are LOCKED (black screen). The menu is not affected."
+        : "Games are unlocked.";
+    }
+
+    function startMsgWatch() {
+      if (stopMsg) stopMsg();
+      stopMsg = onValue(
+        ref(db, "message/public"),
+        (snap) => { msgState = snap.val(); updateLockUi(); },
+        (err) => { console.error(err); }
+      );
+    }
+
+    const keepLock = () => (msgState && typeof msgState.locked === "boolean" ? { locked: msgState.locked } : {});
+
+    $("lockBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      const cur = msgState || {};
+      const next = !isLocked();
+      publish(
+        "message",
+        { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next },
+        next ? "Games locked." : "Games unlocked.",
+        "Rejected. The database rules may need to allow a \"locked\" field in message/public."
+      );
+    });
+
+    $("sendBtn").addEventListener("click", () => {
+      const text = msgInput.value.trim();
+      if (!text) { setStatus("Type a message first.", "err"); return; }
+
+      // "Question? [yes, no] [30]" starts a poll instead of a notification
+      const poll = parsePoll(text);
+      if (poll && poll.error) { setStatus(poll.error, "err"); return; }
+      if (poll) {
+        publish(
+          "poll",
+          {
+            id: Date.now(),
+            question: poll.question,
+            options: poll.options,
+            seconds: poll.seconds,
+            endsAt: serverNow() + poll.seconds * 1000,
+            status: "open"
+          },
+          "Poll sent! Everyone has " + poll.seconds + " seconds to answer.",
+          pollDenied
+        );
+        return;
+      }
+
+      if (text.length > 300) { setStatus("Notifications can be up to 300 characters (polls can be longer).", "err"); return; }
+      publish("message", Object.assign({ text, id: Date.now() }, keepLock()), "Sent! Everyone will see it in a few seconds.");
+    });
+    $("clearBtn").addEventListener("click", () => {
+      publish("message", Object.assign({ text: "", id: Date.now() }, keepLock()), "Cleared.");
+    });
+
+    // ----- loading screen sentences: loading/public = {id, text}, one sentence per line.
+    // lock.js shows a random one each time a game loads. -----
+    const LOADING_MAX_LENGTH = 200;   // per sentence
+    const loadingInput = $("loadingList");
+    let stopLoading = null;   // call this to stop watching the saved list
+    let savedList = null;     // the list as saved in the database (null until it has been read)
+    let loadingDirty = false; // unsaved typing in the box: don't overwrite it
+    const tidyList = (t) => String(t || "").split("\n").map((s) => s.trim()).filter(Boolean).join("\n");
+
+    function updateLoadingUi() {
+      const ready = savedList !== null;
+      const n = tidyList(loadingInput.value).split("\n").filter(Boolean).length;
+      loadingInput.disabled = !ready;
+      $("loadingSaveBtn").disabled = !ready || !loadingDirty;
+      $("loadingUndoBtn").classList.toggle("hidden", !loadingDirty);
+      $("loadingCount").textContent = ready ? "· " + n + (loadingDirty ? " (not saved yet)" : " saved") : "";
+    }
+
+    function startLoadingWatch() {
+      stopLoadingWatch();
+      stopLoading = onValue(
+        ref(db, "loading/public"),
+        (snap) => {
+          const v = snap.val();
+          savedList = v && typeof v.text === "string" ? v.text : "";
+          if (!loadingDirty || tidyList(loadingInput.value) === savedList) {
+            loadingInput.value = savedList;
+            loadingDirty = false;
+          }
+          updateLoadingUi();
+        },
+        (err) => {
+          console.error(err);
+          $("loadingCount").textContent = "· can't read the list. Add the \"loading\" database rules.";
+        }
+      );
+    }
+
+    function stopLoadingWatch() {
+      if (stopLoading) { stopLoading(); stopLoading = null; }
+      savedList = null;
+      loadingDirty = false;
+      loadingInput.value = "";
+      updateLoadingUi();
+    }
+
+    loadingInput.addEventListener("input", () => {
+      loadingDirty = loadingInput.value !== savedList;
+      updateLoadingUi();
+    });
+    $("loadingUndoBtn").addEventListener("click", () => {
+      loadingInput.value = savedList || "";
+      loadingDirty = false;
+      updateLoadingUi();
+    });
+    $("loadingSaveBtn").addEventListener("click", () => {
+      if (role !== "admin" || savedList === null) return;
+      const text = tidyList(loadingInput.value);
+      if (text.split("\n").some((s) => s.length > LOADING_MAX_LENGTH)) {
+        setStatus("Each sentence can be up to " + LOADING_MAX_LENGTH + " characters.", "err");
+        return;
+      }
+      publish("loading", { id: Date.now(), text }, "Loading sentences saved.",
+        "Rejected. Add the \"loading\" rules to your Firebase database rules and publish them.");
+    });
+
+    // ----- polls: live results, end early, cancel, clear -----
+    const pollDenied = "Rejected. Add the poll rules (poll and pollVotes) to your Firebase database rules and publish them.";
+
+    function startPollWatch() {
+      stopPollWatch();
+      stopOffset = onValue(ref(db, ".info/serverTimeOffset"), (snap) => { serverOffset = Number(snap.val()) || 0; });
+      stopPoll = onValue(
+        ref(db, "poll/public"),
+        (snap) => { pollState = snap.val(); watchVotes(); renderPollAdmin(); },
+        (err) => { console.error(err); }
+      );
+      pollTimer = setInterval(renderPollAdmin, 500);
+    }
+
+    function stopPollWatch() {
+      if (stopPoll) { stopPoll(); stopPoll = null; }
+      if (stopVotes) { stopVotes(); stopVotes = null; }
+      if (stopOffset) { stopOffset(); stopOffset = null; }
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      votesFor = null;
+      voteCounts = [];
+      voteError = false;
+      pollState = null;
+      lastPollSig = "";
+      $("pollAdminRes").textContent = "";
+      $("pollSection").classList.add("hidden");
+    }
+
+    // Watches the answers for whichever poll is current and keeps a count per option.
+    function watchVotes() {
+      const id = pollState && typeof pollState.id === "number" ? pollState.id : null;
+      if (id === votesFor) return;
+      if (stopVotes) { stopVotes(); stopVotes = null; }
+      votesFor = id;
+      voteCounts = [];
+      voteError = false;
+      if (id === null) return;
+      stopVotes = onValue(
+        ref(db, "pollVotes/" + id),
+        (snap) => {
+          const n = toArr(pollState && pollState.options).length;
+          const counts = new Array(n).fill(0);
+          snap.forEach((c) => {
+            const v = c.val();
+            if (Number.isInteger(v) && v >= 0 && v < n) counts[v]++;
+          });
+          voteCounts = counts;
+          voteError = false;
+          renderPollAdmin();
+        },
+        (err) => { console.error(err); voteError = true; renderPollAdmin(); }
+      );
+    }
+
+    function renderPollAdmin() {
+      const section = $("pollSection");
+      const p = pollState;
+      const opts = p ? toArr(p.options) : [];
+      if (!p || !p.question || opts.length < 2) { section.classList.add("hidden"); return; }
+      section.classList.remove("hidden");
+
+      const left = (p.endsAt || 0) - serverNow();
+      const open = p.status === "open" && left > 0;
+      const canceled = p.status === "canceled";
+      $("pollAdminState").textContent =
+        "· " + (canceled ? "canceled" : open ? Math.ceil(left / 1000) + "s left" : "ended");
+      $("pollEndBtn").classList.toggle("hidden", !open);
+      $("pollCancelBtn").classList.toggle("hidden", !open);
+      $("pollClearBtn").classList.toggle("hidden", open);
+
+      // Only rebuild the list when something in it changed
+      const counts = opts.map((_, i) => voteCounts[i] || 0);
+      const sig = JSON.stringify([p.id, p.question, opts, counts, voteError]);
+      if (sig === lastPollSig) return;
+      lastPollSig = sig;
+
+      $("pollAdminQ").textContent = p.question;
+      const box = $("pollAdminRes");
+      box.textContent = "";
+      if (voteError) {
+        const d = document.createElement("div");
+        d.className = "note";
+        d.textContent = "Can't read the votes. Make sure you published the poll database rules.";
+        box.appendChild(d);
+        return;
+      }
+      const total = counts.reduce((a, b) => a + b, 0);
+      const top = Math.max.apply(null, counts);
+      opts.forEach((label, i) => {
+        const pct = total ? Math.round((counts[i] / total) * 100) : 0;
+        const row = document.createElement("div");
+        row.className = "prow" + (total && counts[i] === top ? " lead" : "");
+        const head = document.createElement("div");
+        head.className = "ptop";
+        const nm = document.createElement("span");
+        nm.textContent = label;
+        const ct = document.createElement("b");
+        ct.textContent = counts[i] + " (" + pct + "%)";
+        head.append(nm, ct);
+        const track = document.createElement("div");
+        track.className = "track";
+        const bar = document.createElement("div");
+        bar.className = "fill";
+        bar.style.width = pct + "%";
+        track.appendChild(bar);
+        row.append(head, track);
+        box.appendChild(row);
       });
-    }, { threshold: 0.12 });
-    cards.forEach((c) => io.observe(c));
-  } else {
-    cards.forEach((c) => c.classList.add('in'));
-  }
-
-  const MAX_TILT = 7; // degrees
-  cards.forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
-      card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-      card.style.setProperty('--rx', ((0.5 - y) * MAX_TILT * 2).toFixed(2) + 'deg');
-      card.style.setProperty('--ry', ((x - 0.5) * MAX_TILT * 2).toFixed(2) + 'deg');
-    });
-    card.addEventListener('pointerleave', () => {
-      card.style.setProperty('--rx', '0deg');
-      card.style.setProperty('--ry', '0deg');
-    });
-  });
-})();
-</script>
-
-<!-- ===== AI Info Button Embed: paste anywhere in your page's HTML ===== -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
-
-<style>
-  .aiinfo-root {
-    --p1: #a855f7;
-    --p2: #7c3aed;
-    --size: 56px;
-    --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-    position: fixed;
-    left: 24px;
-    bottom: 24px;
-    z-index: 99999;
-    font-family: 'Montserrat', sans-serif;
-  }
-  .aiinfo-root *, .aiinfo-root *::before, .aiinfo-root *::after { box-sizing: border-box; font-family: inherit; }
-
-  /* ---------- Button ---------- */
-  .aiinfo-btn {
-    position: relative;
-    width: var(--size); height: var(--size);
-    border: 0; border-radius: 50%;
-    cursor: pointer;
-    padding: 0;
-    color: #fff;
-    background: linear-gradient(135deg, var(--p1), var(--p2));
-    box-shadow: 0 8px 24px rgba(124, 58, 237, 0.5), inset 0 1px 0 rgba(255,255,255,0.3);
-    transition: transform 0.3s var(--bounce), box-shadow 0.3s ease;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .aiinfo-btn::before {
-    content: "";
-    position: absolute; inset: 0; border-radius: 50%;
-    border: 2px solid var(--p1);
-    opacity: 0;
-    animation: aiinfo-pulse 2.2s ease-out infinite;
-  }
-  .aiinfo-btn:hover  { transform: scale(1.12) rotate(-8deg); box-shadow: 0 14px 34px rgba(124, 58, 237, 0.65), inset 0 1px 0 rgba(255,255,255,0.3); }
-  .aiinfo-btn:active { transform: scale(0.9); }
-  .aiinfo-btn:focus-visible { outline: 3px solid #e9d5ff; outline-offset: 3px; }
-
-  /* the spinning part */
-  .aiinfo-spinner { position: absolute; inset: 0; display: grid; place-items: center; }
-  .aiinfo-btn.aiinfo-spin .aiinfo-spinner { animation: aiinfo-spin 0.5s var(--bounce); }
-  @keyframes aiinfo-spin {
-    0%   { transform: rotate(0) scale(1); }
-    40%  { transform: rotate(200deg) scale(0.7); }
-    100% { transform: rotate(360deg) scale(1); }
-  }
-  @keyframes aiinfo-pulse {
-    0%   { transform: scale(1);   opacity: 0.6; }
-    100% { transform: scale(1.8); opacity: 0; }
-  }
-
-  .aiinfo-icon {
-    position: absolute;
-    font-size: 26px; font-weight: 800; line-height: 1;
-    transition: opacity 0.2s ease 0.08s, transform 0.4s var(--bounce);
-  }
-  .aiinfo-icon.aiinfo-x { opacity: 0; transform: scale(0.3) rotate(-120deg); }
-  .aiinfo-root.aiinfo-open .aiinfo-icon.aiinfo-i { opacity: 0; transform: scale(0.3) rotate(120deg); }
-  .aiinfo-root.aiinfo-open .aiinfo-icon.aiinfo-x { opacity: 1; transform: scale(1) rotate(0); }
-  .aiinfo-root.aiinfo-open .aiinfo-btn::before { animation: none; }
-
-  /* ---------- Panel (same height as the button) ---------- */
-  .aiinfo-panel {
-    position: absolute;
-    left: calc(var(--size) + 18px);
-    bottom: 0;
-    height: var(--size);
-    width: max-content;
-    max-width: calc(100vw - 120px);
-    padding: 0 26px;
-    border-radius: calc(var(--size) / 2);
-    display: flex; flex-direction: column; justify-content: center;
-    color: #fff;
-    background: linear-gradient(135deg, #6d28d9, #3b0f7a);
-    border: 1px solid rgba(216, 180, 254, 0.35);
-    box-shadow: 0 12px 32px rgba(40, 10, 80, 0.5);
-    overflow: hidden;
-    white-space: nowrap;
-
-    opacity: 0;
-    visibility: hidden;
-    transform: translateX(-40px) scale(0.5);
-    transform-origin: -46px 50%;
-    /* closing: let text leave, then shrink + fade */
-    transition:
-      opacity 0.2s ease 0.12s,
-      transform 0.3s cubic-bezier(0.6, -0.4, 0.74, 0.05) 0.1s,
-      visibility 0s linear 0.4s;
-  }
-  .aiinfo-panel::before {
-    content: "";
-    position: absolute; top: -40px; left: -30px;
-    width: 120px; height: 120px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(192, 132, 252, 0.55), transparent 70%);
-    pointer-events: none;
-  }
-  .aiinfo-root.aiinfo-open .aiinfo-panel {
-    opacity: 1;
-    visibility: visible;
-    transform: translateX(0) scale(1);
-    transition:
-      opacity 0.2s ease,
-      transform 0.45s var(--bounce),
-      visibility 0s;
-  }
-
-  /* ---------- Word-by-word text reveal ---------- */
-  .aiinfo-title { font-size: 14px; font-weight: 800; line-height: 1.25; margin: 0; position: relative; }
-  .aiinfo-text  { font-size: 11.5px; font-weight: 400; line-height: 1.3; margin: 0; color: #eadcff; position: relative; }
-
-  .aiinfo-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 2px; margin-right: 0.28em; }
-  .aiinfo-w > span {
-    display: inline-block;
-    opacity: 0;
-    transform: translateY(110%) rotate(8deg);
-    /* closing: words drop out, last word first */
-    transition:
-      transform 0.2s ease calc((var(--n) - var(--w)) * 12ms),
-      opacity 0.15s ease calc((var(--n) - var(--w)) * 12ms);
-  }
-  .aiinfo-root.aiinfo-open .aiinfo-w > span {
-    opacity: 1;
-    transform: translateY(0) rotate(0);
-    transition:
-      transform 0.4s var(--bounce) calc(0.1s + var(--w) * 35ms),
-      opacity 0.25s ease calc(0.1s + var(--w) * 35ms);
-  }
-
-  @media (max-width: 480px) {
-    .aiinfo-root { left: 16px; bottom: 16px; }
-    .aiinfo-panel { padding: 0 18px; }
-    .aiinfo-title { font-size: 13px; }
-    .aiinfo-text  { font-size: 10.5px; }
-  }
-</style>
-
-<div class="aiinfo-root" id="aiinfo-root">
-  <div class="aiinfo-panel" id="aiinfo-panel" role="dialog" aria-label="About the games" aria-hidden="true">
-    <h3 class="aiinfo-title" data-reveal>Made with AI</h3>
-    <p class="aiinfo-text" data-reveal>Most of these games are made by AI.</p>
-  </div>
-
-  <button class="aiinfo-btn" id="aiinfo-btn" type="button" aria-expanded="false" aria-controls="aiinfo-panel" aria-label="Info about how these games are made">
-    <span class="aiinfo-spinner">
-      <span class="aiinfo-icon aiinfo-i">i</span>
-      <span class="aiinfo-icon aiinfo-x">&times;</span>
-    </span>
-  </button>
-</div>
-
-<script>
-(function () {
-  var root = document.getElementById('aiinfo-root');
-  var btn = document.getElementById('aiinfo-btn');
-  var panel = document.getElementById('aiinfo-panel');
-
-  // Split text into words so each one can animate on its own
-  var words = [];
-  panel.querySelectorAll('[data-reveal]').forEach(function (el) {
-    var parts = el.textContent.trim().split(/\s+/);
-    el.textContent = '';
-    parts.forEach(function (word) {
-      var outer = document.createElement('span');
-      outer.className = 'aiinfo-w';
-      var inner = document.createElement('span');
-      inner.textContent = word;
-      outer.appendChild(inner);
-      el.appendChild(outer);
-      words.push(inner);
-    });
-  });
-  words.forEach(function (w, i) {
-    w.style.setProperty('--w', i);
-    w.style.setProperty('--n', words.length);
-  });
-
-  function setOpen(open) {
-    root.classList.toggle('aiinfo-open', open);
-    btn.setAttribute('aria-expanded', String(open));
-    panel.setAttribute('aria-hidden', String(!open));
-  }
-
-  // Hidden shortcut: press the button 4 times quickly to open the admin page
-  var ADMIN_URL = '/admin';      // root of the site + /admin
-  var TAPS_NEEDED = 4;
-  var TAP_WINDOW = 1500;         // ms in which all 4 taps must happen
-  var taps = [];
-
-  btn.addEventListener('click', function (e) {
-    e.stopPropagation();
-
-    // track recent taps
-    var now = Date.now();
-    taps.push(now);
-    taps = taps.filter(function (t) { return now - t <= TAP_WINDOW; });
-    if (taps.length >= TAPS_NEEDED) {
-      taps = [];
-      window.location.href = ADMIN_URL;
-      return;
+      const sum = document.createElement("div");
+      sum.className = "note";
+      sum.textContent = total + (total === 1 ? " vote" : " votes");
+      box.appendChild(sum);
     }
 
-    // restart the spin animation on every click
-    btn.classList.remove('aiinfo-spin');
-    void btn.offsetWidth;
-    btn.classList.add('aiinfo-spin');
-    setOpen(!root.classList.contains('aiinfo-open'));
-  });
-  btn.addEventListener('animationend', function (e) {
-    if (e.animationName === 'aiinfo-spin') btn.classList.remove('aiinfo-spin');
-  });
-  document.addEventListener('click', function (e) {
-    if (!root.contains(e.target)) setOpen(false);
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') setOpen(false);
-  });
-})();
-</script>
-<!-- ===== End AI Info Button Embed ===== -->
-
-<!-- ===== Snow: a light snowfall. A few flakes land on the game cards and buttons, pile up a little,
-     then melt away. Add ?snow=off to the address to turn it off. It runs even if the device has "reduce motion" on. ===== -->
-<script>
-(function () {
-  'use strict';
-  if (/[?&]snow=(off|0|no|false)(&|#|$)/i.test(location.search)) return;
-
-  var LAND_CHANCE = 0.25;            // chance a flake sticks when it reaches the top of a button
-  var MAX_PER_BUTTON = 14;           // most snow dots sitting on one button at once
-  var HOLD_MIN = 5, HOLD_MAX = 10;   // seconds a dot sits there before it starts to melt
-  var MELT_S = 2.4;                  // seconds the melting (fade away) takes
-  var TARGETS = '.card, .brand, .aiinfo-btn';   // what snow can land on
-
-  var canvas = document.createElement('canvas');
-  canvas.id = 'jx-snow';
-  canvas.setAttribute('aria-hidden', 'true');
-  // pointer-events:none so it never blocks a click; under the lock screen / loading screen (they use the max z-index)
-  canvas.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:2147483000;';
-  document.body.appendChild(canvas);
-  var ctx = canvas.getContext('2d');
-  if (!ctx) { canvas.remove(); return; }
-
-  // one soft round flake, drawn once and stamped everywhere
-  var sprite = document.createElement('canvas');
-  sprite.width = sprite.height = 32;
-  var sg = sprite.getContext('2d'), grad = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
-  grad.addColorStop(0, 'rgba(247,240,255,1)');
-  grad.addColorStop(0.4, 'rgba(247,240,255,.85)');
-  grad.addColorStop(1, 'rgba(247,240,255,0)');
-  sg.fillStyle = grad;
-  sg.fillRect(0, 0, 32, 32);
-
-  var W = 0, H = 0, flakes = [];
-
-  function spawn(f, anywhere) {
-    f.r = 0.8 + Math.pow(Math.random(), 2) * 1.9;          // mostly tiny, a few bigger
-    f.x = Math.random() * (W + 80) - 40;
-    f.y = anywhere ? Math.random() * H : -f.r * 3 - Math.random() * 60;
-    f.vy = 16 + f.r * 13 + Math.random() * 8;               // px per second (bigger = a bit faster)
-    f.drift = (Math.random() - 0.5) * 10;
-    f.amp = 8 + Math.random() * 14;                         // side-to-side sway
-    f.freq = 0.5 + Math.random() * 0.9;
-    f.ph = Math.random() * 6.283;
-    f.a = 0.22 + (f.r / 2.7) * 0.5;                         // small flakes are fainter
-  }
-
-  function resize() {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = document.documentElement.clientWidth;
-    H = window.innerHeight;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    canvas.style.width = W + 'px';
-    canvas.style.height = H + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var want = Math.max(18, Math.min(80, Math.round(W * H / 22000)));
-    while (flakes.length < want) { var f = {}; spawn(f, true); flakes.push(f); }
-    flakes.length = want;
-  }
-
-  // ---- the things snow can land on ----
-  var targets = [], known = new Map();
-
-  function radiusOf(el, rc) {
-    var v = getComputedStyle(el).borderTopLeftRadius || '0', n = parseFloat(v) || 0;
-    if (/%$/.test(v)) n = n / 100 * Math.min(rc.width, rc.height);
-    return Math.max(0, Math.min(n, rc.width / 2, rc.height / 2));
-  }
-  function refreshTargets() {
-    var list = document.querySelectorAll(TARGETS), next = [];
-    for (var i = 0; i < list.length; i++) {
-      var el = list[i], t = known.get(el), rc = el.getBoundingClientRect();
-      if (!t) { t = { el: el, R: 0, dots: [], l: 0, r: 0, top: 0, vis: false }; known.set(el, t); }
-      t.R = radiusOf(el, rc);
-      next.push(t);
-    }
-    targets = next;
-  }
-  function measure() {
-    for (var i = 0; i < targets.length; i++) {
-      var t = targets[i], rc = t.el.getBoundingClientRect(), cl = t.el.classList;
-      t.l = rc.left; t.r = rc.right; t.top = rc.top;
-      // cards that haven't faded in yet can't hold snow
-      t.vis = rc.width > 0 && rc.bottom > 0 && rc.top < H && !(cl.contains('card') && !cl.contains('in'));
-    }
-  }
-  // height of a button's top edge at sideways position x (follows rounded corners and round buttons)
-  function surfaceY(t, x) {
-    var d = Math.min(x - t.l, t.r - x);
-    if (d >= t.R) return t.top;
-    var k = t.R - d;
-    return t.top + t.R - Math.sqrt(Math.max(0, t.R * t.R - k * k));
-  }
-  function addDot(t, f, now) {
-    var rr = f.r * 1.1 + 0.7, off = f.x - t.l, near = 0;
-    for (var i = 0; i < t.dots.length; i++) if (Math.abs(t.dots[i].off - off) < rr * 1.6) near++;
-    t.dots.push({
-      off: off, rr: rr,
-      lift: Math.min(3, near) * rr * 0.55,                  // lands on top of its neighbours, so it piles up
-      born: now,
-      life: HOLD_MIN + Math.random() * (HOLD_MAX - HOLD_MIN) + MELT_S
+    $("pollEndBtn").addEventListener("click", () => {
+      if (!pollState) return;
+      publish("poll", Object.assign({}, pollState, { status: "closed", endsAt: serverNow() }), "Poll ended.", pollDenied);
     });
-  }
-  function blob(x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.2832); ctx.fill(); }
+    $("pollCancelBtn").addEventListener("click", () => {
+      if (!pollState) return;
+      publish("poll", Object.assign({}, pollState, { status: "canceled" }), "Poll canceled.", pollDenied);
+    });
+    $("pollClearBtn").addEventListener("click", () => {
+      publish("poll", null, "Poll cleared.", pollDenied);
+    });
 
-  var last = 0;
-  function frame(ms) {
-    requestAnimationFrame(frame);
-    var now = ms / 1000, dt = last ? Math.min(0.05, now - last) : 0.016;
-    last = now;
-    measure();
-    ctx.clearRect(0, 0, W, H);
+    // ----- sounds -----
+    const soundDenied = "Rejected. Make sure you published the updated database rules.";
 
-    // falling flakes
-    for (var i = 0; i < flakes.length; i++) {
-      var f = flakes[i], py = f.y;
-      f.x += (f.drift + Math.cos(now * f.freq + f.ph) * f.amp) * dt;
-      f.y += f.vy * dt;
-      if (f.y > H + 8 || f.x < -50 || f.x > W + 50) { spawn(f, false); continue; }
+    function addNote(text) {
+      const d = document.createElement("div");
+      d.className = "note";
+      d.textContent = text;
+      soundList.appendChild(d);
+    }
 
-      var landed = false;
-      for (var k = 0; k < targets.length; k++) {
-        var tg = targets[k];
-        if (!tg.vis || f.x < tg.l + 3 || f.x > tg.r - 3) continue;
-        var s = surfaceY(tg, f.x);
-        if (py < s && f.y >= s) {                           // just reached the top of this button
-          if (tg.dots.length < MAX_PER_BUTTON && Math.random() < LAND_CHANCE) { addDot(tg, f, now); landed = true; }
-          break;
+    // Lowercase, with _ - . / turned into spaces one-for-one, so "fart_reverb.mp3" is found by
+    // "fart reverb" and the positions still line up with the real file name (for highlighting).
+    const searchForm = (s) => String(s).toLowerCase().replace(/[_\-.\/]/g, " ");
+    const searchTerms = () => searchForm(soundSearch.value).split(/\s+/).filter(Boolean);
+
+    // Fills a sound button: the play arrow, then the file name with the matching letters highlighted.
+    function fillSoundLabel(btn, file, terms) {
+      btn.textContent = "";
+      btn.appendChild(document.createTextNode("▶ "));
+      const hay = searchForm(file);
+      const marks = new Array(file.length).fill(false);
+      if (terms.length && hay.length === file.length) {
+        for (const t of terms) {
+          let at = hay.indexOf(t);
+          while (at !== -1) {
+            for (let i = at; i < at + t.length; i++) marks[i] = true;
+            at = hay.indexOf(t, at + t.length);
+          }
         }
       }
-      if (landed) { spawn(f, false); continue; }
-      ctx.globalAlpha = f.a;
-      ctx.drawImage(sprite, f.x - f.r * 1.7, f.y - f.r * 1.7, f.r * 3.4, f.r * 3.4);
-    }
-
-    // snow sitting on buttons: fades in, waits, then melts away
-    for (var j = 0; j < targets.length; j++) {
-      var t = targets[j];
-      for (var q = t.dots.length - 1; q >= 0; q--) if (now - t.dots[q].born >= t.dots[q].life) t.dots.splice(q, 1);
-      if (!t.vis) continue;
-      for (var n = 0; n < t.dots.length; n++) {
-        var d = t.dots[n], age = now - d.born;
-        var fin = Math.min(1, age / 0.4);
-        var fout = age > d.life - MELT_S ? Math.max(0, (d.life - age) / MELT_S) : 1;
-        var a = fin * fout;
-        if (a < 0.01) continue;
-        var x = Math.max(t.l + 1, Math.min(t.r - 1, t.l + d.off)), sc = 0.7 + 0.3 * fout;
-        var rx = d.rr * 1.45 * sc, ry = d.rr * 0.9 * sc;
-        var y = surfaceY(t, x) - ry * 0.55 - d.lift * sc;
-        ctx.globalAlpha = a * 0.3;  ctx.fillStyle = '#c08cff'; blob(x, y + 0.5, rx * 1.5, ry * 1.5);   // faint purple glow
-        ctx.globalAlpha = a * 0.95; ctx.fillStyle = '#f7f0ff'; blob(x, y, rx, ry);
+      let i = 0;
+      while (i < file.length) {
+        let j = i;
+        while (j < file.length && marks[j] === marks[i]) j++;
+        const piece = file.slice(i, j);
+        if (marks[i]) {
+          const m = document.createElement("mark");
+          m.textContent = piece;
+          btn.appendChild(m);
+        } else {
+          btn.appendChild(document.createTextNode(piece));
+        }
+        i = j;
       }
     }
-    ctx.globalAlpha = 1;
+
+    // Shows the sounds that match the search box (all of them when it's empty).
+    // Every word you type has to appear somewhere in the file name or folder.
+    function renderSounds() {
+      $("soundSearchClear").classList.toggle("hidden", !soundSearch.value);
+      if (!allSounds.length) return; // loadSounds shows its own message in that case
+      const terms = searchTerms();
+      const hits = terms.length
+        ? allSounds.filter((f) => { const h = searchForm(f); return terms.every((t) => h.includes(t)); })
+        : allSounds;
+      $("soundCount").textContent = "· " + (terms.length ? hits.length + " of " + allSounds.length : allSounds.length);
+      soundList.textContent = "";
+      soundList.scrollTop = 0;
+      if (!hits.length) { addNote("No sounds match \"" + soundSearch.value.trim() + "\"."); return; }
+      for (const f of hits) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "soundBtn";
+        fillSoundLabel(b, f, terms);
+        b.title = f;
+        b.addEventListener("click", () =>
+          publish("sound", { file: f, id: Date.now() }, "Playing " + f + " for everyone.", soundDenied)
+        );
+        soundList.appendChild(b);
+      }
+    }
+
+    async function loadSounds() {
+      allSounds = [];
+      $("soundCount").textContent = "";
+      soundList.textContent = "";
+      addNote("Loading sounds...");
+      try {
+        const files = await listAudio();
+        soundList.textContent = "";
+        if (!files.length) { addNote("No audio files listed in sounds.json yet."); return; }
+        allSounds = files;
+        renderSounds(); // keeps whatever is typed in the search box, so refresh doesn't lose your search
+      } catch (e) {
+        allSounds = [];
+        $("soundCount").textContent = "";
+        soundList.textContent = "";
+        const m = e && e.message;
+        addNote(m === "no-list" ? "No sounds.json found next to this page." : "Couldn't read sounds.json. Check that it is a valid list.");
+      }
+    }
+    // ----- live traffic: how many people have each game (or the menu) open right now -----
+    function startTraffic() {
+      if (stopTraffic) stopTraffic();
+      const list = $("trafficList");
+      const total = $("trafficTotal");
+      const note = (t) => {
+        list.textContent = "";
+        const d = document.createElement("div");
+        d.className = "note";
+        d.textContent = t;
+        list.appendChild(d);
+      };
+      note("Loading...");
+      stopTraffic = onValue(
+        ref(db, "presence"),
+        (snap) => {
+          try {
+            const rows = [];
+            let sum = 0;
+            snap.forEach((g) => {
+              // In the current Firebase SDK a snapshot has a .size property
+              // (the old g.numChildren() no longer exists and threw an error here).
+              const n = g.size;
+              if (n > 0) { rows.push({ name: g.key, n }); sum += n; }
+            });
+            total.textContent = sum ? "· " + sum + " online" : "";
+            if (!rows.length) { note("Nobody is online right now."); return; }
+            rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+            list.textContent = "";
+            for (const r of rows) {
+              const row = document.createElement("div");
+              row.className = "trow";
+              const nm = document.createElement("span");
+              nm.textContent = /^(game )?menu$/i.test(r.name) ? r.name + " (choosing a game)" : r.name;
+              const ct = document.createElement("b");
+              ct.textContent = String(r.n);
+              row.append(nm, ct);
+              list.appendChild(row);
+            }
+          } catch (e) {
+            // Show the problem instead of sitting on "Loading..." forever.
+            console.error(e);
+            note("Couldn't show traffic: " + ((e && e.message) || e));
+          }
+        },
+        (err) => {
+          console.error(err);
+          dbg("traffic error", (err && (err.code || err.message)) || String(err));
+          note("Can't read traffic. Make sure you published the updated database rules.");
+        }
+      );
+    }
+
+    // ----- recent traffic: how many times each game was opened in the last 1 to 24 hours -----
+    // Every visit is saved at visits/<game>/<id> as the server's time. This adds them up for the chosen
+    // time frame. There is no server to run a timer, so this panel does the deleting: it removes visits
+    // older than 24 hours when you sign in and every 10 minutes while it stays open.
+    const VISIT_KEEP_MS = 24 * 3600 * 1000;
+    let visitHours = 24;      // time frame currently shown
+    let visitData = null;     // { gameName: [{ id, t }, ...] } from the last read (null until it arrives)
+    let visitError = false;
+    let visitTick = null;     // keeps the window sliding forward and clears old visits
+    let lastClean = 0;
+    let visitAll = false;     // true = "All time" is selected (uses the running totals instead)
+    let totalsData = null;    // { gameName: number } from visitTotals (null until it arrives)
+    let totalsError = false;
+    let stopTotals = null;    // stops watching visitTotals
+
+    try {
+      const saved = Number(localStorage.getItem("adminVisitHours"));
+      if (saved >= 1 && saved <= 24) visitHours = Math.round(saved);
+      visitAll = localStorage.getItem("adminVisitAll") === "1";
+    } catch (e) {}
+
+    function renderVisits() {
+      renderClear();   // keeps the Clear button's label and count up to date
+      const list = $("visitsList"), total = $("visitsTotal"), label = $("visitsLabel");
+      $("visitsSlider").value = String(visitHours);
+      $("visitsSlider").classList.toggle("dim", visitAll);
+      $("visitsChips").querySelectorAll(".chip").forEach((c) => {
+        c.classList.toggle("on", c.dataset.h === "all" ? visitAll : (!visitAll && Number(c.dataset.h) === visitHours));
+      });
+      label.textContent = visitAll
+        ? "Showing all time"
+        : "Showing the last " + (visitHours === 1 ? "hour" : visitHours + " hours");
+      const note = (t) => {
+        list.textContent = "";
+        const d = document.createElement("div");
+        d.className = "note";
+        d.textContent = t;
+        list.appendChild(d);
+      };
+      if (visitAll) {
+        if (totalsError) { total.textContent = ""; note("Can't read all-time traffic. Add the \"visitTotals\" rules to your Firebase database rules and publish them."); return; }
+        if (!totalsData) { note("Loading..."); return; }
+      } else {
+        if (visitError) { total.textContent = ""; note("Can't read recent traffic. Add the \"visits\" rules to your Firebase database rules and publish them."); return; }
+        if (!visitData) { note("Loading..."); return; }
+      }
+
+      // counts: { gameName: number of visits } for whichever view is selected
+      const counts = {};
+      const people = new Set(); // different browsers seen in the time frame (menu included)
+      let unknown = 0;          // older entries, saved without a visitor id
+      if (visitAll) {
+        for (const name of Object.keys(totalsData)) counts[name] = totalsData[name];
+      } else {
+        const cutoff = serverNow() - visitHours * 3600 * 1000;
+        for (const name of Object.keys(visitData)) {
+          let n = 0;
+          for (const v of visitData[name]) {
+            if (v.t < cutoff) continue;
+            n++;
+            const who = /^-v([a-z0-9]{12})-/.exec(v.id);
+            if (who) people.add(who[1]); else unknown++;
+          }
+          if (n) counts[name] = n;
+        }
+      }
+
+      const rows = [];
+      let sum = 0, menuCount = 0, menuName = "";
+      for (const name of Object.keys(counts)) {
+        const n = counts[name];
+        // The menu is only where people pick a game, so it's kept out of the ranking and the total
+        if (/^(game[ _-]?)?menu$/i.test(name)) { menuCount += n; menuName = name; continue; }
+        rows.push({ name, n });
+        sum += n;
+      }
+      const parts = [];
+      // "+" means there are also older visits in this range that can't be matched to a person
+      if (people.size) parts.push(people.size.toLocaleString() + (unknown ? "+" : "") + (people.size === 1 && !unknown ? " person" : " people"));
+      if (sum) parts.push(sum.toLocaleString() + (sum === 1 ? " visit" : " visits"));
+      total.textContent = parts.length ? "· " + parts.join(" · ") : "";
+      if (!rows.length && !menuCount) { note(visitAll ? "No all-time visits counted yet." : "No visits in this time frame."); return; }
+      rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+      list.textContent = "";
+      const top = rows.length ? rows[0].n : 1;
+      rows.forEach((r, i) => {
+        const row = document.createElement("div");
+        row.className = "vrow";
+        const bar = document.createElement("div");
+        bar.className = "vbar";
+        bar.style.width = Math.max(2, Math.round((r.n / top) * 100)) + "%";
+        const line = document.createElement("div");
+        line.className = "vtop";
+        const nm = document.createElement("span");
+        const rk = document.createElement("span");
+        rk.className = "vrank";
+        rk.textContent = "#" + (i + 1);
+        nm.append(rk, document.createTextNode(r.name));
+        const ct = document.createElement("b");
+        ct.textContent = r.n.toLocaleString() + " (" + Math.round((r.n / sum) * 100) + "%)";
+        line.append(nm, ct);
+        row.append(bar, line);
+        list.appendChild(row);
+      });
+      if (menuCount) {
+        const row = document.createElement("div");
+        row.className = "vrow menuRow";
+        const line = document.createElement("div");
+        line.className = "vtop";
+        const nm = document.createElement("span");
+        nm.textContent = menuName + " (choosing a game)";
+        const ct = document.createElement("b");
+        ct.textContent = menuCount.toLocaleString();
+        line.append(nm, ct);
+        row.appendChild(line);
+        list.appendChild(row);
+      }
+    }
+
+    // Deletes visits older than 24 hours (the database only lets this remove entries that old)
+    async function cleanVisits() {
+      if (!visitData) return;
+      const cutoff = serverNow() - VISIT_KEEP_MS - 60000;
+      const gone = {};
+      let n = 0;
+      for (const name of Object.keys(visitData)) {
+        for (const v of visitData[name]) {
+          if (v.t < cutoff) { gone[name + "/" + v.id] = null; n++; }
+        }
+      }
+      if (!n) return;
+      const paths = Object.keys(gone);
+      try {
+        for (let i = 0; i < paths.length; i += 300) {
+          const part = {};
+          for (const p of paths.slice(i, i + 300)) part[p] = null;
+          await update(ref(db, "visits"), part);
+        }
+        dbg("visits cleanup", "removed " + n);
+      } catch (e) {
+        console.error(e);
+        dbg("visits cleanup", "failed: " + ((e && (e.code || e.message)) || e));
+      }
+    }
+
+    function startVisits() {
+      stopVisitsWatch();
+      visitData = null;
+      visitError = false;
+      totalsData = null;
+      totalsError = false;
+      renderVisits();
+      // All-time totals: one small number per game, so this costs almost nothing to download
+      stopTotals = onValue(
+        ref(db, "visitTotals"),
+        (snap) => {
+          try {
+            const data = {};
+            snap.forEach((g) => { const n = Number(g.val()); if (n > 0) data[g.key] = n; });
+            totalsData = data;
+            totalsError = false;
+            renderVisits();
+          } catch (e) {
+            console.error(e);
+          }
+        },
+        (err) => {
+          console.error(err);
+          dbg("visit totals error", (err && (err.code || err.message)) || String(err));
+          totalsError = true;
+          renderVisits();
+        }
+      );
+      stopVisits = onValue(
+        ref(db, "visits"),
+        (snap) => {
+          try {
+            const data = {};
+            snap.forEach((g) => {
+              const arr = [];
+              g.forEach((v) => { const t = Number(v.val()); if (t > 0) arr.push({ id: v.key, t }); });
+              if (arr.length) data[g.key] = arr;
+            });
+            visitData = data;
+            visitError = false;
+            renderVisits();
+            if (Date.now() - lastClean > 60000) { lastClean = Date.now(); cleanVisits(); }
+          } catch (e) {
+            console.error(e);
+          }
+        },
+        (err) => {
+          console.error(err);
+          dbg("visits error", (err && (err.code || err.message)) || String(err));
+          visitError = true;
+          renderVisits();
+        }
+      );
+      lastClean = 0;
+      visitTick = setInterval(() => {
+        renderVisits(); // moves the time window forward
+        if (Date.now() - lastClean > 10 * 60 * 1000) { lastClean = Date.now(); cleanVisits(); }
+      }, 30000);
+    }
+
+    function stopVisitsWatch() {
+      if (stopVisits) { stopVisits(); stopVisits = null; }
+      if (stopTotals) { stopTotals(); stopTotals = null; }
+      if (visitTick) { clearInterval(visitTick); visitTick = null; }
+      visitData = null;
+      totalsData = null;
+    }
+
+    function setVisitHours(h) {
+      visitHours = Math.min(24, Math.max(1, Math.round(h) || 24));
+      visitAll = false;
+      try {
+        localStorage.setItem("adminVisitHours", String(visitHours));
+        localStorage.setItem("adminVisitAll", "0");
+      } catch (e) {}
+      renderVisits();
+    }
+    function setVisitAll() {
+      visitAll = true;
+      try { localStorage.setItem("adminVisitAll", "1"); } catch (e) {}
+      renderVisits();
+    }
+    $("visitsChips").addEventListener("click", (e) => {
+      const b = e.target.closest(".chip");
+      if (!b) return;
+      if (b.dataset.h === "all") setVisitAll();
+      else setVisitHours(Number(b.dataset.h));
+    });
+    $("visitsSlider").addEventListener("input", (e) => setVisitHours(Number(e.target.value)));
+
+    // ----- clear traffic: deletes the range that is selected above (admin only) -----
+    // The database only lets this page delete visits older than 24 hours, and a delete can't carry the
+    // admin code the way the other admin buttons do. So pressing Clear first writes a stamp to
+    // trafficClear ({ key, t: server time }), which only the real code can write, and the database
+    // rules let visits / visitTotals be changed for 30 seconds after the newest stamp. What the rules need
+    // (Firebase console > Realtime Database > Rules, then Publish):
+    //   - a "trafficClear" node: the same .write as "ping"; .validate needs key and t, and t === now
+    //   - "visits" and "visitTotals" each get:  ".write": "root.child('trafficClear/t').val() > now - 30000"
+    //   - visitTotals/$game .validate also accepts any number >= 0 during that same 30 seconds
+    //     (it normally only lets a total go up by exactly 1, so lowering one needs this)
+    const CLEAR_DENIED = "Rejected. Publish the updated database rules (they add a \"trafficClear\" node and let "
+      + "\"visits\" and \"visitTotals\" be cleared). Until then you can delete those two nodes in the Firebase console.";
+    const isMenuName = (s) => /^(game[ _-]?)?menu$/i.test(s);
+    let clearArmed = null;    // the range that was armed ("all" or the hours), null = not armed
+    let clearBusy = false;
+    let clearTimer = null;    // un-arms the button after a few seconds
+
+    const rangeKey = () => (visitAll ? "all" : String(visitHours));
+    const rangeWords = () => (visitAll ? "all time" : visitHours === 1 ? "the last hour" : "the last " + visitHours + " hours");
+    const visitsWord = (n) => n.toLocaleString() + (n === 1 ? " visit" : " visits");
+
+    // What would be deleted for the selected range, worked out from what is already on screen
+    function clearPlan() {
+      let count = 0, menu = 0;
+      if (visitAll) {
+        if (!totalsData && !totalsError) return { ready: false, all: true, count: 0, menu: 0 };
+        for (const g of Object.keys(totalsData || {})) { count += totalsData[g]; if (isMenuName(g)) menu += totalsData[g]; }
+        return { ready: true, all: true, count, menu };
+      }
+      if (!visitData) return { ready: false, all: false, count: 0, menu: 0 };
+      const cutoff = serverNow() - visitHours * 3600 * 1000;
+      const paths = [], perGame = {};
+      for (const g of Object.keys(visitData)) {
+        for (const v of visitData[g]) {
+          if (v.t < cutoff) continue;
+          paths.push(g + "/" + v.id);
+          perGame[g] = (perGame[g] || 0) + 1;
+          count++;
+          if (isMenuName(g)) menu++;
+        }
+      }
+      return { ready: true, all: false, count, menu, paths, perGame };
+    }
+
+    function setClearMsg(text, kind) { const m = $("clearMsg"); m.textContent = text || ""; m.className = kind || ""; }
+
+    function disarmClear() {
+      clearArmed = null;
+      if (clearTimer) { clearTimeout(clearTimer); clearTimer = null; }
+    }
+
+    function renderClear() {
+      const box = $("clearTraffic");
+      if (role !== "admin" || box.classList.contains("hidden")) return;
+      if (clearArmed !== null && clearArmed !== rangeKey()) disarmClear();   // they picked another range
+      const plan = clearPlan(), btn = $("clearTrafficBtn"), cancel = $("clearCancelBtn");
+      const armed = clearArmed !== null && plan.count > 0;
+      btn.classList.toggle("armed", armed);
+      cancel.classList.toggle("hidden", !armed);
+      btn.disabled = clearBusy || !plan.ready || plan.count === 0;
+      if (clearBusy) btn.textContent = "Clearing...";
+      else if (!plan.ready) btn.textContent = "Clear traffic";
+      else if (plan.count === 0) btn.textContent = "Nothing to clear in this range";
+      else {
+        // the total above leaves out the menu row but Clear removes it too, so say how much of the number is menu
+        const menuNote = plan.menu ? ", incl. " + plan.menu.toLocaleString() + " menu" : "";
+        btn.textContent = armed
+          ? "Yes, delete " + visitsWord(plan.count) + (plan.menu ? " (incl. " + plan.menu.toLocaleString() + " menu)" : "")
+          : "Clear " + rangeWords() + " (" + visitsWord(plan.count) + menuNote + ")";
+      }
+    }
+
+    // Writes the stamp the database rules look for (see above)
+    const stampClear = () => withTimeout(set(ref(db, "trafficClear"), { key, t: serverTimestamp() }), 8000);
+
+    async function doClear() {
+      if (role !== "admin" || clearBusy) return;
+      const plan = clearPlan();
+      if (!plan.ready || plan.count === 0) return;
+      const words = rangeWords();
+      disarmClear();
+      clearBusy = true;
+      setClearMsg("Clearing...", "");
+      renderClear();
+      try {
+        if (plan.all) {
+          await stampClear();
+          await withTimeout(set(ref(db, "visits"), null), 15000);
+          await stampClear();
+          await withTimeout(set(ref(db, "visitTotals"), null), 15000);
+        } else {
+          // every deleted visit was also added to its game's all-time total, so take those off too.
+          // The totals go first: it is the step the rules are strictest about, so if the rules aren't
+          // right yet this fails before anything has been deleted.
+          const fix = {};
+          for (const g of Object.keys(plan.perGame)) {
+            const next = Math.max(0, ((totalsData && totalsData[g]) || 0) - plan.perGame[g]);
+            fix[g] = next > 0 ? next : null;
+          }
+          await stampClear();
+          await withTimeout(update(ref(db, "visitTotals"), fix), 15000);
+          for (let i = 0; i < plan.paths.length; i += 300) {
+            const part = {};
+            for (const p of plan.paths.slice(i, i + 300)) part[p] = null;
+            await stampClear();   // a fresh 30 seconds for every batch
+            await withTimeout(update(ref(db, "visits"), part), 15000);
+          }
+        }
+        setClearMsg("Deleted " + visitsWord(plan.count) + " (" + words + ").", "ok");
+        dbg("traffic clear", "deleted " + plan.count + " (" + words + ")");
+      } catch (e) {
+        console.error(e);
+        dbg("traffic clear", "failed: " + ((e && (e.code || e.message)) || e));
+        setClearMsg(isDenied(e) ? CLEAR_DENIED : "Couldn't clear the traffic. Check your connection and try again.", "err");
+      } finally {
+        clearBusy = false;
+        renderClear();
+      }
+    }
+
+    // First press arms the button ("Yes, delete 12 visits"), second press deletes. It un-arms after 8 seconds.
+    $("clearTrafficBtn").addEventListener("click", () => {
+      if (clearBusy) return;
+      if (clearArmed === null) {
+        clearArmed = rangeKey();
+        setClearMsg("");
+        if (clearTimer) clearTimeout(clearTimer);
+        clearTimer = setTimeout(() => { disarmClear(); renderClear(); }, 8000);
+        renderClear();
+      } else {
+        doClear();
+      }
+    });
+    $("clearCancelBtn").addEventListener("click", () => { disarmClear(); renderClear(); });
+    function resetClear() { disarmClear(); clearBusy = false; setClearMsg(""); }
+
+    $("refreshBtn").addEventListener("click", loadSounds);
+    soundSearch.addEventListener("input", renderSounds);
+    soundSearch.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { soundSearch.value = ""; renderSounds(); }
+    });
+    $("soundSearchClear").addEventListener("click", () => {
+      soundSearch.value = "";
+      renderSounds();
+      soundSearch.focus();
+    });
+    $("stopSoundBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      publish("sound", { file: "", id: Date.now() }, "Stopped.", soundDenied);
+    });
+
+    // Jumpscare: sends jumpscare.mp3 to everyone through the sound node. Every page shows the
+    // picture for as long as the audio lasts. "Stop sound" cuts it short.
+    $("jumpscareBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      publish("sound", { file: JUMPSCARE_AUDIO, id: Date.now() }, "Jumpscare sent to everyone!", soundDenied);
+    });
+
+    // Glitch: a silent visual hiccup on every game. It travels through the sound node like the
+    // jumpscare, so no database rule changes are needed. A sound that is playing carries on.
+    $("glitchBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      publish("sound", { file: GLITCH_SIGNAL, id: Date.now() }, "Glitch sent to all games!", soundDenied);
+    });
+
+    // Sign in automatically if this browser has a saved, unexpired code
+    const savedCode = loadSavedCode();
+    dbg("saved sign-in", savedCode ? "found, signing in" : "none saved in this browser");
+    if (savedCode) unlock(savedCode);
+    else forgetCode();
   }
 
-  resize();
-  refreshTargets();
-  setInterval(refreshTargets, 2500);
-  window.addEventListener('resize', resize);
-  requestAnimationFrame(frame);
-})();
+  main();
 </script>
-
 </body>
 </html>
