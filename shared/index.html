@@ -171,6 +171,16 @@
   .btn:hover { background: #ede9fe; }
   .btn.primary { background: #fde68a; color: #2e1065; }
   .btn.primary:hover { background: #fcd34d; }
+
+  /* Top-right buttons: Main page + Fullscreen (always visible, before and after sign-in) */
+  #panel { position: relative; }
+  .adminNav { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
+  .adminNav .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap; }
+  /* On the code screen the box is centered, so the buttons float in the corner instead */
+  #panel:not(.signedIn) .adminNav { position: absolute; top: 16px; right: 16px; margin: 0; z-index: 6; }
+  @media (max-width: 640px) {
+    #panel:not(.signedIn) .adminNav { top: 12px; right: 12px; }
+  }
   #status { min-height: 18px; margin-bottom: 8px; font-size: 13px; font-weight: 600; text-align: center; }
 
   /* Sign-in box: centered on the page */
@@ -554,6 +564,10 @@
 <!-- Admin mode: ?mode=admin -->
 <div id="admin" class="hidden">
   <div id="panel">
+    <div class="adminNav">
+      <a id="mainPageBtn" class="btn" href="/">Main page</a>
+      <button id="fullscreenBtn" class="btn" type="button">Fullscreen</button>
+    </div>
     <div id="status"></div>
 
     <div id="lockView">
@@ -2603,6 +2617,36 @@
   }
 
   main();
+</script>
+
+<!-- Main page + Fullscreen buttons on the admin page -->
+<script>
+(function () {
+  "use strict";
+  var MAIN_PAGE = "/";   // where "Main page" goes; change this if your main page lives somewhere else
+  var link = document.getElementById("mainPageBtn");
+  var btn = document.getElementById("fullscreenBtn");
+  if (!link || !btn) return;
+  link.href = MAIN_PAGE;
+
+  var root = document.documentElement;
+  var enter = root.requestFullscreen || root.webkitRequestFullscreen;
+  var leave = document.exitFullscreen || document.webkitExitFullscreen;
+  if (!enter || !leave) { btn.classList.add("hidden"); return; }   // e.g. iPhone Safari can't fullscreen a page
+
+  function isFs() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function sync() { btn.textContent = isFs() ? "Exit fullscreen" : "Fullscreen"; }
+
+  btn.addEventListener("click", function () {
+    try {
+      var p = isFs() ? leave.call(document) : enter.call(root);
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  });
+  document.addEventListener("fullscreenchange", sync);
+  document.addEventListener("webkitfullscreenchange", sync);
+  sync();
+})();
 </script>
 </body>
 </html>
