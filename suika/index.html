@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="../shared/gate.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suika Game</title>
+<!-- Based on github.com/kairess/suika-game (Matter.js physics), which is based on github.com/paulantoine2/suika -->
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;background:#242424;color:rgba(255,255,255,.87);font-family:Inter,system-ui,Avenir,Helvetica,Arial,sans-serif;line-height:1.4;text-align:center;-webkit-font-smoothing:antialiased}
+h1{margin:0;font-size:20px;font-weight:600}
+.help{margin:0;font-size:13px;opacity:.75}
+#game{position:relative;line-height:0}
+/* the board is drawn at 620x850; this just scales it to fit the screen */
+#game canvas{display:block;width:min(620px,100vw,calc((100vh - 70px) * .7294));width:min(620px,100vw,calc((100dvh - 70px) * .7294));height:auto}
+#over{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:rgba(36,36,36,.72);cursor:pointer}
+#over[hidden]{display:none}
+#over div{display:flex;flex-direction:column;gap:6px;line-height:1.3}
+#over strong{font-size:34px}
+#over span{font-size:14px;opacity:.85}
+</style>
+</head>
+<body>
+<script src="../shared/lock.js" data-game="Suika Game"></script>
+<style>
+.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
+.jx-btn:hover{opacity:1}
+#jx-home{top:10px;left:10px;background:none}
+#jx-fs{top:10px;left:56px}
+.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
+.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<a id="jx-home" class="jx-btn" popover="manual" href="../archive/" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
+<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<script>
+(function(){
+var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
+// keep both buttons in the browser's top layer, above anything lock.js adds
+function bump(){
+  [home,b].forEach(function(el){
+    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+  });
+}
+bump();
+addEventListener('load',bump);
+new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
+setTimeout(bump,1000);setTimeout(bump,3000);
+if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
+b.addEventListener('mousedown',function(e){e.preventDefault()});
+b.addEventListener('click',function(){
+  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
+  b.blur();
+});
+})();
+</script>
+
+<h1>スイカゲーム</h1>
+<p class="help">A / D move &nbsp;·&nbsp; S drop</p>
+<div id="game"><div id="over" hidden><div><strong>Game over</strong><span>Press R or tap here to play again</span></div></div></div>
+
+<!-- Matter.js physics engine (pinned version); the second line only runs if the first source is blocked -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<script>window.Matter||document.write('<script src="https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/matter.min.js"><\/script>')</script>
+<script>
+(function () {
+  'use strict';
+
+  var M = window.Matter;
+  var gameEl = document.getElementById('game');
+  var overEl = document.getElementById('over');
+  if (!M) {
+    gameEl.style.cssText = 'line-height:1.4;padding:40px 20px';
+    gameEl.textContent = "The game couldn't load. Check your connection and reload the page.";
+    return;
+  }
+  var Bodies = M.Bodies, Body = M.Body, Composite = M.Composite, Engine = M.Engine,
+      Events = M.Events, Render = M.Render, Runner = M.Runner, World = M.World;
+
+  var FRUITS = [
+    { name: 'halloween/00_cherry',     radius: 46 / 2 },
+    { name: 'halloween/01_strawberry', radius: 55 / 2 },
+    { name: 'halloween/02_grape',      radius: 67 / 2 },
+    { name: 'halloween/03_gyool',      radius: 81 / 2 },
+    { name: 'halloween/04_orange',     radius: 97 / 2 },
+    { name: 'halloween/05_apple',      radius: 117 / 2 },
+    { name: 'halloween/06_pear',       radius: 142 / 2 },
+    { name: 'halloween/07_peach',      radius: 171 / 2 },
+    { name: 'halloween/08_pineapple',  radius: 206 / 2 },
+    { name: 'halloween/09_melon',      radius: 249 / 2 },
+    { name: 'halloween/10_watermelon', radius: 300 / 2 }
+  ];
+
+  var engine = Engine.create();
+  var render = Render.create({
+    engine: engine,
+    element: gameEl,
+    options: {
+      wireframes: false,
+      background: '#F7F4C8',
+      width: 620,
+      height: 850
+    }
+  });
+
+  var world = engine.world;
+
+  var leftWall = Bodies.rectangle(15, 395, 30, 790, {
+    isStatic: true,
+    render: { fillStyle: '#E6B143' }
+  });
+
+  var rightWall = Bodies.rectangle(605, 395, 30, 790, {
+    isStatic: true,
+    render: { fillStyle: '#E6B143' }
+  });
+
+  var ground = Bodies.rectangle(310, 820, 620, 60, {
+    isStatic: true,
+    render: { fillStyle: '#E6B143' }
+  });
+
+  var topLine = Bodies.rectangle(310, 150, 620, 2, {
+    name: 'topLine',
+    isStatic: true,
+    isSensor: true,
+    render: { fillStyle: '#E6B143' }
+  });
+
+  World.add(world, [leftWall, rightWall, ground, topLine]);
+
+  Render.run(render);
+  Runner.run(engine);
+
+  var currentBody = null;
+  var currentFruit = null;
+  var disableAction = false;
+  var interval = null;
+  var dropTimer = null;
+  var gameOver = false;
+
+  function addFruit() {
+    var index = Math.floor(Math.random() * 5);
+    var fruit = FRUITS[index];
+
+    var body = Bodies.circle(300, 50, fruit.radius, {
+      index: index,
+      isSleeping: true,
+      render: {
+        sprite: { texture: fruit.name + '.png' }
+      },
+      restitution: 0.2
+    });
+
+    currentBody = body;
+    currentFruit = fruit;
+
+    World.add(world, body);
+  }
+
+  function stopMoving() {
+    clearInterval(interval);
+    interval = null;
+  }
+
+  function startMoving(dir) {
+    if (interval) return;
+    interval = setInterval(function () {
+      var x = currentBody.position.x;
+      var room = dir < 0 ? x - currentFruit.radius > 30 : x + currentFruit.radius < 590;
+      if (room) Body.setPosition(currentBody, { x: x + dir, y: currentBody.position.y });
+    }, 5);
+  }
+
+  function endGame() {
+    gameOver = true;
+    disableAction = true;
+    stopMoving();
+    clearTimeout(dropTimer);
+    overEl.hidden = false;
+  }
+
+  function restart() {
+    clearTimeout(dropTimer);
+    stopMoving();
+    Composite.allBodies(world).forEach(function (b) {
+      if (!b.isStatic) World.remove(world, b);
+    });
+    gameOver = false;
+    disableAction = false;
+    overEl.hidden = true;
+    addFruit();
+  }
+
+  window.addEventListener('keydown', function (event) {
+    if (gameOver) {
+      if (event.code === 'KeyR' || event.code === 'Enter') restart();
+      return;
+    }
+    if (disableAction) return;
+
+    switch (event.code) {
+      case 'KeyA':
+        startMoving(-1);
+        break;
+
+      case 'KeyD':
+        startMoving(1);
+        break;
+
+      case 'KeyS':
+        currentBody.isSleeping = false;
+        disableAction = true;
+
+        dropTimer = setTimeout(function () {
+          addFruit();
+          disableAction = false;
+        }, 1000);
+        break;
+    }
+  });
+
+  window.addEventListener('keyup', function (event) {
+    if (event.code === 'KeyA' || event.code === 'KeyD') stopMoving();
+  });
+
+  // if the page loses focus while a key is held, don't keep sliding
+  window.addEventListener('blur', stopMoving);
+  overEl.addEventListener('click', restart);
+
+  Events.on(engine, 'collisionStart', function (event) {
+    event.pairs.forEach(function (collision) {
+      if (collision.bodyA.index === collision.bodyB.index) {
+        var index = collision.bodyA.index;
+
+        if (index === FRUITS.length - 1) {
+          return;
+        }
+
+        World.remove(world, [collision.bodyA, collision.bodyB]);
+
+        var newFruit = FRUITS[index + 1];
+
+        var newBody = Bodies.circle(
+          collision.collision.supports[0].x,
+          collision.collision.supports[0].y,
+          newFruit.radius,
+          {
+            render: {
+              sprite: { texture: newFruit.name + '.png' }
+            },
+            index: index + 1
+          }
+        );
+
+        World.add(world, newBody);
+      }
+
+      if (
+        !disableAction && !gameOver &&
+        (collision.bodyA.name === 'topLine' || collision.bodyB.name === 'topLine')) {
+        endGame();
+      }
+    });
+  });
+
+  addFruit();
+})();
+</script>
+</body>
+</html>
