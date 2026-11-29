@@ -32,6 +32,13 @@
  * Keep these files in the same folder as this file:
  *     jumpscare.png, jumpscare.mp3, firebase-config.js, index.html, and the "sounds" folder (the soundboard sounds)
  */
+/* Only runs inside the main page's frame (see gate.js). Anywhere else: back to the main page. */
+(function () {
+  try { if (window.top !== window && window.top.__jxShell === true) return; } catch (e) {}
+  document.documentElement.style.display = "none";
+  location.replace("/");
+})();
+
 (function () {
   "use strict";
 

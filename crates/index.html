@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script src="../shared/gate.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crate Tycoon</title>
@@ -1170,7 +1170,7 @@ document.addEventListener("webkitfullscreenchange", updateFsBtn);
 
 /* ---------- open in its own tab (for embeds) ---------- */
 var tabBtn = $("tabBtn"), embedded = false;
-try{ embedded = window.self !== window.top; }catch(e){ embedded = true; }
+try{ embedded = window.self !== window.top && !window.top.__jxShell; }catch(e){ embedded = true; }
 if(!embedded) tabBtn.style.display = "none";        // only needed when the game is inside an embed
 function openInNewTab(){
   var w = null;

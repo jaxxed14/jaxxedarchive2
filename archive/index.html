@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script src="../shared/gate.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
@@ -1118,7 +1118,7 @@
       taps = [];
       setOpen(false);   // the first taps opened/closed the info panel: leave this tab tidy
       var w = null;
-      try { w = window.open(ADMIN_URL, '_blank'); } catch (err) {}
+      try { w = window.open('/', 'jx-admin'); } catch (err) {}   // same address as the main page; its script sees the window name and shows the admin
       if (w) { try { w.opener = null; } catch (err) {} }
       else window.location.href = ADMIN_URL;   // pop-up blocked: open it here instead of doing nothing
       return;
