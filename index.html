@@ -584,8 +584,15 @@
     document.body.appendChild(frame);
     frame.addEventListener('load', function () { try { frame.contentWindow.focus(); } catch (e) {} });
   }
-  // the hidden admin shortcut in the menu opens this address in a tab named "jx-admin"
-  if (window.name === 'jx-admin') openFrame('admin/');
+  /* The hidden admin shortcut in the menu opens this address in a new tab and marks it two ways: the tab is
+     named "jx-admin", and the menu leaves a short-lived note in localStorage. Some browsers drop a new tab's
+     name, which used to leave people on this page instead of the admin, so either mark now opens the admin. */
+  var wantAdmin = window.name === 'jx-admin';
+  try {
+    var note = parseInt(localStorage.getItem('jx-admin-go'), 10);
+    if (note) { localStorage.removeItem('jx-admin-go'); if (Date.now() - note < 20000) wantAdmin = true; }
+  } catch (e) {}
+  if (wantAdmin) { window.name = 'jx-admin'; openFrame('admin/'); }
 
   /* O + P together. Ignored while typing, so words like "open" can't set it off. */
   var held = {};

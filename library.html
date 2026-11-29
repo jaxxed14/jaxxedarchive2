@@ -1066,10 +1066,15 @@
     if (taps.length >= TAPS_NEEDED) {
       taps = [];
       setOpen(false);   // the first taps opened/closed the info panel: leave this tab tidy
+      // second mark for the new tab, in case the browser drops its name (the main page checks both)
+      try { localStorage.setItem('jx-admin-go', String(Date.now())); } catch (err) {}
       var w = null;
-      try { w = window.open('/', 'jx-admin'); } catch (err) {}   // same address as the main page; its script sees the window name and shows the admin
+      try { w = window.open('/', 'jx-admin'); } catch (err) {}   // same address as the main page; its script sees the window name or the note and shows the admin
       if (w) { try { w.opener = null; } catch (err) {} }
-      else window.location.href = ADMIN_URL;   // pop-up blocked: open it here instead of doing nothing
+      else {   // pop-up blocked: open it here instead of doing nothing
+        try { localStorage.removeItem('jx-admin-go'); } catch (err) {}
+        window.location.href = ADMIN_URL;
+      }
       return;
     }
 
