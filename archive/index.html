@@ -319,6 +319,31 @@
     .card-go svg { width: 12px; height: 12px; }
     .ph { font-size: 1.8rem; }
   }
+  /* ───────────────────────── search + categories ───────────────────────── */
+  .finder {
+    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding-top: 28px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .search { position: relative; flex: 0 1 380px; min-width: 240px; }
+  .search svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--violet); pointer-events: none; }
+  .search input {
+    width: 100%; padding: 11px 16px 11px 43px; border: 0; border-radius: 999px; font: inherit; font-size: 16px;
+    color: #fff; background: var(--card); box-shadow: 0 0 0 1px rgba(153, 0, 255, .4); outline: none; transition: box-shadow .25s ease;
+  }
+  .search input::placeholder { color: var(--lavender); opacity: .65; }
+  .search input:focus { box-shadow: 0 0 0 2px var(--violet), 0 0 22px -4px rgba(153, 0, 255, .75); }
+  .chips { display: flex; flex-wrap: wrap; gap: 9px; }
+  .chip {
+    padding: 8px 16px; border: 0; border-radius: 999px; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer;
+    color: var(--lavender); background: var(--card); box-shadow: 0 0 0 1px rgba(153, 0, 255, .35); transition: background .2s, color .2s, box-shadow .2s;
+  }
+  .chip:hover { color: #fff; box-shadow: 0 0 0 1px var(--violet); }
+  .chip[aria-pressed="true"] { color: #fff; background: var(--purple); box-shadow: 0 0 16px rgba(153, 0, 255, .6); }
+  .chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+  .no-results { text-align: center; color: var(--lavender); padding: 20px var(--side) 50px; }
+  .games .card[hidden], .no-results[hidden] { display: none; }
+  .games { padding-top: 28px; }
+
 </style>
 </head>
 <body>
@@ -679,127 +704,142 @@
 
 <div class="rule" aria-hidden="true"></div>
 
+<div class="finder">
+  <div class="search">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" id="game-search" placeholder="Search games" aria-label="Search games" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="chips" role="group" aria-label="Categories">
+    <button type="button" class="chip" data-filter="all" aria-pressed="true">All</button>
+    <button type="button" class="chip" data-filter="arcade" aria-pressed="false">Arcade</button>
+    <button type="button" class="chip" data-filter="sports" aria-pressed="false">Sports</button>
+    <button type="button" class="chip" data-filter="tycoon" aria-pressed="false">Tycoon &amp; Clicker</button>
+    <button type="button" class="chip" data-filter="strategy" aria-pressed="false">Strategy</button>
+    <button type="button" class="chip" data-filter="fun" aria-pressed="false">Just for Fun</button>
+  </div>
+</div>
+
 <main class="games" id="games">
-  <a class="card" href="../ballhog-fit-check/" style="--h:268">
+  <a class="card" href="../ballhog-fit-check/" data-cat="sports" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>BFC</span></span>
       <img src="../images/ballhog-fit-check.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Ballhog Fit Check</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../snake/" style="--h:268">
+  <a class="card" href="../snake/" data-cat="arcade" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>S</span></span>
       <img src="../images/snake.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Snake</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../nothing-but-net/" style="--h:268">
+  <a class="card" href="../nothing-but-net/" data-cat="sports" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>NBN</span></span>
       <img src="../images/nothing-but-net.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Nothing But Net</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../worlds-easiest-game/" style="--h:268">
+  <a class="card" href="../worlds-easiest-game/" data-cat="arcade" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>WEG</span></span>
       <img src="../images/worlds-easiest-game.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">World&#x27;s Easiest Game</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../first-down-studio/" style="--h:268">
+  <a class="card" href="../first-down-studio/" data-cat="sports" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>FDS</span></span>
       <img src="../images/first-down-studio.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">First Down Studio</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../gta-vi/" style="--h:268">
+  <a class="card" href="../gta-vi/" data-cat="fun" data-alias="gta" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>GTA</span></span>
       <img src="../images/gta-vi.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Grand Theft Auto VI</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../tetris/" style="--h:268">
+  <a class="card" href="../tetris/" data-cat="arcade" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>T</span></span>
       <img src="../images/tetris.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Tetris</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../stocks/" style="--h:290">
+  <a class="card" href="../stocks/" data-cat="tycoon" style="--h:290">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>S</span></span>
       <img src="../images/stocks.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Stocks</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../casino/" style="--h:312">
+  <a class="card" href="../casino/" data-cat="tycoon" style="--h:312">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>C</span></span>
       <img src="../images/casino.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Casino</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../dunedash/" style="--h:268">
+  <a class="card" href="../dunedash/" data-cat="arcade" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>DD</span></span>
       <img src="../images/dunedash.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Dune Dash</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../chess/" style="--h:268">
+  <a class="card" href="../chess/" data-cat="strategy" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>C</span></span>
       <img src="../images/chess.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Chess</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../crates/" style="--h:248">
+  <a class="card" href="../crates/" data-cat="tycoon" style="--h:248">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>C</span></span>
       <img src="../images/crates.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Crates</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../creepyguyclicker/" style="--h:268">
+  <a class="card" href="../creepyguyclicker/" data-cat="tycoon" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>CGC</span></span>
       <img src="../images/creepyguyclicker.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Creepy Guy Clicker</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../jumpinggeometry/" style="--h:330">
+  <a class="card" href="../jumpinggeometry/" data-cat="arcade" style="--h:330">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>JG</span></span>
       <img src="../images/jumpinggeometry.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Jumping Geometry</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../musicmaker/" style="--h:268">
+  <a class="card" href="../musicmaker/" data-cat="fun" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>MM</span></span>
       <img src="../images/musicmaker.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Music Maker</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../slope/" style="--h:268">
+  <a class="card" href="../slope/" data-cat="arcade" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>S</span></span>
       <img src="../images/slope.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Slope</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../duel-wordle/" style="--h:268">
+  <a class="card" href="../duel-wordle/" data-cat="strategy" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>DW</span></span>
       <img src="../images/duel-wordle.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
     <span class="card-body"><span class="card-title">Duel Wordle</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../walking-simulator/" style="--h:268">
+  <a class="card" href="../walking-simulator/" data-cat="fun" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>WS</span></span>
       <img src="../images/walking-simulator.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
@@ -807,6 +847,42 @@
     <span class="card-body"><span class="card-title">Walking Simulator</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
 </main>
+
+<p class="no-results" id="no-results" role="status" hidden>No games found. Try a different search or category.</p>
+
+<script>
+(() => {
+  'use strict';
+  const box = document.getElementById('game-search');
+  const chips = [...document.querySelectorAll('.chip')];
+  const cards = [...document.querySelectorAll('.games .card')];
+  const none = document.getElementById('no-results');
+  const plain = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+  let cat = 'all';
+
+  function filter() {
+    const q = plain(box.value);
+    let shown = 0;
+    cards.forEach((c) => {
+      const name = plain(c.querySelector('.card-title').textContent + ' ' + (c.dataset.alias || ''));
+      const show = (cat === 'all' || c.dataset.cat === cat) && name.includes(q);
+      c.hidden = !show;
+      if (show) shown++;
+    });
+    none.hidden = shown > 0;
+  }
+  function pick(next) {
+    cat = next;
+    chips.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === cat)));
+    filter();
+  }
+  chips.forEach((b) => b.addEventListener('click', () => pick(b.dataset.filter)));
+  // typing searches every game, whichever category was selected
+  box.addEventListener('input', () => { if (box.value && cat !== 'all') pick('all'); else filter(); });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { box.value = ''; filter(); } });
+  filter();
+})();
+</script>
 
 <!-- submit a game / idea: opens the Google Form in a new tab -->
 <div class="suggest-wrap">
