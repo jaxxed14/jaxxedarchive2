@@ -324,10 +324,10 @@ var START_MONEY = 1000;
 function defaults(){
   return {
     balance:START_MONEY, bet:100, chip:100, muted:false, goalReached:false,
-    upg:{income:0,luck:0,payout:0,maxbet:0,speed:0,auto:0,loyalty:0,zero:0},
+    upg:{income:0,luck:0,payout:0,maxbet:0,speed:0,auto:0,loyalty:0,zero:0,crit:0,gold:0,ball:0},
     unlocked:{fruit:true,sevens:false,mega:false},
     freeSpins:0, loyaltyCount:0, redeemed:[], rhist:[],
-    stats:{spins:0,rspins:0,wagered:0,won:0,biggest:0,rerolls:0}
+    stats:{spins:0,rspins:0,wagered:0,won:0,biggest:0,rerolls:0,doubles:0,pots:0}
   };
 }
 function merge(base, src){
@@ -432,14 +432,27 @@ var SPEED=[1,.75,.55,.4];
 var LOYALTY_N=[0,12,9,7,5];
 var ZERO=[0,.5,.75,1];
 var PAYOUT_STEP=0.04;
+var CRIT_P=[0,.03,.06,.09,.12,.15];        // slot win pays double
+var GOLD_P=[0,.01,.02,.03,.04,.05];        // slot spin drops a pot of gold
+var GOLD_MULT=3;                           // the pot is worth this many times the bet
+var BALL_P=[0,.03,.06,.09,.12,.15];        // losing roulette spin is spun again
 
 var UPGRADES=[
  {id:'income',icon:'💸',name:'Passive Income',max:10,costs:[750,2000,5000,12000,30000,75000,200000,500000,1500000,4000000],
   now:function(l){return l?'Earning '+fmt(INCOME[l])+' every second':'No passive income yet';},
   next:function(l){return 'Earn '+fmt(INCOME[l+1])+' every second';}},
- {id:'luck',icon:'🍀',name:'Lucky Charm',max:5,costs:[1500,6000,20000,75000,250000],
+ {id:'luck',luck:true,icon:'🍀',name:'Lucky Charm',max:5,costs:[1500,6000,20000,75000,250000],
   now:function(l){return l?Math.round(LUCK_P[l]*100)+'% chance a losing slot spin is re-spun free':'No luck bonus yet';},
   next:function(l){return Math.round(LUCK_P[l+1]*100)+'% chance to re-spin a loss free';}},
+ {id:'crit',luck:true,icon:'🎲',name:'Double Down Dice',max:5,costs:[3000,10000,35000,120000,400000],
+  now:function(l){return l?Math.round(CRIT_P[l]*100)+'% chance a slot win pays double':'No double wins yet';},
+  next:function(l){return Math.round(CRIT_P[l+1]*100)+'% chance a slot win pays double';}},
+ {id:'gold',luck:true,icon:'🌈',name:'Pot of Gold',max:5,costs:[2500,9000,30000,100000,350000],
+  now:function(l){return l?Math.round(GOLD_P[l]*100)+'% chance any slot spin drops a bonus of '+GOLD_MULT+'× your bet':'No pots of gold yet';},
+  next:function(l){return Math.round(GOLD_P[l+1]*100)+'% chance of a '+GOLD_MULT+'× bet bonus on any slot spin';}},
+ {id:'ball',luck:true,icon:'🐞',name:'Lucky Ladybug',max:5,costs:[3000,12000,40000,150000,500000],
+  now:function(l){return l?Math.round(BALL_P[l]*100)+'% chance a roulette spin that pays nothing is spun again free':'No roulette luck yet';},
+  next:function(l){return Math.round(BALL_P[l+1]*100)+'% chance to re-spin a total roulette loss free';}},
  {id:'payout',icon:'📈',name:'Slot Payout Boost',max:8,costs:[2000,5000,12000,30000,75000,150000,400000,1000000],
   now:function(l){return l?'+'+Math.round(l*PAYOUT_STEP*100)+'% on all slot winnings':'Normal slot payouts';},
   next:function(l){return '+'+Math.round((l+1)*PAYOUT_STEP*100)+'% on all slot winnings';}},
@@ -749,6 +762,10 @@ function animateReels(m,final,done){
 function finishSlot(m,bet,free,ev,rerolled){
   var payout=0;
   if(ev.mult>0) payout=Math.floor(bet*ev.mult*(1+state.upg.payout*PAYOUT_STEP));
+  var doubled=payout>0 && Math.random()<CRIT_P[state.upg.crit];
+  if(doubled){ payout*=2; state.stats.doubles++; }
+  var pot=Math.random()<GOLD_P[state.upg.gold]?Math.floor(bet*GOLD_MULT):0;
+  if(pot){ state.balance+=pot; state.stats.won+=pot; state.stats.pots++; toast('🌈 Pot of Gold! +'+fmt(pot),'good'); confetti(24); }
   state.balance+=payout; state.stats.won+=payout;
   if(payout>state.stats.biggest) state.stats.biggest=payout;
   if(rerolled) state.stats.rerolls++;
@@ -756,7 +773,7 @@ function finishSlot(m,bet,free,ev,rerolled){
   if(payout>0){
     [].slice.call($('reels').children).forEach(function(el){ if(el.firstChild.textContent===ev.sym) el.classList.add('win'); });
     var big=ev.mult>=25;
-    setMsg('slotMsg',prefix+(big?'🔥 BIG WIN! ':'🎉 ')+ev.label+' You won '+fmt(payout)+' ('+multText(ev.mult)+')','win');
+    setMsg('slotMsg',prefix+(doubled?'🎲 DOUBLED! ':'')+(big?'🔥 BIG WIN! ':'🎉 ')+ev.label+' You won '+fmt(payout)+' ('+multText(ev.mult*(doubled?2:1))+')'+(pot?' 🌈 +'+fmt(pot):''),'win');
     pulseBalance(); winSound(big);
     if(big) confetti(ev.mult>=100?70:40); else if(ev.mult>=5) confetti(12);
   }else{
@@ -941,13 +958,23 @@ function rouSpin(){
   stopAuto();
   state.balance-=total; state.stats.wagered+=total; state.stats.rspins++;
   rLast={}; for(var k in rBets) rLast[k]=rBets[k];
-  var bets=rLast, num=rnd(37);
+  var bets=rLast, num=rnd(37), respun=false;
+  if(roulettePayout(bets,num)===0 && Math.random()<BALL_P[state.upg.ball]){ num=rnd(37); respun=true; state.stats.rerolls++; }
   rouBusy=true; setMsg('rouMsg','No more bets… the wheel is spinning!','info');
   $('rouResult').textContent='…'; $('rouResult').className='rou-result';
   rBets={}; rStack=[]; refreshAll();
-  animateWheel(num,function(){ finishRoulette(num,bets,total); });
+  animateWheel(num,function(){ finishRoulette(num,bets,total,respun); });
 }
-function finishRoulette(n,bets,total){
+// what a set of bets would get back if the ball landed on n
+function roulettePayout(bets,n){
+  var p=0;
+  for(var k in bets){
+    if(betWins(k,n)) p+=bets[k]*(k.charAt(0)==='n'?36:PAYMULT[k]);
+    else if(n===0) p+=Math.floor(bets[k]*ZERO[state.upg.zero]);
+  }
+  return p;
+}
+function finishRoulette(n,bets,total,respun){
   var payout=0, k, shield=ZERO[state.upg.zero], refunded=0;
   for(k in bets){
     if(betWins(k,n)) payout+=bets[k]*(k.charAt(0)==='n'?36:PAYMULT[k]);
@@ -965,7 +992,7 @@ function finishRoulette(n,bets,total){
     msg=n+' '+colName+'. You got '+fmt(payout)+' back (net '+(net<0?'-':'+')+fmt(Math.abs(net))+')'+(refunded?' 🛡️ Zero Shield saved '+fmt(refunded):'');
     cls=net<0?'lose':'win'; if(net>=0) winSound(false); else loseSound();
   }
-  setMsg('rouMsg',msg,cls);
+  setMsg('rouMsg',(respun?'🐞 Lucky Ladybug re-spun your loss! ':'')+msg,cls);
   rouBusy=false; lowerBetToBalance(); renderHistory(); refreshAll();
 }
 function renderHistory(){
@@ -975,8 +1002,8 @@ function renderHistory(){
 
 /* ---------- shop ---------- */
 function renderShop(){
-  var h='<h3 class="sec-title" style="margin-top:4px">Upgrades</h3><div class="shop-grid">';
-  UPGRADES.forEach(function(u){
+  var h='';
+  function card(u){
     var l=state.upg[u.id], maxed=l>=u.max, cost=maxed?0:u.costs[l], pips='';
     for(var i=0;i<u.max;i++) pips+='<span class="'+(i<l?'on':'')+'"></span>';
     h+='<div class="shop-card"><div class="shop-head"><div class="shop-ico">'+u.icon+'</div><div><div class="shop-name">'+u.name+'</div>'+
@@ -985,7 +1012,11 @@ function renderShop(){
        '<div class="shop-next">'+(maxed?'✅ Maxed out!':'Next: '+u.next(l))+'</div>'+
        (maxed?'<button class="buy owned" disabled>MAXED</button>':
         '<button class="buy" data-buy="'+u.id+'" data-cost="'+cost+'"'+(state.balance<cost?' disabled':'')+'>Buy — '+fmt(cost)+'</button>')+'</div>';
-  });
+  }
+  h+='<h3 class="sec-title" style="margin-top:4px">🍀 Luck Upgrades</h3><div class="shop-grid">';
+  UPGRADES.filter(function(u){ return u.luck; }).forEach(card);
+  h+='</div><h3 class="sec-title">Upgrades</h3><div class="shop-grid">';
+  UPGRADES.filter(function(u){ return !u.luck; }).forEach(card);
   h+='</div><h3 class="sec-title">Slot Machines</h3><div class="shop-grid">';
   ['sevens','mega'].forEach(function(id){
     var m=MACHINES[id], owned=state.unlocked[id];
@@ -1055,6 +1086,8 @@ function renderStats(){
     box('Slot spins',st.spins.toLocaleString('en-US'))+
     box('Roulette spins',st.rspins.toLocaleString('en-US'))+
     box('Lucky re-spins',st.rerolls.toLocaleString('en-US'))+
+    box('Doubled wins',st.doubles.toLocaleString('en-US'))+
+    box('Pots of gold',st.pots.toLocaleString('en-US'))+
     box('Free spins banked',String(state.freeSpins))+
     box('Passive income',fmt(incomePerSec())+'/sec')+
     box('Goal ('+fmt(GOAL)+')',state.goalReached?'Reached ✅':Math.floor(Math.max(0,state.balance)/GOAL*100)+'%');
