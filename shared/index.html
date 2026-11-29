@@ -2619,6 +2619,8 @@
 <script>
 (function(){
 var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
+// this file is also the small notice banner that games embed: only the admin page gets the buttons
+if(new URLSearchParams(location.search).get('mode')!=='admin'){home.remove();b.remove();return}
 // keep both buttons in the browser's top layer, above anything lock.js adds
 function bump(){
   [home,b].forEach(function(el){
