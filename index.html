@@ -571,7 +571,7 @@
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest && e.target.closest('input, textarea, select')) { held = {}; return; }
     held[e.code] = true;
-    if (held.KeyO && held.KeyP) { held = {}; window.location.href = 'library.html'; }
+    if (held.KeyO && held.KeyP) { held = {}; window.location.href = 'archive/'; }
   });
   window.addEventListener('keyup', function (e) { delete held[e.code]; });
   window.addEventListener('blur', function () { held = {}; });
