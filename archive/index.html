@@ -1311,5 +1311,12 @@
 })();
 </script>
 
+<script>
+/* Always open the newest copy of a game: a new address each visit skips the browser's saved (old) one. */
+Array.prototype.forEach.call(document.querySelectorAll('.games a.card'), function (a) {
+  if (/slope|dunedash/.test(a.getAttribute('href'))) return;   // left alone so their saved progress stays put
+  a.setAttribute('href', a.getAttribute('href').split('?')[0] + '?v=' + Date.now());
+});
+</script>
 </body>
 </html>

@@ -2,23 +2,54 @@
 <html lang="en">
 <head><script src="../shared/gate.js"></script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b0b2e">
 <title>Suika Game</title>
-<!-- Based on github.com/kairess/suika-game (Matter.js physics), which is based on github.com/paulantoine2/suika -->
 <style>
-:root{color-scheme:dark}
-html,body{margin:0;height:100%}
-body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;background:#242424;color:rgba(255,255,255,.87);font-family:Inter,system-ui,Avenir,Helvetica,Arial,sans-serif;line-height:1.4;text-align:center;-webkit-font-smoothing:antialiased}
-h1{margin:0;font-size:20px;font-weight:600}
-.help{margin:0;font-size:13px;opacity:.75}
-#game{position:relative;line-height:0}
-/* the board is drawn at 620x850; this just scales it to fit the screen */
-#game canvas{display:block;width:min(620px,100vw,calc((100vh - 70px) * .7294));width:min(620px,100vw,calc((100dvh - 70px) * .7294));height:auto}
-#over{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:rgba(36,36,36,.72);cursor:pointer}
-#over[hidden]{display:none}
-#over div{display:flex;flex-direction:column;gap:6px;line-height:1.3}
-#over strong{font-size:34px}
-#over span{font-size:14px;opacity:.85}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:radial-gradient(circle at 50% 30%,#3b1766,#12061f 75%);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;font-weight:800;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:10px 16px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.95)}
+button:disabled{opacity:.4;cursor:default}
+header{display:flex;align-items:center;justify-content:center;gap:8px;padding:56px 8px 0}
+.stat{min-width:64px;height:52px;padding:4px 10px;border-radius:14px;background:rgba(255,255,255,.1);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.stat small{font-size:11px;opacity:.75;text-transform:uppercase;letter-spacing:.06em}
+.stat b{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+.next{flex-direction:row;gap:6px}
+#next{width:40px;height:40px}
+#mute,#pause{width:46px;height:46px;padding:0;font-size:20px}
+#stage{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;touch-action:none}
+#wrap{position:relative;border-radius:0 0 22px 22px;box-shadow:0 0 0 5px #c084fc,0 0 34px rgba(168,85,247,.55)}
+#board{display:block;width:100%;height:100%;border-radius:inherit}
+.screen{position:absolute;inset:0;border-radius:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u,1)*10px);padding:12px;text-align:center;background:rgba(27,11,46,.86);overflow:hidden}
+.screen[hidden]{display:none}
+.screen h1,.screen h2,.screen p{margin:0;line-height:1.35}
+.screen h1{font-size:calc(var(--u,1)*52px)}
+.screen h2{font-size:calc(var(--u,1)*36px)}
+.screen p{font-size:calc(var(--u,1)*17px)}
+.screen p b{font-size:1.8em;vertical-align:-.1em}
+.screen .big{font-size:calc(var(--u,1)*84px);line-height:1.1}
+.screen .tip{font-size:calc(var(--u,1)*13px);opacity:.7}
+.screen button{min-width:160px}
+.screen .main{background:linear-gradient(#34d399,#059669);font-size:20px;padding:12px 28px;box-shadow:0 4px 0 #065f46}
+footer{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 8px 8px}
+#powers{display:flex;gap:10px}
+#powers b{display:inline-block;min-width:22px;margin-left:4px;border-radius:99px;background:rgba(0,0,0,.35)}
+#zap.on{background:#f59e0b}
+#chain{display:flex;align-items:center;justify-content:center;width:100%;max-width:440px}
+#chain span{flex:1;max-width:36px;text-align:center;font-size:clamp(15px,5.2vw,23px);filter:grayscale(1);opacity:.4}
+#chain span.got{filter:none;opacity:1}
+/* phones held sideways: controls move to the sides so the box stays tall */
+@media (orientation:landscape) and (max-height:560px){
+  #app{grid-template-rows:minmax(0,1fr);grid-template-columns:150px minmax(0,1fr) 150px}
+  header{flex-wrap:wrap;align-content:center;padding:52px 6px 6px}
+  footer{justify-content:center}
+  #powers{flex-direction:column}
+  #chain{flex-wrap:wrap}
+  #chain span{flex:0 0 25%;font-size:20px}
+}
 </style>
 </head>
 <body>
@@ -57,216 +88,655 @@ b.addEventListener('click',function(){
 })();
 </script>
 
-<h1>スイカゲーム</h1>
-<p class="help">A / D move &nbsp;·&nbsp; S drop</p>
-<div id="game"><div id="over" hidden><div><strong>Game over</strong><span>Press R or tap here to play again</span></div></div></div>
+<div id="app">
+  <header>
+    <div class="stat"><small>Score</small><b id="score">0</b></div>
+    <div class="stat"><small>Best</small><b id="best">0</b></div>
+    <div class="stat next"><small>Next</small><canvas id="next" width="96" height="96"></canvas></div>
+    <button id="mute" type="button" aria-label="Sound on or off">🔊</button>
+    <button id="pause" type="button" aria-label="Pause">⏸️</button>
+  </header>
 
-<!-- Matter.js physics engine (pinned version); the second line only runs if the first source is blocked -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
-<script>window.Matter||document.write('<script src="https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/matter.min.js"><\/script>')</script>
+  <div id="stage">
+    <div id="wrap">
+      <canvas id="board" aria-label="Suika game board"></canvas>
+
+      <div id="menu" class="screen">
+        <div class="big">🍉</div>
+        <h1>Suika</h1>
+        <p>Drop fruit. Match two to grow them.<br>Make the watermelon!</p>
+        <button id="play" class="main" type="button">Play</button>
+        <p class="tip">Drag and let go to drop<br>Keyboard: ← → or A D, Space or S</p>
+      </div>
+
+      <div id="paused" class="screen" hidden>
+        <h2>Paused</h2>
+        <button id="resume" class="main" type="button">Resume</button>
+        <button id="restart" type="button">Restart</button>
+      </div>
+
+      <div id="over" class="screen" hidden>
+        <h2 id="over-title">Game over</h2>
+        <div class="big" id="over-fruit">🍒</div>
+        <p>Score <b id="final">0</b></p>
+        <p class="tip" id="over-info"></p>
+        <button id="again" class="main" type="button">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div id="powers">
+      <button id="shake" type="button">🫨 Shake <b id="shake-n">2</b></button>
+      <button id="zap" type="button">⚡ Zap <b id="zap-n">2</b></button>
+    </div>
+    <div id="chain" aria-label="Fruit order"></div>
+  </footer>
+</div>
+
 <script>
 (function () {
   'use strict';
 
-  var M = window.Matter;
-  var gameEl = document.getElementById('game');
-  var overEl = document.getElementById('over');
-  if (!M) {
-    gameEl.style.cssText = 'line-height:1.4;padding:40px 20px';
-    gameEl.textContent = "The game couldn't load. Check your connection and reload the page.";
-    return;
-  }
-  var Bodies = M.Bodies, Body = M.Body, Composite = M.Composite, Engine = M.Engine,
-      Events = M.Events, Render = M.Render, Runner = M.Runner, World = M.World;
+  // ───────── settings ─────────
+  var W = 420, H = 600;          // size of the box, in game units
+  var LINE = 92;                 // danger line
+  var DROP_Y = 46;
+  var GRAVITY = 1500;
+  var STEP = 1 / 360;            // physics step
+  var DANGER_S = 3;              // seconds a fruit may sit above the line
+  var COOLDOWN = 0.45;
+  var MAX_CHARGES = 5;
+  var EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
   var FRUITS = [
-    { name: 'halloween/00_cherry',     radius: 46 / 2 },
-    { name: 'halloween/01_strawberry', radius: 55 / 2 },
-    { name: 'halloween/02_grape',      radius: 67 / 2 },
-    { name: 'halloween/03_gyool',      radius: 81 / 2 },
-    { name: 'halloween/04_orange',     radius: 97 / 2 },
-    { name: 'halloween/05_apple',      radius: 117 / 2 },
-    { name: 'halloween/06_pear',       radius: 142 / 2 },
-    { name: 'halloween/07_peach',      radius: 171 / 2 },
-    { name: 'halloween/08_pineapple',  radius: 206 / 2 },
-    { name: 'halloween/09_melon',      radius: 249 / 2 },
-    { name: 'halloween/10_watermelon', radius: 300 / 2 }
+    { e: '🍒', r: 15,  c: '#ff8fa3', d: '#e63956', pts: 1 },
+    { e: '🍓', r: 20,  c: '#ffb0a8', d: '#ff5d52', pts: 3 },
+    { e: '🍇', r: 26,  c: '#d3b3ff', d: '#8e5be8', pts: 6 },
+    { e: '🍊', r: 31,  c: '#ffd08a', d: '#ff9a1f', pts: 10 },
+    { e: '🍋', r: 38,  c: '#fff3a6', d: '#f2cf1d', pts: 15 },
+    { e: '🍎', r: 46,  c: '#ff9d9d', d: '#d92b3a', pts: 21 },
+    { e: '🍐', r: 54,  c: '#e4f6a0', d: '#a8c93a', pts: 28 },
+    { e: '🍑', r: 63,  c: '#ffd3c4', d: '#ff8f7a', pts: 36 },
+    { e: '🍍', r: 74,  c: '#ffe58a', d: '#e0a100', pts: 45 },
+    { e: '🍈', r: 87,  c: '#d6f7bd', d: '#7fcb62', pts: 55 },
+    { e: '🍉', r: 104, c: '#9fe8a0', d: '#238b45', pts: 66 }
   ];
+  var LAST = FRUITS.length - 1;
 
-  var engine = Engine.create();
-  var render = Render.create({
-    engine: engine,
-    element: gameEl,
-    options: {
-      wireframes: false,
-      background: '#F7F4C8',
-      width: 620,
-      height: 850
+  function $(id) { return document.getElementById(id); }
+  var board = $('board'), ctx = board.getContext('2d'), wrap = $('wrap'), stage = $('stage');
+  var nextCtx = $('next').getContext('2d');
+
+  function load(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  // ───────── sound (made in the browser, no files needed) ─────────
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ac = null, master = null, muted = load('jxSuikaMute', '0') === '1', lastThud = 0;
+
+  function wakeAudio() {
+    if (!AC) return;
+    try {
+      if (!ac) {
+        ac = new AC();
+        master = ac.createGain();
+        master.gain.value = 0.5;
+        var comp = ac.createDynamicsCompressor();
+        master.connect(comp); comp.connect(ac.destination);
+      }
+      if (ac.state !== 'running') ac.resume();
+    } catch (e) {}
+  }
+  ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach(function (t) { addEventListener(t, wakeAudio, true); });
+
+  // one note: start pitch, end pitch, length, wave shape, volume, delay
+  function tone(f1, f2, len, type, vol, delay) {
+    if (muted || !ac || ac.state !== 'running') return;
+    var t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f1, t);
+    o.frequency.exponentialRampToValueAtTime(f2, t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + len + 0.02);
+  }
+  var sfx = {
+    click: function () { tone(520, 780, 0.08, 'triangle', 0.25); },
+    drop: function () { tone(520, 190, 0.16, 'sine', 0.35); },
+    thud: function (power) {
+      var now = performance.now();
+      if (now - lastThud < 70) return;
+      lastThud = now;
+      tone(150, 70, 0.09, 'sine', Math.min(0.3, power / 2600));
+    },
+    merge: function (tier, chain) {
+      var f = 640 * Math.pow(0.9, tier) * Math.pow(1.06, Math.min(chain - 1, 8));
+      tone(f * 0.6, f * 1.25, 0.14, 'sine', 0.5);
+      tone(f * 1.5, f * 2, 0.12, 'triangle', 0.18, 0.05);
+      if (chain > 1) tone(f * 2, f * 2.5, 0.1, 'triangle', 0.16, 0.11);
+      if (tier >= 6) tone(110, 55, 0.35, 'sine', 0.5);
+    },
+    fanfare: function () { [523, 659, 784, 1047, 784, 1047, 1319].forEach(function (f, i) { tone(f, f, 0.22, 'triangle', 0.35, i * 0.11); }); },
+    warn: function () { tone(880, 880, 0.09, 'square', 0.08); },
+    shake: function () { for (var i = 0; i < 6; i++) tone(120 + Math.random() * 160, 60, 0.1, 'sawtooth', 0.14, i * 0.07); },
+    zap: function () { tone(1600, 120, 0.25, 'sawtooth', 0.2); tone(900, 200, 0.18, 'square', 0.08, 0.04); },
+    over: function () { [392, 330, 262, 196].forEach(function (f, i) { tone(f, f * 0.92, 0.32, 'triangle', 0.35, i * 0.2); }); }
+  };
+
+  // ───────── fruit pictures (drawn once, then reused) ─────────
+  var SS = 3, sprites = [];
+  function makeSprite(f) {
+    var r = f.r * SS, c = document.createElement('canvas');
+    c.width = c.height = Math.ceil(r * 2) + 4;
+    var g = c.getContext('2d'), m = c.width / 2;
+    var grad = g.createRadialGradient(m - r * 0.35, m - r * 0.4, r * 0.05, m, m, r);
+    grad.addColorStop(0, '#fff'); grad.addColorStop(0.28, f.c); grad.addColorStop(1, f.d);
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill();
+    g.lineWidth = Math.max(2, r * 0.05); g.strokeStyle = 'rgba(0,0,0,.22)';
+    g.beginPath(); g.arc(m, m, r - g.lineWidth / 2, 0, Math.PI * 2); g.stroke();
+
+    // draw the emoji on its own first, find its real edges, then centre it (every device draws them differently)
+    var S = 256, t = document.createElement('canvas');
+    t.width = t.height = S;
+    var tg = t.getContext('2d', { willReadFrequently: true });
+    tg.font = '180px ' + EMOJI_FONT; tg.textAlign = 'center'; tg.textBaseline = 'middle';
+    tg.fillStyle = '#000';
+    tg.fillText(f.e, S / 2, S / 2);
+    var x0 = 0, y0 = 0, x1 = S, y1 = S;
+    try {
+      var px = tg.getImageData(0, 0, S, S).data, a = S, b = S, cx = 0, cy = 0;
+      for (var y = 0; y < S; y++) for (var x = 0; x < S; x++) {
+        if (px[(y * S + x) * 4 + 3] > 40) { if (x < a) a = x; if (x > cx) cx = x; if (y < b) b = y; if (y > cy) cy = y; }
+      }
+      if (cx > a && cy > b) { x0 = a; y0 = b; x1 = cx + 1; y1 = cy + 1; }
+    } catch (e) {}
+    var w = x1 - x0, h = y1 - y0, k = (r * 1.55) / Math.max(w, h);
+    g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = r * 0.1; g.shadowOffsetY = r * 0.04;
+    g.drawImage(t, x0, y0, w, h, m - w * k / 2, m - h * k / 2, w * k, h * k);
+    return c;
+  }
+  function buildSprites() { sprites = FRUITS.map(makeSprite); }
+
+  function drawFruit(g, tier, x, y, r, angle) {
+    var s = sprites[tier], d = s.width / SS * (r / FRUITS[tier].r);
+    g.save(); g.translate(x, y); g.rotate(angle || 0);
+    g.drawImage(s, -d / 2, -d / 2, d, d);
+    g.restore();
+  }
+
+  // ───────── game state ─────────
+  var balls, parts, texts, rings;
+  var score, best = Number(load('jxSuikaBest', '0')) || 0, startBest;
+  var current, upcoming, aimX = W / 2, cooldown, chain, chainT, dropCount, topTier, merges;
+  var shakes, zaps, zapping, shakeT = 0, quake = 0, danger = 0, warnT = 0, melons;
+  var state = 'menu';            // menu | play | paused | over
+  var overAt = 0;
+
+  function randomTier() {
+    // small fruit at the start, then up to the lemon
+    var weights = dropCount < 3 ? [1, 1] : dropCount < 8 ? [3, 3, 2] : [30, 27, 21, 14, 8];
+    var total = weights.reduce(function (a, b) { return a + b; }, 0), n = Math.random() * total;
+    for (var i = 0; i < weights.length; i++) { n -= weights[i]; if (n < 0) return i; }
+    return 0;
+  }
+
+  function reset() {
+    balls = []; parts = []; texts = []; rings = [];
+    score = 0; startBest = best; cooldown = 0; chain = 0; chainT = 0; dropCount = 0; topTier = 0; merges = 0; melons = 0;
+    shakes = 2; zaps = 2; zapping = false; shakeT = 0; quake = 0; danger = 0; aimX = W / 2;
+    current = 0; dropCount = 1; upcoming = randomTier(); dropCount = 0;
+    hud(); drawNext(); drawChain();
+  }
+
+  function hud() {
+    $('score').textContent = score;
+    $('best').textContent = best;
+    $('shake-n').textContent = shakes;
+    $('zap-n').textContent = zaps;
+    $('shake').disabled = state !== 'play' || shakes < 1;
+    $('zap').disabled = state !== 'play' || (zaps < 1 && !zapping);
+    $('zap').classList.toggle('on', zapping);
+  }
+  function drawNext() {
+    nextCtx.clearRect(0, 0, 96, 96);
+    drawFruit(nextCtx, upcoming, 48, 48, 22 + upcoming * 6, 0);
+  }
+  function drawChain() {
+    var spans = $('chain').children;
+    for (var i = 0; i < spans.length; i++) spans[i].className = i <= topTier ? 'got' : '';
+  }
+
+  function makeBall(tier, x, y, vx, vy) {
+    var r = FRUITS[tier].r;
+    return { tier: tier, x: x, y: y, vx: vx || 0, vy: vy || 0, a: 0, w: 0, r: r, full: r,
+             m: r * r, age: 0, high: 0, pop: 0, dead: false };
+  }
+
+  function clampAim(x) {
+    var r = FRUITS[current].r;
+    return Math.max(r, Math.min(W - r, x));
+  }
+
+  function drop() {
+    if (state !== 'play' || cooldown > 0 || zapping) return;
+    var b = makeBall(current, clampAim(aimX), DROP_Y, (Math.random() - 0.5) * 4, 60);
+    balls.push(b);
+    if (current > topTier) { topTier = current; drawChain(); }
+    dropCount++;
+    current = upcoming; upcoming = randomTier();
+    cooldown = COOLDOWN;
+    aimX = clampAim(aimX);
+    drawNext();
+    sfx.drop();
+  }
+
+  // ───────── physics ─────────
+  function physics(h) {
+    var i, j, b, n = balls.length, contacts = [], pairs = [];
+
+    for (i = 0; i < n; i++) {
+      b = balls[i];
+      if (b.r < b.full) { b.r = Math.min(b.full, b.r + b.full * 3.2 * h); }   // new fruit swells into place
+      b.vy += GRAVITY * h;
+      b.vx *= 0.9995; b.vy *= 0.9995; b.w *= 0.998;
     }
-  });
 
-  var world = engine.world;
-
-  var leftWall = Bodies.rectangle(15, 395, 30, 790, {
-    isStatic: true,
-    render: { fillStyle: '#E6B143' }
-  });
-
-  var rightWall = Bodies.rectangle(605, 395, 30, 790, {
-    isStatic: true,
-    render: { fillStyle: '#E6B143' }
-  });
-
-  var ground = Bodies.rectangle(310, 820, 620, 60, {
-    isStatic: true,
-    render: { fillStyle: '#E6B143' }
-  });
-
-  var topLine = Bodies.rectangle(310, 150, 620, 2, {
-    name: 'topLine',
-    isStatic: true,
-    isSensor: true,
-    render: { fillStyle: '#E6B143' }
-  });
-
-  World.add(world, [leftWall, rightWall, ground, topLine]);
-
-  Render.run(render);
-  Runner.run(engine);
-
-  var currentBody = null;
-  var currentFruit = null;
-  var disableAction = false;
-  var interval = null;
-  var dropTimer = null;
-  var gameOver = false;
-
-  function addFruit() {
-    var index = Math.floor(Math.random() * 5);
-    var fruit = FRUITS[index];
-
-    var body = Bodies.circle(300, 50, fruit.radius, {
-      index: index,
-      isSleeping: true,
-      render: {
-        sprite: { texture: fruit.name + '.png' }
-      },
-      restitution: 0.2
-    });
-
-    currentBody = body;
-    currentFruit = fruit;
-
-    World.add(world, body);
-  }
-
-  function stopMoving() {
-    clearInterval(interval);
-    interval = null;
-  }
-
-  function startMoving(dir) {
-    if (interval) return;
-    interval = setInterval(function () {
-      var x = currentBody.position.x;
-      var room = dir < 0 ? x - currentFruit.radius > 30 : x + currentFruit.radius < 590;
-      if (room) Body.setPosition(currentBody, { x: x + dir, y: currentBody.position.y });
-    }, 5);
-  }
-
-  function endGame() {
-    gameOver = true;
-    disableAction = true;
-    stopMoving();
-    clearTimeout(dropTimer);
-    overEl.hidden = false;
-  }
-
-  function restart() {
-    clearTimeout(dropTimer);
-    stopMoving();
-    Composite.allBodies(world).forEach(function (b) {
-      if (!b.isStatic) World.remove(world, b);
-    });
-    gameOver = false;
-    disableAction = false;
-    overEl.hidden = true;
-    addFruit();
-  }
-
-  window.addEventListener('keydown', function (event) {
-    if (gameOver) {
-      if (event.code === 'KeyR' || event.code === 'Enter') restart();
-      return;
+    function addContact(a, c, nx, ny, bounce) {
+      var rvx = (c ? c.vx : 0) - a.vx, rvy = (c ? c.vy : 0) - a.vy;
+      var vn = c ? rvx * nx + rvy * ny : -(a.vx * nx + a.vy * ny);
+      if (vn < -260) sfx.thud(-vn);
+      contacts.push({ a: a, b: c, nx: nx, ny: ny, jn: 0, jt: 0, target: vn < -90 ? -vn * bounce : 0 });
     }
-    if (disableAction) return;
 
-    switch (event.code) {
-      case 'KeyA':
-        startMoving(-1);
-        break;
-
-      case 'KeyD':
-        startMoving(1);
-        break;
-
-      case 'KeyS':
-        currentBody.isSleeping = false;
-        disableAction = true;
-
-        dropTimer = setTimeout(function () {
-          addFruit();
-          disableAction = false;
-        }, 1000);
-        break;
+    for (i = 0; i < n; i++) {
+      b = balls[i];
+      // for walls the normal points from the fruit into the wall
+      if (b.x - b.r < 0.5) addContact(b, null, -1, 0, 0.15);
+      if (b.x + b.r > W - 0.5) addContact(b, null, 1, 0, 0.15);
+      if (b.y + b.r > H - 0.5) addContact(b, null, 0, 1, 0.12);
+      for (j = i + 1; j < n; j++) {
+        var c = balls[j], dx = c.x - b.x, dy = c.y - b.y, rs = b.r + c.r, d2 = dx * dx + dy * dy;
+        if (d2 >= (rs + 0.6) * (rs + 0.6)) continue;
+        if (b.tier === c.tier && !b.dead && !c.dead) { b.dead = c.dead = true; pairs.push([b, c]); continue; }
+        if (d2 >= rs * rs) continue;
+        var d = Math.sqrt(d2) || 0.001;
+        addContact(b, c, d2 ? dx / d : 0, d2 ? dy / d : 1, 0.12);
+      }
     }
-  });
 
-  window.addEventListener('keyup', function (event) {
-    if (event.code === 'KeyA' || event.code === 'KeyD') stopMoving();
-  });
+    // push velocities apart (with friction, so fruit rolls)
+    for (var it = 0; it < 6; it++) {
+      for (i = 0; i < contacts.length; i++) {
+        var k = contacts[i], A = k.a, B = k.b, nx = k.nx, ny = k.ny, tx = -ny, ty = nx;
+        var imA = 1 / A.m, imB = B ? 1 / B.m : 0;
+        var vx = (B ? B.vx : 0) - A.vx, vy = (B ? B.vy : 0) - A.vy;
+        var jn = (k.target - (vx * nx + vy * ny)) / (imA + imB);
+        var old = k.jn; k.jn = Math.max(0, old + jn); jn = k.jn - old;
+        A.vx -= jn * nx * imA; A.vy -= jn * ny * imA;
+        if (B) { B.vx += jn * nx * imB; B.vy += jn * ny * imB; }
 
-  // if the page loses focus while a key is held, don't keep sliding
-  window.addEventListener('blur', stopMoving);
-  overEl.addEventListener('click', restart);
+        vx = (B ? B.vx : 0) - A.vx; vy = (B ? B.vy : 0) - A.vy;
+        var vt = vx * tx + vy * ty - A.w * A.r - (B ? B.w * B.r : 0);
+        var jt = -vt / (3 * (imA + imB));
+        var lim = 0.45 * k.jn, o = k.jt;
+        k.jt = Math.max(-lim, Math.min(lim, o + jt)); jt = k.jt - o;
+        A.vx -= jt * tx * imA; A.vy -= jt * ty * imA; A.w -= 2 * jt * imA / A.r;
+        if (B) { B.vx += jt * tx * imB; B.vy += jt * ty * imB; B.w -= 2 * jt * imB / B.r; }
+      }
+    }
 
-  Events.on(engine, 'collisionStart', function (event) {
-    event.pairs.forEach(function (collision) {
-      if (collision.bodyA.index === collision.bodyB.index) {
-        var index = collision.bodyA.index;
+    for (i = 0; i < n; i++) {
+      b = balls[i];
+      var sp = Math.hypot(b.vx, b.vy);
+      if (sp > 1400) { b.vx *= 1400 / sp; b.vy *= 1400 / sp; }
+      b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h;
+    }
 
-        if (index === FRUITS.length - 1) {
-          return;
+    // remove any leftover overlap, gently
+    for (i = 0; i < contacts.length; i++) {
+      var q = contacts[i], p = q.a, s = q.b;
+      if (s) {
+        var ex = s.x - p.x, ey = s.y - p.y, dist = Math.hypot(ex, ey) || 0.001, pen = p.r + s.r - dist;
+        if (pen > 0.05) {
+          var push = Math.min(pen * 0.35, 1.5) / (p.m + s.m);
+          ex /= dist; ey /= dist;
+          p.x -= ex * push * s.m; p.y -= ey * push * s.m;
+          s.x += ex * push * p.m; s.y += ey * push * p.m;
         }
-
-        World.remove(world, [collision.bodyA, collision.bodyB]);
-
-        var newFruit = FRUITS[index + 1];
-
-        var newBody = Bodies.circle(
-          collision.collision.supports[0].x,
-          collision.collision.supports[0].y,
-          newFruit.radius,
-          {
-            render: {
-              sprite: { texture: newFruit.name + '.png' }
-            },
-            index: index + 1
-          }
-        );
-
-        World.add(world, newBody);
       }
+    }
+    for (i = 0; i < n; i++) {
+      b = balls[i];
+      if (b.x < b.r) b.x = b.r;
+      if (b.x > W - b.r) b.x = W - b.r;
+      if (b.y > H - b.r) b.y = H - b.r;
+    }
 
-      if (
-        !disableAction && !gameOver &&
-        (collision.bodyA.name === 'topLine' || collision.bodyB.name === 'topLine')) {
-        endGame();
+    if (pairs.length) {
+      for (i = 0; i < pairs.length; i++) merge(pairs[i][0], pairs[i][1]);
+      balls = balls.filter(function (x) { return !x.dead; });
+    }
+  }
+
+  // ───────── merging ─────────
+  function burst(x, y, color, count, speed) {
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * Math.PI * 2, v = speed * (0.35 + Math.random() * 0.65);
+      parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 1, size: 2 + Math.random() * 5, color: color });
+    }
+  }
+  function say(x, y, text, size, color) {
+    texts.push({ x: Math.max(70, Math.min(W - 70, x)), y: y, text: text, size: size, color: color || '#4a2a10', life: 1 });
+  }
+
+  function merge(a, b) {
+    var tier = a.tier, x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    chain = chainT > 0 ? chain + 1 : 1;
+    chainT = 1.1;
+    merges++;
+    var gained;
+    if (tier === LAST) {                      // two watermelons: both burst for a big bonus
+      gained = 200 * chain;
+      burst(x, y, '#ff5d73', 60, 420); burst(x, y, '#2fbf5f', 60, 360);
+      say(x, y - 40, 'MEGA MELON!', 40, '#d6204a');
+      quake = 1; sfx.fanfare();
+    } else {
+      var t = tier + 1;
+      var nb = makeBall(t, x, y, (a.vx + b.vx) / 2, (a.vy + b.vy) / 2 - 40);
+      nb.r = FRUITS[tier].r; nb.age = 0.6; nb.pop = 1; nb.a = (a.a + b.a) / 2;
+      nb.x = Math.max(nb.r, Math.min(W - nb.r, nb.x));
+      balls.push(nb);
+      gained = FRUITS[t].pts * chain;
+      burst(x, y, FRUITS[t].d, 8 + t * 3, 130 + t * 22);
+      rings.push({ x: x, y: y, r: FRUITS[t].r, life: 1 });
+      if (t >= 6) quake = Math.max(quake, (t - 5) / 6);
+      sfx.merge(t, chain);
+      if (t > topTier) {
+        topTier = t; drawChain();
+        // reaching a new big fruit earns a power-up
+        if (t >= 6) {
+          if (t % 2 === 0) { shakes = Math.min(MAX_CHARGES, shakes + 1); say(W / 2, 150, '+1 Shake 🫨', 22); }
+          else { zaps = Math.min(MAX_CHARGES, zaps + 1); say(W / 2, 150, '+1 Zap ⚡', 22); }
+        }
+        if (t === LAST) { melons++; say(W / 2, 200, 'WATERMELON! 🎉', 40, '#157a3a'); sfx.fanfare(); }
+      }
+    }
+    score += gained;
+    say(x, y, '+' + gained, 16 + Math.min(18, tier * 2));
+    if (chain > 1) say(x, y - 24, 'Combo x' + chain, 20, '#c2410c');
+    if (score > best) { best = score; save('jxSuikaBest', best); }
+    hud();
+  }
+
+  // ───────── power-ups ─────────
+  function doShake() {
+    if (state !== 'play' || shakes < 1 || shakeT > 0 || !balls.length) return;
+    shakes--; shakeT = 0.6; zapping = false;
+    sfx.shake(); hud();
+  }
+  function toggleZap() {
+    if (state !== 'play') return;
+    if (!zapping && (zaps < 1 || !balls.length)) return;
+    zapping = !zapping; sfx.click(); hud();
+  }
+  function zapAt(x, y) {
+    var hit = null, bestD = 1e9;
+    balls.forEach(function (b) {
+      var d = Math.hypot(b.x - x, b.y - y) - b.r;
+      if (d < 14 && d < bestD) { bestD = d; hit = b; }
+    });
+    if (!hit) return;
+    balls.splice(balls.indexOf(hit), 1);
+    zaps--; zapping = false;
+    burst(hit.x, hit.y, '#ffe14d', 34, 300); burst(hit.x, hit.y, FRUITS[hit.tier].d, 18, 200);
+    rings.push({ x: hit.x, y: hit.y, r: hit.r, life: 1 });
+    sfx.zap(); hud();
+  }
+
+  // ───────── screens ─────────
+  function show(id) { ['menu', 'paused', 'over'].forEach(function (s) { $(s).hidden = s !== id; }); }
+  function start() { reset(); queued = false; keys = {}; state = 'play'; show(null); cooldown = 0.2; hud(); sfx.click(); }
+  function pause() { if (state !== 'play') return; state = 'paused'; held = 0; aiming = null; show('paused'); hud(); }
+  function resume() { if (state !== 'paused') return; state = 'play'; show(null); hud(); sfx.click(); }
+  function gameOver() {
+    state = 'over'; zapping = false; aiming = null; held = 0; overAt = performance.now();
+    var isNew = score > startBest;
+    $('over-title').textContent = isNew ? 'New best! 🏆' : 'Game over';
+    $('over-fruit').textContent = FRUITS[topTier].e;
+    $('final').textContent = score;
+    $('over-info').textContent = 'Biggest fruit above · ' + merges + ' merges';
+    show('over'); hud();
+    if (isNew) sfx.fanfare(); else sfx.over();
+  }
+
+  // ───────── input: touch, mouse and keyboard ─────────
+  var aiming = null, held = 0, keys = {};
+  function point(e) {
+    var r = board.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+  }
+  // listens on the whole play area, so a finger can start or slide just outside the box
+  stage.addEventListener('pointerdown', function (e) {
+    if (state !== 'play' || e.button > 0 || aiming !== null) return;
+    e.preventDefault();
+    var p = point(e);
+    if (zapping) { zapAt(p.x, p.y); return; }
+    aiming = e.pointerId; aimX = clampAim(p.x);
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (state !== 'play' || zapping) return;
+    if (aiming === e.pointerId || (aiming === null && e.pointerType === 'mouse')) aimX = clampAim(point(e).x);
+  });
+  stage.addEventListener('pointerup', function (e) {
+    if (aiming !== e.pointerId) return;
+    aiming = null; aimX = clampAim(point(e).x);
+    if (cooldown > 0 && cooldown < 0.3) queued = true; else drop();
+  });
+  stage.addEventListener('pointercancel', function (e) { if (aiming === e.pointerId) aiming = null; });
+  var queued = false;
+  // stops iPads scrolling, zooming or selecting while you play
+  stage.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var c = e.code;
+    if (c === 'ArrowLeft' || c === 'KeyA') { keys.l = 1; e.preventDefault(); }
+    else if (c === 'ArrowRight' || c === 'KeyD') { keys.r = 1; e.preventDefault(); }
+    else if (c === 'Space' || c === 'KeyS' || c === 'ArrowDown' || c === 'Enter') {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (state === 'menu') start();
+      else if (state === 'over') { if (performance.now() - overAt > 700) start(); }
+      else if (state === 'paused') resume();
+      else drop();
+    }
+    else if (c === 'KeyP' || c === 'Escape') { if (zapping) toggleZap(); else if (state === 'paused') resume(); else pause(); }
+    else if (c === 'KeyM') toggleMute();
+    else if (c === 'KeyE') doShake();
+    else if (c === 'KeyR' && state === 'over') start();
+  });
+  addEventListener('keyup', function (e) {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = 0;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = 0;
+  });
+  addEventListener('blur', function () { keys = {}; aiming = null; });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
+
+  function toggleMute() {
+    muted = !muted; save('jxSuikaMute', muted ? '1' : '0');
+    $('mute').textContent = muted ? '🔇' : '🔊';
+    wakeAudio(); if (!muted) setTimeout(sfx.click, 60);
+  }
+  function button(id, fn) {
+    $(id).addEventListener('click', function () { this.blur(); wakeAudio(); fn(); });
+  }
+  button('play', start); button('again', start); button('restart', start);
+  button('resume', resume);
+  button('pause', function () { if (state === 'paused') resume(); else pause(); });
+  $('jx-home').href = '../archive/?v=' + Date.now();
+  button('mute', toggleMute); button('shake', doShake); button('zap', toggleZap);
+  $('mute').textContent = muted ? '🔇' : '🔊';
+
+  // ───────── update and draw ─────────
+  function update(dt) {
+    if (cooldown > 0) cooldown -= dt;
+    if (queued && cooldown <= 0) { queued = false; drop(); }
+    if (chainT > 0) chainT -= dt;
+    var dir = (keys.r || 0) - (keys.l || 0);
+    if (dir) aimX = clampAim(aimX + dir * 300 * dt);
+
+    if (shakeT > 0) {
+      shakeT -= dt; quake = Math.max(quake, 0.7);
+      var side = Math.sin(shakeT * 38);
+      balls.forEach(function (b) {
+        b.vx += (side * 1900 + (Math.random() - 0.5) * 1200) * dt;
+        if (Math.random() < dt * 7) b.vy -= 150 + Math.random() * 130;
+      });
+    }
+
+    danger = 0;
+    for (var i = 0; i < balls.length; i++) {
+      var b = balls[i];
+      b.age += dt;
+      if (b.pop > 0) b.pop = Math.max(0, b.pop - dt * 4);
+      if (b.age > 1 && shakeT <= 0 && b.y - b.r < LINE) b.high += dt;
+      else b.high = Math.max(0, b.high - dt * 3);
+      if (b.high > danger) danger = b.high;
+    }
+    if (danger > 0.8) { warnT -= dt; if (warnT <= 0) { sfx.warn(); warnT = Math.max(0.18, 0.55 - danger * 0.12); } }
+    else warnT = 0;
+    if (danger >= DANGER_S) gameOver();
+  }
+
+  function effects(dt) {
+    parts = parts.filter(function (p) { p.life -= dt * 1.6; p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; return p.life > 0; });
+    texts = texts.filter(function (t) { t.life -= dt * 0.9; t.y -= 34 * dt; return t.life > 0; });
+    rings = rings.filter(function (r) { r.life -= dt * 2.8; r.r += 90 * dt; return r.life > 0; });
+    if (quake > 0) quake = Math.max(0, quake - dt * 2.2);
+  }
+
+  var scale = 1;
+  function draw(now) {
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#fff7d6'); bg.addColorStop(1, '#ffdf9e');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    if (quake > 0) ctx.translate((Math.random() - 0.5) * 9 * quake, (Math.random() - 0.5) * 9 * quake);
+
+    // danger line
+    var hot = danger > 0.5;
+    ctx.save();
+    if (hot) { ctx.fillStyle = 'rgba(255,50,50,' + (0.1 + 0.1 * Math.sin(now / 80)) + ')'; ctx.fillRect(0, 0, W, LINE); }
+    ctx.strokeStyle = hot ? '#e11d48' : 'rgba(180,90,30,.4)'; ctx.lineWidth = hot ? 4 : 2; ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.moveTo(0, LINE); ctx.lineTo(W, LINE); ctx.stroke();
+    ctx.restore();
+
+    // aim guide and the fruit waiting to drop
+    if (state === 'play' && !zapping) {
+      var x = clampAim(aimX), r = FRUITS[current].r, stop = H;
+      balls.forEach(function (b) {
+        var dx = Math.abs(b.x - x), rs = b.r + r;
+        if (dx < rs) stop = Math.min(stop, b.y - Math.sqrt(rs * rs - dx * dx));
+      });
+      stop = Math.min(stop, H - r);
+      if (stop > DROP_Y) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(120,60,20,.4)'; ctx.lineWidth = 2; ctx.setLineDash([4, 8]);
+        ctx.beginPath(); ctx.moveTo(x, DROP_Y + r); ctx.lineTo(x, stop); ctx.stroke();
+        if (stop > DROP_Y + r * 2) { ctx.beginPath(); ctx.arc(x, stop, r, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+      }
+      ctx.globalAlpha = cooldown > 0 ? 0.35 : 1;
+      drawFruit(ctx, current, x, DROP_Y, r, 0);
+      ctx.globalAlpha = 1;
+    }
+
+    balls.forEach(function (b) {
+      var s = 1 + Math.sin(b.pop * Math.PI) * 0.14;
+      drawFruit(ctx, b.tier, b.x, b.y, b.r * s, b.a);
+      if (zapping) {
+        ctx.strokeStyle = 'rgba(255,170,0,' + (0.6 + 0.4 * Math.sin(now / 120)) + ')'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 1, 0, Math.PI * 2); ctx.stroke();
       }
     });
-  });
 
-  addFruit();
+    rings.forEach(function (r) {
+      ctx.globalAlpha = r.life; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 * r.life;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+    });
+    parts.forEach(function (p) {
+      ctx.globalAlpha = Math.min(1, p.life * 1.5); ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + p.life * 0.6), 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    texts.forEach(function (t) {
+      ctx.globalAlpha = Math.min(1, t.life * 2);
+      ctx.font = '900 ' + t.size + 'px system-ui,-apple-system,"Segoe UI",sans-serif';
+      ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeText(t.text, t.x, t.y);
+      ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y);
+    });
+    ctx.globalAlpha = 1;
+
+    var msg = '';
+    if (state === 'play' && zapping) msg = 'Tap a fruit to zap it ⚡';
+    else if (state === 'play' && danger > 0.8) msg = 'Careful! ' + Math.max(1, Math.ceil(DANGER_S - danger));
+    if (msg) {
+      ctx.font = '900 22px system-ui,-apple-system,"Segoe UI",sans-serif';
+      ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeText(msg, W / 2, LINE + 22);
+      ctx.fillStyle = '#be123c'; ctx.fillText(msg, W / 2, LINE + 22);
+    }
+  }
+
+  // fit the box into whatever space is left, and keep it sharp
+  function resize() {
+    var cw = stage.clientWidth - 12, ch = stage.clientHeight - 12;
+    if (cw <= 0 || ch <= 0) return;
+    var s = Math.min(cw / W, ch / H);
+    wrap.style.width = Math.floor(W * s) + 'px';
+    wrap.style.height = Math.floor(H * s) + 'px';
+    wrap.style.setProperty('--u', s);
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    board.width = Math.round(W * s * dpr);
+    board.height = Math.round(H * s * dpr);
+    scale = board.width / W;
+  }
+  addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+
+  var last = 0, acc = 0;
+  function frame(now) {
+    var dt = Math.min(0.05, (now - (last || now)) / 1000);
+    last = now;
+    if (state === 'play') {
+      acc += dt;
+      while (acc >= STEP) { physics(STEP); acc -= STEP; }
+      update(dt);
+    }
+    if (state !== 'paused') effects(dt);
+    draw(now);
+    requestAnimationFrame(frame);
+  }
+
+  FRUITS.forEach(function (f, i) {
+    var s = document.createElement('span');
+    s.textContent = f.e; s.style.setProperty('--c', f.c);
+    $('chain').appendChild(s);
+  });
+  buildSprites();
+  reset();
+  resize();
+  requestAnimationFrame(frame);
+  // if the emoji font arrives late, draw the fruit again
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { buildSprites(); drawNext(); });
+  setTimeout(function () { buildSprites(); drawNext(); }, 1200);
 })();
 </script>
 </body>
