@@ -171,16 +171,6 @@
   .btn:hover { background: #ede9fe; }
   .btn.primary { background: #fde68a; color: #2e1065; }
   .btn.primary:hover { background: #fcd34d; }
-
-  /* Top-right buttons: Main page + Fullscreen (always visible, before and after sign-in) */
-  #panel { position: relative; }
-  .adminNav { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
-  .adminNav .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap; }
-  /* On the code screen the box is centered, so the buttons float in the corner instead */
-  #panel:not(.signedIn) .adminNav { position: absolute; top: 16px; right: 16px; margin: 0; z-index: 6; }
-  @media (max-width: 640px) {
-    #panel:not(.signedIn) .adminNav { top: 12px; right: 12px; }
-  }
   #status { min-height: 18px; margin-bottom: 8px; font-size: 13px; font-weight: 600; text-align: center; }
 
   /* Sign-in box: centered on the page */
@@ -564,10 +554,6 @@
 <!-- Admin mode: ?mode=admin -->
 <div id="admin" class="hidden">
   <div id="panel">
-    <div class="adminNav">
-      <a id="mainPageBtn" class="btn" href="/">Main page</a>
-      <button id="fullscreenBtn" class="btn" type="button">Fullscreen</button>
-    </div>
     <div id="status"></div>
 
     <div id="lockView">
@@ -2618,34 +2604,39 @@
 
   main();
 </script>
-
-<!-- Main page + Fullscreen buttons on the admin page -->
+<style>
+.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
+.jx-btn:hover{opacity:1}
+#jx-home{top:10px;left:10px;background:none}
+#jx-fs{top:10px;left:56px}
+.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
+.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* admin page only: keep the sticky status text clear of the two corner buttons */
+#panel.signedIn #status{padding-left:96px;padding-right:96px}
+</style>
+<a id="jx-home" class="jx-btn" popover="manual" href="../archive/" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
+<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 <script>
-(function () {
-  "use strict";
-  var MAIN_PAGE = "/";   // where "Main page" goes; change this if your main page lives somewhere else
-  var link = document.getElementById("mainPageBtn");
-  var btn = document.getElementById("fullscreenBtn");
-  if (!link || !btn) return;
-  link.href = MAIN_PAGE;
-
-  var root = document.documentElement;
-  var enter = root.requestFullscreen || root.webkitRequestFullscreen;
-  var leave = document.exitFullscreen || document.webkitExitFullscreen;
-  if (!enter || !leave) { btn.classList.add("hidden"); return; }   // e.g. iPhone Safari can't fullscreen a page
-
-  function isFs() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
-  function sync() { btn.textContent = isFs() ? "Exit fullscreen" : "Fullscreen"; }
-
-  btn.addEventListener("click", function () {
-    try {
-      var p = isFs() ? leave.call(document) : enter.call(root);
-      if (p && p.catch) p.catch(function () {});
-    } catch (e) {}
+(function(){
+var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
+// keep both buttons in the browser's top layer, above anything lock.js adds
+function bump(){
+  [home,b].forEach(function(el){
+    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
   });
-  document.addEventListener("fullscreenchange", sync);
-  document.addEventListener("webkitfullscreenchange", sync);
-  sync();
+}
+bump();
+addEventListener('load',bump);
+new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
+setTimeout(bump,1000);setTimeout(bump,3000);
+if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
+b.addEventListener('mousedown',function(e){e.preventDefault()});
+b.addEventListener('click',function(){
+  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
+  b.blur();
+});
 })();
 </script>
 </body>
