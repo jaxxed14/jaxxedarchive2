@@ -450,17 +450,17 @@
   drawTodos();
 
   /* focus timer */
-  var minutes = 25, remaining = 1500000, endsAt = 0, tick = null, title = document.title;
+  var minutes = 25, remaining = 1500000, endsAt = 0, tick = null, title = document.title, siteTab = false;
   function drawClock() {
     var s = Math.ceil(remaining / 1000), txt = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     $('clock').textContent = txt;
-    document.title = tick ? txt + ' · Quillstead' : title;
+    if (!siteTab) document.title = tick ? txt + ' · Quillstead' : title;
   }
   function stop() { clearInterval(tick); tick = null; $('t-go').textContent = 'Start'; }
   function setMode(m) { minutes = m; stop(); remaining = m * 60000; $('t-msg').textContent = ''; drawClock(); }
   function step() {
     remaining = Math.max(0, endsAt - Date.now());
-    if (!remaining) { stop(); $('t-msg').textContent = "Time's up. Nice work."; drawClock(); document.title = "Time's up · Quillstead"; return; }
+    if (!remaining) { stop(); $('t-msg').textContent = "Time's up. Nice work."; drawClock(); if (!siteTab) document.title = "Time's up · Quillstead"; return; }
     drawClock();
   }
   $('t-go').addEventListener('click', function () {
@@ -570,8 +570,20 @@
      never change (see shared/gate.js: those pages refuse to open on their own address). */
   window.__jxShell = true;
   var frame = null;
-  function openFrame(src) {
+  /* O + P turns this tab into the jaxxed site: the tab name and the icon match the menu page. */
+  function showSiteTab() {
+    siteTab = true;
+    document.title = 'jaxxed';
+    Array.prototype.forEach.call(document.querySelectorAll('link[rel~="icon"]'), function (l) { l.parentNode.removeChild(l); });
+    var ic = document.createElement('link');   // a fresh element (not just a new href) so every browser refreshes the icon
+    ic.rel = 'icon'; ic.type = 'image/gif'; ic.href = 'favicon-small.gif?v=2';
+    document.head.appendChild(ic);
+    var tc = document.querySelector('meta[name="theme-color"]');   // phone toolbar matches the black game page
+    if (tc) tc.setAttribute('content', '#000000');
+  }
+  function openFrame(src, siteLook) {
     if (frame) return;
+    if (siteLook) showSiteTab();
     Array.prototype.forEach.call(document.querySelectorAll('dialog[open]'), function (d) { try { d.close(); } catch (e) {} });
     frame = document.createElement('iframe');
     frame.src = src;
@@ -599,7 +611,7 @@
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest && e.target.closest('input, textarea, select')) { held = {}; return; }
     held[e.code] = true;
-    if (held.KeyO && held.KeyP) { held = {}; openFrame('archive/'); }
+    if (held.KeyO && held.KeyP) { held = {}; openFrame('archive/', true); }
   });
   window.addEventListener('keyup', function (e) { delete held[e.code]; });
   window.addEventListener('blur', function () { held = {}; });
