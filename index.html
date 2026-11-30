@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f5f6f1">
-<meta name="description" content="Free study tools and short guides: focus timer, grade calculator, flashcards, unit converter and more.">
-<title>Quillstead · Study tools and guides</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231d5c43'/%3E%3Cpath d='M9 23c1-9 6-14 15-15-1 9-6 14-15 15zm0 0 8-8' fill='none' stroke='%23f4c764' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="description" content="Jaxxed Archive: a growing archive of study tools, short guides and quick references. Focus timer, grade calculator, flashcards, unit converter and more.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jaxxed Archive">
+<meta property="og:title" content="Jaxxed Archive · Study tools and guides">
+<meta property="og:description" content="A growing archive of study tools, short guides and quick references.">
+<title>Jaxxed Archive · Study tools and guides</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231d5c43'/%3E%3Cpath d='M8 10.5h16v4H8zM9.5 14.5V23h13v-8.5M13.5 18.5h5' fill='none' stroke='%23f4c764' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
@@ -32,6 +36,8 @@
   .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; flex-wrap: wrap; }
   .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font: 700 1.3rem var(--head); }
   .logo svg { width: 32px; height: 32px; }
+  /* the logo doubles as the hidden way in (5 quick taps), so no tap flash, text selection or double-tap zoom */
+  .logo { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   nav { display: flex; gap: 26px; }
   nav a { color: var(--soft); text-decoration: none; font-weight: 600; font-size: .98rem; }
   nav a:hover { color: var(--green); }
@@ -144,8 +150,8 @@
 <header class="top">
   <div class="wrap">
     <a class="logo" href="./">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1d5c43"/><path d="M9 23c1-9 6-14 15-15-1 9-6 14-15 15zm0 0 8-8" fill="none" stroke="#f4c764" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Quillstead
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1d5c43"/><path d="M8 10.5h16v4H8zM9.5 14.5V23h13v-8.5M13.5 18.5h5" fill="none" stroke="#f4c764" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Jaxxed Archive
     </a>
     <nav aria-label="Sections">
       <a href="#tools">Tools</a>
@@ -162,10 +168,10 @@
   <div class="hero">
     <div class="wrap">
       <div>
-        <h1>Study with a <em>clearer plan.</em></h1>
-        <p class="lead">Simple tools and short guides for getting homework done, remembering what you learn and walking into tests prepared.</p>
+        <h1>A study archive, <em>kept tidy.</em></h1>
+        <p class="lead">A growing collection of simple tools, short guides and quick references for getting homework done, remembering what you learn and walking into tests prepared.</p>
         <div class="actions">
-          <a class="btn" href="#tools">Browse tools</a>
+          <a class="btn" href="#tools">Browse the archive</a>
           <a class="btn ghost" href="#guides">Read the guides</a>
         </div>
       </div>
@@ -200,7 +206,7 @@
   <section class="block" id="guides">
     <div class="wrap">
       <h2>Study guides</h2>
-      <p class="intro">Short, practical reads you can use tonight.</p>
+      <p class="intro">Short, practical reads, filed by topic, that you can use tonight.</p>
       <div class="grid">
         <button class="tile" data-open="g-recall"><span class="tag">Memory</span><strong>Active recall</strong><span>Why testing yourself beats rereading.</span></button>
         <button class="tile" data-open="g-spaced"><span class="tag">Memory</span><strong>Spaced repetition</strong><span>A review schedule that fights forgetting.</span></button>
@@ -266,7 +272,8 @@
   <section class="block" id="faq">
     <div class="wrap">
       <h2>Questions</h2>
-      <p class="intro">How the tools work.</p>
+      <p class="intro">How the archive and its tools work.</p>
+      <details><summary>What is the Jaxxed Archive?</summary><p>A free, growing collection of study tools, short guides and quick-reference tables, kept in one place and added to over time.</p></details>
       <details><summary>Do I need an account?</summary><p>No. Open a tool and start using it.</p></details>
       <details><summary>Where are my tasks and flashcards saved?</summary><p>In this browser on this device. They are not uploaded. Clearing your browser data removes them.</p></details>
       <details><summary>Does the timer keep going if I close its window?</summary><p>Yes, as long as this page stays open. The time left also shows in the browser tab.</p></details>
@@ -277,7 +284,7 @@
 
 <footer>
   <div class="wrap">
-    <span>Quillstead · Study tools and guides</span>
+    <span>Jaxxed Archive · Study tools and guides</span>
     <a href="#">Back to top</a>
   </div>
 </footer>
@@ -454,13 +461,13 @@
   function drawClock() {
     var s = Math.ceil(remaining / 1000), txt = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     $('clock').textContent = txt;
-    if (!siteTab) document.title = tick ? txt + ' · Quillstead' : title;
+    if (!siteTab) document.title = tick ? txt + ' · Jaxxed Archive' : title;
   }
   function stop() { clearInterval(tick); tick = null; $('t-go').textContent = 'Start'; }
   function setMode(m) { minutes = m; stop(); remaining = m * 60000; $('t-msg').textContent = ''; drawClock(); }
   function step() {
     remaining = Math.max(0, endsAt - Date.now());
-    if (!remaining) { stop(); $('t-msg').textContent = "Time's up. Nice work."; drawClock(); if (!siteTab) document.title = "Time's up · Quillstead"; return; }
+    if (!remaining) { stop(); $('t-msg').textContent = "Time's up. Nice work."; drawClock(); if (!siteTab) document.title = "Time's up · Jaxxed Archive"; return; }
     drawClock();
   }
   $('t-go').addEventListener('click', function () {
@@ -570,7 +577,7 @@
      never change (see shared/gate.js: those pages refuse to open on their own address). */
   window.__jxShell = true;
   var frame = null;
-  /* O + P turns this tab into the jaxxed site: the tab name and the icon match the menu page. */
+  /* Opening the games (O + P, or 5 taps on the logo) turns this tab into the jaxxed site: the tab name and the icon match the menu page. */
   function showSiteTab() {
     siteTab = true;
     document.title = 'jaxxed';
@@ -597,7 +604,19 @@
     frame.addEventListener('load', function () { try { frame.contentWindow.focus(); } catch (e) {} });
   }
 
-  /* O + P together. Ignored while typing, so words like "open" can't set it off. */
+  /* Way in without a keyboard (phones, tablets): tap or click the logo 5 times in a row, each tap within
+     1 second of the one before. One tap on its own just scrolls back to the top, like a normal logo link. */
+  var taps = 0, lastTap = 0;
+  document.querySelector('.logo').addEventListener('click', function (e) {
+    e.preventDefault();
+    var now = Date.now();
+    taps = now - lastTap < 1000 ? taps + 1 : 1;
+    lastTap = now;
+    if (taps === 1) window.scrollTo(0, 0);
+    if (taps >= 5) { taps = 0; openFrame('archive/?v=' + Date.now(), true); }
+  });
+
+  /* O + P together (the keyboard way in). Ignored while typing, so words like "open" can't set it off. */
   var held = {};
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest && e.target.closest('input, textarea, select')) { held = {}; return; }
