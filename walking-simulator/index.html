@@ -126,7 +126,7 @@ function ftime(t){t=Math.floor(t);var h=Math.floor(t/3600),m=Math.floor(t%3600/6
 function commas(n){return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
 
 /* ---------- saving ----------
-   The whole game state is saved as JSON in localStorage under one key.
+   The whole state is saved as JSON in localStorage under one key.
    Every save is read back and compared to confirm it was really written. */
 function defaults(){return{steps:0,phase:'walk',falls:0,taps:0,time:0,finishTime:0,muted:false}}
 function num(v,def,min,max){return(typeof v==='number'&&isFinite(v)&&v>=min&&v<=max)?v:def}
@@ -288,7 +288,7 @@ function updateHud(now){
   setNext((mode==='play'&&stepState==='tapping'&&lastSide)?(lastSide==='L'?'R':'L'):'');
 }
 
-/* ---------- game flow ---------- */
+/* ---------- main flow ---------- */
 function showMenu(view){
   if(view==='how'){
     showCard('<h2>❓ How to play</h2><ul>'+
@@ -307,15 +307,15 @@ function showMenu(view){
     (has?'<p class="dim">Saved: step '+commas(S.steps)+' of '+commas(TOTAL_STEPS)+(c?' · street light '+(ci+1)+' of '+CHECKPOINTS.length:'')+'</p>':'')+
     '<div class="menu">'+
       '<button class="btn go big" data-act="play">▶ '+(has?'Continue':'Play')+'</button>'+
-      (has?'<button class="btn danger" data-act="newgame">New game</button>':'')+
+      (has?'<button class="btn danger" data-act="startover">Start over</button>':'')+
       '<button class="btn" data-act="how">❓ How to play</button>'+
       '<button class="btn" data-act="sound">'+(S.muted?'🔇 Sound: off':'🔊 Sound: on')+'</button>'+
     '</div>'+
-    '<p class="dim small">Use the buttons to choose. The arrow keys only work once you are in the game.</p>');
+    '<p class="dim small">Use the buttons to choose. The arrow keys only work once you start.</p>');
 }
 function showDone(){
   showCard('<h2>😂 Just kidding!</h2>'+
-    '<p>You don\'t have to walk back. <b>You actually completed the game.</b></p>'+
+    '<p>You don\'t have to walk back. <b>You actually made it all the way.</b></p>'+
     '<div class="sts"><div>Time<b>'+ftime(S.finishTime||S.time)+'</b></div><div>Steps<b>'+commas(TOTAL_STEPS)+'</b></div>'+
     '<div>Space presses<b>'+commas(S.taps)+'</b></div><div>Times sent back<b>'+commas(S.falls)+'</b></div></div>'+
     '<p class="dim">Congratulations. Enjoy your snacks.</p>'+
@@ -661,10 +661,10 @@ $('ov').addEventListener('click',function(e){
   else if(a==='back')showMenu();
   else if(a==='sound'){S.muted=!S.muted;setMute();save();showMenu()}
   else if(a==='again')wipe();
-  else if(a==='newgame'){
+  else if(a==='startover'){
     if(b._armed){wipe();return}
     b._armed=true;b.textContent='⚠️ Click again to erase';b.classList.add('armed');
-    setTimeout(function(){b._armed=false;b.textContent='New game';b.classList.remove('armed')},3500);
+    setTimeout(function(){b._armed=false;b.textContent='Start over';b.classList.remove('armed')},3500);
   }
 });
 function setMute(){$('muteBtn').textContent=S.muted?'🔇':'🔊'}
@@ -744,4 +744,4 @@ b.addEventListener('click',function(){
 });
 })();
 </script>
-<script src="../shared/lock.js" data-game="Walking Simulator"></script>
+<script src="../shared/lock.js" data-name="Walking Simulator"></script>

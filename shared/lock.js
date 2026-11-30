@@ -1,33 +1,33 @@
 /*
- * lock.js  -  build 2026-11-28-e
+ * lock.js  -  build 2026-11-30-a
  *
- * ONE script that does everything on a game page: the loading screen, the purple notification bar, polls, the
+ * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch and the black lock screen.
- * It also reports the game's name to the "Live traffic" list in the admin panel, and saves one
- * "visit" per person per game (shown in the admin's "Recent traffic" list). Refreshing or switching
- * games doesn't count again until the person has been away from the site for 30 minutes.
+ * It also reports the page's name to the "Live traffic" list in the admin panel, and saves one
+ * "visit" per person per page (shown in the admin's "Recent traffic" list). Refreshing or switching
+ * pages doesn't count again until the person has been away from the site for 30 minutes.
  *
- * This file lives in the site's "shared" folder. Each game only needs ONE line,
+ * This file lives in the site's "shared" folder. Each page only needs ONE line,
  * anywhere in the page (as near the top as you can, so the loading screen appears right away). Change "Crates" to the name you want to see in Live traffic:
  *
- *     <script src="../shared/lock.js" data-game="Crates"></script>
+ *     <script src="../shared/lock.js" data-name="Crates"></script>
  *
- * (The home page uses src="shared/lock.js" data-game="Menu".)
+ * (The home page uses src="shared/lock.js" data-name="Menu".)
  *
- * Because every game loads this one file, changing it updates every game the next time
+ * Because every page loads this one file, changing it updates every page the next time
  * it is opened or reloaded.
- * Nothing inside the games ever needs to be edited again.
+ * Nothing inside the pages ever needs to be edited again.
  *
  * Optional extras on that same line:
- *     data-cover="true"   the notification covers the whole game (tap the X to dismiss)
+ *     data-cover="true"   the notification covers the whole page (tap the X to dismiss)
  *                         instead of being a bar across the top
  *     data-lock="off"     this page never gets locked, jumpscared or glitched (the menu is
- *                         already exempt: just name it "Menu" with data-game="Menu")
+ *                         already exempt: just name it "Menu" with data-name="Menu")
  *     data-loading="off"  no loading screen on this page (the menu has one too, unless you turn it off like this)
  *     data-loading-seconds="3"  shortest time the loading screen stays up (default 3, up to 15)
  *     data-style="site"     the dark purple look for the notification and polls (home page)
  *     data-debug="1"      shows a little green status box (you can also add ?debug=1 to
- *                         the game's address) - handy to see why something isn't working
+ *                         the page's address) - handy to see why something isn't working
  *
  * Keep these files in the same folder as this file:
  *     jumpscare.png, jumpscare.mp3, firebase-config.js, index.html, and the "sounds" folder (the soundboard sounds)
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-28-e";
+  var BUILD = "2026-11-30-a";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -58,7 +58,7 @@
 
   var JS_AUDIO = "jumpscare.mp3";
   var JS_IMAGE = "jumpscare.png";
-  var JS_FADE_S = 1;            // the jumpscare fades out into the game over the last this-many seconds of its audio
+  var JS_FADE_S = 1;            // the jumpscare fades out into the page over the last this-many seconds of its audio
   var JS_FALLBACK_S = 3;        // how long to show it if the audio's length can't be read
   var JS_MAX_S = 60;            // safety net so it can never get stuck on screen
   var GLITCH_SIGNAL = "__glitch__.mp3";  // sent like a sound, but means "glitch the screen" (no such file; must match index.html)
@@ -66,7 +66,7 @@
   var CHECK_MS = 5000;          // plain-web-request check, in case the live connection quietly drops (iPads do that)
 
   var LOAD_MIN_S = 3;           // the loading screen stays up at least this long...
-  var LOAD_MAX_S = 15;          // ...and never longer than this, even if the game is still loading
+  var LOAD_MAX_S = 15;          // ...and never longer than this, even if the page is still loading
   var LOAD_READ_MS = 1800;      // shortest time a sentence is on screen, so it can be read
   var LOAD_WAIT_MS = 1500;      // how long to wait for the newest sentence list before using the saved copy
 
@@ -119,20 +119,20 @@
     return String(s || "").replace(/[.$#\[\]\/\u0000-\u001f\u007f]/g, "-").replace(/^\s+|\s+$/g, "").slice(0, 60);
   }
   // The name shown in the admin's Live traffic list
-  function gameName() {
-    return cleanName(opt("game") || opt("name") || document.title) || "Unknown game";
+  function pageName() {
+    return cleanName(opt("name") || document.title) || "Unknown page";
   }
   // The menu is never locked and never gets the jumpscare
-  var MENU_RE = /^(game[ _-]?)?menu$/i;
+  var MENU_RE = /^([a-z]+[ _-]?)?menu$/i;
   function isExempt() {
-    return /^(off|false|no|0)$/i.test(opt("lock")) || MENU_RE.test(pageParam("page")) || MENU_RE.test(gameName());
+    return /^(off|false|no|0)$/i.test(opt("lock")) || MENU_RE.test(pageParam("page")) || MENU_RE.test(pageName());
   }
 
   // ===========================================================================
   // Small helpers
   // ===========================================================================
   function el(tag, css) { var e = document.createElement(tag); if (css) e.style.cssText = css; return e; }
-  function root() { return document.documentElement; }   // not <body>: games that replace the body can't remove our stuff
+  function root() { return document.documentElement; }   // not <body>: pages that replace the body can't remove our stuff
   function onReady(fn) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn); else fn();
   }
@@ -146,7 +146,7 @@
     if (v && typeof v === "object") return Object.keys(v).sort(function (a, b) { return a - b; }).map(function (k) { return String(v[k]); });
     return [];
   }
-  // A game in full screen hides everything we draw, so leave full screen first
+  // A page in full screen hides everything we draw, so leave full screen first
   function leaveFullscreen() {
     try {
       var d = document;
@@ -213,7 +213,7 @@
       "-webkit-user-select:none;user-select:none;touch-action:none;");
     lockEl.setAttribute("role", "alert");
     lockEl.textContent = "This device has been locked.";
-    // Stop taps from reaching the game underneath
+    // Stop taps from reaching the page underneath
     ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu", "wheel"].forEach(function (t) {
       lockEl.addEventListener(t, stopEvent, { passive: false });
     });
@@ -229,7 +229,7 @@
 
   function ours(n) { return !!n && (n === lockEl || n === jsBox || n === stack || n === box || n === dbgEl); }
 
-  // Called every second while locked: put the lock screen back if the game removed it or covered it
+  // Called every second while locked: put the lock screen back if the page removed it or covered it
   function keepLock() {
     if (!lockEl) return;
     var r = root();
@@ -261,7 +261,7 @@
     renderPoll();
   }
 
-  // While locked or loading, plain keys don't reach the game (browser shortcuts like Ctrl+R and F5 still work)
+  // While locked or loading, plain keys don't reach the page (browser shortcuts like Ctrl+R and F5 still work)
   function blockKey(e) {
     if (!locked && !loadEl) return;
     if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key || "")) return;
@@ -322,7 +322,7 @@
     var line = el("div", text + "margin-top:14px;max-width:560px;min-height:3em;font-size:18px;font-weight:600;line-height:1.5;" +
       "color:#ede9fe;overflow-wrap:anywhere;word-wrap:break-word;opacity:0;transition:opacity .3s ease;");
     loadEl.appendChild(spinner); loadEl.appendChild(title); loadEl.appendChild(line);
-    // Stop taps from reaching the game underneath
+    // Stop taps from reaching the page underneath
     ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu", "wheel"].forEach(function (t) {
       loadEl.addEventListener(t, stopEvent, { passive: false });
     });
@@ -366,7 +366,7 @@
 
     loadTimer = setInterval(function () {
       if (!loadEl) return;
-      if (loadEl.parentNode !== root()) root().appendChild(loadEl);   // the game removed it
+      if (loadEl.parentNode !== root()) root().appendChild(loadEl);   // the page removed it
       var now = Date.now(), ready = pageLoaded && now - began >= min && (shownAt === null || now - shownAt >= LOAD_READ_MS);
       if (!ready && now - began < LOAD_MAX_S * 1000) return;
       // fade out, then remove
@@ -402,14 +402,14 @@
     Promise.resolve(p).then(function () { unlocked = true; unlocking = false; dbg("sound allowed by browser", "yes"); },
       function () { unlocking = false; dbg("sound allowed by browser", "not yet (needs a tap or click on the page)"); });
   }
-  // Any click, tap or key press on the game lets sound play. These are registered first so they
+  // Any click, tap or key press on the page lets sound play. These are registered first so they
   // still run while the page is locked.
   ["pointerdown", "click", "touchend", "keydown"].forEach(function (t) { window.addEventListener(t, unlock, true); });
   window.addEventListener("keydown", blockKey, true);
   window.addEventListener("keyup", blockKey, true);
   window.addEventListener("keypress", blockKey, true);
-  // If the game is inside another frame, clicks on it never reach this page,
-  // so keep quietly retrying; the browser says yes once the player has touched the game.
+  // If the page is inside another frame, clicks on it never reach this page,
+  // so keep quietly retrying; the browser says yes once the player has touched the page.
   window.addEventListener("blur", function () { setTimeout(unlock, 50); });
   setInterval(function () { if (!unlocked) unlock(); }, 2000);
 
@@ -462,7 +462,7 @@
         dbg("last sound", "playing " + file);
       }, function (e) {
         var aborted = e && e.name === "AbortError";   // replaced by another sound: not a real failure
-        if (!aborted) { soundActive = false; unlocked = false; }   // next tap on the game re-enables sound
+        if (!aborted) { soundActive = false; unlocked = false; }   // next tap on the page re-enables sound
         if (scare && !aborted) jsAudioFailed(token);  // blocked or missing: still show the picture
         dbg("last sound", aborted ? "replaced" : "blocked by the browser (" + ((e && e.name) || "error") + ")");
       });
@@ -471,7 +471,7 @@
 
   // ===========================================================================
   // JUMPSCARE: the picture jumps at the screen and flickers for as long as the audio lasts,
-  // then fades away over the last JS_FADE_S seconds, revealing the game (or the lock screen).
+  // then fades away over the last JS_FADE_S seconds, revealing the page (or the lock screen).
   // ===========================================================================
   function jsBuild() {
     if (jsBox) return;
@@ -499,7 +499,7 @@
     img.src = assetUrl(JS_IMAGE);
     shake.appendChild(img);
     jsBox.appendChild(shake);
-    // Stop taps from reaching the game underneath
+    // Stop taps from reaching the page underneath
     ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu"].forEach(function (t) {
       jsBox.addEventListener(t, stopEvent, { passive: false });
     });
@@ -575,12 +575,12 @@
   }
 
   // ===========================================================================
-  // GLITCH: a short, silent, purely visual hiccup that looks like the game itself stumbled.
+  // GLITCH: a short, silent, purely visual hiccup that looks like the page itself stumbled.
   // Every glitch is put together at random: which effects, how many, their order, shapes, places,
-  // strength and timing. The game keeps running underneath and taps / keys still reach it.
-  //   - canvas games: the damage is drawn on a temporary copy laid over the canvas (the game's
+  // strength and timing. The page keeps running underneath and taps / keys still reach it.
+  //   - canvas pages: the damage is drawn on a temporary copy laid over the canvas (the page's
   //     own drawing is never touched)
-  //   - everything else (page-built games, games in a frame from another site): the page jolts or
+  //   - everything else (page-built screens, content in a frame from another site): the page jolts or
   //     stretches, blurry unloaded-looking patches appear, parts drop out or slip out of place
   // ===========================================================================
   var glitchRun = 0;        // goes up when a glitch starts or stops, so late timers know they're out of date
@@ -605,7 +605,7 @@
   }
 
   // Puts a new glitch together: 2 to 7 effects picked at random, each lasting a random while, with
-  // random gaps (sometimes back to back, sometimes long enough for the game to look fine again).
+  // random gaps (sometimes back to back, sometimes long enough for the page to look fine again).
   // kinds = [[effect, shortest ms, longest ms, only once?], ...]
   function randomPlan(kinds) {
     var pool = kinds.slice(), steps = [], at = 0, last = null;
@@ -741,7 +741,7 @@
     };
   }
 
-  // drawn at the wrong size, like a game that miscalculated the screen
+  // drawn at the wrong size, like a page that miscalculated the screen
   function makeWrongSize() {
     var sx = 1 + either() * between(0.025, 0.08), sy = Math.random() < 0.6 ? sx : 1 + either() * between(0.02, 0.07);
     var ax = pick([0, 0.5, 1]), ay = pick([0, 0.5, 1]);     // the point that stays put
@@ -750,7 +750,7 @@
     };
   }
 
-  // earlier pictures left behind, like a game that forgot to clear the screen
+  // earlier pictures left behind, like a page that forgot to clear the screen
   function makeSmear() {
     var angle = between(0, Math.PI * 2), gap = between(0.006, 0.022), copies = whole(3, 6);
     return function (g, now) {
@@ -786,7 +786,7 @@
   }
 
   // Lays the damaged copy exactly over the canvas for "hold" milliseconds. It goes right after the
-  // canvas in the page, so score counters and buttons drawn above the game stay above it.
+  // canvas in the page, so score counters and buttons drawn above the page stay above it.
   function showCopy(mine, layer, hold, draw) {
     var src = layer.src;
     if (layer.clear) layer.clear();      // the previous effect, if it's still up
@@ -812,13 +812,13 @@
     var a = src.getBoundingClientRect(), b = copy.getBoundingClientRect();
     if (Math.abs(a.left - b.left) > 0.5) set("left", (src.offsetLeft + a.left - b.left) + "px");
     if (Math.abs(a.top - b.top) > 0.5) set("top", (src.offsetTop + a.top - b.top) + "px");
-    // Hide the real canvas meanwhile (see-through games would otherwise show double). It still gets taps.
+    // Hide the real canvas meanwhile (see-through pages would otherwise show double). It still gets taps.
     var noFade = swapStyle(src, "transition-property", "none");
     var unhide = swapStyle(src, "opacity", "0");
     function remove() {
       if (copy.parentNode) copy.parentNode.removeChild(copy);
       unhide();
-      void src.offsetWidth;      // apply that before the game's own fade settings come back
+      void src.offsetWidth;      // apply that before the page's own fade settings come back
       noFade();
     }
     layer.clear = remove;
@@ -835,7 +835,7 @@
       var draw = s.effect();
       later(mine, s.at, function () {
         layers.forEach(function (layer) {
-          // drawn inside the canvas's own animation frame, which is when 3D games can be copied
+          // drawn inside the canvas's own animation frame, which is when 3D pages can be copied
           layer.src.ownerDocument.defaultView.requestAnimationFrame(function () {
             if (glitchRun !== mine) return;
             try { showCopy(mine, layer, s.hold, draw); } catch (e) { dbg("last glitch", "error: " + ((e && e.message) || e)); }
@@ -1005,7 +1005,7 @@
       });
     } catch (e) {}
     if (!big.length) { if (!taken) playPageGlitch(mine); return; }
-    big = big.slice(-4);       // games drawn in layers: the top few
+    big = big.slice(-4);       // pages drawn in layers: the top few
     big.forEach(function (c) {
       c.setAttribute(GLITCH_MARK, "1");
       c.setAttribute(GLITCH_DONE, String(id));
@@ -1058,7 +1058,7 @@
     if (uiBuilt) return;
     uiBuilt = true;
 
-    // The purple bar and the poll card share one stack at the top of the game.
+    // The purple bar and the poll card share one stack at the top of the page.
     stack = el("div", "position:fixed;top:8px;left:8px;right:8px;z-index:" + (Z - 1) + ";pointer-events:none;font-family:" + FONT + ";");
     box = el("div", cover
       ? "position:fixed;top:0;left:0;right:0;bottom:0;z-index:" + (Z - 1) + ";display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(20,0,50,.75);font-family:" + FONT + ";"
@@ -1310,7 +1310,7 @@
 
   // ===========================================================================
   // LIVE TRAFFIC: each browser is counted once, under the tab being used right now. That tab adds
-  // one entry at presence/<game name>/<random id>. All tabs of the site share localStorage, so
+  // one entry at presence/<page name>/<random id>. All tabs of the site share localStorage, so
   // that's where the tab whose turn it is gets written down. A tab taking the turn also deletes the
   // last tab's entry itself, so a page that was left (like the menu) can't stay on the list even if
   // it never got to clean up. Firebase also removes an entry if its connection drops.
@@ -1318,7 +1318,7 @@
   var ACTIVE_KEY = "siteActiveTab";
   function startPresence() {
     if (!live) return;
-    var L = live, name = gameName();
+    var L = live, name = pageName();
     var me = L.push(L.ref(L.db, "presence/" + name));   // makes a unique id, writes nothing yet
     var myPath = "presence/" + name + "/" + me.key;
     var connected = false;
@@ -1370,7 +1370,7 @@
     window.addEventListener("focus", claim);
     window.addEventListener("pointerdown", claim, true);
     window.addEventListener("keydown", claim, true);
-    // Catches what those miss, such as a click inside a game's embedded frame
+    // Catches what those miss, such as a click inside a page's embedded frame
     setInterval(function () {
       if (document.hasFocus()) claim(); else drop();
     }, 1000);
@@ -1405,14 +1405,14 @@
   }
 
   // ===========================================================================
-  // RECENT TRAFFIC: counts one visit per game for each person's trip to the site. Refreshing, or
-  // going back and forth between games and the menu, doesn't count again. The same game only counts
+  // RECENT TRAFFIC: counts one visit per page for each person's trip to the site. Refreshing, or
+  // going back and forth between other pages and the menu, doesn't count again. The same page only counts
   // again after the person has been away from the whole site for VISIT_GAP_MS. All pages share
   // localStorage, so that's where each browser keeps its random id and what it has already counted.
-  // The id is part of the saved entry's name (visits/<game>/-v<id>-<start>), which lets the admin
+  // The id is part of the saved entry's name (visits/<page>/-v<id>-<start>), which lets the admin
   // panel say how many different people visited. The entry's value is the server's time. The admin
   // panel adds them up for the last 1 to 24 hours; anything older than 24 hours is deleted from
-  // there. It also adds 1 to visitTotals/<game> for the All time view. Uses a plain web request, so
+  // there. It also adds 1 to visitTotals/<page> for the All time view. Uses a plain web request, so
   // it works even when the live connection is blocked.
   // ===========================================================================
   var VISIT_GAP_MS = 30 * 60 * 1000;   // away this long = the next page opened is a new visit
@@ -1426,18 +1426,18 @@
     return s.slice(0, 12);
   }
   // Runs when the page opens, then keeps running while it is looked at. Only saves something the
-  // first time this game is seen during the current visit.
+  // first time this page is seen during the current visit.
   function logVisit() {
     if (document.hidden) return;       // a tab nobody is looking at doesn't count or keep a visit going
-    var name = gameName(), now = Date.now(), v = null;
+    var name = pageName(), now = Date.now(), v = null;
     try { v = JSON.parse(localStorage.getItem(VISIT_STORE)); } catch (e) {}
     v = v || visitMemory;
     var id = v && /^[a-z0-9]{12}$/.test(v.id) ? v.id : newVisitorId();
-    if (!v || !v.games || !(Math.abs(now - v.seen) < VISIT_GAP_MS)) v = { start: now, games: {} };
+    if (!v || !v.seenPages || !(Math.abs(now - v.seen) < VISIT_GAP_MS)) v = { start: now, seenPages: {} };
     v.id = id;
     v.seen = now;
-    var counted = Object.prototype.hasOwnProperty.call(v.games, name);
-    v.games[name] = 1;
+    var counted = Object.prototype.hasOwnProperty.call(v.seenPages, name);
+    v.seenPages[name] = 1;
     visitMemory = v;
     try { localStorage.setItem(VISIT_STORE, JSON.stringify(v)); } catch (e) {}
     if (counted) return;
@@ -1452,8 +1452,8 @@
         dbg("visit", "saved for " + name);
       }).catch(function (e) { dbg("visit", "failed: " + ((e && e.message) || e)); });
     } catch (e) { dbg("visit", "failed: " + ((e && e.message) || e)); }
-    // All time: one running number per game. The server adds 1 itself, so two people opening
-    // the game at the same moment are both counted. It's a separate request so the 24-hour
+    // All time: one running number per page. The server adds 1 itself, so two people opening
+    // the page at the same moment are both counted. It's a separate request so the 24-hour
     // list keeps working even if the visitTotals rules haven't been published yet.
     try {
       fetch(DB_URL + "/visitTotals/" + encodeURIComponent(name) + ".json", {
@@ -1489,9 +1489,9 @@
   // ===========================================================================
   dbg("build", BUILD);
   dbg("loaded from", base);
-  dbg("page counts as", isExempt() ? "exempt (never locked or jumpscared)" : "a game");
+  dbg("page counts as", isExempt() ? "exempt (never locked or jumpscared)" : "a regular page");
 
-  loadStart();   // first, so it covers the game as early as possible
+  loadStart();   // first, so it covers the page as early as possible
 
   // Free up the connection while the tab is hidden for a while; catch up the moment it's back
   var offTimer = null;
@@ -1509,7 +1509,7 @@
   window.addEventListener("focus", check);
   window.addEventListener("online", check);
 
-  // Every second: keep the lock on if the game removed it, and keep our bars attached
+  // Every second: keep the lock on if the page removed it, and keep our bars attached
   setInterval(function () {
     if (locked) { keepLock(); pauseMedia(); }
     var r = root();
@@ -1524,8 +1524,8 @@
     logVisit();
     setInterval(logVisit, VISIT_BEAT_MS);
     document.addEventListener("visibilitychange", logVisit);
-    dbg("traffic name", gameName());
-    dbg("page counts as", isExempt() ? "exempt (never locked or jumpscared)" : "a game");
+    dbg("traffic name", pageName());
+    dbg("page counts as", isExempt() ? "exempt (never locked or jumpscared)" : "a regular page");
     buildUi();
     if (!isExempt()) setTimeout(jsBuild, 1500);   // load the jumpscare picture and sound a moment after the page opens (the menu never needs them)
   });

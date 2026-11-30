@@ -64,7 +64,7 @@ function build(n){
  for(let i=0;i<nw;i++){cube(e);wave();e=x+cs}
  cube(e);L.end=x+4;return L}
 
-/* ---------- game state ---------- */
+/* ---------- run state ---------- */
 function reset(){P={x:4,y:0,vy:0,g:1,m:'c',rot:0};L.pt.forEach(p=>p.d=0);dead=0;tr=[];pts=[];buf=0}
 function start(n){lv=n;L=build(n);hue=n==20?0:(n*47+200)%360;att=1;reset();st='play'}
 function die(){if(dead)return;dead=1;dt0=.55;att++;
@@ -157,11 +157,11 @@ function menu(){
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
   cx.fillStyle=ok?'#fff':'#4a5272';cx.font='900 30px "Trebuchet MS",Verdana,sans-serif';cx.fillText(ok?i:'locked',x+w/2,y+46);
   if(i>=3&&ok){cx.font='12px "Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';cx.fillText(i==20?'IMPOSSIBLE':'cube + wave',x+w/2,y+66)}}
- cx.fillStyle='#9aa4bd';cx.font='14px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Click the game once so the keyboard works inside the embed.',W/2,H-24);
+ cx.fillStyle='#9aa4bd';cx.font='14px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Click here once so the keyboard works inside the embed.',W/2,H-24);
  cx.fillStyle='#1b2030';cx.fillRect(BB[0],BB[1],BB[2],BB[3]);cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.strokeRect(BB[0],BB[1],BB[2],BB[3]);
  cx.fillStyle='#fff';cx.font='bold 14px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('Backup code',BB[0]+BB[2]/2,BB[1]+20);
  cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(storageOK?'💾 Saved':'⚠ Not saving',16,H-16);
- if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open the game in its own tab, or use Backup code.',W/2,H-48)}}
+ if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open this in its own tab, or use Backup code.',W/2,H-48)}}
 function draw(dt){
  if(st=='menu')return menu();
  const cam=P.x-6,X=x=>(x-cam)*B,Y=y=>GY-y*B;
@@ -226,7 +226,7 @@ function loop(t){
 requestAnimationFrame(loop);
 </script></body></html>
 
-<script src="../shared/lock.js" data-game="Jumping Geometry"></script>
+<script src="../shared/lock.js" data-name="Jumping Geometry"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1b0b2e">
-<title>Suika Game</title>
+<title>Suika</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
@@ -53,7 +53,7 @@ footer{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px
 </style>
 </head>
 <body>
-<script src="../shared/lock.js" data-game="Suika Game"></script>
+<script src="../shared/lock.js" data-name="Suika"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}
@@ -99,7 +99,7 @@ b.addEventListener('click',function(){
 
   <div id="stage">
     <div id="wrap">
-      <canvas id="board" aria-label="Suika game board"></canvas>
+      <canvas id="board" aria-label="Suika board"></canvas>
 
       <div id="menu" class="screen">
         <div class="big">🍉</div>
@@ -116,7 +116,7 @@ b.addEventListener('click',function(){
       </div>
 
       <div id="over" class="screen" hidden>
-        <h2 id="over-title">Game over</h2>
+        <h2 id="over-title">Round over</h2>
         <div class="big" id="over-fruit">🍒</div>
         <p>Score <b id="final">0</b></p>
         <p class="tip" id="over-info"></p>
@@ -139,7 +139,7 @@ b.addEventListener('click',function(){
   'use strict';
 
   // ───────── settings ─────────
-  var W = 420, H = 600;          // size of the box, in game units
+  var W = 420, H = 600;          // size of the box, in board units
   var LINE = 92;                 // danger line
   var DROP_Y = 46;
   var GRAVITY = 1500;
@@ -268,7 +268,7 @@ b.addEventListener('click',function(){
     g.restore();
   }
 
-  // ───────── game state ─────────
+  // ───────── round state ─────────
   var balls, parts, texts, rings;
   var score, best = Number(load('jxSuikaBest', '0')) || 0, startBest;
   var current, upcoming, aimX = W / 2, cooldown, chain, chainT, dropCount, topTier, merges;
@@ -502,10 +502,10 @@ b.addEventListener('click',function(){
   function start() { reset(); queued = false; keys = {}; state = 'play'; show(null); cooldown = 0.2; hud(); sfx.click(); }
   function pause() { if (state !== 'play') return; state = 'paused'; held = 0; aiming = null; show('paused'); hud(); }
   function resume() { if (state !== 'paused') return; state = 'play'; show(null); hud(); sfx.click(); }
-  function gameOver() {
+  function roundOver() {
     state = 'over'; zapping = false; aiming = null; held = 0; overAt = performance.now();
     var isNew = score > startBest;
-    $('over-title').textContent = isNew ? 'New best! 🏆' : 'Game over';
+    $('over-title').textContent = isNew ? 'New best! 🏆' : 'Round over';
     $('over-fruit').textContent = FRUITS[topTier].e;
     $('final').textContent = score;
     $('over-info').textContent = 'Biggest fruit above · ' + merges + ' merges';
@@ -613,7 +613,7 @@ b.addEventListener('click',function(){
     }
     if (danger > 0.8) { warnT -= dt; if (warnT <= 0) { sfx.warn(); warnT = Math.max(0.18, 0.55 - danger * 0.12); } }
     else warnT = 0;
-    if (danger >= DANGER_S) gameOver();
+    if (danger >= DANGER_S) roundOver();
   }
 
   function effects(dt) {

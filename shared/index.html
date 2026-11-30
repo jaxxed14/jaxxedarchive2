@@ -73,7 +73,7 @@
   }
 
   /* ---------- Site look: add &style=site to the embed address ----------
-     Only the main site embed uses this. Games and the menu keep the original look because
+     Only the main site embed uses this. Other pages and the menu keep the original look because
      every rule below needs html.siteStyle, which is only added when the address has &style=site. */
   html.siteStyle, html.siteStyle body { background: transparent !important; }
   html.siteStyle body { padding: 2px 4px; }
@@ -284,7 +284,7 @@
   #trafficList .trow b { flex: none; color: #5b21b6; }
   #trafficTotal { font-weight: 600; color: #e9d5ff; }
 
-  /* ---------- Recent traffic (visits per game over the last 1 to 24 hours) ---------- */
+  /* ---------- Recent traffic (visits per page over the last 1 to 24 hours) ---------- */
   #visitsTotal { font-weight: 600; color: #e9d5ff; }
   #visitsChips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .chip {
@@ -421,7 +421,7 @@
   }
   #countNum { font-size: 1.25em; font-variant-numeric: tabular-nums; }
 
-  /* ---------- Lock screen (games only; never the menu or admin) ---------- */
+  /* ---------- Lock screen (regular pages only; never the menu or admin) ---------- */
   #lockScreen {
     position: fixed;
     top: 0;
@@ -527,7 +527,7 @@
 
 <div id="setupError" class="hidden"></div>
 
-<!-- Full black lock screen, shown on game pages when the admin turns the lock on -->
+<!-- Full black lock screen, shown on pages when the admin turns the lock on -->
 <div id="lockScreen" class="hidden" role="alert">This device has been locked.</div>
 
 <!-- Jumpscare picture, shown while the admin's jumpscare audio plays (must stay after the lock screen so it sits on top) -->
@@ -595,9 +595,9 @@
           </div>
 
           <div class="section" id="lockSection">
-            <label>Lock game screens</label>
+            <label>Lock page screens</label>
             <div class="row tight">
-              <button id="lockBtn" class="btn" type="button">&#128274; Lock all games</button>
+              <button id="lockBtn" class="btn" type="button">&#128274; Lock all pages</button>
               <button id="jumpscareBtn" class="btn" type="button">&#128561; Jumpscare everyone</button>
               <button id="glitchBtn" class="btn" type="button">&#128250; Glitch everyone</button>
             </div>
@@ -612,7 +612,7 @@
               <button id="loadingSaveBtn" class="btn primary" type="button" disabled>Save sentences</button>
               <button id="loadingUndoBtn" class="btn hidden" type="button">Undo changes</button>
             </div>
-            <div class="hint">One sentence per line. Each time a game loads, it shows a random one.</div>
+            <div class="hint">One sentence per line. Each time a page loads, it shows a random one.</div>
           </div>
 
           <div class="section">
@@ -640,7 +640,7 @@
               </div>
               <div id="clearMsg" role="status"></div>
             </div>
-            <div class="hint">"People" is the number of different browsers. A visit is one person playing one game: refreshing or switching between games doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per game that only grows (until you clear it), and it started counting when this feature was added. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
+            <div class="hint">"People" is the number of different browsers. A visit is one person opening one page: refreshing or switching between pages doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per page that only grows (until you clear it), and it started counting when this feature was added. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
           </div>
         </div>
 
@@ -691,7 +691,7 @@
   const JUMPSCARE_MAX_SECONDS = 60;     // safety net so it can never get stuck on screen
   const JUMPSCARE_FADE_SECONDS = 1;     // the jumpscare fades out into the page over the last this-many seconds of the audio
 
-  // Sent through the sound node to make game screens glitch. No such audio file exists and nothing
+  // Sent through the sound node to make page screens glitch. No such audio file exists and nothing
   // plays: lock.js sees this name and shows a silent, visual-only glitch. Must match lock.js.
   const GLITCH_SIGNAL = "__glitch__.mp3";
 
@@ -699,15 +699,15 @@
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   // ?mode=admin  -> admin panel      ?mode=count -> how many people are on the site right now
-  // anything else (or no mode)  -> the banner that games and the menu embed
+  // anything else (or no mode)  -> the banner that other pages and the menu embed
   const mode = params.get("mode") === "admin" ? "admin" : params.get("mode") === "count" ? "count" : "banner";
   if (mode === "admin") document.documentElement.classList.add("adminMode"); // full-page purple admin page
-  // &style=site on the embed address -> the purple site look (banner mode only; games never use it)
+  // &style=site on the embed address -> the purple site look (banner mode only; pages never use it)
   if (mode === "banner" && params.get("style") === "site") document.documentElement.classList.add("siteStyle");
 
-  // Optional: add &page=Menu to the embed address on a page (for example your game
+  // Optional: add &page=Menu to the embed address on a page (for example your other
   // menu) and every visitor on that page is counted in the admin's Live traffic list
-  // under that name. Leave it off on pages that already report themselves (the games).
+  // under that name. Leave it off on pages that already report themselves (the other pages).
   // Firebase doesn't allow . $ # [ ] / in names, so those get swapped for dashes.
   const cleanName = (s) => String(s || "")
     .replace(/[.$#\[\]\/\u0000-\u001f\u007f]/g, "-")
@@ -732,8 +732,8 @@
 
   const rawPage = String(params.get("page") || "").trim();
   const PAGE_NAME = cleanName(rawPage.toLowerCase() === "auto" ? autoPageName() : rawPage);
-  // The menu is never locked and never gets the jumpscare (games do).
-  const IS_MENU = /^(game[ _-]?)?menu$/i.test(PAGE_NAME);
+  // The menu is never locked and never gets the jumpscare (other pages do).
+  const IS_MENU = /^([a-z]+[ _-]?)?menu$/i.test(PAGE_NAME);
 
   // ------------------------------------------------------------
   // Debug box: add ?debug=1 to the page address to see what the page is doing
@@ -885,13 +885,13 @@
     let lockedNow = false;
     let lastPosted = false;
 
-    // Tells the page this box is embedded in (needs the small snippet on the game page).
+    // Tells the page this box is embedded in (needs the small snippet on the page).
     function postLock() {
       if (window.self === window.top) return;
       try { window.parent.postMessage({ type: "site-notice-lock", locked: lockedNow }, "*"); } catch (e) {}
       lastPosted = lockedNow;
     }
-    setInterval(() => { if (lockedNow) postLock(); }, 3000); // in case the game page loaded late
+    setInterval(() => { if (lockedNow) postLock(); }, 3000); // in case the page loaded late
 
     function applyLock(v) {
       lockedNow = !EXEMPT && !!v && v.locked === true;
@@ -1165,11 +1165,11 @@
     try { v = JSON.parse(localStorage.getItem("siteVisit")); } catch (e) {}
     v = v || visitMemory;
     const id = v && /^[a-z0-9]{12}$/.test(v.id) ? v.id : newVisitorId();
-    if (!v || !v.games || !(Math.abs(now - v.seen) < VISIT_GAP_MS)) v = { start: now, games: {} };
+    if (!v || !v.seenPages || !(Math.abs(now - v.seen) < VISIT_GAP_MS)) v = { start: now, seenPages: {} };
     v.id = id;
     v.seen = now;
-    const counted = Object.prototype.hasOwnProperty.call(v.games, PAGE_NAME);
-    v.games[PAGE_NAME] = 1;
+    const counted = Object.prototype.hasOwnProperty.call(v.seenPages, PAGE_NAME);
+    v.seenPages[PAGE_NAME] = 1;
     visitMemory = v;
     try { localStorage.setItem("siteVisit", JSON.stringify(v)); } catch (e) {}
     if (counted) return;
@@ -1178,8 +1178,8 @@
       () => dbg("visit", "saved for " + PAGE_NAME),
       (e) => dbg("visit", "failed: " + ((e && (e.code || e.message)) || e))
     );
-    // All time: one number per game that goes up by 1 (the server does the adding, so two
-    // people opening a game at the same moment are both counted). It's a separate write so
+    // All time: one number per page that goes up by 1 (the server does the adding, so two
+    // people opening a page at the same moment are both counted). It's a separate write so
     // the 24-hour list keeps working even if the visitTotals rules haven't been published yet.
     set(ref(db, "visitTotals/" + PAGE_NAME), increment(1)).then(
       () => dbg("visit total", "counted for " + PAGE_NAME),
@@ -1225,7 +1225,7 @@
   }
 
   // ------------------------------------------------------------
-  // Count mode (?mode=count): how many people are on the site right now, games and menu
+  // Count mode (?mode=count): how many people are on the site right now, pages and menu
   // together, as plain text on a transparent background so it can sit inside another page
   // (embed it with an iframe, the same way the banner is embedded). Options on the address:
   //   &size=30   text size in pixels (default 20; it still shrinks if the box is too small for it)
@@ -1268,7 +1268,7 @@
       ref(db, "presence"),
       (snap) => {
         let sum = 0;
-        // Keep the braces: if this callback returned a number, Firebase would stop counting after the first game.
+        // Keep the braces: if this callback returned a number, Firebase would stop counting after the first page.
         snap.forEach((g) => { sum += g.size; });
         liveAt = Date.now();
         show(sum);
@@ -1545,7 +1545,7 @@
       lastId = id;
 
       if (!v.file) { audio.pause(); jump.stop(); tellParentStop(); return; }  // admin pressed Stop
-      if (v.file === GLITCH_SIGNAL) return;  // visual only, and lock.js on the game page shows it
+      if (v.file === GLITCH_SIGNAL) return;  // visual only, and lock.js on the page shows it
       if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
       const url = soundUrl(v.file);
       if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
@@ -1581,33 +1581,35 @@
   }
 
   // ------------------------------------------------------------
-  // Finding audio files (admin only): nothing to keep up to date. The page asks GitHub for the list of
-  // files in the repo and shows every audio file inside the "sounds" folder next to this page
-  // (sub-folders too, like sounds/memes/vine.mp3). Upload a new sound to that folder and it shows up
-  // here after a refresh. Audio outside that folder (the jumpscare) never gets a button.
-  // GitHub allows about 60 of these checks an hour per network, which is plenty for one admin.
+  // Soundboard sounds (admin only). These are the files in the "sounds" folder next to this page.
+  // After adding a new sound to that folder, add its file name to this list so it gets a button.
+  // Audio outside that folder (the jumpscare) never gets a button.
   // ------------------------------------------------------------
-  const GITHUB_REPO = "jaxxed14/jaxxedarchive2";  // owner/name of the repo on GitHub
-  const GITHUB_BRANCH = "main";                   // the branch the site is published from
-  const PAGE_FOLDER = "shared";                   // folder in the repo that holds this page
-  const SOUND_FOLDER = "sounds";                  // folder inside PAGE_FOLDER that holds the soundboard sounds
+  const SOUND_FOLDER = "sounds";                  // folder next to this page that holds the soundboard sounds
+  const SOUNDS = [
+    "airport jabort.mp3",
+    "anderdingus.mp3",
+    "angry birds epic hit.mp3",
+    "angry birds.mp3",
+    "ding.mp3",
+    "fortnite.mp3",
+    "glitch.mp3",
+    "holy crappers.mp3",
+    "horse.mp3",
+    "im on.mp3",
+    "metaverse.mp3",
+    "nettspend.mp3",
+    "pluh.mp3",
+    "potato snout.mp3",
+    "rin tin tin.mp3",
+    "splat.mp3",
+    "woop.mp3",
+    "worst beat ever.mp3",
+    "yelling creature.mp3",
+  ];
 
   // The sound's name as the pages play it: its path from this page's folder, e.g. "sounds/pluh.mp3".
   const soundFile = (name) => (SOUND_FOLDER ? SOUND_FOLDER + "/" : "") + name;
-
-  async function listAudio() {
-    const r = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/git/trees/" + GITHUB_BRANCH + "?recursive=1", { cache: "no-store" });
-    if (!r.ok) throw new Error("github-" + r.status);
-    const data = await r.json();
-    if (!data || !Array.isArray(data.tree)) throw new Error("github-bad");
-    const prefix = [PAGE_FOLDER, SOUND_FOLDER].filter(Boolean).join("/").replace(/\/+/g, "/") + "/";
-    // names are shown without the folder part ("pluh.mp3"); soundFile() adds it back when a button is pressed
-    return data.tree
-      .filter((e) => e && e.type === "blob" && typeof e.path === "string" && e.path.startsWith(prefix))
-      .map((e) => e.path.slice(prefix.length))
-      .filter((p) => AUDIO_EXT.test(p))
-      .sort((a, b) => a.localeCompare(b));
-  }
 
   // ------------------------------------------------------------
   // Admin page: code box, then the full-page panels (message, poll, lock, traffic, sounds)
@@ -1799,10 +1801,10 @@
       const on = isLocked();
       const btn = $("lockBtn");
       btn.classList.toggle("on", on);
-      btn.innerHTML = on ? "&#128275; Unlock all games" : "&#128274; Lock all games";
+      btn.innerHTML = on ? "&#128275; Unlock all pages" : "&#128274; Lock all pages";
       $("lockState").textContent = on
-        ? "Games are LOCKED (black screen). The menu is not affected."
-        : "Games are unlocked.";
+        ? "Pages are LOCKED (black screen). The menu is not affected."
+        : "Pages are unlocked.";
     }
 
     function startMsgWatch() {
@@ -1823,7 +1825,7 @@
       publish(
         "message",
         { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next },
-        next ? "Games locked." : "Games unlocked.",
+        next ? "Pages locked." : "Pages unlocked.",
         "Rejected. The database rules may need to allow a \"locked\" field in message/public."
       );
     });
@@ -1860,7 +1862,7 @@
     });
 
     // ----- loading screen sentences: loading/public = {id, text}, one sentence per line.
-    // lock.js shows a random one each time a game loads. -----
+    // lock.js shows a random one each time a page loads. -----
     const LOADING_MAX_LENGTH = 200;   // per sentence
     const loadingInput = $("loadingList");
     let stopLoading = null;   // call this to stop watching the saved list
@@ -2123,26 +2125,13 @@
       }
     }
 
-    async function loadSounds() {
-      allSounds = [];
-      $("soundCount").textContent = "";
+    function loadSounds() {
+      allSounds = SOUNDS.slice().sort((a, b) => a.localeCompare(b));
       soundList.textContent = "";
-      addNote("Loading sounds...");
-      try {
-        const files = await listAudio();
-        soundList.textContent = "";
-        if (!files.length) { addNote("No audio files found in the sounds folder (shared/sounds) yet."); return; }
-        allSounds = files;
-        renderSounds(); // keeps whatever is typed in the search box, so refresh doesn't lose your search
-      } catch (e) {
-        allSounds = [];
-        $("soundCount").textContent = "";
-        soundList.textContent = "";
-        addNote("Couldn't get the list of sounds from GitHub (you may be offline, or checked too many times this hour). Try Refresh in a bit.");
-        dbg("sound list", (e && e.message) || String(e));
-      }
+      if (!allSounds.length) { $("soundCount").textContent = ""; addNote("No sounds are listed yet."); return; }
+      renderSounds(); // keeps whatever is typed in the search box, so refresh doesn't lose your search
     }
-    // ----- live traffic: how many people have each game (or the menu) open right now -----
+    // ----- live traffic: how many people have each page (or the menu) open right now -----
     function startTraffic() {
       if (stopTraffic) stopTraffic();
       const list = $("trafficList");
@@ -2175,7 +2164,7 @@
               const row = document.createElement("div");
               row.className = "trow";
               const nm = document.createElement("span");
-              nm.textContent = /^(game )?menu$/i.test(r.name) ? r.name + " (choosing a game)" : r.name;
+              nm.textContent = /^([a-z]+ )?menu$/i.test(r.name) ? r.name + " (choosing)" : r.name;
               const ct = document.createElement("b");
               ct.textContent = String(r.n);
               row.append(nm, ct);
@@ -2195,18 +2184,18 @@
       );
     }
 
-    // ----- recent traffic: how many times each game was opened in the last 1 to 24 hours -----
-    // Every visit is saved at visits/<game>/<id> as the server's time. This adds them up for the chosen
+    // ----- recent traffic: how many times each page was opened in the last 1 to 24 hours -----
+    // Every visit is saved at visits/<page>/<id> as the server's time. This adds them up for the chosen
     // time frame. There is no server to run a timer, so this panel does the deleting: it removes visits
     // older than 24 hours when you sign in and every 10 minutes while it stays open.
     const VISIT_KEEP_MS = 24 * 3600 * 1000;
     let visitHours = 24;      // time frame currently shown
-    let visitData = null;     // { gameName: [{ id, t }, ...] } from the last read (null until it arrives)
+    let visitData = null;     // { pageName: [{ id, t }, ...] } from the last read (null until it arrives)
     let visitError = false;
     let visitTick = null;     // keeps the window sliding forward and clears old visits
     let lastClean = 0;
     let visitAll = false;     // true = "All time" is selected (uses the running totals instead)
-    let totalsData = null;    // { gameName: number } from visitTotals (null until it arrives)
+    let totalsData = null;    // { pageName: number } from visitTotals (null until it arrives)
     let totalsError = false;
     let stopTotals = null;    // stops watching visitTotals
 
@@ -2242,7 +2231,7 @@
         if (!visitData) { note("Loading..."); return; }
       }
 
-      // counts: { gameName: number of visits } for whichever view is selected
+      // counts: { pageName: number of visits } for whichever view is selected
       const counts = {};
       const people = new Set(); // different browsers seen in the time frame (menu included)
       let unknown = 0;          // older entries, saved without a visitor id
@@ -2266,8 +2255,8 @@
       let sum = 0, menuCount = 0, menuName = "";
       for (const name of Object.keys(counts)) {
         const n = counts[name];
-        // The menu is only where people pick a game, so it's kept out of the ranking and the total
-        if (/^(game[ _-]?)?menu$/i.test(name)) { menuCount += n; menuName = name; continue; }
+        // The menu is only where people pick a page, so it's kept out of the ranking and the total
+        if (/^([a-z]+[ _-]?)?menu$/i.test(name)) { menuCount += n; menuName = name; continue; }
         rows.push({ name, n });
         sum += n;
       }
@@ -2305,7 +2294,7 @@
         const line = document.createElement("div");
         line.className = "vtop";
         const nm = document.createElement("span");
-        nm.textContent = menuName + " (choosing a game)";
+        nm.textContent = menuName + " (choosing)";
         const ct = document.createElement("b");
         ct.textContent = menuCount.toLocaleString();
         line.append(nm, ct);
@@ -2347,7 +2336,7 @@
       totalsData = null;
       totalsError = false;
       renderVisits();
-      // All-time totals: one small number per game, so this costs almost nothing to download
+      // All-time totals: one small number per page, so this costs almost nothing to download
       stopTotals = onValue(
         ref(db, "visitTotals"),
         (snap) => {
@@ -2438,11 +2427,11 @@
     // (Firebase console > Realtime Database > Rules, then Publish):
     //   - a "trafficClear" node: the same .write as "ping"; .validate needs key and t, and t === now
     //   - "visits" and "visitTotals" each get:  ".write": "root.child('trafficClear/t').val() > now - 30000"
-    //   - visitTotals/$game .validate also accepts any number >= 0 during that same 30 seconds
+    //   - visitTotals/$page .validate also accepts any number >= 0 during that same 30 seconds
     //     (it normally only lets a total go up by exactly 1, so lowering one needs this)
     const CLEAR_DENIED = "Rejected. Publish the updated database rules (they add a \"trafficClear\" node and let "
       + "\"visits\" and \"visitTotals\" be cleared). Until then you can delete those two nodes in the Firebase console.";
-    const isMenuName = (s) => /^(game[ _-]?)?menu$/i.test(s);
+    const isMenuName = (s) => /^([a-z]+[ _-]?)?menu$/i.test(s);
     let clearArmed = null;    // the range that was armed ("all" or the hours), null = not armed
     let clearBusy = false;
     let clearTimer = null;    // un-arms the button after a few seconds
@@ -2461,17 +2450,17 @@
       }
       if (!visitData) return { ready: false, all: false, count: 0, menu: 0 };
       const cutoff = serverNow() - visitHours * 3600 * 1000;
-      const paths = [], perGame = {};
+      const paths = [], perPage = {};
       for (const g of Object.keys(visitData)) {
         for (const v of visitData[g]) {
           if (v.t < cutoff) continue;
           paths.push(g + "/" + v.id);
-          perGame[g] = (perGame[g] || 0) + 1;
+          perPage[g] = (perPage[g] || 0) + 1;
           count++;
           if (isMenuName(g)) menu++;
         }
       }
-      return { ready: true, all: false, count, menu, paths, perGame };
+      return { ready: true, all: false, count, menu, paths, perPage };
     }
 
     function setClearMsg(text, kind) { const m = $("clearMsg"); m.textContent = text || ""; m.className = kind || ""; }
@@ -2521,12 +2510,12 @@
           await stampClear();
           await withTimeout(set(ref(db, "visitTotals"), null), 15000);
         } else {
-          // every deleted visit was also added to its game's all-time total, so take those off too.
+          // every deleted visit was also added to its page's all-time total, so take those off too.
           // The totals go first: it is the step the rules are strictest about, so if the rules aren't
           // right yet this fails before anything has been deleted.
           const fix = {};
-          for (const g of Object.keys(plan.perGame)) {
-            const next = Math.max(0, ((totalsData && totalsData[g]) || 0) - plan.perGame[g]);
+          for (const g of Object.keys(plan.perPage)) {
+            const next = Math.max(0, ((totalsData && totalsData[g]) || 0) - plan.perPage[g]);
             fix[g] = next > 0 ? next : null;
           }
           await stampClear();
@@ -2588,11 +2577,11 @@
       publish("sound", { file: JUMPSCARE_AUDIO, id: Date.now() }, "Jumpscare sent to everyone!", soundDenied);
     });
 
-    // Glitch: a silent visual hiccup on every game. It travels through the sound node like the
+    // Glitch: a silent visual hiccup on every page. It travels through the sound node like the
     // jumpscare, so no database rule changes are needed. A sound that is playing carries on.
     $("glitchBtn").addEventListener("click", () => {
       if (role !== "admin") return;
-      publish("sound", { file: GLITCH_SIGNAL, id: Date.now() }, "Glitch sent to all games!", soundDenied);
+      publish("sound", { file: GLITCH_SIGNAL, id: Date.now() }, "Glitch sent to all pages!", soundDenied);
     });
 
     // Sign in automatically if this browser has a saved, unexpired code
@@ -2619,7 +2608,7 @@
 <script>
 (function(){
 var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
-// this file is also the small notice banner that games embed: only the admin page gets the buttons
+// this file is also the small notice banner that pages embed: only the admin page gets the buttons
 if(new URLSearchParams(location.search).get('mode')!=='admin'){home.remove();b.remove();return}
 // keep both buttons in the browser's top layer, above anything lock.js adds
 function bump(){

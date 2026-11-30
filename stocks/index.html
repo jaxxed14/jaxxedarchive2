@@ -232,7 +232,7 @@ button:disabled{cursor:default}
       <div class="stat"><span>Stocks unlocked</span><b id="sStocks">1</b></div>
       <div class="stat"><span>Upgrades owned</span><b id="sUps">0</b></div>
     </div>
-    <button class="btn reset" id="btnReset" type="button">Reset game</button>
+    <button class="btn reset" id="btnReset" type="button">Reset progress</button>
     <div class="foot" id="saveNote">Progress saves automatically in this browser when the page allows it.</div>
   </div>
 </div>
@@ -253,7 +253,7 @@ button:disabled{cursor:default}
 
 <div class="modal" id="mReset"><div class="mbox">
   <h2>Start over?</h2>
-  <p>This erases all of your progress and starts a brand new game.</p>
+  <p>This erases all of your progress and starts completely fresh.</p>
   <div class="row">
     <button class="btn alt" data-close="mReset" type="button">Cancel</button>
     <button class="btn danger" id="btnReset2" type="button">Yes, reset</button>
@@ -276,7 +276,7 @@ button:disabled{cursor:default}
 </div></div>
 
 <div id="toasts"></div>
-<noscript><p style="padding:20px;color:#fff">This game needs JavaScript enabled.</p></noscript>
+<noscript><p style="padding:20px;color:#fff">This page needs JavaScript enabled.</p></noscript>
 
 <script>
 // ==== CORE START ====
@@ -290,7 +290,7 @@ var Core = (function(){
   // yld = dividend per share per second, as a fraction of the stock's normal (base) price
   var STOCKS = [
     {id:'LMN',name:'Lemon Squeeze Co.',blurb:'Sells lemonade. Slow and steady.',level:1,unlock:0,base:5,yld:0.0004,vol:0.012,amp:0.10,period:50,risk:1},
-    {id:'PXL',name:'Pixel Play Studios',blurb:'Mobile games with a cult following.',level:2,unlock:50,base:12,yld:0.0006,vol:0.016,amp:0.12,period:56,risk:1},
+    {id:'PXL',name:'Pixel Play Studios',blurb:'Mobile apps with a cult following.',level:2,unlock:50,base:12,yld:0.0006,vol:0.016,amp:0.12,period:56,risk:1},
     {id:'BRG',name:'Burger Barn Foods',blurb:'Fast food, faster profits.',level:3,unlock:150,base:30,yld:0.0008,vol:0.020,amp:0.15,period:62,risk:2},
     {id:'ZIP',name:'ZipRide Mobility',blurb:'Scooters and rideshares everywhere.',level:4,unlock:400,base:80,yld:0.0012,vol:0.024,amp:0.18,period:68,risk:2},
     {id:'NMB',name:'NimbusByte Cloud',blurb:'Your data lives in their clouds.',level:5,unlock:1000,base:200,yld:0.0016,vol:0.028,amp:0.20,period:74,risk:3},
@@ -508,7 +508,7 @@ var Core = (function(){
 'use strict';
 
 var $ = function(id){ return document.getElementById(id); };
-var KEY = 'stocks';                       // the one localStorage key for this game
+var KEY = 'stocks';                       // the one localStorage key for this page
 var OLD_KEY = 'stockTycoon.save.v1';      // previous key, read once so existing progress is not lost
 var SAVE_NOTE_OK = 'Progress saves automatically in this browser when the page allows it.';
 var S = null, qtyMode = '1', curTab = 'market';
@@ -527,7 +527,7 @@ function setCls(el,v){ if(el._c!==v){ el._c=v; el.className=v; } }
 function riskDots(n){ var s=''; for(var i=0;i<5;i++) s+= i<n?'\u25CF':'\u25CB'; return s; }
 
 /* ---------- save / load ---------- */
-// The whole game state is stored as JSON in localStorage under KEY.
+// The whole state is stored as JSON in localStorage under KEY.
 // Every save is read back and compared to confirm it was really written.
 
 // true only if every number inside the object is a real, finite number
@@ -536,7 +536,7 @@ function allFinite(v){
   if(v&&typeof v==='object'){ for(var k in v){ if(!allFinite(v[k])) return false; } }
   return true;
 }
-// the live game state is "healthy" when nothing important is NaN/Infinity or negative
+// the live state is "healthy" when nothing important is NaN/Infinity or negative
 function stateHealthy(){
   try{
     if(!S||typeof S!=='object') return false;
@@ -729,7 +729,7 @@ function checkWin(){
 function openModal(id){ $(id).classList.add('open'); }
 function closeModal(id){ $(id).classList.remove('open'); }
 
-function resetGame(){
+function resetProgress(){
   clearSaves();
   S=Core.newState(); warmup(); marketAcc=0; last=Date.now();
   ['mReset','mWin','mHelp'].forEach(closeModal);
@@ -931,7 +931,7 @@ function init(){
   $('tabStats').addEventListener('click',function(){ switchTab('stats'); });
   $('tabHelp').addEventListener('click',function(){ openModal('mHelp'); });
   $('btnReset').addEventListener('click',function(){ openModal('mReset'); });
-  $('btnReset2').addEventListener('click',resetGame);
+  $('btnReset2').addEventListener('click',resetProgress);
   // secret: typing this phrase (all lowercase) anywhere triples your money
   var SECRET='jaxson is the best person ever', typed='';
   document.addEventListener('keydown',function(e){
@@ -947,7 +947,7 @@ function init(){
       var a=document.activeElement; if(a && a.tagName==='BUTTON') a.blur();
     }
   });
-  $('btnAgain').addEventListener('click',resetGame);
+  $('btnAgain').addEventListener('click',resetProgress);
 
   var closers=document.querySelectorAll('[data-close]');
   Array.prototype.forEach.call(closers,function(b){ b.addEventListener('click',function(){ closeModal(b.getAttribute('data-close')); }); });
@@ -974,7 +974,7 @@ init();
 })();
 </script>
 
-<script src="../shared/lock.js" data-game="Stocks"></script>
+<script src="../shared/lock.js" data-name="Stocks"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

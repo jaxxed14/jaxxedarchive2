@@ -237,7 +237,7 @@ body.nogold .it.gold{animation:none}
   <div class="top">
     <div class="brand">📦 CRATE TYCOON<small>LOOT DROP EDITION</small></div>
     <div class="topbtns">
-      <button id="tabBtn" class="mini" title="Open the game in its own tab so it can go fullscreen">↗ Full tab</button>
+      <button id="tabBtn" class="mini" title="Open this in its own tab so it can go fullscreen">↗ Full tab</button>
       <button id="fsBtn" class="mini" title="Toggle fullscreen">⛶ Fullscreen</button>
       <button id="soundBtn" class="mini" title="Turn sound on/off">🔊 Sound</button>
       <button id="setBtn" class="mini" title="Settings">⚙ Settings</button>
@@ -308,7 +308,7 @@ body.nogold .it.gold{animation:none}
   <div class="winbox">
     <div style="font-size:48px">🪟</div>
     <h2>Playing in the new tab</h2>
-    <p>Your game is running in the other tab, so this one is paused. Close that tab, then press Reload to play here again.</p>
+    <p>This is already running in the other tab, so this one is paused. Close that tab, then press Reload to play here again.</p>
     <div class="btns"><button id="awayBtn" class="b1">Reload</button></div>
   </div>
 </div>
@@ -346,10 +346,10 @@ body.nogold .it.gold{animation:none}
 (function(){
 "use strict";
 var PAGE_SRC = "<!DOCTYPE html>" + document.documentElement.outerHTML;   // clean copy of this page, used by the "Full tab" button
-var frozen = false;                                                      // true while the game is running in the other tab
+var frozen = false;                                                      // true while this is running in the other tab
 
 /* =====================================================================
-   EDIT ME — game settings, items and crates
+   EDIT ME — settings, items and crates
    ===================================================================== */
 var GOAL = 100000000;      // money needed to win ($100 million)
 var START_MONEY = 50;
@@ -377,7 +377,7 @@ var GOLD_MIN_X = 2;                 // a gold item is worth between GOLD_MIN_X a
 var GOLD_MAX_X = 100;               // (picked at random in that range, then x your value bonuses)
 var GOLD_FINISHES = ["Prismatic Fade","Marble Swirl","Emerald Glow","Tiger Stripe","Solar Flare","Cosmic Marble","Sapphire Wave","Ruby Shine"];
 
-// Secret keyboard codes. Type the phrase anywhere in the game to activate it once per save.
+// Secret keyboard codes. Type the phrase anywhere on the page to activate it once per save.
 // luck = multiplier on Rare+ drop odds.  allGold = every spin you open yourself lands a GOLD item.
 var CODES = {
   "jaxson is the best person ever": {id:"jaxson", luck:3, msg:"Your luck is now TRIPLED! 🍀🍀🍀"},
@@ -420,7 +420,7 @@ var CRATES = [
     items:[
     [["🎈","Balloon"],["🎲","Dice"],["🪁","Kite"],["⚽","Bouncy Ball"],["🧩","Puzzle Piece"],["🪀","Yo-Yo"]],
     [["🧸","Teddy Bear"],["🚗","Toy Car"],["🪆","Nesting Doll"],["🎺","Toy Trumpet"],["🥁","Drum"]],
-    [["🤖","Wind-Up Robot"],["🚂","Train Set"],["🎮","Game Controller"],["🪅","Piñata"],["🛼","Roller Skates"]],
+    [["🤖","Wind-Up Robot"],["🚂","Train Set"],["🎮","Controller"],["🪅","Piñata"],["🛼","Roller Skates"]],
     [["🚁","RC Helicopter"],["🎠","Carousel"],["🛹","Skateboard"],["🏎️","Race Car"]],
     [["🏰","Toy Castle"],["🎡","Mini Ferris Wheel"],["🚀","Toy Rocket"]],
     [["🧸","Royal Teddy"],["🎪","Circus in a Box"],["🌈","Rainbow Robot"]]
@@ -521,7 +521,7 @@ function updateSaveStat(){
   el.textContent = storageOK ? "💾 Saved" : "⚠ Not saving";
   el.style.color = storageOK ? "" : "#ffb347";
   el.title = storageOK ? (savedAt ? "Last saved at " + new Date(savedAt).toLocaleTimeString() + " (saves every 5 seconds)" : "Saves every 5 seconds")
-                       : "This browser is blocking saving here. Use Settings → Backup, or open the game in its own tab.";
+                       : "This browser is blocking saving here. Use Settings → Backup, or open this in its own tab.";
 }
 function save(){
   if(frozen) return;
@@ -829,7 +829,7 @@ function openCrate(){
   S.money -= cost; spinning = true;
   var item = makeItem(c, true), g = gen;
   spin(c, item, function(){
-    if(g !== gen) return;                       // game was reset mid-spin
+    if(g !== gen) return;                       // everything was reset mid-spin
     var won = strip.children[lastWin]; if(won) won.classList.add("won");
     spinning = false;
     if(item.gold && S.settings.goldAnim){                              // GOLD! save it, then play the special animation
@@ -1159,7 +1159,7 @@ function toggleFullscreen(){
       (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     } else {
       var p = (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen).call(fsRoot);
-      if(p && p.catch) p.catch(function(){ toast("Fullscreen was blocked here — try opening the game in its own tab."); });
+      if(p && p.catch) p.catch(function(){ toast("Fullscreen was blocked here — try opening this in its own tab."); });
     }
   }catch(e){ toast("Fullscreen isn't available in this browser."); }
 }
@@ -1171,7 +1171,7 @@ document.addEventListener("webkitfullscreenchange", updateFsBtn);
 /* ---------- open in its own tab (for embeds) ---------- */
 var tabBtn = $("tabBtn"), embedded = false;
 try{ embedded = window.self !== window.top && !window.top.__jxShell; }catch(e){ embedded = true; }
-if(!embedded) tabBtn.style.display = "none";        // only needed when the game is inside an embed
+if(!embedded) tabBtn.style.display = "none";        // only needed when this is inside an embed
 function openInNewTab(){
   var w = null;
   try{ w = window.open("about:blank", "_blank"); }catch(e){}
@@ -1186,7 +1186,7 @@ function openInNewTab(){
     frozen = true; $("away").classList.remove("hidden");   // pause this copy so the two never overwrite each other's save
   }catch(e){
     try{ w.close(); }catch(e2){}
-    toast("Couldn't open the game in a new tab here.");
+    toast("Couldn't open this in a new tab here.");
   }
 }
 tabBtn.addEventListener("click", openInNewTab);
@@ -1311,7 +1311,7 @@ $("bkLoad").addEventListener("click", function(){
   if(!bkArmed){
     bkArmed = true; $("bkLoad").textContent = "Tap again to replace";
     bkT = setTimeout(function(){ bkArmed = false; $("bkLoad").textContent = "Load code"; }, 4000);
-    bkSay("This replaces your current game. Tap again to confirm.");
+    bkSay("This replaces your current progress. Tap again to confirm.");
     return;
   }
   clearTimeout(bkT); bkArmed = false; $("bkLoad").textContent = "Load code";
@@ -1362,7 +1362,7 @@ try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persis
 </body>
 </html>
 
-<script src="../shared/lock.js" data-game="Crates"></script>
+<script src="../shared/lock.js" data-name="Crates"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

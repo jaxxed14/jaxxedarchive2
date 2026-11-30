@@ -316,9 +316,9 @@ var SECRETS = [
 ];
 
 /* ---------- storage ----------
-   The whole game state is saved as JSON in localStorage under one key.
+   The whole state is saved as JSON in localStorage under one key.
    Every save is read back and compared to confirm it was really written. */
-var SAVE_KEY = 'casino';                 // the one localStorage key for this game
+var SAVE_KEY = 'casino';                 // the one localStorage key for this page
 var OLD_KEY = 'luckyFakeCasino_v1';      // previous key, read once so existing progress is not lost
 var START_MONEY = 1000;
 function defaults(){
@@ -381,7 +381,7 @@ function sanitize(s){
 var state = loadState();
 
 var saveOk = true;
-// the live game state is "healthy" when nothing important is NaN/Infinity or negative
+// the live state is "healthy" when nothing important is NaN/Infinity or negative
 function stateHealthy(){
   try{ return !!state && typeof state==='object' && allFinite(state) && state.balance>=0; }catch(e){ return false; }
 }
@@ -460,8 +460,8 @@ var UPGRADES=[
   now:function(l){return 'Max bet '+fmt(MAXBET[l]);},
   next:function(l){return 'Max bet '+fmt(MAXBET[l+1]);}},
  {id:'speed',icon:'⚡',name:'Quick Spin',max:3,costs:[1000,5000,25000],
-  now:function(l){return l?'Games play '+Math.round((1-SPEED[l])*100)+'% faster':'Normal speed';},
-  next:function(l){return 'Games play '+Math.round((1-SPEED[l+1])*100)+'% faster';}},
+  now:function(l){return l?'Rounds play '+Math.round((1-SPEED[l])*100)+'% faster':'Normal speed';},
+  next:function(l){return 'Rounds play '+Math.round((1-SPEED[l+1])*100)+'% faster';}},
  {id:'auto',icon:'🔁',name:'Auto-Spin',max:1,costs:[3000],
   now:function(l){return l?'Unlocked — use the AUTO button on slots':'Locked';},
   next:function(){return 'Unlocks the AUTO button on slot machines';}},
@@ -1079,7 +1079,7 @@ function renderStats(){
   function box(k,v,cls){ return '<div class="stat"><div class="k">'+k+'</div><div class="v '+(cls||'')+'">'+v+'</div></div>'; }
   $('statsGrid').innerHTML=
     box('Balance',fmt(state.balance))+
-    box('Net profit (games)',(net>=0?'+':'-')+fmt(Math.abs(net)).replace('-',''),net>=0?'pos':'neg')+
+    box('Net profit (play)',(net>=0?'+':'-')+fmt(Math.abs(net)).replace('-',''),net>=0?'pos':'neg')+
     box('Total wagered',fmt(st.wagered))+
     box('Total won',fmt(st.won))+
     box('Biggest win',fmt(st.biggest))+
@@ -1224,7 +1224,7 @@ document.addEventListener('visibilitychange',function(){
 </body>
 </html>
 
-<script src="../shared/lock.js" data-game="Casino"></script>
+<script src="../shared/lock.js" data-name="Casino"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

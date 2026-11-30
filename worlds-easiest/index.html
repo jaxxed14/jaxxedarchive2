@@ -131,7 +131,7 @@ function draw(){
  c.fillText('Coins '+coinCount()+'/'+COINS.length+'    Deaths '+deaths+'    Time '+(time/60).toFixed(1)+'s',18,27);
  if(state==='menu'||state==='win'){
   c.fillStyle='rgba(21,20,43,.72)';c.fillRect(0,0,W,H);c.textAlign='center';c.fillStyle='#ffd23f';
-  if(state==='menu'){c.font='bold 54px '+FONT;c.fillText('Block Runner',W/2,150);c.fillStyle='#7bd88f';c.font='bold 26px '+FONT;c.fillText('Beat the game and win $10,000,000*',W/2,200);c.fillStyle='#fff';c.fillStyle='#fff';c.font='18px '+FONT;
+  if(state==='menu'){c.font='bold 54px '+FONT;c.fillText('Block Runner',W/2,150);c.fillStyle='#7bd88f';c.font='bold 26px '+FONT;c.fillText('Beat it and win $10,000,000*',W/2,200);c.fillStyle='#fff';c.fillStyle='#fff';c.font='18px '+FONT;
    c.fillText('Reach the checkered flag. Collect coins on the way.',W/2,250);
    c.fillText('Move with arrow keys or A / D. Jump with Up, W or Space. M mutes.',W/2,278);
    c.fillStyle='#ffe66d';c.font='bold 22px '+FONT;c.fillText('Click here to start',W/2,335);c.fillStyle='#b9b4dd';c.font='13px '+FONT;c.fillText('*Prize is imaginary. Bragging rights only.',W/2,H-16)}
@@ -189,4 +189,4 @@ b.addEventListener('click',function(){
 });
 })();
 </script>
-<script src="../shared/lock.js" data-game="World's Easiest Game"></script>
+<script src="../shared/lock.js" data-name="World's Easiest"></script>

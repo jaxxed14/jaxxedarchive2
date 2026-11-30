@@ -661,7 +661,7 @@ async function sendInvite() {
     const key = name.toLowerCase();
     const snap = await withTimeout(R('users/' + key).once('value'), 12000);
     const u = snap.val();
-    if (!u || !u.id) { inviteMsg('No one is online as "' + name + '". Check the spelling and make sure they have the game open.'); return; }
+    if (!u || !u.id) { inviteMsg('No one is online as "' + name + '". Check the spelling and make sure they have this page open.'); return; }
     if (mode !== 'lobby') return;
     const ref = R('challenges/' + u.id + '/' + me.id);
     await withTimeout(ref.onDisconnect().remove(), 12000);
@@ -693,7 +693,7 @@ async function sendInvite() {
     }, INVITE_TTL);
 
     mode = 'invite';
-    showInviteScreen('Waiting for ' + o.toName + '...', 'Your invite was sent. The game starts as soon as they accept.', true);
+    showInviteScreen('Waiting for ' + o.toName + '...', 'Your invite was sent. The match starts as soon as they accept.', true);
     render();
   } catch (e) { inviteMsg(friendlyError(e)); }
   finally { busy = false; $('inviteBtn').disabled = false; }
@@ -739,7 +739,7 @@ function canShowInvites() {
 }
 function renderInvites() {
   const html = canShowInvites() ? invList.map(i =>
-    '<div class="invRow"><div class="invText"><b>' + esc(i.name) + '</b> invited you to a game</div>' +
+    '<div class="invRow"><div class="invText"><b>' + esc(i.name) + '</b> invited you to a match</div>' +
     '<div class="invBtns"><button class="btn primary sm" data-acc="' + esc(i.id) + '">Accept</button>' +
     '<button class="btn sm" data-dec="' + esc(i.id) + '">Decline</button></div></div>').join('') : '';
   if (html === lastInvHtml) return;                     // don't rebuild the buttons while someone is clicking them
@@ -1020,7 +1020,7 @@ $('noteBox').addEventListener('click', onAction);
 boot();
 })();
 </script>
-<script src="../shared/lock.js" data-game="Dual Wordle"></script>
+<script src="../shared/lock.js" data-name="Dual Wordle"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

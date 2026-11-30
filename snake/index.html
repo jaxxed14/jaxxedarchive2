@@ -278,7 +278,7 @@ function setImgStatus(){
   else e.textContent='Loading…';
 }
 
-/* ---------- game state ---------- */
+/* ---------- round state ---------- */
 var cv=$('#cv'), ctx=cv.getContext('2d'), bg=document.createElement('canvas');
 var cols=18, rows=14, K=30;
 var snake=[], prev=[], dir={x:1,y:0}, queue=[], foods=[], obst=[], obstSet=new Set(), parts=[];
@@ -357,7 +357,7 @@ function spawnFood(){
   foods.push({x:p%cols, y:Math.floor(p/cols), born:performance.now()});
   return true;
 }
-function newGame(){
+function newRound(){
   var sz=SIZES[S.size]; cols=sz.c; rows=sz.r;
   clearTimeout(overTimer);
   var sy=Math.floor(rows/2), sx=Math.max(2,Math.floor(cols/4));
@@ -376,7 +376,7 @@ function showOverlay(kind){
   var T={
     ready:['Snake',S.physics?'Arrow keys / WASD to push — you slide!':'Arrow keys, WASD or swipe to start','Play'],
     paused:['Paused','Press Space or an arrow key to continue','Resume'],
-    over:['Game over','Score '+score+'  ·  Best '+(bests[modeKey()]||0),'Play again'],
+    over:['Round over','Score '+score+'  ·  Best '+(bests[modeKey()]||0),'Play again'],
     won:['You win! 🎉','You filled the whole board — score '+score,'Play again']
   }[kind];
   $('#ovTitle').textContent=T[0]; $('#ovSub').textContent=T[1]; $('#ovBtn').textContent=T[2];
@@ -384,14 +384,14 @@ function showOverlay(kind){
 }
 function hideOverlay(){ $('#overlay').classList.remove('show'); }
 
-function startGame(){ audio(); status='playing'; acc=0; hideOverlay(); setPauseIcon(); }
-function pauseGame(){ if(status!=='playing') return; status='paused'; setPauseIcon(); showOverlay('paused'); }
-function resumeGame(){ if(status!=='paused') return; status='playing'; hideOverlay(); setPauseIcon(); }
+function startRound(){ audio(); status='playing'; acc=0; hideOverlay(); setPauseIcon(); }
+function pauseRound(){ if(status!=='playing') return; status='paused'; setPauseIcon(); showOverlay('paused'); }
+function resumeRound(){ if(status!=='paused') return; status='playing'; hideOverlay(); setPauseIcon(); }
 function togglePause(){
-  if(status==='playing') pauseGame();
-  else if(status==='paused') resumeGame();
-  else if(status==='ready') startGame();
-  else { newGame(); startGame(); }
+  if(status==='playing') pauseRound();
+  else if(status==='paused') resumeRound();
+  else if(status==='ready') startRound();
+  else { newRound(); startRound(); }
 }
 function die(){
   status='over'; deadAt=performance.now(); shakeUntil=deadAt+350;
@@ -426,12 +426,12 @@ function turn(dx,dy){
 function dirInput(dx,dy){
   if(drawerOpen) return;
   if(S.physics){
-    if(status==='ready') startGame(); else if(status==='paused') resumeGame();
+    if(status==='ready') startRound(); else if(status==='paused') resumeRound();
     if(status==='playing'){ vel.x+=dx*4; vel.y+=dy*4; }
     return;
   }
-  if(status==='ready'){ turn(dx,dy); startGame(); }
-  else if(status==='paused'){ turn(dx,dy); resumeGame(); }
+  if(status==='ready'){ turn(dx,dy); startRound(); }
+  else if(status==='paused'){ turn(dx,dy); resumeRound(); }
   else if(status==='playing') turn(dx,dy);
 }
 var KEYMAP={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
@@ -442,8 +442,8 @@ document.addEventListener('keydown',function(e){
   var key=e.key.length===1?e.key.toLowerCase():e.key;
   if(KEYMAP[key]){ e.preventDefault(); held[key]=1; if(!(S.physics&&e.repeat)) dirInput(KEYMAP[key][0],KEYMAP[key][1]); }
   else if(key===' '||key==='p'){ e.preventDefault(); if(!drawerOpen) togglePause(); }
-  else if(key==='Enter'){ if(!drawerOpen && (status==='over'||status==='won')){ newGame(); startGame(); } else if(!drawerOpen && status==='ready') startGame(); }
-  else if(key==='Escape'){ if(drawerOpen) closeDrawer(); else pauseGame(); }
+  else if(key==='Enter'){ if(!drawerOpen && (status==='over'||status==='won')){ newRound(); startRound(); } else if(!drawerOpen && status==='ready') startRound(); }
+  else if(key==='Escape'){ if(drawerOpen) closeDrawer(); else pauseRound(); }
 });
 document.addEventListener('keyup',function(e){ delete held[e.key.length===1?e.key.toLowerCase():e.key]; });
 window.addEventListener('blur',function(){ held={}; });
@@ -462,14 +462,14 @@ document.querySelectorAll('#dpad button').forEach(function(b){
   b.addEventListener('pointerdown',function(e){ e.preventDefault(); var d=b.dataset.d.split(',').map(Number); dirInput(d[0],d[1]); });
 });
 $('#ovBtn').onclick=function(){
-  if(status==='paused') resumeGame(); else if(status==='ready') startGame(); else { newGame(); startGame(); }
+  if(status==='paused') resumeRound(); else if(status==='ready') startRound(); else { newRound(); startRound(); }
 };
 $('#ovCustom').onclick=openDrawer;
 $('#btnPause').onclick=function(){ if(!drawerOpen) togglePause(); };
 $('#btnSettings').onclick=openDrawer;
 $('#btnClose').onclick=closeDrawer;
 $('#scrim').onclick=closeDrawer;
-document.addEventListener('visibilitychange',function(){ if(document.hidden) pauseGame(); });
+document.addEventListener('visibilitychange',function(){ if(document.hidden) pauseRound(); });
 
 /* ---------- grid step ---------- */
 function eat(i){
@@ -755,7 +755,7 @@ var RESTART={speed:1,size:1,walls:1,obstacles:1,foodCount:1,physics:1};
 function commit(k,v,rebuild){
   setK(k,v); save();
   var r=k.split('.')[0];
-  if(RESTART[r]) newGame();
+  if(RESTART[r]) newRound();
   if(r==='theme'||r==='checker'||r==='grid') buildBg();
   if(r==='theme'||r==='food'||r==='customFood'||r==='guyFull') updateHUD();
   if(r==='dpad'){ $('#dpad').classList.toggle('on',!!S.dpad); requestAnimationFrame(resize); }
@@ -801,7 +801,7 @@ var SCHEMA=[
     {k:'checker',label:'Checkerboard pattern',type:'toggle'},
     {k:'grid',label:'Grid lines',type:'toggle'}
   ]},
-  {title:'Gameplay',items:[
+  {title:'Play',items:[
     {k:'physics',label:'Physics mode (slippery joke mode)',type:'toggle'},
     {k:'speed',label:'Speed (grid mode)',type:'seg',opts:[['slow','Slow'],['normal','Normal'],['fast','Fast'],['insane','Insane']]},
     {k:'smooth',label:'Smooth movement',type:'toggle'},
@@ -921,14 +921,14 @@ function buildPanel(){
   });
   var foot=el('div','foot');
   var rb=el('button','btn small','Reset to defaults'); rb.type='button';
-  rb.onclick=function(){ S=clone(DEFAULTS); customData=''; save(); newGame(); buildPanel(); getImg(headSrc()); toast('Settings reset'); };
+  rb.onclick=function(){ S=clone(DEFAULTS); customData=''; save(); newRound(); buildPanel(); getImg(headSrc()); toast('Settings reset'); };
   foot.appendChild(rb);
   foot.appendChild(el('div','hint','Arrow keys / WASD to steer · Space to pause · swipe on touch screens. Settings are saved in this browser.'));
   p.appendChild(foot);
   p.scrollTop=keep;
 }
 function openDrawer(){
-  if(status==='playing') pauseGame();
+  if(status==='playing') pauseRound();
   drawerOpen=true; buildPanel();
   $('#drawer').classList.add('open'); $('#scrim').classList.add('open');
 }
@@ -941,7 +941,7 @@ function closeDrawer(){
 $('#dpad').classList.toggle('on',!!S.dpad);
 getImg(headSrc());
 tryGuy(0);
-newGame();
+newRound();
 if(window.ResizeObserver) new ResizeObserver(function(){ resize(); }).observe($('#stage'));
 window.addEventListener('resize',resize);
 requestAnimationFrame(frame);
@@ -984,4 +984,4 @@ b.addEventListener('click',function(){
 });
 })();
 </script>
-<script src="../shared/lock.js" data-game="Snake"></script>
+<script src="../shared/lock.js" data-name="Snake"></script>

@@ -15,7 +15,7 @@
 <style>
   :root {
     --bg: #000;
-    --side: clamp(20px, 7vw, 140px);   /* empty room left and right of the games */
+    --side: clamp(20px, 7vw, 140px);   /* empty room left and right of the cards */
     --purple: #9900ff;
     --violet: #b266ff;
     --lavender: #dcbcff;
@@ -147,25 +147,21 @@
   /* ── clock (embed code from Time.html is injected below) ── */
   .clock { width: min(100%, 560px); }
 
-  /* ───────────────────────── games ───────────────────────── */
+  /* ───────────────────────── cards ───────────────────────── */
   .rule {
     width: min(100% - 2 * var(--side), 1500px); height: 2px; margin: 8px auto 0;
     background: linear-gradient(90deg, transparent, var(--purple) 10%, var(--purple) 90%, transparent);
     box-shadow: 0 0 14px rgba(153, 0, 255, .55);
   }
-  .games {
+  .catalog {
     width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 44px 0 44px;
     display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px;
   }
 
-  /* ───────────────────────── "submit a game" box (below the games) ───────────────────────── */
+  /* ───────────────────────── "submit an idea" box (below the cards) ───────────────────────── */
   .suggest-wrap {
     width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 0 0 100px;
     display: flex; flex-direction: column; align-items: center;
-  }
-  /* "Last updated ..." under the box (the script right after it fills this in from GitHub) */
-  .suggest-wrap .updated {
-    margin: 22px 0 0; font-size: .78rem; letter-spacing: .02em; color: var(--lavender); opacity: .6;
   }
   .suggest {
     display: flex; align-items: center; gap: 16px; width: 100%; max-width: 540px;
@@ -302,12 +298,12 @@
   @keyframes card-in { from { opacity: 0; transform: translateY(30px) scale(.95); } }
 
   /* fewer per row on smaller screens */
-  @media (max-width: 1100px) { .games { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  @media (max-width: 800px)  { .games { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1100px) { .catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 800px)  { .catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
   @media (max-width: 560px) {
     .brand { font-size: 17px; top: 12px; left: 14px; }
-    .games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 28px 0 26px; }
+    .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 28px 0 26px; }
     .suggest-wrap { padding-bottom: 90px; }
     .suggest { gap: 12px; padding: 12px; border-radius: 14px; }
     .suggest-icon { width: 36px; height: 36px; border-radius: 10px; }
@@ -337,15 +333,15 @@
   .search input::placeholder { color: var(--lavender); opacity: .65; }
   .search input:focus { box-shadow: 0 0 0 2px var(--violet), 0 0 22px -4px rgba(153, 0, 255, .75); }
   .no-results { text-align: center; color: var(--lavender); padding: 20px var(--side) 50px; }
-  .games .card[hidden], .no-results[hidden] { display: none; }
-  .games { padding-top: 28px; }
+  .catalog .card[hidden], .no-results[hidden] { display: none; }
+  .catalog { padding-top: 28px; }
 
 </style>
 </head>
 <body>
-<!-- loading screen + notifications: same script the games use. It sits at the very top so the loading screen
+<!-- loading screen + notifications: same script the other pages use. It sits at the very top so the loading screen
      covers the page right away. "Menu" is never locked or jumpscared. -->
-<script src="../shared/lock.js?v=2026-11-28-e" data-game="Menu" data-style="site"></script>
+<script src="../shared/lock.js?v=2026-11-30-a" data-name="Menu" data-style="site"></script>
 
 <a class="brand" href="./"><img src="../favicon.gif" alt=""><span>jaxxed</span></a>
 
@@ -703,11 +699,11 @@
 <div class="finder">
   <div class="search">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input type="search" id="game-search" placeholder="Search games" aria-label="Search games" autocomplete="off" spellcheck="false">
+    <input type="search" id="site-search" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false">
   </div>
 </div>
 
-<main class="games" id="games">
+<main class="catalog" id="catalog">
   <a class="card" href="../ballhog-fit-check/" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>BFC</span></span>
@@ -729,12 +725,12 @@
     </span>
     <span class="card-body"><span class="card-title">Nothing But Net</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
-  <a class="card" href="../worlds-easiest-game/" style="--h:268">
+  <a class="card" href="../worlds-easiest/" style="--h:268">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>WEG</span></span>
-      <img src="../images/worlds-easiest-game.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+      <img src="../images/worlds-easiest.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
-    <span class="card-body"><span class="card-title">World&#x27;s Easiest Game</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+    <span class="card-body"><span class="card-title">World&#x27;s Easiest</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
   <a class="card" href="../first-down-studio/" style="--h:268">
     <span class="card-media">
@@ -839,17 +835,17 @@
       <span class="ph" aria-hidden="true"><span>SG</span></span>
       <img src="../images/suika.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
     </span>
-    <span class="card-body"><span class="card-title">Suika Game</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+    <span class="card-body"><span class="card-title">Suika</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a>
 </main>
 
-<p class="no-results" id="no-results" role="status" hidden>No games found. Try a different search.</p>
+<p class="no-results" id="no-results" role="status" hidden>Nothing found. Try a different search.</p>
 
 <script>
 (() => {
   'use strict';
-  const box = document.getElementById('game-search');
-  const cards = [...document.querySelectorAll('.games .card')];
+  const box = document.getElementById('site-search');
+  const cards = [...document.querySelectorAll('.catalog .card')];
   const none = document.getElementById('no-results');
   const plain = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -870,78 +866,19 @@
 })();
 </script>
 
-<!-- submit a game / idea: opens the Google Form in a new tab -->
+<!-- submit an idea: opens the Google Form in a new tab -->
 <div class="suggest-wrap">
   <a class="suggest" href="https://forms.gle/au6NnWQqD6bLYrmw7" target="_blank" rel="noopener noreferrer">
     <span class="suggest-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
     </span>
     <span class="suggest-text">
-      <span class="suggest-title">Got a game idea?</span>
-      <span class="suggest-sub">Submit a game or idea for the site</span>
+      <span class="suggest-title">Got an idea?</span>
+      <span class="suggest-sub">Submit an idea for the site</span>
     </span>
     <span class="suggest-btn">Submit <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></span>
   </a>
-  <p class="updated" id="updated" hidden></p>
 </div>
-
-<!-- "Last updated ...": the date of the newest change in the GitHub repo. It updates itself whenever you
-     upload something there: the date is read from GitHub each time this page opens. It's also remembered in
-     this browser, so if GitHub can't be reached the last date is shown instead (with nothing remembered,
-     the line just stays hidden). -->
-<script>
-(() => {
-  'use strict';
-
-  /* ─────────────────────────  SETTINGS  ───────────────────────── */
-  const GITHUB_REPO = 'jaxxed14/jaxxedarchive2';  // owner/name of the repo on GitHub
-  const TIME_ZONE = 'America/Chicago';             // same as the clock at the top (CST in winter, CDT in summer)
-  const RECHECK_MS = 60 * 1000;                    // won't ask GitHub again within this long (it allows about 60 checks an hour per network)
-  /* ─────────────────────────────────────────────────────────────── */
-
-  const line = document.getElementById('updated');
-  if (!line) return;
-
-  const SAVE_NAME = 'jx-last-updated';             // where this browser remembers the date
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: TIME_ZONE, month: 'short', day: 'numeric', year: 'numeric',
-    hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
-  });
-
-  function readSaved() {
-    try {
-      const s = JSON.parse(localStorage.getItem(SAVE_NAME));
-      return s && typeof s.date === 'string' ? s : null;
-    } catch (e) { return null; }
-  }
-  function writeSaved(date) {
-    try { localStorage.setItem(SAVE_NAME, JSON.stringify({ date: date, checked: Date.now() })); } catch (e) {}
-  }
-  function show(iso) {
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return false;
-    line.textContent = 'Last updated ' + fmt.format(d);
-    line.hidden = false;
-    return true;
-  }
-
-  // the date of the newest commit (the most recent upload or change) in the repo
-  async function newestCommitDate() {
-    const r = await fetch('https://api.github.com/repos/' + GITHUB_REPO + '/commits?per_page=1');
-    if (!r.ok) throw new Error('github-' + r.status);
-    const list = await r.json();
-    const c = Array.isArray(list) && list[0] && list[0].commit;
-    const date = c && ((c.committer && c.committer.date) || (c.author && c.author.date));
-    if (!date) throw new Error('github-bad');
-    return date;
-  }
-
-  const saved = readSaved();
-  if (saved) show(saved.date);                                      // show the remembered date right away
-  if (saved && Date.now() - saved.checked < RECHECK_MS) return;     // checked a moment ago, nothing more to do
-  newestCommitDate().then((date) => { if (show(date)) writeSaved(date); }).catch(() => {});
-})();
-</script>
 
 <script>
 (() => {
@@ -1101,21 +1038,6 @@
   .aiinfo-title { font-size: 14px; font-weight: 800; line-height: 1.25; margin: 0; position: relative; }
   .aiinfo-text  { font-size: 11.5px; font-weight: 400; line-height: 1.3; margin: 0; color: #eadcff; position: relative; }
 
-  /* "Open source" line: a link to the GitHub repo (the words are underlined one by one because the
-     reveal animation wraps each word in its own box, and an underline on the link itself would skip them) */
-  .aiinfo-link {
-    display: block; width: max-content; max-width: 100%; align-self: center; text-align: center;
-    margin: 3px 0 0; position: relative;
-    font-size: 11.5px; font-weight: 700; line-height: 1.3;
-    color: #fff; text-decoration: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .aiinfo-link .aiinfo-w > span {
-    text-decoration: underline; text-decoration-color: rgba(233, 213, 255, 0.55); text-underline-offset: 3px;
-  }
-  .aiinfo-link:hover .aiinfo-w > span { text-decoration-color: #fff; }
-  .aiinfo-link:focus-visible { outline: 2px solid #e9d5ff; outline-offset: 3px; border-radius: 4px; }
-
   .aiinfo-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 2px; margin-right: 0.28em; }
   .aiinfo-w > span {
     display: inline-block;
@@ -1139,19 +1061,16 @@
     .aiinfo-panel { padding: 9px 18px; white-space: normal; }   /* on narrow phones the lines wrap instead of getting cut off */
     .aiinfo-title { font-size: 13px; }
     .aiinfo-text  { font-size: 10.5px; }
-    .aiinfo-link  { font-size: 10.5px; }
   }
 </style>
 
 <div class="aiinfo-root" id="aiinfo-root">
-  <div class="aiinfo-panel" id="aiinfo-panel" role="dialog" aria-label="About the games" aria-hidden="true">
+  <div class="aiinfo-panel" id="aiinfo-panel" role="dialog" aria-label="About this site" aria-hidden="true">
     <h3 class="aiinfo-title" data-reveal>Made with AI</h3>
-    <p class="aiinfo-text" data-reveal>Most of these games are made by AI.</p>
-    <!-- open source notice: links to the GitHub repo (opens in a new tab) -->
-    <a class="aiinfo-link" data-reveal href="https://github.com/jaxxed14/jaxxedarchive2" target="_blank" rel="noopener noreferrer" aria-label="This site is open source. View the code on GitHub (opens in a new tab)">Open source — view it on GitHub ↗</a>
+    <p class="aiinfo-text" data-reveal>Most of this site is made by AI.</p>
   </div>
 
-  <button class="aiinfo-btn" id="aiinfo-btn" type="button" aria-expanded="false" aria-controls="aiinfo-panel" aria-label="Info about how these games are made">
+  <button class="aiinfo-btn" id="aiinfo-btn" type="button" aria-expanded="false" aria-controls="aiinfo-panel" aria-label="Info about how this site is made">
     <span class="aiinfo-spinner">
       <span class="aiinfo-icon aiinfo-i">i</span>
       <span class="aiinfo-icon aiinfo-x">&times;</span>
@@ -1240,7 +1159,7 @@
 </script>
 <!-- ===== End AI Info Button Embed ===== -->
 
-<!-- ===== Snow: a light snowfall. A few flakes land on the game cards and buttons, pile up a little,
+<!-- ===== Snow: a light snowfall. A few flakes land on the cards and buttons, pile up a little,
      then melt away. Add ?snow=off to the address to turn it off. It runs even if the device has "reduce motion" on. ===== -->
 <script>
 (function () {
@@ -1405,8 +1324,8 @@
 </script>
 
 <script>
-/* Always open the newest copy of a game: a new address each visit skips the browser's saved (old) one. */
-Array.prototype.forEach.call(document.querySelectorAll('.games a.card'), function (a) {
+/* Always open the newest copy of a page: a new address each visit skips the browser's saved (old) one. */
+Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), function (a) {
   if (/slope|dunedash/.test(a.getAttribute('href'))) return;   // left alone so their saved progress stays put
   a.setAttribute('href', a.getAttribute('href').split('?')[0] + '?v=' + Date.now());
 });

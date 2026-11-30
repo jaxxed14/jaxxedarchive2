@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--text);font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;user-select:none;-webkit-user-select:none}
-#game{display:flex;gap:20px;align-items:flex-start;padding:8px}
+#playArea{display:flex;gap:20px;align-items:flex-start;padding:8px}
 #wrap{position:relative}
 #board{display:block;height:min(calc(100vh - 80px),600px);aspect-ratio:1/2;background:#080a16;border:2px solid var(--edge);border-radius:6px}
 #ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(8,10,22,.82);border-radius:6px;text-align:center;padding:16px;cursor:pointer}
@@ -34,7 +34,7 @@ body{background:var(--bg);color:var(--text);font-family:"Trebuchet MS","Segoe UI
 <link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
 </head>
 <body>
-<div id="game">
+<div id="playArea">
   <div id="wrap">
     <canvas id="board"></canvas>
     <div id="ov"><h2 id="ovT">TETRIS</h2><p id="ovP">Click here or press Enter to play</p></div>
@@ -86,7 +86,7 @@ function spawn(t){
   const m=SHAPES[t].map(r=>r.slice());
   cur={t,m,x:Math.floor((COLS-m.length)/2),y:t==='I'?-1:0};
   dropT=0;lockT=0;resets=0;
-  if(collide(cur.m,cur.x,cur.y)){endGame()}
+  if(collide(cur.m,cur.x,cur.y)){endRound()}
 }
 function collide(m,x,y){
   for(let r=0;r<m.length;r++)for(let c=0;c<m.length;c++){
@@ -104,18 +104,18 @@ function rot(m,dir){
   }
   return o;
 }
-function newGame(){sfx.start();
+function newRound(){sfx.start();
   grid=Array.from({length:ROWS},()=>Array(COLS).fill(null));
   queue=[];hold=null;canHold=true;score=0;lines=0;level=1;
   started=true;over=false;paused=false;
   spawn(nextType());
   ui();$('ov').classList.add('hide');
 }
-function endGame(){sfx.over();shake(14);
+function endRound(){sfx.over();shake(14);
   over=true;
   if(score>best){best=score;try{localStorage.setItem('tetrisBest',best)}catch(e){}}
   ui();
-  $('ovT').textContent='Game over';
+  $('ovT').textContent='Round over';
   $('ovP').innerHTML='Score '+score+'<br>Press Enter or click to play again';
   $('ov').classList.remove('hide');
 }
@@ -169,7 +169,7 @@ function doHold(){
 }
 function act(a,rep){
   if(a==='start'){
-    if(!started||over)newGame();else if(paused)setPause(false);
+    if(!started||over)newRound();else if(paused)setPause(false);
     return;
   }
   if(a==='mute'){toggleMute();return}
@@ -210,7 +210,7 @@ document.querySelectorAll('#touch button').forEach(b=>{
 });
 
 // camera shake (skipped if the visitor prefers reduced motion)
-const game=$('game'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const playArea=$('playArea'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let shakeT=0,shakeDur=1,shakeMag=0;
 function shake(m){
   if(reduce)return;
@@ -297,7 +297,7 @@ function draw(){
 }
 function loop(ts){
   const dt=Math.min(ts-last,100);last=ts;
-  if(shakeT>0){shakeT=Math.max(0,shakeT-dt);const k=shakeMag*shakeT/shakeDur;game.style.transform=shakeT?'translate('+((Math.random()*2-1)*k).toFixed(1)+'px,'+((Math.random()*2-1)*k).toFixed(1)+'px)':''}
+  if(shakeT>0){shakeT=Math.max(0,shakeT-dt);const k=shakeMag*shakeT/shakeDur;playArea.style.transform=shakeT?'translate('+((Math.random()*2-1)*k).toFixed(1)+'px,'+((Math.random()*2-1)*k).toFixed(1)+'px)':''}
   if(started&&!over&&!paused){
     if(grounded()){lockT+=dt;if(lockT>=500)lock()}
     else{lockT=0;dropT+=dt;if(dropT>=speed()){dropT=0;cur.y++}}
@@ -344,4 +344,4 @@ b.addEventListener('click',function(){
 });
 })();
 </script>
-<script src="../shared/lock.js" data-game="Tetris"></script>
+<script src="../shared/lock.js" data-name="Tetris"></script>

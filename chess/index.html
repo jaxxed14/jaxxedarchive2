@@ -54,8 +54,8 @@ input[type=text]:focus{border-color:var(--ac)}
 .tag{font-size:11px;color:var(--mu);border:1px solid var(--line);border-radius:8px;padding:2px 6px}
 #pend{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;padding:8px 12px;border-radius:12px;border:1px dashed var(--ac)}
 .seg button.imp{color:#ff8a80;letter-spacing:.5px}.seg button.imp.on{border-color:#ff4d4d;background:rgba(255,77,77,.25)}
-/* game */
-#s-game{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;justify-content:center}
+/* match */
+#s-match{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;justify-content:center}
 .pbar{width:var(--bs);display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:12px;font-weight:700;transition:all .3s;border:1px solid transparent}
 .pbar.act{background:var(--card);border-color:var(--ac);box-shadow:0 0 18px color-mix(in srgb,var(--ac) 35%,transparent)}
 .pdot{width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}
@@ -173,7 +173,7 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
     </div>
   </section>
 
-  <section id="s-game" class="hidden">
+  <section id="s-match" class="hidden">
     <div class="pbar" id="pTop"></div>
     <div id="bw"><div id="board"></div><div id="pl"></div></div>
     <div class="pbar" id="pBot"></div>
@@ -428,11 +428,11 @@ const AIN = ['', 'Bot (Easy)', 'Bot (Medium)', 'Bot (Hard)'];
 
 function go(m) {
   mode = m;
-  const map = { setup: 's-setup', name: 's-name', lobby: 's-lobby', game: 's-game' };
+  const map = { setup: 's-setup', name: 's-name', lobby: 's-lobby', match: 's-match' };
   Object.keys(map).forEach(k => show(map[k], false));
   const el = $(map[m]); el.classList.remove('hidden', 'scr'); void el.offsetWidth; el.classList.add('scr');
   if (m === 'lobby') { $('hello').textContent = 'Hi, ' + me.name + '!'; renderUsers(); renderPend(); }
-  if (m === 'game') draw();
+  if (m === 'match') draw();
   renderInv();
 }
 function fatal(msg) { $('setupMsg').textContent = msg; go('setup'); }
@@ -531,7 +531,7 @@ function renderUsers() {
   const nw = {}; l.forEach(u => { nw[u.id] = !seenU[u.id]; });
   $('ulist').innerHTML = l.length ? l.map(u =>
     '<div class="urow' + (nw[u.id] ? ' new' : '') + '"><span class="uav">' + esc(u.name[0].toUpperCase()) + '</span><span class="un">' + esc(u.name) + '</span>' +
-    (u.g ? '<span class="tag">In game</span>' : '') +
+    (u.g ? '<span class="tag">In match</span>' : '') +
     '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button></div>').join('')
     : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
   l.forEach(u => { seenU[u.id] = 1; });
@@ -575,7 +575,7 @@ function onChallenges(s) {
   seenInv = {}; invList.forEach(i => { seenInv[i.id] = 1; });
   renderInv();
 }
-function canInv() { return mode === 'lobby' || (mode === 'game' && G && (G.ai || G.res)); }
+function canInv() { return mode === 'lobby' || (mode === 'match' && G && (G.ai || G.res)); }
 function renderInv() {
   const html = canInv() ? invList.map(i =>
     '<div class="inv"><div><b>' + esc(i.name) + '</b> invited you to play chess</div><div>' +
@@ -601,11 +601,11 @@ async function acceptInv(id) {
   finally { accepting = false; }
 }
 
-/* ---------- games ---------- */
-function newGame(o) {
-  closeGame(true);
+/* ---------- matches ---------- */
+function newMatch(o) {
+  closeMatch(true);
   G = Object.assign({ moves: [], sel: null, lm: null, res: null, s: initS(), shown: 0, key: ++gk }, o);
-  refresh(); go('game'); sfx.start();
+  refresh(); go('match'); sfx.start();
   if (!REDUCE) $('bw').animate([{ transform: 'perspective(900px) rotateX(40deg) scale(.88)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1)' });
   if (G.ai) aiTurn();
   if (cheatEnabled) runCheat();
@@ -613,14 +613,14 @@ function newGame(o) {
 function startAI(my, lvl) {
   const c = my === 'r' ? (Math.random() < .5 ? 'w' : 'b') : my;
   const bot = AIN[lvl], names = { w: c === 'w' ? me.name : bot, b: c === 'b' ? me.name : bot };
-  newGame({ on: false, my: c, ai: lvl, names: names, opt: [my, lvl] });
+  newMatch({ on: false, my: c, ai: lvl, names: names, opt: [my, lvl] });
 }
 async function enterMatch(mid) {
   try {
     const d = (await withTimeout(R('matches/' + mid).once('value'), 12000)).val();
     if (!d) return;
     const my = d.white === me.id ? 'w' : 'b';
-    newGame({ on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
+    newMatch({ on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
     G.fn = s => onMatch(s, mid);
     R('matches/' + mid).on('value', G.fn);
     regPresence();
@@ -638,7 +638,7 @@ function onMatch(s, mid) {
   G.left = !here && G.seen;
   setMoves(toArr(d.moves));
 }
-function closeGame(keepScreen) {
+function closeMatch(keepScreen) {
   const g = G; G = null;
   if (g && g.on) {
     R('matches/' + g.mid).off('value', g.fn);
@@ -655,7 +655,7 @@ function refresh() {
   let r = null;
   if (!G.ls.length) r = G.chk ? { w: s.t === 'w' ? 'b' : 'w', why: 'Checkmate' } : { w: null, why: 'Stalemate' };
   else if (G.rs) { const lc = G.on ? (G.rs === G.ids.w ? 'w' : 'b') : G.rs; r = { w: lc === 'w' ? 'b' : 'w', why: 'Resignation' }; }
-  else if (G.left) r = { w: G.my, why: 'Opponent left the game' };
+  else if (G.left) r = { w: G.my, why: 'Opponent left the match' };
   G.res = r;
 }
 function setMoves(mv) {
@@ -705,7 +705,7 @@ function askPromo(ms) {
 
 /* ---------- rendering ---------- */
 function draw(an) {
-  if (!G || mode !== 'game') return;
+  if (!G || mode !== 'match') return;
   const s = G.s, fl = G.my === 'b', kp = G.chk ? s.b.indexOf(s.t === 'w' ? 'K' : 'k') : -1;
   const tg = G.sel != null ? G.ls.filter(m => m.f === G.sel).map(m => m.t) : [];
   let h = '';
@@ -731,7 +731,7 @@ function draw(an) {
   };
   bar('pTop', oc); bar('pBot', G.my);
   let t = '';
-  if (G.res) t = G.res.w === null ? 'Draw by stalemate' : (G.res.w === G.my ? 'You won by ' : 'You lost by ') + G.res.why.toLowerCase().replace('opponent left the game', 'opponent leaving');
+  if (G.res) t = G.res.w === null ? 'Draw by stalemate' : (G.res.w === G.my ? 'You won by ' : 'You lost by ') + G.res.why.toLowerCase().replace('opponent left the match', 'opponent leaving');
   else t = (G.chk ? 'Check! ' : '') + (s.t === G.my ? 'Your turn' : esc(G.names[s.t]) + '\u2019s turn');
   $('gst').textContent = t;
   show('resBtn', !G.res);
@@ -895,8 +895,8 @@ $('resBtn').addEventListener('click', () => {
   if (G.on) R('matches/' + G.mid + '/resign').set(me.id).catch(() => {});
   else { G.rs = G.my; refresh(); draw(); }
 });
-$('lobBtn').addEventListener('click', () => closeGame());
-$('endLobby').addEventListener('click', () => closeGame());
+$('lobBtn').addEventListener('click', () => closeMatch());
+$('endLobby').addEventListener('click', () => closeMatch());
 $('endView').addEventListener('click', () => show('endM', false));
 $('endAgain').addEventListener('click', () => { const o = G && G.opt; if (o) startAI(o[0], o[1]); });
 $('sfxB').addEventListener('click', () => { muted = !muted; store('l', 'duelchess_mute', muted ? '1' : '0'); $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on'); sfx.sel(); });
@@ -939,7 +939,7 @@ const feed = document.createElement('div'); feed.id = 'sfFeed';
 const fst = document.createElement('style');
 fst.textContent = '#sfFeed{width:var(--bs);font:13px/1.45 ui-monospace,Consolas,monospace;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:none}#sfFeed b{color:var(--ac)}#sfFeed .sfl{color:var(--mu);word-break:break-word}';
 document.head.appendChild(fst); $('gst').after(feed);
-setInterval(() => { feed.style.display = (G && mode === 'game' && feedKey === G.key) ? 'block' : 'none'; }, 250);
+setInterval(() => { feed.style.display = (G && mode === 'match' && feedKey === G.key) ? 'block' : 'none'; }, 250);
 function feedSet(h, pv) { if (G) feedKey = G.key; feed.innerHTML = h + (pv ? '<div class="sfl">' + esc(pv) + '</div>' : ''); }
 function san(s, m) {
   const l = s.b[m.f].toLowerCase();
@@ -1010,7 +1010,7 @@ $('aiDiff').addEventListener('click', e => { const b = e.target.closest('button'
 boot();
 })();
 </script>
-<script src="../shared/lock.js" data-game="Duel Chess"></script>
+<script src="../shared/lock.js" data-name="Duel Chess"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

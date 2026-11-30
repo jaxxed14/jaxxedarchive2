@@ -120,8 +120,8 @@ function restart(){balls=[];cdBall=null;parts=[];rings=[];shots=0;wins=0;promptS
 // ---- win prompt (keep playing / restart with confirmation) ----
 const md=document.getElementById('m'),mt=document.getElementById('mt'),mp=document.getElementById('mp'),b1=document.getElementById('b1'),b2=document.getElementById('b2');
 function closeM(){modal=false;md.style.display='none';cv.focus();}
-function showPrompt(){modal=true;md.style.display='flex';mt.textContent='🏆 You win!';mp.textContent='You hit the 1/120-second window. Keep playing, or restart the game?';b1.textContent='Keep playing';b2.textContent='Restart';b1.onclick=closeM;b2.onclick=confirmView;}
-function confirmView(){mt.textContent='Restart the game?';mp.textContent='Are you sure? Your shots and wins will reset to zero.';b1.textContent='No, go back';b2.textContent='Yes, restart';b1.onclick=showPrompt;b2.onclick=()=>{restart();closeM();};}
+function showPrompt(){modal=true;md.style.display='flex';mt.textContent='🏆 You win!';mp.textContent='You hit the 1/120-second window. Keep playing, or restart?';b1.textContent='Keep playing';b2.textContent='Restart';b1.onclick=closeM;b2.onclick=confirmView;}
+function confirmView(){mt.textContent='Restart?';mp.textContent='Are you sure? Your shots and wins will reset to zero.';b1.textContent='No, go back';b2.textContent='Yes, restart';b1.onclick=showPrompt;b2.onclick=()=>{restart();closeM();};}
 
 // ---- customize editor (name, skin, hair, shirt) ----
 const nb=document.getElementById('nb'),nov=document.getElementById('nm'),ni=document.getElementById('ni');
@@ -139,9 +139,9 @@ nb.onclick=()=>{nb.blur();openCustom();};
 
 // ---- main menu + slow-mo ----
 const mm=document.getElementById('mm'),mInfo=document.getElementById('mInfo'),mb=document.getElementById('mb'),sb=document.getElementById('sb');
-function startGame(){menu=false;mm.style.display='none';cv.focus();}
+function startRound(){menu=false;mm.style.display='none';cv.focus();}
 function showMenu(){menu=true;mm.style.display='flex';}
-document.getElementById('mPlay').onclick=startGame;
+document.getElementById('mPlay').onclick=startRound;
 document.getElementById('mCust').onclick=openCustom;
 document.getElementById('mHow').onclick=()=>{mInfo.style.display=mInfo.style.display==='block'?'none':'block';};
 mb.onclick=()=>{mb.blur();showMenu();};
@@ -163,7 +163,7 @@ ni.addEventListener('keydown',e=>{if(e.key==='Enter')closeCustom(true);else if(e
 cv.addEventListener('pointerdown',e=>{e.preventDefault();window.focus();cv.focus();shoot();});
 addEventListener('keydown',e=>{
   if(nameOpen||(e.target&&e.target.tagName==='INPUT'))return;
-  if(menu){if(e.key===' '||e.key==='Enter'){e.preventDefault();startGame();}return;}
+  if(menu){if(e.key===' '||e.key==='Enter'){e.preventDefault();startRound();}return;}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.length===1?e.key.toLowerCase():'';
   if(e.key===' '&&!modal)e.preventDefault();
@@ -393,4 +393,4 @@ b.addEventListener('click',function(){
 });
 })();
 </script>
-<script src="../shared/lock.js" data-game="Nothing but net"></script>
+<script src="../shared/lock.js" data-name="Nothing but net"></script>

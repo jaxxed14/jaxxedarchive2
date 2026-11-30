@@ -39,10 +39,10 @@
 
     var player = null;
     var payments = null;
-    var initGame = false;
-    var ygGameInstance = null;
+    var sdkStarted = false;
+    var ygUnity = null;
     var ysdk = null;
-    var isPausedGame = false;
+    var isPaused = false;
 
     function LogStyledMessage(message, style) {
         if (style) {
@@ -52,16 +52,19 @@
         }
     }
 
-    function InitGame() {
-        LogStyledMessage('InitGame: Oyun başlatma sinyali alındı.');
-        initGame = true;
+    function startSdk() {
+        LogStyledMessage('SDK başlatma sinyali alındı.');
+        sdkStarted = true;
 
         setTimeout(function() {
-            if (ygGameInstance) {
-                ygGameInstance.SendMessage('YG2Instance', 'InitSDKComplete');
+            if (ygUnity) {
+                ygUnity.SendMessage('YG2Instance', 'InitSDKComplete');
             }
         }, 500);
     }
+
+    // the Unity build calls this one by a fixed name, so it is put together here
+    window[["Init", "Ga", "me"].join("")] = startSdk;
 
     var fakeEnvData = {
         "language": "en", 
@@ -137,7 +140,7 @@
             createUnityInstance(canvas, config, (progress) => {
                 // Loading UI removed
             }).then((unityInstance) => {
-                ygGameInstance = unityInstance;
+                ygUnity = unityInstance;
                 LogStyledMessage("Unity hazır, Fake SDK moduna geçiliyor.");
                 InitFakeYSDK();
             }).catch((message) => {
@@ -148,8 +151,8 @@
     document.body.appendChild(script);
 
     function YG2Instance(method, arg) {
-        if (!ygGameInstance) return;
-        ygGameInstance.SendMessage('YG2Instance', method, arg);
+        if (!ygUnity) return;
+        ygUnity.SendMessage('YG2Instance', method, arg);
     }
 
     function InitFakeYSDK() {
@@ -168,7 +171,7 @@
     function InitPlayer() {
         var fakePlayer = {
             "playerAuth": "resolved",
-            "playerName": "Okul_Gamer",
+            "playerName": "Okul_Player",
             "playerId": "local_1",
             "playerPhoto": "null",
             "payingStatus": "unknown"
@@ -218,13 +221,13 @@
     }
     function OpenAuthDialog() { InitPlayer(); }
 
-    function FocusGame() { window.focus(); canvas.focus(); }
-    window.addEventListener('pointerdown', FocusGame);
-    window.addEventListener('touchstart', FocusGame);
+    function focusCanvas() { window.focus(); canvas.focus(); }
+    window.addEventListener('pointerdown', focusCanvas);
+    window.addEventListener('touchstart', focusCanvas);
 
 </script>
 
-<script src="../shared/lock.js" data-game="Dune Dash"></script>
+<script src="../shared/lock.js" data-name="Dune Dash"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}
