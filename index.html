@@ -36,8 +36,9 @@
   .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; flex-wrap: wrap; }
   .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font: 700 1.3rem var(--head); }
   .logo svg { width: 32px; height: 32px; }
-  /* the logo doubles as the hidden way in (5 quick taps), so no tap flash, text selection or double-tap zoom */
-  .logo { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* the logo doubles as the hidden way in (press and hold), so no tap flash, text selection, link preview, drag or double-tap zoom */
+  .logo { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+  .logo svg { pointer-events: none; }
   nav { display: flex; gap: 26px; }
   nav a { color: var(--soft); text-decoration: none; font-weight: 600; font-size: .98rem; }
   nav a:hover { color: var(--green); }
@@ -149,7 +150,7 @@
 
 <header class="top">
   <div class="wrap">
-    <a class="logo" href="./">
+    <a class="logo" href="./" draggable="false">
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1d5c43"/><path d="M8 10.5h16v4H8zM9.5 14.5V23h13v-8.5M13.5 18.5h5" fill="none" stroke="#f4c764" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Jaxxed Archive
     </a>
@@ -577,7 +578,7 @@
      never change (see shared/gate.js: those pages refuse to open on their own address). */
   window.__jxShell = true;
   var frame = null;
-  /* Opening the games (O + P, or 5 taps on the logo) turns this tab into the jaxxed site: the tab name and the icon match the menu page. */
+  /* Opening the games (O + P, or holding the logo) turns this tab into the jaxxed site: the tab name and the icon match the menu page. */
   function showSiteTab() {
     siteTab = true;
     document.title = 'jaxxed';
@@ -604,17 +605,24 @@
     frame.addEventListener('load', function () { try { frame.contentWindow.focus(); } catch (e) {} });
   }
 
-  /* Way in without a keyboard (phones, tablets): tap or click the logo 5 times in a row, each tap within
-     1 second of the one before. One tap on its own just scrolls back to the top, like a normal logo link. */
-  var taps = 0, lastTap = 0;
-  document.querySelector('.logo').addEventListener('click', function (e) {
-    e.preventDefault();
-    var now = Date.now();
-    taps = now - lastTap < 1000 ? taps + 1 : 1;
-    lastTap = now;
-    if (taps === 1) window.scrollTo(0, 0);
-    if (taps >= 5) { taps = 0; openFrame('archive/?v=' + Date.now(), true); }
+  /* Way in without a keyboard (phones, tablets): press and hold the logo for 1.5 seconds. Letting go early,
+     sliding the finger away or scrolling cancels it. A normal tap just scrolls back to the top. */
+  var HOLD_MS = 1500, SLIP_PX = 12;
+  var logo = document.querySelector('.logo'), holdTimer = null, holdX = 0, holdY = 0;
+  function cancelHold() { clearTimeout(holdTimer); holdTimer = null; }
+  logo.addEventListener('pointerdown', function (e) {
+    cancelHold();
+    if (!e.isPrimary || e.button !== 0) return;
+    holdX = e.clientX; holdY = e.clientY;
+    holdTimer = setTimeout(function () { holdTimer = null; openFrame('archive/?v=' + Date.now(), true); }, HOLD_MS);
   });
+  logo.addEventListener('pointermove', function (e) {
+    if (holdTimer && Math.hypot(e.clientX - holdX, e.clientY - holdY) > SLIP_PX) cancelHold();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) { logo.addEventListener(type, cancelHold); });
+  window.addEventListener('blur', cancelHold);
+  logo.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // no long-press menu (Android)
+  logo.addEventListener('click', function (e) { e.preventDefault(); window.scrollTo(0, 0); });
 
   /* O + P together (the keyboard way in). Ignored while typing, so words like "open" can't set it off. */
   var held = {};

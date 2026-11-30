@@ -316,7 +316,7 @@
       "-webkit-user-select:none;user-select:none;touch-action:none;opacity:1;transition:opacity .4s ease;");
     loadEl.setAttribute("role", "status");
     var spinner = el("div", "flex:none;width:64px;height:64px;box-sizing:border-box;border-radius:50%;" +
-      "border:7px solid rgba(255,255,255,.22);border-top-color:#fde68a;animation:snSpin .9s linear infinite;");
+      "border:7px solid rgba(255,255,255,.22);border-top-color:#d8b4fe;animation:snSpin .9s linear infinite;");
     var title = el("div", text + "margin-top:24px;font-size:32px;font-weight:800;line-height:1.2;");
     title.textContent = "Loading...";
     var line = el("div", text + "margin-top:14px;max-width:560px;min-height:3em;font-size:18px;font-weight:600;line-height:1.5;" +

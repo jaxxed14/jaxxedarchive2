@@ -154,7 +154,7 @@
   /* Looks like a password box (dots) but isn't one, so Chrome never offers to save it as a password */
   #code { -webkit-text-security: disc; text-security: disc; }
   input[type=password]:focus, input[type=search]:focus, #code:focus, textarea:focus {
-    outline: 3px solid #fde68a;
+    outline: 3px solid #d8b4fe;
     outline-offset: 1px;
   }
   ::placeholder { color: #8b7aa8; opacity: 1; }
@@ -169,8 +169,8 @@
     font-weight: 600;
   }
   .btn:hover { background: #ede9fe; }
-  .btn.primary { background: #fde68a; color: #2e1065; }
-  .btn.primary:hover { background: #fcd34d; }
+  .btn.primary { background: #d8b4fe; color: #2e1065; }
+  .btn.primary:hover { background: #c084fc; }
   #status { min-height: 18px; margin-bottom: 8px; font-size: 13px; font-weight: 600; text-align: center; }
 
   /* Sign-in box: centered on the page */
@@ -192,7 +192,7 @@
   .linkBtn {
     border: 0;
     background: transparent;
-    color: #fde68a;
+    color: #e9d5ff;
     font-size: 12px;
     font-weight: 600;
     text-decoration: underline;
@@ -219,7 +219,7 @@
     line-height: 1;
   }
   #soundSearchClear:hover { background: #ede9fe; }
-  #soundCount { font-weight: 600; color: #fde68a; }
+  #soundCount { font-weight: 600; color: #e9d5ff; }
 
   #soundList {
     max-height: 420px;                 /* fallback */
@@ -259,7 +259,7 @@
   .soundBtn:last-child { border-bottom: 0; }
   .soundBtn:hover { background: #f5f3ff; }
   .soundBtn:active { background: #ddd0ff; }
-  .soundBtn mark { background: #fde68a; color: #2e1065; border-radius: 3px; padding: 0 1px; }
+  .soundBtn mark { background: #d8b4fe; color: #2e1065; border-radius: 3px; padding: 0 1px; }
 
   #trafficList {
     max-height: 260px;
@@ -282,10 +282,10 @@
   #trafficList .trow:last-child { border-bottom: 0; }
   #trafficList .trow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #trafficList .trow b { flex: none; color: #5b21b6; }
-  #trafficTotal { font-weight: 600; color: #fde68a; }
+  #trafficTotal { font-weight: 600; color: #e9d5ff; }
 
   /* ---------- Recent traffic (visits per game over the last 1 to 24 hours) ---------- */
-  #visitsTotal { font-weight: 600; color: #fde68a; }
+  #visitsTotal { font-weight: 600; color: #e9d5ff; }
   #visitsChips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .chip {
     min-height: 40px;
@@ -298,8 +298,8 @@
     font-weight: 700;
   }
   .chip:hover { background: #ede9fe; }
-  .chip.on { background: #fde68a; }
-  #visitsSlider { display: block; width: 100%; margin: 4px 0 2px; accent-color: #fde68a; height: 32px; }
+  .chip.on { background: #d8b4fe; }
+  #visitsSlider { display: block; width: 100%; margin: 4px 0 2px; accent-color: #d8b4fe; height: 32px; }
   #visitsSlider.dim { opacity: .4; }
   #visitsLabel { font-size: 12px; margin-bottom: 8px; opacity: .9; }
   #visitsList {
@@ -371,25 +371,25 @@
     font-weight: 600;
     overflow-wrap: anywhere;
   }
-  .pollOpt.mine { background: #fde68a; }
+  .pollOpt.mine { background: #d8b4fe; }
   .pollOpt.mine::before { content: "\2713\00a0"; }
   .pollOpt:disabled { opacity: .7; cursor: default; }
   #pollMsg { margin-top: 8px; font-size: 13px; }
   #pollBar { height: 6px; margin-top: 10px; background: rgba(255,255,255,.3); border-radius: 3px; overflow: hidden; }
-  #pollBarFill { height: 100%; width: 100%; background: #fde68a; transition: width .25s linear; }
+  #pollBarFill { height: 100%; width: 100%; background: #d8b4fe; transition: width .25s linear; }
 
   /* ---------- Poll results (admin panel) ---------- */
-  #loadingCount { font-weight: 600; color: #fde68a; }
+  #loadingCount { font-weight: 600; color: #e9d5ff; }
   #loadingSection .btn:disabled { opacity: .6; cursor: default; }
   #pollAdminQ { font-weight: 600; margin: 2px 0 8px; overflow-wrap: anywhere; }
-  #pollAdminState { font-weight: 600; color: #fde68a; }
+  #pollAdminState { font-weight: 600; color: #e9d5ff; }
   #pollAdminRes .prow { margin-bottom: 8px; }
   #pollAdminRes .ptop { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
   #pollAdminRes .ptop span { overflow-wrap: anywhere; }
-  #pollAdminRes .ptop b { flex: none; color: #fde68a; }
+  #pollAdminRes .ptop b { flex: none; color: #e9d5ff; }
   #pollAdminRes .track { height: 10px; margin-top: 3px; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.4); border-radius: 6px; overflow: hidden; }
   #pollAdminRes .fill { height: 100%; background: #c4b5fd; }
-  #pollAdminRes .lead .fill { background: #fde68a; }
+  #pollAdminRes .lead .fill { background: #fff; }
   #pollAdminRes .note { font-size: 13px; color: #ede9fe; }
   .hint { margin-top: 8px; font-size: 12px; color: #ede9fe; }
   .hint code { padding: 1px 4px; background: rgba(0,0,0,.25); color: #fff; border-radius: 4px; font-size: 12px; }
@@ -505,7 +505,7 @@
     41% { opacity: .3; }
     74% { opacity: .15; }
   }
-  #roleBadge { font-size: 12px; font-weight: 600; color: #fde68a; margin-bottom: 8px; }
+  #roleBadge { font-size: 12px; font-weight: 600; color: #e9d5ff; margin-bottom: 8px; }
 
   #setupError { font-size: 13px; color: #b00020; padding: 6px; }
 

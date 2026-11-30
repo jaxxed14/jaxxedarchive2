@@ -1015,6 +1015,8 @@
     box-shadow: 0 8px 24px rgba(124, 58, 237, 0.5), inset 0 1px 0 rgba(255,255,255,0.3);
     transition: transform 0.3s var(--bounce), box-shadow 0.3s ease;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
   .aiinfo-btn::before {
     content: "";
@@ -1189,25 +1191,35 @@
     panel.setAttribute('aria-hidden', String(!open));
   }
 
-  // Hidden shortcut: press the button 4 times quickly to open the admin page in this tab
+  // Hidden shortcut: press and hold the button for 1.5 seconds to open the admin page in this tab.
+  // Letting go early or sliding away cancels it. A normal tap still opens and closes the info panel.
   var ADMIN_URL = '/admin/';     // root of the site + /admin/
-  var TAPS_NEEDED = 4;
-  var TAP_WINDOW = 1500;         // ms in which all 4 taps must happen
-  var taps = [];
+  var HOLD_MS = 1500, SLIP_PX = 12;
+  var holdTimer = null, holdX = 0, holdY = 0, held = false;
+  function cancelHold() { clearTimeout(holdTimer); holdTimer = null; }
+  btn.addEventListener('pointerdown', function (e) {
+    cancelHold();
+    held = false;
+    if (!e.isPrimary || e.button !== 0) return;
+    holdX = e.clientX; holdY = e.clientY;
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    holdTimer = setTimeout(function () {
+      holdTimer = null;
+      held = true;       // so letting go afterwards doesn't also toggle the panel
+      window.location.href = ADMIN_URL;   // opens in this tab, in place of the menu (this page runs inside the main page's frame, so the tab name and address don't change)
+    }, HOLD_MS);
+  });
+  btn.addEventListener('pointermove', function (e) {
+    if (holdTimer && Math.hypot(e.clientX - holdX, e.clientY - holdY) > SLIP_PX) cancelHold();
+  });
+  btn.addEventListener('pointerup', cancelHold);
+  btn.addEventListener('pointercancel', cancelHold);
+  window.addEventListener('blur', cancelHold);
+  btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // no long-press menu (Android)
 
   btn.addEventListener('click', function (e) {
     e.stopPropagation();
-
-    // track recent taps
-    var now = Date.now();
-    taps.push(now);
-    taps = taps.filter(function (t) { return now - t <= TAP_WINDOW; });
-    if (taps.length >= TAPS_NEEDED) {
-      taps = [];
-      setOpen(false);   // the first taps opened/closed the info panel: leave the menu tidy
-      window.location.href = ADMIN_URL;   // opens in this tab, in place of the menu (this page runs inside the main page's frame, so the tab name and address don't change)
-      return;
-    }
+    if (held) { held = false; return; }
 
     // restart the spin animation on every click
     btn.classList.remove('aiinfo-spin');
