@@ -161,7 +161,11 @@
   /* ───────────────────────── "submit a game" box (below the games) ───────────────────────── */
   .suggest-wrap {
     width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 0 0 100px;
-    display: flex; justify-content: center;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  /* "Last updated ..." under the box (the script right after it fills this in from GitHub) */
+  .suggest-wrap .updated {
+    margin: 22px 0 0; font-size: .78rem; letter-spacing: .02em; color: var(--lavender); opacity: .6;
   }
   .suggest {
     display: flex; align-items: center; gap: 16px; width: 100%; max-width: 540px;
@@ -878,7 +882,66 @@
     </span>
     <span class="suggest-btn">Submit <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></span>
   </a>
+  <p class="updated" id="updated" hidden></p>
 </div>
+
+<!-- "Last updated ...": the date of the newest change in the GitHub repo. It updates itself whenever you
+     upload something there: the date is read from GitHub each time this page opens. It's also remembered in
+     this browser, so if GitHub can't be reached the last date is shown instead (with nothing remembered,
+     the line just stays hidden). -->
+<script>
+(() => {
+  'use strict';
+
+  /* ─────────────────────────  SETTINGS  ───────────────────────── */
+  const GITHUB_REPO = 'jaxxed14/jaxxedarchive2';  // owner/name of the repo on GitHub
+  const TIME_ZONE = 'America/Chicago';             // same as the clock at the top (CST in winter, CDT in summer)
+  const RECHECK_MS = 60 * 1000;                    // won't ask GitHub again within this long (it allows about 60 checks an hour per network)
+  /* ─────────────────────────────────────────────────────────────── */
+
+  const line = document.getElementById('updated');
+  if (!line) return;
+
+  const SAVE_NAME = 'jx-last-updated';             // where this browser remembers the date
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE, month: 'short', day: 'numeric', year: 'numeric',
+    hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  });
+
+  function readSaved() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_NAME));
+      return s && typeof s.date === 'string' ? s : null;
+    } catch (e) { return null; }
+  }
+  function writeSaved(date) {
+    try { localStorage.setItem(SAVE_NAME, JSON.stringify({ date: date, checked: Date.now() })); } catch (e) {}
+  }
+  function show(iso) {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return false;
+    line.textContent = 'Last updated ' + fmt.format(d);
+    line.hidden = false;
+    return true;
+  }
+
+  // the date of the newest commit (the most recent upload or change) in the repo
+  async function newestCommitDate() {
+    const r = await fetch('https://api.github.com/repos/' + GITHUB_REPO + '/commits?per_page=1');
+    if (!r.ok) throw new Error('github-' + r.status);
+    const list = await r.json();
+    const c = Array.isArray(list) && list[0] && list[0].commit;
+    const date = c && ((c.committer && c.committer.date) || (c.author && c.author.date));
+    if (!date) throw new Error('github-bad');
+    return date;
+  }
+
+  const saved = readSaved();
+  if (saved) show(saved.date);                                      // show the remembered date right away
+  if (saved && Date.now() - saved.checked < RECHECK_MS) return;     // checked a moment ago, nothing more to do
+  newestCommitDate().then((date) => { if (show(date)) writeSaved(date); }).catch(() => {});
+})();
+</script>
 
 <script>
 (() => {
