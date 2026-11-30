@@ -987,15 +987,15 @@
   .aiinfo-root.aiinfo-open .aiinfo-icon.aiinfo-x { opacity: 1; transform: scale(1) rotate(0); }
   .aiinfo-root.aiinfo-open .aiinfo-btn::before { animation: none; }
 
-  /* ---------- Panel (same height as the button) ---------- */
+  /* ---------- Panel (at least as tall as the button; grows upward to fit the open-source line) ---------- */
   .aiinfo-panel {
     position: absolute;
     left: calc(var(--size) + 18px);
     bottom: 0;
-    height: var(--size);
+    min-height: var(--size);
     width: max-content;
     max-width: calc(100vw - 120px);
-    padding: 0 26px;
+    padding: 10px 26px;
     border-radius: calc(var(--size) / 2);
     display: flex; flex-direction: column; justify-content: center;
     color: #fff;
@@ -1036,6 +1036,21 @@
   .aiinfo-title { font-size: 14px; font-weight: 800; line-height: 1.25; margin: 0; position: relative; }
   .aiinfo-text  { font-size: 11.5px; font-weight: 400; line-height: 1.3; margin: 0; color: #eadcff; position: relative; }
 
+  /* "Open source" line: a link to the GitHub repo (the words are underlined one by one because the
+     reveal animation wraps each word in its own box, and an underline on the link itself would skip them) */
+  .aiinfo-link {
+    display: block; width: max-content; max-width: 100%; align-self: center; text-align: center;
+    margin: 3px 0 0; position: relative;
+    font-size: 11.5px; font-weight: 700; line-height: 1.3;
+    color: #fff; text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .aiinfo-link .aiinfo-w > span {
+    text-decoration: underline; text-decoration-color: rgba(233, 213, 255, 0.55); text-underline-offset: 3px;
+  }
+  .aiinfo-link:hover .aiinfo-w > span { text-decoration-color: #fff; }
+  .aiinfo-link:focus-visible { outline: 2px solid #e9d5ff; outline-offset: 3px; border-radius: 4px; }
+
   .aiinfo-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 2px; margin-right: 0.28em; }
   .aiinfo-w > span {
     display: inline-block;
@@ -1056,9 +1071,10 @@
 
   @media (max-width: 480px) {
     .aiinfo-root { left: 16px; bottom: 16px; }
-    .aiinfo-panel { padding: 0 18px; }
+    .aiinfo-panel { padding: 9px 18px; white-space: normal; }   /* on narrow phones the lines wrap instead of getting cut off */
     .aiinfo-title { font-size: 13px; }
     .aiinfo-text  { font-size: 10.5px; }
+    .aiinfo-link  { font-size: 10.5px; }
   }
 </style>
 
@@ -1066,6 +1082,8 @@
   <div class="aiinfo-panel" id="aiinfo-panel" role="dialog" aria-label="About the games" aria-hidden="true">
     <h3 class="aiinfo-title" data-reveal>Made with AI</h3>
     <p class="aiinfo-text" data-reveal>Most of these games are made by AI.</p>
+    <!-- open source notice: links to the GitHub repo (opens in a new tab) -->
+    <a class="aiinfo-link" data-reveal href="https://github.com/jaxxed14/jaxxedarchive2" target="_blank" rel="noopener noreferrer" aria-label="This site is open source. View the code on GitHub (opens in a new tab)">Open source — view it on GitHub ↗</a>
   </div>
 
   <button class="aiinfo-btn" id="aiinfo-btn" type="button" aria-expanded="false" aria-controls="aiinfo-panel" aria-label="Info about how these games are made">
