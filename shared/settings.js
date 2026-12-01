@@ -23,21 +23,20 @@
   var LOGO_HUE = 276;   // colour of the original purple logo
 
   var THEMES = {
-    classic: { group: 'Colors', label: 'Classic' },
-    purple:  { group: 'Colors', label: 'Purple', hue: 276 },
-    blue:    { group: 'Colors', label: 'Blue',   hue: 214 },
-    teal:    { group: 'Colors', label: 'Teal',   hue: 175 },
-    green:   { group: 'Colors', label: 'Green',  hue: 135 },
-    orange:  { group: 'Colors', label: 'Orange', hue: 26 },
-    pink:    { group: 'Colors', label: 'Pink',   hue: 328 },
-
-    evil:    { group: 'Funny', label: 'Evil',     hue: 0,   sat: 1.25, name: 'EVIL jaxxed',    welcome: 'You again.', font: SERIF },
-    hacker:  { group: 'Funny', label: 'Hacker',   hue: 120, sat: 1.25, name: 'j4xx3d',         welcome: 'ACCESS OK',  font: MONO },
-    pirate:  { group: 'Funny', label: 'Pirate',   hue: 36,  sat: 0.8,  name: "Cap'n jaxxed",   welcome: 'Ahoy!',      font: SERIF },
-    royal:   { group: 'Funny', label: 'Fancy',    hue: 46,  sat: 1.1,  name: 'Sir jaxxed III', welcome: 'Good day.',  font: SERIF },
-    uwu:     { group: 'Funny', label: 'UwU',      hue: 315, sat: 1.2,  name: 'jaxxed uwu',     welcome: 'Hewwo!',     font: COMIC },
-    sleepy:  { group: 'Funny', label: 'Sleepy',   hue: 232, sat: 0.65, name: 'sleepy jaxxed',  welcome: '5 more mins', font: '' },
-    old:     { group: 'Funny', label: 'Grandpa',  hue: 32,  sat: 0.35, name: 'Ol’ jaxxed', welcome: 'Back in my day', font: SERIF }
+    classic: { label: 'Classic' },
+    purple:  { label: 'Purple', hue: 276 },
+    blue:    { label: 'Blue',   hue: 214 },
+    teal:    { label: 'Teal',   hue: 175 },
+    green:   { label: 'Green',  hue: 135 },
+    orange:  { label: 'Orange', hue: 26 },
+    pink:    { label: 'Pink',   hue: 328 },
+    evil:    { label: 'Evil',     hue: 0,   sat: 1.25, name: 'EVIL jaxxed',    welcome: 'You again.', font: SERIF },
+    hacker:  { label: 'Hacker',   hue: 120, sat: 1.25, name: 'j4xx3d',         welcome: 'ACCESS OK',  font: MONO },
+    pirate:  { label: 'Pirate',   hue: 36,  sat: 0.8,  name: "Cap'n jaxxed",   welcome: 'Ahoy!',      font: SERIF },
+    royal:   { label: 'Fancy',    hue: 46,  sat: 1.1,  name: 'Sir jaxxed III', welcome: 'Good day.',  font: SERIF },
+    uwu:     { label: 'UwU',      hue: 315, sat: 1.2,  name: 'jaxxed uwu',     welcome: 'Hewwo!',     font: COMIC },
+    sleepy:  { label: 'Sleepy',   hue: 232, sat: 0.65, name: 'sleepy jaxxed',  welcome: '5 more mins', font: '' },
+    old:     { label: 'Grandpa',  hue: 32,  sat: 0.35, name: 'Ol’ jaxxed', welcome: 'Back in my day', font: SERIF }
   };
 
   var DEFAULTS = {
@@ -299,7 +298,6 @@
     '.jx-body { padding: 4px 20px 20px; }',
     '.jx-body h3 { margin: 20px 0 8px; font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }',
     '.jx-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }',
-    '.jx-choices + .jx-choices { margin-top: 8px; }',
     '.jx-choice { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 6px 8px; font: inherit; font-size: 13px;',
     '  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; }',
     '.jx-choice[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }',
@@ -362,16 +360,13 @@
     panel.appendChild(head);
     panel.appendChild(body);
 
-    ['Colors', 'Funny'].forEach(function (group) {
-      body.appendChild(make('h3', '', group === 'Colors' ? 'Themes' : 'Funny themes'));
-      var grid = make('div', 'jx-choices');
-      Object.keys(THEMES).forEach(function (id) {
-        var t = THEMES[id];
-        if (t.group !== group) return;
-        grid.appendChild(choice(t.label, 'theme', id, t.hue === undefined ? '#9a9a9a' : palette(t)['--accent']));
-      });
-      body.appendChild(grid);
+    body.appendChild(make('h3', '', 'Themes'));
+    var grid = make('div', 'jx-choices');
+    Object.keys(THEMES).forEach(function (id) {
+      var t = THEMES[id];
+      grid.appendChild(choice(t.label, 'theme', id, t.hue === undefined ? '#9a9a9a' : palette(t)['--accent']));
     });
+    body.appendChild(grid);
 
     SWITCHES.forEach(function (section) {
       body.appendChild(make('h3', '', section[0]));
