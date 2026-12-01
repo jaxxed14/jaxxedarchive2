@@ -222,6 +222,37 @@
   .foldBtn[aria-expanded="true"]::before { transform: rotate(45deg); }
   .foldBody { padding: 4px 0 16px; }
   #lockSummary { color: #fca5a5; }
+
+  /* ---------- Image flash (a panel inside "Lock page screens") ---------- */
+  #flashSection { margin-top: 12px; border-top: 1px solid #303030; }
+  #flashSection .foldBody { padding-bottom: 0; }
+  #flashCount { color: #a0a0a0; }
+  #flashList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+    max-height: 340px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .flashBtn {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px;
+    border: 1px solid #3d3d3d;
+    border-radius: 8px;
+    background: #1c1c1c;
+    color: #f1f1f1;
+    font-size: 12px;
+  }
+  .flashBtn:hover { background: #272727; border-color: #8a8a8a; }
+  .flashBtn:active { background: #333333; }
+  .flashBtn img { display: block; width: 100%; height: 80px; object-fit: contain; }
+  .flashBtn span { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #flashNote { font-size: 13px; color: #a0a0a0; }
+  #flashNote:not(:empty) { margin-top: 6px; }
   .linkBtn {
     border: 0;
     background: transparent;
@@ -643,6 +674,15 @@
                 <button id="blinkBtn" class="btn" type="button">&#128065;&#65039; Blink everyone</button>
               </div>
               <div id="lockState"></div>
+              <div id="flashSection">
+                <button type="button" class="foldBtn" aria-expanded="false" aria-controls="flashBody"><span>Image flash</span> <span id="flashCount"></span></button>
+                <div class="foldBody" id="flashBody" hidden>
+                  <div id="flashList"></div>
+                  <div id="flashNote" role="status"></div>
+                  <div class="hint">Click a picture to flash it on everyone's screen. To add more, upload images to the <code>shared/flashes</code> folder on GitHub, wait a minute or two, then press refresh.
+                    <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button></div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -731,7 +771,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-11-30-i"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-11-30-j"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -748,6 +788,13 @@
 
   // Same idea for the blink: the screen shuts like an eye and opens again. Must match lock.js.
   const BLINK_SIGNAL = "__blink__.mp3";
+
+  // Image flash: "__flash__/cat.png.mp3" makes pages flash the picture flashes/cat.png. Must match lock.js.
+  const FLASH_SIGNAL = "__flash__/";
+  const FLASH_TYPES = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
+  // The admin panel asks GitHub what is in the flashes folder, so new pictures get a button on their own.
+  // Change this if the repository is ever renamed (it also has to stay public).
+  const FLASH_LIST_URL = "https://api.github.com/repos/jaxxed14/jaxxedarchive2/contents/shared/flashes";
 
   let memDismissed = null; // fallback when the browser blocks storage inside embeds (common on iPhone/iPad)
   const $ = (id) => document.getElementById(id);
@@ -1599,7 +1646,7 @@
       lastId = id;
 
       if (!v.file) { audio.pause(); jump.stop(); tellParentStop(); return; }  // admin pressed Stop
-      if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL) return;  // visual only, and lock.js on the page shows it
+      if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL || String(v.file).startsWith(FLASH_SIGNAL)) return;  // visual only, and lock.js on the page shows it
       if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
       const url = soundUrl(v.file);
       if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
@@ -1758,6 +1805,9 @@
       allSounds = [];
       $("soundCount").textContent = "";
       $("soundSearchClear").classList.add("hidden");
+      $("flashList").textContent = "";
+      $("flashCount").textContent = "";
+      $("flashNote").textContent = "";
       setStatus("");
       menuView.classList.add("hidden");
       lockView.classList.remove("hidden");
@@ -1834,7 +1884,7 @@
         else if (where === "tab") setStatus("Signed in. This browser only keeps the code until this tab is closed.", "ok");
         else setStatus("Signed in, but this browser blocked saving the code, so it will ask again after a refresh.", "err");
         msgInput.focus();
-        if (role === "admin") { loadSounds(); startLoadingWatch(); }
+        if (role === "admin") { loadSounds(); loadFlashes(); startLoadingWatch(); }
         startTraffic();
         startVisits();
         startMsgWatch();
@@ -2208,6 +2258,53 @@
       if (!allSounds.length) { $("soundCount").textContent = ""; addNote("No sounds are listed yet."); return; }
       renderSounds(); // keeps whatever is typed in the search box, so refresh doesn't lose your search
     }
+    // ----- image flash: one button per picture in the flashes folder -----
+    const FLASH_SAVED = "adminFlashList"; // the last list seen, used if GitHub can't be reached
+
+    function renderFlashes(names, note) {
+      const list = $("flashList");
+      list.textContent = "";
+      names.slice().sort((a, b) => a.localeCompare(b)).forEach((name) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "flashBtn";
+        b.title = name;
+        const img = document.createElement("img");
+        img.src = "flashes/" + encodeURIComponent(name);
+        img.alt = "";
+        img.loading = "lazy";
+        const label = document.createElement("span");
+        label.textContent = name;
+        b.append(img, label);
+        b.addEventListener("click", () => {
+          if (role !== "admin") return;
+          publish("sound", { file: FLASH_SIGNAL + name + ".mp3", id: Date.now() }, "Flashed " + name + " on all pages!", soundDenied);
+        });
+        list.appendChild(b);
+      });
+      $("flashCount").textContent = "\u00b7 " + names.length;
+      $("flashNote").textContent = note || (names.length ? "" : "No pictures in the folder yet.");
+    }
+
+    async function loadFlashes() {
+      $("flashNote").textContent = "Loading pictures...";
+      let names, note = "";
+      try {
+        const r = await withTimeout(fetch(FLASH_LIST_URL, { cache: "no-cache" }), 8000);
+        if (!r.ok && r.status !== 404) throw new Error("http " + r.status); // 404 = the folder is empty or gone
+        const files = r.ok ? await r.json() : [];
+        names = files.filter((f) => f.type === "file" && FLASH_TYPES.test(f.name)).map((f) => f.name);
+        try { localStorage.setItem(FLASH_SAVED, JSON.stringify(names)); } catch (e) {}
+      } catch (e) {
+        console.error(e);
+        try { names = JSON.parse(localStorage.getItem(FLASH_SAVED) || "[]"); } catch (x) {}
+        if (!Array.isArray(names)) names = [];
+        note = "Couldn't get the picture list from GitHub" + (names.length ? ", so this is the last one seen." : ". Try refresh in a few minutes.");
+      }
+      if (role === "admin") renderFlashes(names, note); // not if you signed out while it was loading
+    }
+    $("flashRefreshBtn").addEventListener("click", loadFlashes);
+
     // ----- live traffic: how many people have each page (or the menu) open right now -----
     function startTraffic() {
       if (stopTraffic) stopTraffic();

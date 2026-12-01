@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-30-h";
+  var BUILD = "2026-11-30-j";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -63,6 +63,8 @@
   var JS_MAX_S = 60;            // safety net so it can never get stuck on screen
   var GLITCH_SIGNAL = "__glitch__.mp3";  // sent like a sound, but means "glitch the screen" (no such file; must match index.html)
   var BLINK_SIGNAL = "__blink__.mp3";    // same idea, means "blink the screen"
+  var FLASH_SIGNAL = "__flash__/";       // "__flash__/cat.png.mp3" means "flash the picture flashes/cat.png" (must match index.html)
+  var FLASH_TYPES = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
   var SOUND_MAX_AGE_MS = 45000; // ignore a sound older than this (a device that just woke up)
   var CHECK_MS = 5000;          // plain-web-request check, in case the live connection quietly drops (iPads do that)
 
@@ -274,6 +276,7 @@
     loadRemove();
     glitchStop();
     blinkStop();
+    flashStop();
     closeDialogs();
     if (!lockEl) buildLock();
     attachLock();
@@ -472,6 +475,7 @@
     if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
     if (v.file === GLITCH_SIGNAL) { glitchStart(id); return; }              // silent: a sound that's playing carries on
     if (v.file === BLINK_SIGNAL) { blinkStart(); return; }                  // silent too
+    if (String(v.file).indexOf(FLASH_SIGNAL) === 0) { flashStart(String(v.file)); return; }   // silent too
     playSound(v.file);
   }
 
@@ -479,6 +483,7 @@
     jsStop();                                                               // also pauses the audio
     glitchStop();
     blinkStop();
+    flashStop();
   }
 
   function playSound(file) {
@@ -582,6 +587,7 @@
     jsStop();
     glitchStop();
     blinkStop();
+    flashStop();
     closeDialogs();
     leaveFullscreen();
     var mine = jsRun;
@@ -1113,6 +1119,70 @@
     blinkRaf = requestAnimationFrame(frame);
     blinkTimer = setTimeout(blinkStop, end + 1000);   // safety net so it can never stay dark
     dbg("last blink", "shown");
+  }
+
+  // ===========================================================================
+  // IMAGE FLASH: a picture from the flashes folder pops up over the page, then fades away.
+  // Silent, and taps / keys still reach the page underneath.
+  // ===========================================================================
+  var FLASH_POP_MS = 120;     // popping up
+  var FLASH_FADE_MS = 750;    // fading away
+  var FLASH_GAP_MS = 350;     // a new flash can't replace one sooner than this (under 3 flashes a second)
+  var FLASH_LATE_MS = 10000;  // a picture that took longer than this to download is skipped
+  var flashEl = null, flashTimer = 0, flashRun = 0, flashShownAt = 0;
+
+  function flashStop() {
+    flashRun++;                 // also cancels a picture that is still downloading
+    clearTimeout(flashTimer);
+    if (flashEl && flashEl.parentNode) flashEl.parentNode.removeChild(flashEl);
+    flashEl = null;
+  }
+
+  // not on exempt pages, the lock screen, a jumpscare or a hidden tab
+  function flashBlocked() {
+    return isExempt() || locked || document.hidden || !!(jsBox && jsBox.style.display === "flex");
+  }
+
+  function flashStart(signal) {
+    var name = signal.slice(FLASH_SIGNAL.length).replace(/\.mp3$/, "");
+    // only a picture that sits directly in the flashes folder
+    if (!FLASH_TYPES.test(name) || /[\/\\]/.test(name) || flashBlocked()) { dbg("last flash", "skipped"); return; }
+    if (flashEl && Date.now() - flashShownAt < FLASH_GAP_MS) { dbg("last flash", "skipped (too soon)"); return; }
+    var mine = ++flashRun, asked = Date.now();
+    var img = el("img", "display:block;width:100%;height:100%;max-width:none;max-height:none;min-width:0;min-height:0;" +
+      "margin:0;padding:0;border:0;border-radius:0;background:transparent;object-fit:contain;");
+    img.alt = "";
+    img.draggable = false;
+    img.onerror = function () { dbg("last flash", "picture not found: " + name); };
+    img.onload = function () {          // only starts once the picture is here, so none of the flash is missed
+      if (mine !== flashRun) return;
+      if (flashBlocked() || Date.now() - asked > FLASH_LATE_MS) { dbg("last flash", "skipped"); return; }
+      flashShow(img);
+    };
+    img.src = assetUrl("flashes/" + encodeURIComponent(name));
+  }
+
+  function flashShow(img) {
+    flashStop();
+    var total = FLASH_POP_MS + FLASH_FADE_MS;
+    flashEl = el("sn-flash", "position:fixed;top:0;left:0;right:0;bottom:0;display:block;width:100%;height:100%;" +
+      "max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:transparent;" +
+      "pointer-events:none;z-index:" + Z + ";");
+    flashEl.setAttribute("aria-hidden", "true");
+    flashEl.appendChild(img);
+    root().appendChild(flashEl);
+    // the browser's top layer, so it also covers anything that is full screen
+    try { flashEl.setAttribute("popover", "manual"); flashEl.showPopover(); } catch (e) { flashEl.removeAttribute("popover"); }
+    try {
+      img.animate([
+        { opacity: 1, transform: "scale(.8)", easing: "ease-out" },
+        { opacity: 1, transform: "scale(1)", offset: FLASH_POP_MS / total, easing: "ease-in" },
+        { opacity: 0, transform: "scale(1.04)" }
+      ], { duration: total, fill: "forwards" });
+    } catch (e) {}
+    flashShownAt = Date.now();
+    flashTimer = setTimeout(flashStop, total);
+    dbg("last flash", "shown");
   }
 
   // ===========================================================================
