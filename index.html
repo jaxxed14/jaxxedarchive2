@@ -1,640 +1,1296 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script src="../shared/gate.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f5f6f1">
-<meta name="description" content="Jaxxed Archive: a growing archive of study tools, short guides and quick references. Focus timer, grade calculator, flashcards, unit converter and more.">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Jaxxed Archive">
-<meta property="og:title" content="Jaxxed Archive · Study tools and guides">
-<meta property="og:description" content="A growing archive of study tools, short guides and quick references.">
-<title>Jaxxed Archive · Study tools and guides</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231d5c43'/%3E%3Cpath d='M8 10.5h16v4H8zM9.5 14.5V23h13v-8.5M13.5 18.5h5' fill='none' stroke='%23f4c764' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0f0f0f">
+<title>jaxxed</title>
+<link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
+<script>document.documentElement.classList.add('js');</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+
 <style>
   :root {
-    --paper: #f5f6f1; --card: #fff; --ink: #17241e; --soft: #55645c; --line: #dde2d8;
-    --green: #1d5c43; --green-dark: #144432; --mint: #e3efe6; --gold: #f4c764;
-    --head: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --bg: #0f0f0f;
+    --surface: #1c1c1c;
+    --raised: #2a2a2a;
+    --line: #303030;
+    --text: #f1f1f1;
+    --muted: #a0a0a0;
+    --side: clamp(20px, 7vw, 140px);   /* empty room left and right of the cards */
+
+    /* "Welcome!" text */
+    --welcome-color: var(--text);
+    --welcome-size: clamp(1.9rem, 5vw, 2.5rem);
+    --welcome-weight: 500;
   }
+
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif; }
-  h1, h2, h3 { font-family: var(--head); line-height: 1.15; margin: 0; letter-spacing: -.015em; }
-  p { margin: 0; }
-  a { color: var(--green); }
-  button, input, select, textarea { font: inherit; color: inherit; }
-  button { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-  [hidden] { display: none !important; }
-  .wrap { width: min(100% - 40px, 1120px); margin: 0 auto; }
+  html { background: var(--bg); }
 
-  .top { position: sticky; top: 0; z-index: 5; background: rgba(245, 246, 241, .9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; flex-wrap: wrap; }
-  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font: 700 1.3rem var(--head); }
-  .logo svg { width: 32px; height: 32px; }
-  /* the logo doubles as the hidden way in (press and hold), so no tap flash, text selection, link preview, drag or double-tap zoom */
-  .logo { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
-  .logo svg { pointer-events: none; }
-  nav { display: flex; gap: 26px; }
-  nav a { color: var(--soft); text-decoration: none; font-weight: 600; font-size: .98rem; }
-  nav a:hover { color: var(--green); }
-
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--green); border-radius: 999px; padding: 9px 20px; background: var(--green); color: #fff; font-weight: 600; text-decoration: none; transition: background .2s, transform .2s; }
-  .btn:hover { background: var(--green-dark); transform: translateY(-1px); }
-  .btn.ghost { background: transparent; color: var(--green); }
-  .btn.ghost:hover { background: var(--mint); }
-  .btn.small { padding: 5px 14px; font-size: .92rem; }
-
-  .hero { padding: 76px 0 68px; }
-  .hero .wrap { display: grid; grid-template-columns: 1.15fr .85fr; gap: 56px; align-items: center; }
-  h1 { font-size: clamp(2.6rem, 6vw, 4.5rem); }
-  h1 em { font-style: normal; background: linear-gradient(transparent 66%, var(--gold) 66% 92%, transparent 92%); }
-  .lead { margin: 22px 0 30px; font-size: 1.2rem; color: var(--soft); max-width: 46ch; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
-
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 26px; box-shadow: 0 24px 50px -30px rgba(23, 36, 30, .35); }
-  .panel h2 { font-size: 1.35rem; }
-  .date { color: var(--soft); font-size: .95rem; }
-  .row { display: flex; gap: 10px; }
-  input, select, textarea { width: 100%; min-width: 0; background: #fff; border: 1px solid #c9d1c4; border-radius: 10px; padding: 8px 12px; }
-  textarea { min-height: 170px; resize: vertical; }
-  label { display: block; font-weight: 600; font-size: .92rem; }
-  label input, label select { margin-top: 4px; font-weight: 400; }
-  #todo-list { list-style: none; margin: 14px 0 0; padding: 0; max-height: 220px; overflow: auto; }
-  #todo-list li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
-  #todo-list input { width: 18px; height: 18px; accent-color: var(--green); flex: none; }
-  #todo-list span { flex: 1; overflow-wrap: anywhere; }
-  #todo-list li.done span { text-decoration: line-through; color: var(--soft); }
-  .x { border: 0; background: transparent; color: var(--soft); font-size: 1.4rem; line-height: 1; width: 36px; height: 36px; border-radius: 50%; flex: none; }
-  .x:hover { background: var(--mint); color: var(--ink); }
-  .note { color: var(--soft); font-size: .92rem; margin-top: 12px; }
-
-  section.block { padding: 68px 0; border-top: 1px solid var(--line); scroll-margin-top: 60px; }
-  .block h2 { font-size: clamp(1.8rem, 3.5vw, 2.5rem); }
-  .intro { color: var(--soft); margin: 10px 0 32px; max-width: 60ch; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
-  .tile { display: flex; flex-direction: column; align-items: flex-start; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; transition: transform .2s, box-shadow .2s, border-color .2s; }
-  .tile:hover { transform: translateY(-3px); border-color: var(--green); box-shadow: 0 18px 34px -24px rgba(23, 36, 30, .45); }
-  .tile svg { width: 44px; height: 44px; padding: 10px; border-radius: 12px; background: var(--mint); fill: none; stroke: var(--green); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .tile strong { display: block; font: 600 1.2rem var(--head); margin: 14px 0 4px; }
-  .tile span { display: block; color: var(--soft); }
-  .tag { display: inline-block !important; font-size: .82rem; font-weight: 600; color: var(--green) !important; background: var(--mint); border-radius: 999px; padding: 1px 11px; }
-
-  .band { background: var(--green-dark); color: #fff; }
-  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 28px; margin-top: 32px; padding: 0; list-style: none; counter-reset: s; }
-  .steps li { counter-increment: s; border-top: 2px solid rgba(255, 255, 255, .25); padding-top: 18px; }
-  .steps li::before { content: counter(s, decimal-leading-zero); font: 700 1.5rem var(--head); color: var(--gold); }
-  .steps h3 { margin: 6px 0; font-size: 1.2rem; }
-  .steps p { color: #cfe0d6; }
-
-  .refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-  .ref { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; }
-  .ref h3 { margin-bottom: 8px; font-size: 1.2rem; }
-  table { width: 100%; border-collapse: collapse; font-size: .96rem; }
-  td { padding: 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
-  td + td { text-align: right; padding-left: 14px; font-weight: 600; }
-
-  details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin-bottom: 10px; max-width: 760px; }
-  summary { cursor: pointer; font-weight: 600; }
-  details p { margin-top: 8px; color: var(--soft); }
-
-  footer { border-top: 1px solid var(--line); padding: 34px 0 44px; color: var(--soft); font-size: .95rem; }
-  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
-
-  dialog { width: min(100% - 28px, 620px); max-height: min(88vh, 760px); padding: 0; border: 0; border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); overflow: auto; overscroll-behavior: contain; }
-  dialog::backdrop { background: rgba(14, 24, 19, .55); backdrop-filter: blur(3px); }
-  dialog[open] { animation: pop .22s ease-out; }
-  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } }
-  .d-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 14px 26px; background: var(--paper); border-bottom: 1px solid var(--line); }
-  .d-head h2 { font-size: 1.4rem; }
-  .d-body { padding: 22px 26px 28px; }
-  .d-body > * + * { margin-top: 14px; }
-  .d-body h3 { font-size: 1.1rem; margin-top: 22px; }
-  .d-body ul, .d-body ol { padding-left: 22px; }
-  body:has(dialog[open]) { overflow: hidden; }
-
-  .seg { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-  .seg button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 16px; }
-  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
-  #clock { font: 700 clamp(4rem, 18vw, 6.5rem)/1.1 var(--head); text-align: center; font-variant-numeric: tabular-nums; }
-  .center { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; text-align: center; }
-  .grade-row { display: grid; grid-template-columns: 1.6fr 1fr 1fr 36px; gap: 8px; margin-top: 8px; }
-  .result { background: var(--mint); border-radius: 14px; padding: 14px 18px; font-weight: 600; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; text-align: center; }
-  .stats div { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 4px; font-size: .88rem; color: var(--soft); }
-  .stats b { display: block; font: 700 1.5rem var(--head); color: var(--ink); }
-  #card-face { width: 100%; min-height: 170px; border: 1px solid var(--line); border-radius: 18px; background: #fff; padding: 24px; font: 600 1.4rem var(--head); overflow-wrap: anywhere; }
-  #card-face.back { background: var(--mint); }
-
-  @media (max-width: 860px) {
-    .hero { padding: 44px 0; }
-    .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; }
-    nav { order: 3; width: 100%; gap: 20px; overflow-x: auto; padding-bottom: 10px; white-space: nowrap; }
-    .top { position: static; }
-    section.block { scroll-margin-top: 0; }
+  /* ───────────────────────── scrollbar ───────────────────────── */
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { border-radius: 999px; border: 3px solid var(--bg); min-height: 48px; background: #4a4a4a; }
+  ::-webkit-scrollbar-thumb:hover { background: #6a6a6a; }
+  ::-webkit-scrollbar-corner { background: var(--bg); }
+  @supports not selector(::-webkit-scrollbar) {
+    html { scrollbar-color: #4a4a4a var(--bg); scrollbar-width: thin; }
   }
-  @media (max-width: 460px) {
-    .grid, .refs { grid-template-columns: minmax(0, 1fr); }
-    .two { grid-template-columns: 1fr; }
-    .stats { grid-template-columns: 1fr 1fr; }
+
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); text-align: center;
+    font-family: "Roboto", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+  /* ───────────────────────── top bar ───────────────────────── */
+  .brand {
+    position: absolute; z-index: 3; top: 14px; left: 18px;
+    display: flex; align-items: center; gap: 10px;
+    font-size: 19px; font-weight: 500; color: var(--text); text-decoration: none;
+  }
+  .brand img { width: 28px; height: 28px; display: block; }
+
+  /* ───────────────────────── hero ───────────────────────── */
+  .hero {
+    position: relative; isolation: isolate; overflow: hidden;
+    padding: 68px 20px 0;   /* logo to "Welcome!": 24px */
+  }
+  .hero-inner { display: flex; flex-direction: column; align-items: center; }
+
+  /* very faint pixel grid and drifting stars */
+  .hero-bg {
+    position: absolute; inset: 0; z-index: -1; background: var(--bg);
+    -webkit-mask-image: linear-gradient(#000 60%, transparent);
+            mask-image: linear-gradient(#000 60%, transparent);
+  }
+  .hero-bg::before {
+    content: ""; position: absolute; inset: 0;
+    background-color: rgba(255, 255, 255, .028);
+    background-image:
+      linear-gradient(90deg, var(--bg) 1.5px, transparent 1.5px),
+      linear-gradient(var(--bg) 1.5px, transparent 1.5px);
+    background-size: 7px 7px;
+    -webkit-mask-image: radial-gradient(75% 95% at 50% 45%, #000 0%, rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .2) 100%);
+            mask-image: radial-gradient(75% 95% at 50% 45%, #000 0%, rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .2) 100%);
+    animation: hero-pulse 7s ease-in-out infinite;
+  }
+  .hero-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='%23ffffff' fill-opacity='.022'%3E%3Cpath transform='translate(140 150) rotate(12)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(430 95) rotate(-20) scale(.62)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(360 400) rotate(30) scale(.95)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(50 480) rotate(-8) scale(.5)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 560px 560px;
+    animation: hero-drift 140s linear infinite;
+  }
+  @keyframes hero-drift { to { background-position: 560px 560px; } }
+  @keyframes hero-pulse { 50% { opacity: .35; } }
+
+  /* ── "Welcome!" (from Welcome text.html) ── */
+  .welcome {
+    margin: 0;
+    padding: 0 0.6em;
+    font-family: "Roboto", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    font-weight: var(--welcome-weight);
+    font-size: var(--welcome-size);
+    line-height: .74;   /* box hugs the letters, so the gaps are the same on every screen size */
+    color: var(--welcome-color);
+    white-space: nowrap;
+  }
+  .welcome .ch {
+    display: inline-block;
+    text-shadow: 0 0 14px rgba(255, 255, 255, .08);
+    animation:
+      enter 1s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 75ms + 150ms) both,
+      glow 4s ease-in-out calc(var(--i) * 75ms + 1.2s) infinite;
+  }
+  @keyframes enter {
+    0%   { opacity: 0; transform: translateY(0.5em) skewX(-14deg) scale(0.9); filter: blur(10px); }
+    60%  { opacity: 1; filter: blur(0); }
+    100% { opacity: 1; transform: none; filter: blur(0); }
+  }
+  @keyframes glow {
+    0%, 100% { text-shadow: 0 0 12px rgba(255, 255, 255, .04); }
+    50%      { text-shadow: 0 0 18px rgba(255, 255, 255, .26); }
+  }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  /* Animation effects off (or reduce motion): no movement/blur/float, soft fade + glow instead.
+     To force the full animation for everyone, add data-motion="full" to <html>. */
+  @media (prefers-reduced-motion: reduce) {
+    html:not([data-motion="full"]) .welcome { animation: none; }
+    html:not([data-motion="full"]) .welcome .ch {
+      animation:
+        fade 1.4s ease-out calc(var(--i) * 90ms + 150ms) both,
+        glow 5s ease-in-out calc(var(--i) * 90ms + 1.6s) infinite;
+    }
+  }
+
+  /* ── players online (embed) ── */
+  .online { width: min(100%, 420px); margin-top: 18px; }
+  .online iframe { display: block; width: 100%; height: 26px; border: 0; background: transparent; }
+
+  /* ── clock (embed code from Time.html is injected below) ── */
+  .clock { width: min(100%, 560px); }
+
+  /* ───────────────────────── cards ───────────────────────── */
+  .catalog {
+    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 44px 0 44px;
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 10px;
+  }
+
+  /* ───────────────────────── "submit an idea" box (below the cards) ───────────────────────── */
+  .suggest-wrap {
+    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 0 0 100px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .suggest {
+    display: flex; align-items: center; gap: 14px; width: 100%; max-width: 540px;
+    padding: 14px 16px 14px 14px; text-align: left; border-radius: 12px;
+    color: var(--muted); text-decoration: none; background: var(--surface);
+    transition: transform .25s cubic-bezier(.2, .8, .2, 1), background .25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .suggest-icon {
+    flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+    color: var(--text); background: var(--raised);
+  }
+  .suggest-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .suggest-title { font-size: .95rem; font-weight: 500; color: var(--text); }
+  .suggest-sub { font-size: .82rem; text-wrap: balance; }
+  .suggest-btn {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 999px;
+    font-size: .84rem; font-weight: 500; color: var(--bg); background: var(--text); transition: background .2s ease;
+  }
+  @media (hover: hover) {
+    .suggest:hover { transform: translateY(-3px); background: #242424; }
+    .suggest:hover .suggest-btn { background: #fff; }
+  }
+  .suggest:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+  .suggest:active { transform: translateY(-1px) scale(.985); transition-duration: .1s; }
+
+  @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+  /* NOTE: card animations deliberately ignore `prefers-reduced-motion`, the same choice made for the clock,
+     so they always run. To honor the OS setting, wrap the animations/transforms below in a
+     @media (prefers-reduced-motion: no-preference) block. */
+  .card {
+    --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg;
+    position: relative; display: flex; flex-direction: column; text-align: left; padding: 5px;
+    color: var(--text); text-decoration: none; border-radius: 15px;
+    background: transparent;
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform .22s cubic-bezier(.2, .8, .2, 1), background .25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* spinning light along the border */
+  .card::before {
+    content: ""; position: absolute; inset: 0; border-radius: 15px; padding: 1px; pointer-events: none;
+    background: conic-gradient(from var(--a), transparent 0 55%, #555 72%, #ddd 84%, #555 94%, transparent);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+    opacity: 0; transition: opacity .35s ease;
+    animation: spin 2.6s linear infinite paused;
+  }
+  /* soft spotlight that follows the cursor */
+  .card::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(240px circle at var(--mx) var(--my), rgba(255, 255, 255, .07), transparent 62%);
+    opacity: 0; transition: opacity .3s ease;
+  }
+  @keyframes spin { to { --a: 360deg; } }
+
+  .card-media {
+    position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden;
+    border-radius: 10px; background: var(--surface);
+  }
+  .card-media img {
+    position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; object-fit: cover;
+    transition: transform .7s cubic-bezier(.2, .8, .2, 1);
+  }
+  /* sweeping shine */
+  .card-media::after {
+    content: ""; position: absolute; inset: -20% 0; z-index: 4; pointer-events: none;
+    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .16) 50%, transparent 62%);
+    transform: translateX(-130%); transition: transform .9s cubic-bezier(.2, .7, .2, 1);
+  }
+
+  /* shown behind the picture, and on its own while a preview image doesn't exist yet */
+  .ph {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: clamp(2.2rem, 5vw, 3.2rem); font-weight: 700; letter-spacing: .06em; color: var(--muted);
+    background: var(--surface);
+  }
+  .ph::before {
+    content: ""; position: absolute; inset: 0; opacity: .35;
+    background-image:
+      linear-gradient(90deg, rgba(0, 0, 0, .55) 1px, transparent 1px),
+      linear-gradient(rgba(0, 0, 0, .55) 1px, transparent 1px);
+    background-size: 9px 9px;
+  }
+  .ph span { position: relative; }
+
+  .card-body {
+    position: relative; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 4px 4px 6px; font-size: .9rem; font-weight: 500;
+  }
+  .card-go {
+    flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+    color: var(--text); background: #3a3a3a;
+    opacity: 0; transform: translateX(-6px);
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .3s ease;
+  }
+
+  @media (hover: hover) {
+    .card:hover {
+      transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-4px) scale(1.01);
+      background: var(--surface);
+    }
+    .card:hover .card-media img { transform: scale(1.05); }
+    .card:hover .card-media::after { transform: translateX(130%); }
+  }
+  .card:hover::before, .card:focus-visible::before { opacity: 1; animation-play-state: running; }
+  .card:hover::after,  .card:focus-visible::after  { opacity: 1; }
+  .card:hover .card-go, .card:focus-visible .card-go {
+    opacity: 1; transform: translateX(0);
+  }
+  .card:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; background: var(--surface); }
+  .card:active { transform: perspective(900px) translateY(-2px) scale(.985); transition-duration: .1s; }
+
+  /* cards rise in as they scroll into view (only when JS is running) */
+  .js .card:not(.in) { opacity: 0; }
+  .card.in { animation: card-in .85s cubic-bezier(.16, 1, .3, 1) var(--d, 0ms) backwards; }
+  @keyframes card-in { from { opacity: 0; transform: translateY(30px) scale(.95); } }
+
+  /* fewer per row on smaller screens */
+  @media (max-width: 1100px) { .catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 800px)  { .catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  @media (max-width: 560px) {
+    .brand { font-size: 17px; top: 12px; left: 14px; }
+    .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 4px; padding: 20px 0 26px; }
+    .suggest-wrap { padding-bottom: 90px; }
+    .suggest { gap: 12px; padding: 12px; }
+    .suggest-icon { width: 36px; height: 36px; }
+    .suggest-title { font-size: .9rem; }
+    .suggest-sub { font-size: .74rem; }
+    .suggest-btn { padding: 7px 12px; font-size: .78rem; }
+    :root { --side: 10px; }
+    .card { padding: 4px; }
+    .card-body { padding: 8px 2px 4px 4px; gap: 6px; font-size: .84rem; }
+    .card-go { width: 24px; height: 24px; }
+    .card-go svg { width: 12px; height: 12px; }
+    .ph { font-size: 1.8rem; }
+  }
+  /* ───────────────────────── search ───────────────────────── */
+  .finder {
+    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding-top: 19px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px;
+  }
+  .search { position: relative; flex: 0 1 420px; min-width: 240px; }
+  .search svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search input {
+    width: 100%; padding: 11px 16px 11px 43px; border: 0; border-radius: 999px; font: inherit; font-size: 16px;
+    color: var(--text); background: #141414; box-shadow: 0 0 0 1px var(--line); outline: none; transition: box-shadow .25s ease;
+  }
+  .search input::placeholder { color: var(--muted); opacity: 1; }
+  .search input:focus { box-shadow: 0 0 0 2px #8a8a8a; }
+  .no-results { text-align: center; color: var(--muted); padding: 20px var(--side) 50px; }
+  .catalog .card[hidden], .no-results[hidden] { display: none; }
+  .catalog { padding-top: 20px; }
+  .search input { display: block; }
+  .pl-rule { display: none; }
+  @media (max-width: 560px) { .hero { padding-top: 66px; } }
+
 </style>
 </head>
 <body>
+<!-- loading screen + notifications: same script the other pages use. It sits at the very top so the loading screen
+     covers the page right away. "Menu" is never locked or jumpscared. -->
+<script src="../shared/lock.js?v=2026-11-30-b" data-name="Menu" data-style="site"></script>
 
-<header class="top">
-  <div class="wrap">
-    <a class="logo" href="./" draggable="false">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1d5c43"/><path d="M8 10.5h16v4H8zM9.5 14.5V23h13v-8.5M13.5 18.5h5" fill="none" stroke="#f4c764" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Jaxxed Archive
-    </a>
-    <nav aria-label="Sections">
-      <a href="#tools">Tools</a>
-      <a href="#guides">Study guides</a>
-      <a href="#method">Method</a>
-      <a href="#reference">Reference</a>
-      <a href="#faq">FAQ</a>
-    </nav>
-    <button class="btn small" data-open="d-timer">Start a timer</button>
+<a class="brand" href="./"><img src="../favicon.gif" alt=""><span>jaxxed</span></a>
+
+<header class="hero">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-inner">
+
+    <h1 class="welcome" aria-label="Welcome!">
+      <span class="ch" style="--i:0" aria-hidden="true">W</span><span class="ch" style="--i:1" aria-hidden="true">e</span><span class="ch" style="--i:2" aria-hidden="true">l</span><span class="ch" style="--i:3" aria-hidden="true">c</span><span class="ch" style="--i:4" aria-hidden="true">o</span><span class="ch" style="--i:5" aria-hidden="true">m</span><span class="ch" style="--i:6" aria-hidden="true">e</span><span class="ch" style="--i:7" aria-hidden="true">!</span>
+    </h1>
+
+    <!-- players online -->
+    <div class="online">
+      <iframe src="../shared/?mode=count" title="Players online" scrolling="no" loading="eager"></iframe>
+    </div>
+
+    <!-- current time -->
+    <div class="clock">
+<style>
+  .pl-embed {
+    --pl-v1: #8a8a8a;
+    --pl-v2: #bdbdbd;
+    --pl-v3: #555555;
+    --pl-v4: #cccccc;
+    --pl-v5: #e5e5e5;
+
+    position: relative;
+    container-type: inline-size;
+    overflow-x: clip;
+    width: 100%;
+    font-family: "Roboto", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    color: var(--pl-v5);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  .pl-embed *, .pl-embed *::before, .pl-embed *::after { box-sizing: border-box; }
+  .pl-embed:not(.pl-ready) .pl-stage { opacity: 0; }
+
+  .pl-stage { display: flex; justify-content: center; padding: 15px 10px 0; }
+
+  /* the whole thing is one line of text (it wraps onto two only if the box is very narrow) */
+  .pl-line {
+    position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    gap: .3em .85em;
+    font-size: clamp(11px, 3.5cqw, 16px);
+    font-weight: 500; line-height: 1.4; letter-spacing: .02em;
+  }
+  .pl-grp { display: inline-flex; align-items: center; gap: .5em; white-space: nowrap; }
+
+  /* live dot */
+  .pl-dot {
+    position: relative; flex: none; width: .5em; height: .5em; border-radius: 50%;
+    background: var(--pl-v2); box-shadow: 0 0 .6em var(--pl-v1), 0 0 1.3em var(--pl-v1);
+  }
+  .pl-dot::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--pl-v2);
+    animation: pl-ping 2.4s cubic-bezier(0, 0, .2, 1) infinite;
+  }
+  @keyframes pl-ping { 0% { transform: scale(1); opacity: .9; } 80%, 100% { transform: scale(3.6); opacity: 0; } }
+
+  /* time */
+  .pl-time {
+    display: inline-flex; align-items: center; font-weight: 600; color: #f1f1f1;
+    text-shadow:
+      0 0 .06em rgba(255,255,255,.55),
+      0 0 .3em  rgba(255,255,255,0.20),
+      0 0 .75em rgba(255,255,255,0.14),
+      0 0 1.5em rgba(255,255,255,0.05);
+    animation: pl-glow 4.5s ease-in-out infinite;
+  }
+  @keyframes pl-glow {
+    50% {
+      text-shadow:
+        0 0 .08em rgba(255,255,255,.8),
+        0 0 .4em  rgba(255,255,255,0.30),
+        0 0 .95em rgba(255,255,255,0.17),
+        0 0 1.9em rgba(255,255,255,0.06);
+    }
+  }
+  .pl-d  { display: inline-grid; place-items: center; width: .67em; height: 1.25em; }
+  .pl-sw { display: inline-grid; place-items: center; }
+  .pl-d > span, .pl-sw > span { grid-area: 1 / 1; display: block; }
+
+  .pl-colon { display: inline-block; margin: 0 .03em; opacity: .4; transform: translateY(-.04em); }
+  .pl-nosec .pl-colon-s, .pl-nosec .pl-sec { display: none; }
+  .pl-sec { display: inline-flex; }
+
+  .pl-mer, .pl-zone { font-weight: 600; letter-spacing: .12em; text-shadow: 0 0 .8em rgba(255,255,255,0.16); }
+  .pl-mer  { color: #c4c4c4; }
+  .pl-zone { color: var(--pl-v2); font-size: .8em; letter-spacing: .2em; }
+  .pl-24 .pl-mer { display: none; }
+
+  .pl-sep { flex: none; width: .28em; height: .28em; border-radius: 50%; background: var(--pl-v2); box-shadow: 0 0 .8em var(--pl-v1); animation: pl-sep 3s ease-in-out infinite; }
+  @keyframes pl-sep { 50% { transform: scale(1.7); box-shadow: 0 0 1.2em var(--pl-v1), 0 0 2em var(--pl-v1); } }
+  @container (max-width: 340px) { .pl-sep { display: none; } }
+  .pl-nodate .pl-date, .pl-nodate .pl-sep { display: none; }
+
+  /* date */
+  .pl-date { color: #a0a0a0; font-weight: 500; text-shadow: 0 0 .9em rgba(255,255,255,0.12); }
+  .pl-wd { font-weight: 700; color: #fff; letter-spacing: .08em; text-transform: uppercase; font-size: .9em; }
+  .pl-date .pl-dm { display: inline-flex; align-items: baseline; }
+  .pl-date .pl-yr { margin-left: .3em; }
+
+  /* hairline underneath, with a light that travels along it */
+  .pl-rule {
+    position: absolute; left: 2%; right: 2%; bottom: -.45em; height: 1px; overflow: hidden; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.09) 18%, rgba(255,255,255,0.09) 82%, transparent);
+    box-shadow: 0 0 10px rgba(255,255,255,0.10);
+  }
+  .pl-rule i {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 24%;
+    background: linear-gradient(90deg, transparent, var(--pl-v2) 40%, #fff 55%, transparent);
+    transform: translateX(-110%);
+    animation: pl-travel 6.5s cubic-bezier(.5,.1,.3,1) infinite;
+  }
+  @keyframes pl-travel { 0% { transform: translateX(-110%); } 55%, 100% { transform: translateX(440%); } }
+
+  /* floating sparks */
+  .pl-sparks { position: absolute; left: -.6em; right: -.6em; top: -1.8em; bottom: -.3em; pointer-events: none; }
+  .pl-sparks i { position: absolute; top: 0; left: var(--x); width: var(--s); height: 100%; animation: pl-rise var(--d) linear var(--dl) infinite; }
+  .pl-sparks i::before {
+    content: ""; position: absolute; bottom: 0; left: 0; width: 100%; height: var(--s); border-radius: 50%;
+    background: #eeeeee; box-shadow: 0 0 6px 1px rgba(255,255,255,0.33);
+    animation: pl-twinkle 2.4s ease-in-out infinite; animation-delay: var(--dl);
+  }
+  @keyframes pl-rise {
+    0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+    15%  { opacity: 1; }
+    80%  { opacity: .6; }
+    100% { transform: translate3d(var(--dx), -100%, 0); opacity: 0; }
+  }
+  @keyframes pl-twinkle { 0%, 100% { transform: scale(.6); opacity: .5; } 50% { transform: scale(1.3); opacity: 1; } }
+
+  .pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* off-screen → pause idle animations */
+  .pl-embed.pl-paused *, .pl-embed.pl-paused *::before, .pl-embed.pl-paused *::after { animation-play-state: paused !important; }
+
+  /* NOTE: deliberately NO `prefers-reduced-motion` override — animations always run.
+     To honor the OS setting, set respectReducedMotion: true in the settings below. */
+  .pl-embed.pl-calm *, .pl-embed.pl-calm *::before, .pl-embed.pl-calm *::after { animation: none !important; transition: none !important; }
+</style>
+
+<div class="pl-embed" role="group" aria-label="Current time and date, Central Time">
+  <div class="pl-stage">
+    <div class="pl-line">
+      <div class="pl-sparks"></div>
+
+      <span class="pl-grp" aria-hidden="true">
+        <span class="pl-dot"></span>
+        <span class="pl-time">
+          <span class="pl-d" data-s="h1"></span><span class="pl-d" data-s="h2"></span><span class="pl-colon">:</span><span class="pl-d" data-s="m1"></span><span class="pl-d" data-s="m2"></span><span class="pl-colon pl-colon-s">:</span><span class="pl-sec"><span class="pl-d" data-s="s1"></span><span class="pl-d" data-s="s2"></span></span>
+        </span>
+        <span class="pl-mer"><span class="pl-sw" data-s="mer"></span></span>
+        <span class="pl-zone"><span class="pl-sw" data-s="zone"></span></span>
+      </span>
+
+      <i class="pl-sep" aria-hidden="true"></i>
+
+      <span class="pl-grp pl-date" aria-hidden="true">
+        <span class="pl-sw pl-wd" data-s="wd"></span>
+        <span class="pl-dm"><span class="pl-sw" data-s="md"></span><span>,</span><span class="pl-sw pl-yr" data-s="yr"></span></span>
+      </span>
+
+      <div class="pl-rule"><i></i></div>
+    </div>
+  </div>
+  <span class="pl-sr"></span>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ─────────────────────────  SETTINGS  ───────────────────────── */
+  const CONFIG = {
+    timeZone: 'America/Chicago',  // US Central. Shows CST in winter, CDT in summer.
+                                  // Want fixed CST all year (no daylight saving)?
+                                  //   timeZone: 'Etc/GMT+6',  zoneLabel: 'CST'
+    zoneLabel: 'auto',            // 'auto' = CST/CDT as appropriate, or any text you like
+    hour12: true,                 // false = 24-hour clock
+    showSeconds: true,            // false = just hours and minutes
+    dateStyle: 'short',           // 'short' = Mon, Nov 23, 2026 · 'long' = Monday, November 23, 2026 · 'none' = hide the date
+    sparks: 7,                    // floating particles (0 to turn off)
+    respectReducedMotion: false,  // false = animations always run, even if the visitor has Reduce Motion on
+  };
+  /* ─────────────────────────────────────────────────────────────── */
+
+  const long = CONFIG.dateStyle === 'long';
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone: CONFIG.timeZone, hourCycle: CONFIG.hour12 ? 'h12' : 'h23',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', year: 'numeric',
+    timeZoneName: 'short',
+  });
+
+  function snapshot(date) {
+    const p = {};
+    for (const x of dtf.formatToParts(date)) p[x.type] = x.value;
+    return {
+      h1: p.hour[0], h2: p.hour[1], m1: p.minute[0], m2: p.minute[1], s1: p.second[0], s2: p.second[1],
+      mer: CONFIG.hour12 ? (p.dayPeriod || '') : '',
+      zone: CONFIG.zoneLabel === 'auto' ? p.timeZoneName : CONFIG.zoneLabel,
+      wd: p.weekday, md: p.month + ' ' + p.day, yr: p.year,
+    };
+  }
+
+  const ORDER  = ['h1', 'h2', 'm1', 'm2', 's1', 's2', 'mer', 'zone', 'wd', 'md', 'yr'];
+  const PRESET = {
+    h1: { dist: .55, dur: 860 }, h2: { dist: .55, dur: 860 },
+    m1: { dist: .55, dur: 760 }, m2: { dist: .55, dur: 760 },
+    s1: { dist: .45, dur: 540 }, s2: { dist: .45, dur: 540 },
+  };
+  const TEXT = { dist: .6, dur: 700 };
+
+  function enter(el, o, delay) {
+    el.animate(
+      [{ transform: `translateY(${o.dist}em) scale(.8)` }, { transform: 'translateY(0) scale(1)' }],
+      { duration: o.dur, delay, easing: 'cubic-bezier(.2,1.25,.4,1)', fill: 'backwards' });
+    el.animate(
+      [{ opacity: 0, filter: 'blur(.2em) brightness(2.2)' }, { opacity: 1, filter: 'blur(0em) brightness(1)' }],
+      { duration: o.dur * .8, delay, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+  }
+  function leave(el, o) {
+    const dur = o.dur * .55;
+    const a = el.animate(
+      [{ opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0em)' },
+       { opacity: 0, transform: `translateY(${-o.dist}em) scale(.8)`, filter: 'blur(.2em)' }],
+      { duration: dur, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' });
+    a.onfinish = () => el.remove();
+    setTimeout(() => el.remove(), dur + 250);
+  }
+
+  function init(root) {
+    const $ = (s) => root.querySelector(s);
+    const stage = $('.pl-stage'), line = $('.pl-line');
+    const calm = CONFIG.respectReducedMotion && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (calm) root.classList.add('pl-calm');
+    if (!CONFIG.hour12) root.classList.add('pl-24');
+    if (!CONFIG.showSeconds) root.classList.add('pl-nosec');
+    if (CONFIG.dateStyle === 'none') root.classList.add('pl-nodate');
+
+    const slots = {};
+    root.querySelectorAll('[data-s]').forEach(n => { slots[n.dataset.s] = { node: n, cur: null, val: null }; });
+
+    /* swap a slot's value with a roll animation; returns true if it changed */
+    function set(key, val, delay) {
+      const s = slots[key];
+      if (!s || s.val === val) return false;
+      s.val = val;
+      const el = document.createElement('span');
+      el.textContent = val;
+      const old = s.cur;
+      s.cur = el;
+      s.node.appendChild(el);
+      if (calm) { if (old) old.remove(); return true; }
+      const o = PRESET[key] || TEXT;
+      if (old) leave(old, o);
+      enter(el, o, delay || 0);
+      return true;
+    }
+
+    /* the colons flash on every tick */
+    const colons = root.querySelectorAll('.pl-colon');
+    function beat() {
+      if (calm) return;
+      colons.forEach((c, i) => c.animate([
+        { opacity: 1,  filter: 'brightness(1.7)' },
+        { opacity: .4, filter: 'brightness(1)', offset: .65 },
+        { opacity: .4, filter: 'brightness(1)' },
+      ], { duration: 1000, delay: i * 60, easing: 'ease-out', fill: 'backwards' }));
+    }
+
+    /* minute / hour change: the underline flares and the whole line brightens */
+    const rule = $('.pl-rule'), dot = $('.pl-dot');
+    function flare(strong) {
+      if (calm) return;
+      rule.animate(
+        [{ transform: 'scaleX(.12) scaleY(3.5)', filter: 'brightness(2.4)' }, { transform: 'scaleX(1) scaleY(1)', filter: 'brightness(1)' }],
+        { duration: strong ? 1500 : 950, easing: 'cubic-bezier(.16,1,.3,1)' });
+      line.animate(
+        [{ filter: `brightness(${strong ? 1.9 : 1.5})` }, { filter: 'brightness(1)' }],
+        { duration: strong ? 1300 : 800, easing: 'ease-out' });
+      if (strong) dot.animate([{ transform: 'scale(2.2)' }, { transform: 'scale(1)' }], { duration: 900, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+    }
+
+    /* screen-reader text, updated once a minute */
+    const sr = $('.pl-sr');
+    let srText = '';
+
+    function render(first) {
+      const snap = snapshot(new Date());
+      const changed = {};
+      ORDER.forEach((k, i) => { changed[k] = set(k, snap[k], first ? i * 60 : 0); });
+
+      if (first) setTimeout(beat, 300); else beat();
+      if (!first && (changed.m1 || changed.m2)) flare(changed.h1 || changed.h2);
+
+      const text = `${snap.h1}${snap.h2}:${snap.m1}${snap.m2} ${snap.mer} ${snap.zone}, ${snap.wd}, ${snap.md}, ${snap.yr}`.replace('  ', ' ');
+      if (text !== srText) { srText = text; sr.textContent = text; }
+    }
+
+    function loop() {
+      render(false);
+      setTimeout(loop, 1000 - (Date.now() % 1000) + 6);     // wake just after the second turns
+    }
+
+    /* sparks */
+    const sparks = $('.pl-sparks');
+    for (let i = 0; i < CONFIG.sparks; i++) {
+      const s = document.createElement('i');
+      s.style.cssText =
+        `--x:${(Math.random() * 96 + 2).toFixed(1)}%;--s:${(1.5 + Math.random() * 2).toFixed(1)}px;` +
+        `--d:${(7 + Math.random() * 8).toFixed(1)}s;--dl:${(-Math.random() * 14).toFixed(1)}s;` +
+        `--dx:${Math.round((Math.random() - .5) * 30)}px`;
+      sparks.appendChild(s);
+    }
+
+    /* pause idle animations while off-screen */
+    let booted = false;
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([e]) => root.classList.toggle('pl-paused', !e.isIntersecting)).observe(root);
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) render(false); });
+
+    /* start once the font is ready, so the entrance never flashes a fallback font */
+    function boot() {
+      if (booted) return;
+      booted = true;
+      root.classList.add('pl-ready');
+      if (!calm) stage.animate(
+        [{ opacity: 0, transform: 'translateY(12px)', filter: 'blur(8px)' },
+         { opacity: 1, transform: 'none', filter: 'blur(0px)' }],
+        { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+      render(true);
+      setTimeout(loop, 1000 - (Date.now() % 1000) + 6);
+    }
+    const fontReady = (document.fonts && document.fonts.load)
+      ? Promise.race([document.fonts.load('600 1em "Montserrat"'), new Promise(r => setTimeout(r, 1500))])
+      : Promise.resolve();
+    fontReady.then(boot, boot);
+  }
+
+  document.querySelectorAll('.pl-embed').forEach(init);
+})();
+</script>
+    </div>
+
   </div>
 </header>
 
-<main>
-  <div class="hero">
-    <div class="wrap">
-      <div>
-        <h1>A study archive, <em>kept tidy.</em></h1>
-        <p class="lead">A growing collection of simple tools, short guides and quick references for getting homework done, remembering what you learn and walking into tests prepared.</p>
-        <div class="actions">
-          <a class="btn" href="#tools">Browse the archive</a>
-          <a class="btn ghost" href="#guides">Read the guides</a>
-        </div>
-      </div>
-      <div class="panel">
-        <h2>Today's list</h2>
-        <p class="date" id="today"></p>
-        <form class="row" id="todo-form" style="margin-top:14px">
-          <input id="todo-input" maxlength="120" placeholder="Add an assignment" aria-label="New task" autocomplete="off">
-          <button class="btn small">Add</button>
-        </form>
-        <ul id="todo-list"></ul>
-        <p class="note" id="todo-note"></p>
-      </div>
-    </div>
+<div class="finder">
+  <div class="search">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" id="site-search" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false">
   </div>
+</div>
 
-  <section class="block" id="tools">
-    <div class="wrap">
-      <h2>Tools</h2>
-      <p class="intro">Everything opens right here. No account needed.</p>
-      <div class="grid">
-        <button class="tile" data-open="d-timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><strong>Focus timer</strong><span>Work in focused blocks with short breaks.</span></button>
-        <button class="tile" data-open="d-grade"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><strong>Grade calculator</strong><span>Find your weighted average across categories.</span></button>
-        <button class="tile" data-open="d-final"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><strong>Final exam target</strong><span>See what you need on the final to reach your goal.</span></button>
-        <button class="tile" data-open="d-cards"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10"/></svg><strong>Flashcards</strong><span>Make a deck and quiz yourself.</span></button>
-        <button class="tile" data-open="d-words"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 11h16M4 16h10"/></svg><strong>Word counter</strong><span>Count words, sentences and reading time.</span></button>
-        <button class="tile" data-open="d-units"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg><strong>Unit converter</strong><span>Length, mass, volume and temperature.</span></button>
-      </div>
-    </div>
-  </section>
-
-  <section class="block" id="guides">
-    <div class="wrap">
-      <h2>Study guides</h2>
-      <p class="intro">Short, practical reads, filed by topic, that you can use tonight.</p>
-      <div class="grid">
-        <button class="tile" data-open="g-recall"><span class="tag">Memory</span><strong>Active recall</strong><span>Why testing yourself beats rereading.</span></button>
-        <button class="tile" data-open="g-spaced"><span class="tag">Memory</span><strong>Spaced repetition</strong><span>A review schedule that fights forgetting.</span></button>
-        <button class="tile" data-open="g-notes"><span class="tag">Class</span><strong>Cornell notes</strong><span>A page layout that doubles as a self-quiz.</span></button>
-        <button class="tile" data-open="g-essay"><span class="tag">Writing</span><strong>Planning an essay</strong><span>Go from a prompt to a solid outline.</span></button>
-        <button class="tile" data-open="g-test"><span class="tag">Tests</span><strong>The week before a test</strong><span>What to do each day, without cramming.</span></button>
-        <button class="tile" data-open="g-start"><span class="tag">Habits</span><strong>Getting started</strong><span>Small tricks for when you keep putting it off.</span></button>
-      </div>
-    </div>
-  </section>
-
-  <section class="block band" id="method">
-    <div class="wrap">
-      <h2>A simple study method</h2>
-      <ol class="steps">
-        <li><h3>Plan</h3><p>Write down what is due and pick the one task that matters most today.</p></li>
-        <li><h3>Focus</h3><p>Put your phone away, start a 25 minute timer and work on only that task.</p></li>
-        <li><h3>Recall</h3><p>Close your notes and write or say what you remember. Check for gaps.</p></li>
-        <li><h3>Review</h3><p>Come back to the weak spots tomorrow, then again a few days later.</p></li>
-      </ol>
-    </div>
-  </section>
-
-  <section class="block" id="reference">
-    <div class="wrap">
-      <h2>Quick reference</h2>
-      <p class="intro">The things that are easy to forget.</p>
-      <div class="refs">
-        <div class="ref"><h3>Geometry and algebra</h3><table>
-          <tr><td>Area of a circle</td><td>A = πr²</td></tr>
-          <tr><td>Circumference</td><td>C = 2πr</td></tr>
-          <tr><td>Area of a triangle</td><td>A = ½bh</td></tr>
-          <tr><td>Volume of a cylinder</td><td>V = πr²h</td></tr>
-          <tr><td>Volume of a sphere</td><td>V = ⁴⁄₃πr³</td></tr>
-          <tr><td>Pythagorean theorem</td><td>a² + b² = c²</td></tr>
-          <tr><td>Slope</td><td>m = (y₂ − y₁) / (x₂ − x₁)</td></tr>
-          <tr><td>Quadratic formula</td><td>x = (−b ± √(b² − 4ac)) / 2a</td></tr>
-        </table></div>
-        <div class="ref"><h3>Science</h3><table>
-          <tr><td>Average speed</td><td>v = d / t</td></tr>
-          <tr><td>Newton's second law</td><td>F = ma</td></tr>
-          <tr><td>Density</td><td>ρ = m / V</td></tr>
-          <tr><td>Kinetic energy</td><td>KE = ½mv²</td></tr>
-          <tr><td>Speed of light</td><td>299,792,458 m/s</td></tr>
-          <tr><td>Gravity at Earth's surface</td><td>about 9.8 m/s²</td></tr>
-          <tr><td>Avogadro's number</td><td>6.022 × 10²³ /mol</td></tr>
-          <tr><td>Water freezes / boils (1 atm)</td><td>0 °C / 100 °C</td></tr>
-        </table></div>
-        <div class="ref"><h3>Writing mix-ups</h3><table>
-          <tr><td>its / it's</td><td>belonging to it / it is</td></tr>
-          <tr><td>their / there / they're</td><td>owner / place / they are</td></tr>
-          <tr><td>your / you're</td><td>belonging to you / you are</td></tr>
-          <tr><td>then / than</td><td>time / comparison</td></tr>
-          <tr><td>affect / effect</td><td>usually verb / usually noun</td></tr>
-          <tr><td>fewer / less</td><td>countable / uncountable</td></tr>
-          <tr><td>to / too / two</td><td>direction / also / 2</td></tr>
-          <tr><td>lose / loose</td><td>misplace / not tight</td></tr>
-        </table></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="block" id="faq">
-    <div class="wrap">
-      <h2>Questions</h2>
-      <p class="intro">How the archive and its tools work.</p>
-      <details><summary>What is the Jaxxed Archive?</summary><p>A free, growing collection of study tools, short guides and quick-reference tables, kept in one place and added to over time.</p></details>
-      <details><summary>Do I need an account?</summary><p>No. Open a tool and start using it.</p></details>
-      <details><summary>Where are my tasks and flashcards saved?</summary><p>In this browser on this device. They are not uploaded. Clearing your browser data removes them.</p></details>
-      <details><summary>Does the timer keep going if I close its window?</summary><p>Yes, as long as this page stays open. The time left also shows in the browser tab.</p></details>
-      <details><summary>How is the weighted grade worked out?</summary><p>Each score is multiplied by its weight, the results are added, and the total is divided by the sum of the weights you entered.</p></details>
-    </div>
-  </section>
+<main class="catalog" id="catalog">
+  <a class="card" href="../ballhog-fit-check/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>BFC</span></span>
+      <img src="../images/ballhog-fit-check.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Ballhog Fit Check</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../snake/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>S</span></span>
+      <img src="../images/snake.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Snake</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../nothing-but-net/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>NBN</span></span>
+      <img src="../images/nothing-but-net.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Nothing But Net</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../worlds-easiest/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>WEG</span></span>
+      <img src="../images/worlds-easiest.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">World&#x27;s Easiest</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../first-down-studio/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>FDS</span></span>
+      <img src="../images/first-down-studio.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">First Down Studio</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../gta-vi/" data-alias="gta" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>GTA</span></span>
+      <img src="../images/gta-vi.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Grand Theft Auto VI</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../tetris/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>T</span></span>
+      <img src="../images/tetris.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Tetris</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../stocks/" style="--h:290">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>S</span></span>
+      <img src="../images/stocks.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Stocks</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../casino/" style="--h:312">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>C</span></span>
+      <img src="../images/casino.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Casino</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../dunedash/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>DD</span></span>
+      <img src="../images/dunedash.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Dune Dash</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../chess/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>C</span></span>
+      <img src="../images/chess.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Chess</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../crates/" style="--h:248">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>C</span></span>
+      <img src="../images/crates.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Crates</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../creepyguyclicker/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>CGC</span></span>
+      <img src="../images/creepyguyclicker.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Creepy Guy Clicker</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../jumpinggeometry/" style="--h:330">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>JG</span></span>
+      <img src="../images/jumpinggeometry.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Jumping Geometry</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../musicmaker/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>MM</span></span>
+      <img src="../images/musicmaker.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Music Maker</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../slope/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>S</span></span>
+      <img src="../images/slope.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Slope</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../duel-wordle/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>DW</span></span>
+      <img src="../images/duel-wordle.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Duel Wordle</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../walking-simulator/" style="--h:268">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>WS</span></span>
+      <img src="../images/walking-simulator.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Walking Simulator</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
+  <a class="card" href="../suika/" style="--h:132">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>SG</span></span>
+      <img src="../images/suika.webp" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">Suika</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
 </main>
 
-<footer>
-  <div class="wrap">
-    <span>Jaxxed Archive · Study tools and guides</span>
-    <a href="#">Back to top</a>
-  </div>
-</footer>
+<p class="no-results" id="no-results" role="status" hidden>Nothing found. Try a different search.</p>
 
-<dialog id="d-timer" aria-label="Focus timer">
-  <div class="d-head"><h2>Focus timer</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <div class="seg" id="modes">
-      <button data-min="25" aria-pressed="true">Focus 25</button>
-      <button data-min="5" aria-pressed="false">Short break 5</button>
-      <button data-min="15" aria-pressed="false">Long break 15</button>
-    </div>
-    <div id="clock" role="timer">25:00</div>
-    <div class="center"><button class="btn" id="t-go">Start</button><button class="btn ghost" id="t-reset">Reset</button></div>
-    <p class="center note" id="t-msg" aria-live="polite"></p>
-  </div>
-</dialog>
+<script>
+(() => {
+  'use strict';
+  const box = document.getElementById('site-search');
+  const cards = [...document.querySelectorAll('.catalog .card')];
+  const none = document.getElementById('no-results');
+  const plain = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-<dialog id="d-grade" aria-label="Grade calculator">
-  <div class="d-head"><h2>Grade calculator</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <p>Enter each score as a percent, with its weight.</p>
-    <div class="grade-row"><b>Category</b><b>Score %</b><b>Weight</b><span></span></div>
-    <div id="grades" style="margin-top:0"></div>
-    <button class="btn ghost small" id="g-add">Add row</button>
-    <p class="result" id="g-out" aria-live="polite"></p>
-  </div>
-</dialog>
+  function filter() {
+    const q = plain(box.value);
+    let shown = 0;
+    cards.forEach((c) => {
+      const name = plain(c.querySelector('.card-title').textContent + ' ' + (c.dataset.alias || ''));
+      const show = name.includes(q);
+      c.hidden = !show;
+      if (show) shown++;
+    });
+    none.hidden = shown > 0;
+  }
+  box.addEventListener('input', filter);
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { box.value = ''; filter(); } });
+  filter();
+})();
+</script>
 
-<dialog id="d-final" aria-label="Final exam target">
-  <div class="d-head"><h2>Final exam target</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body" id="final">
-    <label>Current grade (%)<input type="number" id="f-now" step="any" min="0"></label>
-    <label>Grade you want (%)<input type="number" id="f-goal" step="any" min="0"></label>
-    <label>How much the final is worth (%)<input type="number" id="f-weight" step="any" min="1" max="100"></label>
-    <p class="result" id="f-out" aria-live="polite"></p>
-  </div>
-</dialog>
+<!-- submit an idea: opens the Google Form in a new tab -->
+<div class="suggest-wrap">
+  <a class="suggest" href="https://forms.gle/au6NnWQqD6bLYrmw7" target="_blank" rel="noopener noreferrer">
+    <span class="suggest-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+    </span>
+    <span class="suggest-text">
+      <span class="suggest-title">Got an idea?</span>
+      <span class="suggest-sub">Submit an idea for the site</span>
+    </span>
+    <span class="suggest-btn">Submit <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></span>
+  </a>
+</div>
 
-<dialog id="d-cards" aria-label="Flashcards">
-  <div class="d-head"><h2>Flashcards</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <button id="card-face"></button>
-    <p class="center note" id="card-count"></p>
-    <div class="center"><button class="btn ghost small" id="c-prev">Previous</button><button class="btn small" id="c-next">Next</button><button class="btn ghost small" id="c-del">Delete card</button></div>
-    <h3>Add a card</h3>
-    <form id="c-form">
-      <div class="two"><input id="c-front" placeholder="Front (question)" aria-label="Front" maxlength="200" required><input id="c-back" placeholder="Back (answer)" aria-label="Back" maxlength="300" required></div>
-      <button class="btn small" style="margin-top:12px">Add card</button>
-    </form>
-  </div>
-</dialog>
+<script>
+(() => {
+  'use strict';
 
-<dialog id="d-words" aria-label="Word counter">
-  <div class="d-head"><h2>Word counter</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <textarea id="w-text" placeholder="Paste or type your writing here" aria-label="Your writing"></textarea>
-    <div class="stats"><div><b id="w-words">0</b>words</div><div><b id="w-chars">0</b>characters</div><div><b id="w-sent">0</b>sentences</div><div><b id="w-time">0</b>min to read</div></div>
-  </div>
-</dialog>
+  /* ── cards: rise in on scroll, tilt + spotlight under the mouse ── */
+  const cards = [...document.querySelectorAll('.card')];
 
-<dialog id="d-units" aria-label="Unit converter">
-  <div class="d-head"><h2>Unit converter</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <label>Type<select id="u-type"></select></label>
-    <div class="two"><label>Value<input type="number" id="u-val" value="1" step="any"></label><label>From<select id="u-from"></select></label></div>
-    <label>To<select id="u-to"></select></label>
-    <p class="result" id="u-out" aria-live="polite"></p>
-  </div>
-</dialog>
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      let n = 0;
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.style.setProperty('--d', (n++ * 70) + 'ms');
+        e.target.classList.add('in');
+        io.unobserve(e.target);
+      });
+    }, { threshold: 0.12 });
+    cards.forEach((c) => io.observe(c));
+  } else {
+    cards.forEach((c) => c.classList.add('in'));
+  }
 
-<dialog id="g-recall" aria-label="Active recall">
-  <div class="d-head"><h2>Active recall</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <p>Active recall means pulling information out of your memory instead of looking at it again. Rereading feels easy, which can trick you into thinking you know the material.</p>
-    <h3>Try it</h3>
-    <ol><li>Read one section.</li><li>Close the book or notes.</li><li>Write down everything you remember.</li><li>Open your notes and mark what you missed.</li><li>Repeat with only the missed parts.</li></ol>
-    <p>It should feel a bit hard. That effort is part of what makes it work.</p>
-  </div>
-</dialog>
+  const MAX_TILT = 4; // degrees
+  cards.forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+      card.style.setProperty('--rx', ((0.5 - y) * MAX_TILT * 2).toFixed(2) + 'deg');
+      card.style.setProperty('--ry', ((x - 0.5) * MAX_TILT * 2).toFixed(2) + 'deg');
+    });
+    card.addEventListener('pointerleave', () => {
+      card.style.setProperty('--rx', '0deg');
+      card.style.setProperty('--ry', '0deg');
+    });
+  });
+})();
+</script>
 
-<dialog id="g-spaced" aria-label="Spaced repetition">
-  <div class="d-head"><h2>Spaced repetition</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <p>Reviewing a little on several days usually helps you remember more than one long session.</p>
-    <h3>A starting schedule</h3>
-    <ul><li>Day 1: learn it</li><li>Day 2: quiz yourself</li><li>Day 4: quiz again</li><li>Day 7: quiz again</li><li>Day 14: one more check</li></ul>
-    <p>If something is still shaky, review it sooner. If it is easy, wait longer.</p>
-  </div>
-</dialog>
+<!-- ===== AI Info Button Embed: paste anywhere in your page's HTML ===== -->
+<style>
+  .aiinfo-root {
+    --size: 44px;
+    --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: fixed;
+    left: 24px;
+    bottom: 24px;
+    z-index: 99999;
+    font-family: "Roboto", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  }
+  .aiinfo-root *, .aiinfo-root *::before, .aiinfo-root *::after { box-sizing: border-box; font-family: inherit; }
 
-<dialog id="g-notes" aria-label="Cornell notes">
-  <div class="d-head"><h2>Cornell notes</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <p>Split your page into three areas before class.</p>
-    <ul><li><b>Notes (wide right column):</b> main ideas, examples and diagrams.</li><li><b>Cues (narrow left column):</b> questions and key words, added soon after class.</li><li><b>Summary (bottom):</b> two or three sentences in your own words.</li></ul>
-    <p>To study, cover the right column and answer the questions on the left.</p>
-  </div>
-</dialog>
+  /* ---------- Button ---------- */
+  .aiinfo-btn {
+    position: relative;
+    width: var(--size); height: var(--size);
+    border: 0; border-radius: 50%;
+    cursor: pointer;
+    padding: 0;
+    color: #f1f1f1;
+    background: #272727;
+    box-shadow: 0 0 0 1px #3d3d3d;
+    transition: transform 0.3s var(--bounce), box-shadow 0.3s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  .aiinfo-btn::before {
+    content: "";
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 1px solid #8a8a8a;
+    opacity: 0;
+    animation: aiinfo-pulse 2.2s ease-out infinite;
+  }
+  .aiinfo-btn:hover  { transform: scale(1.08) rotate(-8deg); background: #333333; }
+  .aiinfo-btn:active { transform: scale(0.9); }
+  .aiinfo-btn:focus-visible { outline: 2px solid #f1f1f1; outline-offset: 3px; }
 
-<dialog id="g-essay" aria-label="Planning an essay">
-  <div class="d-head"><h2>Planning an essay</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <ol><li>Underline the task word in the prompt, such as compare, explain or argue.</li><li>Brainstorm for five minutes without judging ideas.</li><li>Write a one-sentence thesis that answers the prompt.</li><li>Pick two to four points that support it, one per paragraph.</li><li>Add evidence under each point and note where it came from.</li><li>Draft the body first, then the introduction and conclusion.</li></ol>
-    <p>Before you turn it in, read it out loud. Awkward sentences are easier to hear than to see.</p>
-  </div>
-</dialog>
+  /* the spinning part */
+  .aiinfo-spinner { position: absolute; inset: 0; display: grid; place-items: center; }
+  .aiinfo-btn.aiinfo-spin .aiinfo-spinner { animation: aiinfo-spin 0.5s var(--bounce); }
+  @keyframes aiinfo-spin {
+    0%   { transform: rotate(0) scale(1); }
+    40%  { transform: rotate(200deg) scale(0.7); }
+    100% { transform: rotate(360deg) scale(1); }
+  }
+  @keyframes aiinfo-pulse {
+    0%   { transform: scale(1);   opacity: 0.6; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
 
-<dialog id="g-test" aria-label="The week before a test">
-  <div class="d-head"><h2>The week before a test</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <ul><li><b>7 days out:</b> list every topic and rate how well you know each.</li><li><b>5 to 6 days:</b> work on the weakest topics.</li><li><b>3 to 4 days:</b> do practice questions without notes.</li><li><b>2 days:</b> fix the mistakes from your practice.</li><li><b>Night before:</b> light review, pack what you need and sleep. Teenagers are generally advised to get 8 to 10 hours.</li></ul>
-  </div>
-</dialog>
+  .aiinfo-icon {
+    position: absolute;
+    font-size: 20px; font-weight: 700; line-height: 1;
+    transition: opacity 0.2s ease 0.08s, transform 0.4s var(--bounce);
+  }
+  .aiinfo-icon.aiinfo-x { opacity: 0; transform: scale(0.3) rotate(-120deg); }
+  .aiinfo-root.aiinfo-open .aiinfo-icon.aiinfo-i { opacity: 0; transform: scale(0.3) rotate(120deg); }
+  .aiinfo-root.aiinfo-open .aiinfo-icon.aiinfo-x { opacity: 1; transform: scale(1) rotate(0); }
+  .aiinfo-root.aiinfo-open .aiinfo-btn::before { animation: none; }
 
-<dialog id="g-start" aria-label="Getting started">
-  <div class="d-head"><h2>Getting started</h2><button class="x" data-close aria-label="Close">×</button></div>
-  <div class="d-body">
-    <ul><li>Promise yourself just five minutes. Continuing is easier than starting.</li><li>Make the first step tiny, like opening the document and writing the title.</li><li>Move your phone to another room.</li><li>Finish one thing before opening the next.</li><li>Take a real break after a focused block.</li></ul>
+  /* ---------- Panel (at least as tall as the button) ---------- */
+  .aiinfo-panel {
+    position: absolute;
+    left: calc(var(--size) + 18px);
+    bottom: 0;
+    min-height: var(--size);
+    width: max-content;
+    max-width: calc(100vw - 120px);
+    padding: 10px 26px;
+    border-radius: calc(var(--size) / 2);
+    display: flex; flex-direction: column; justify-content: center;
+    color: #f1f1f1;
+    background: #1c1c1c;
+    border: 1px solid #333333;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
+    overflow: hidden;
+    white-space: nowrap;
+
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-40px) scale(0.5);
+    transform-origin: -46px 50%;
+    /* closing: let text leave, then shrink + fade */
+    transition:
+      opacity 0.2s ease 0.12s,
+      transform 0.3s cubic-bezier(0.6, -0.4, 0.74, 0.05) 0.1s,
+      visibility 0s linear 0.4s;
+  }
+  .aiinfo-panel::before {
+    content: "";
+    position: absolute; top: -40px; left: -30px;
+    width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, .06), transparent 70%);
+    pointer-events: none;
+  }
+  .aiinfo-root.aiinfo-open .aiinfo-panel {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(0) scale(1);
+    transition:
+      opacity 0.2s ease,
+      transform 0.45s var(--bounce),
+      visibility 0s;
+  }
+
+  /* ---------- Word-by-word text reveal ---------- */
+  .aiinfo-title { font-size: 14px; font-weight: 500; line-height: 1.25; margin: 0; position: relative; }
+  .aiinfo-text  { font-size: 11.5px; font-weight: 400; line-height: 1.3; margin: 0; color: #a0a0a0; position: relative; }
+
+  .aiinfo-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 2px; margin-right: 0.28em; }
+  .aiinfo-w > span {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(110%) rotate(8deg);
+    /* closing: words drop out, last word first */
+    transition:
+      transform 0.2s ease calc((var(--n) - var(--w)) * 12ms),
+      opacity 0.15s ease calc((var(--n) - var(--w)) * 12ms);
+  }
+  .aiinfo-root.aiinfo-open .aiinfo-w > span {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+    transition:
+      transform 0.4s var(--bounce) calc(0.1s + var(--w) * 35ms),
+      opacity 0.25s ease calc(0.1s + var(--w) * 35ms);
+  }
+
+  @media (max-width: 480px) {
+    .aiinfo-root { left: 16px; bottom: 16px; }
+    .aiinfo-panel { padding: 9px 18px; white-space: normal; }   /* on narrow phones the lines wrap instead of getting cut off */
+    .aiinfo-title { font-size: 13px; }
+    .aiinfo-text  { font-size: 10.5px; }
+  }
+</style>
+
+<div class="aiinfo-root" id="aiinfo-root">
+  <div class="aiinfo-panel" id="aiinfo-panel" role="dialog" aria-label="About this site" aria-hidden="true">
+    <h3 class="aiinfo-title" data-reveal>Made with AI</h3>
+    <p class="aiinfo-text" data-reveal>Most of this site is made by AI.</p>
   </div>
-</dialog>
+
+  <button class="aiinfo-btn" id="aiinfo-btn" type="button" aria-expanded="false" aria-controls="aiinfo-panel" aria-label="Info about how this site is made">
+    <span class="aiinfo-spinner">
+      <span class="aiinfo-icon aiinfo-i">i</span>
+      <span class="aiinfo-icon aiinfo-x">&times;</span>
+    </span>
+  </button>
+</div>
 
 <script>
 (function () {
-  'use strict';
-  function $(id) { return document.getElementById(id); }
-  function load(key) { try { var v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-  function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+  var root = document.getElementById('aiinfo-root');
+  var btn = document.getElementById('aiinfo-btn');
+  var panel = document.getElementById('aiinfo-panel');
 
-  /* pop-ups: close with the X, the Esc key, or a click outside */
-  document.querySelectorAll('[data-open]').forEach(function (b) {
-    b.addEventListener('click', function () { var d = $(b.dataset.open); if (!d.open) d.showModal(); });
-  });
-  document.querySelectorAll('dialog').forEach(function (d) {
-    var downOutside = false;
-    function outside(e) {
-      var r = d.getBoundingClientRect();
-      return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
-    }
-    d.querySelector('[data-close]').addEventListener('click', function () { d.close(); });
-    d.addEventListener('mousedown', function (e) { downOutside = outside(e); });
-    d.addEventListener('click', function (e) { if (downOutside && outside(e)) d.close(); downOutside = false; });
-  });
-
-  /* today's list */
-  var todos = load('qs-todos');
-  $('today').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  function drawTodos() {
-    var list = $('todo-list');
-    list.textContent = '';
-    todos.forEach(function (t, i) {
-      var li = document.createElement('li'), box = document.createElement('input'), text = document.createElement('span'), del = document.createElement('button');
-      box.type = 'checkbox'; box.checked = !!t.done; box.setAttribute('aria-label', 'Done: ' + t.text);
-      box.addEventListener('change', function () { t.done = box.checked; save('qs-todos', todos); drawTodos(); });
-      text.textContent = t.text;
-      del.type = 'button'; del.className = 'x'; del.textContent = '×'; del.setAttribute('aria-label', 'Remove: ' + t.text);
-      del.addEventListener('click', function () { todos.splice(i, 1); save('qs-todos', todos); drawTodos(); });
-      if (t.done) li.className = 'done';
-      li.append(box, text, del); list.appendChild(li);
+  // Split text into words so each one can animate on its own
+  var words = [];
+  panel.querySelectorAll('[data-reveal]').forEach(function (el) {
+    var parts = el.textContent.trim().split(/\s+/);
+    el.textContent = '';
+    parts.forEach(function (word) {
+      var outer = document.createElement('span');
+      outer.className = 'aiinfo-w';
+      var inner = document.createElement('span');
+      inner.textContent = word;
+      outer.appendChild(inner);
+      el.appendChild(outer);
+      words.push(inner);
     });
-    var left = todos.filter(function (t) { return !t.done; }).length;
-    $('todo-note').textContent = todos.length ? left + ' left to do' : 'Nothing yet. Add your first task.';
-  }
-  $('todo-form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var v = $('todo-input').value.trim();
-    if (!v) return;
-    todos.push({ text: v, done: false }); $('todo-input').value = ''; save('qs-todos', todos); drawTodos();
   });
-  drawTodos();
-
-  /* focus timer */
-  var minutes = 25, remaining = 1500000, endsAt = 0, tick = null, title = document.title, siteTab = false;
-  function drawClock() {
-    var s = Math.ceil(remaining / 1000), txt = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-    $('clock').textContent = txt;
-    if (!siteTab) document.title = tick ? txt + ' · Jaxxed Archive' : title;
-  }
-  function stop() { clearInterval(tick); tick = null; $('t-go').textContent = 'Start'; }
-  function setMode(m) { minutes = m; stop(); remaining = m * 60000; $('t-msg').textContent = ''; drawClock(); }
-  function step() {
-    remaining = Math.max(0, endsAt - Date.now());
-    if (!remaining) { stop(); $('t-msg').textContent = "Time's up. Nice work."; drawClock(); if (!siteTab) document.title = "Time's up · Jaxxed Archive"; return; }
-    drawClock();
-  }
-  $('t-go').addEventListener('click', function () {
-    if (tick) { step(); stop(); drawClock(); return; }
-    if (!remaining) remaining = minutes * 60000;
-    endsAt = Date.now() + remaining; $('t-msg').textContent = ''; tick = setInterval(step, 250); $('t-go').textContent = 'Pause'; drawClock();
-  });
-  $('t-reset').addEventListener('click', function () { setMode(minutes); });
-  $('modes').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b) return;
-    this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-    setMode(Number(b.dataset.min));
+  words.forEach(function (w, i) {
+    w.style.setProperty('--w', i);
+    w.style.setProperty('--n', words.length);
   });
 
-  /* weighted grade */
-  function addRow(name) {
-    var row = document.createElement('div'); row.className = 'grade-row';
-    [['text', name || '', 'Category'], ['number', '', 'Score'], ['number', '', 'Weight']].forEach(function (c) {
-      var i = document.createElement('input'); i.type = c[0]; i.value = c[1]; i.placeholder = c[2]; i.setAttribute('aria-label', c[2]);
-      if (c[0] === 'number') { i.min = 0; i.step = 'any'; }
-      row.appendChild(i);
-    });
-    var del = document.createElement('button'); del.type = 'button'; del.className = 'x'; del.textContent = '×'; del.setAttribute('aria-label', 'Remove row');
-    del.addEventListener('click', function () { row.remove(); grade(); });
-    row.appendChild(del); $('grades').appendChild(row);
-  }
-  function grade() {
-    var sum = 0, weight = 0;
-    $('grades').querySelectorAll('.grade-row').forEach(function (r) {
-      var i = r.querySelectorAll('input'), s = parseFloat(i[1].value), w = parseFloat(i[2].value);
-      if (s >= 0 && w > 0) { sum += s * w; weight += w; }
-    });
-    $('g-out').textContent = weight ? 'Weighted average: ' + (sum / weight).toFixed(2) + '%' : 'Add a score and a weight to see your average.';
-  }
-  ['Homework', 'Quizzes', 'Tests'].forEach(addRow); grade();
-  $('g-add').addEventListener('click', function () { addRow(); });
-  $('grades').addEventListener('input', grade);
-
-  /* final exam target */
-  function finalNeeded() {
-    var now = parseFloat($('f-now').value), goal = parseFloat($('f-goal').value), w = parseFloat($('f-weight').value) / 100;
-    var out = $('f-out');
-    if (!(now >= 0 && goal >= 0 && w > 0 && w <= 1)) { out.textContent = 'Fill in all three boxes.'; return; }
-    var need = (goal - now * (1 - w)) / w;
-    out.textContent = need <= 0 ? 'Your goal is already covered, even with a 0 on the final.' : 'You need ' + need.toFixed(2) + '% on the final.' + (need > 100 ? ' That is above 100%, so check for extra credit.' : '');
-  }
-  $('final').addEventListener('input', finalNeeded); finalNeeded();
-
-  /* flashcards */
-  var cards = load('qs-cards'), at = 0, flipped = false;
-  if (!cards.length) cards = [{ f: 'What is active recall?', b: 'Practicing by pulling information from memory.' }, { f: 'What is 7 × 8?', b: '56' }];
-  function drawCard() {
-    var c = cards[at], face = $('card-face');
-    face.textContent = c ? (flipped ? c.b : c.f) : 'No cards yet. Add one below.';
-    face.classList.toggle('back', !!c && flipped);
-    $('card-count').textContent = c ? 'Card ' + (at + 1) + ' of ' + cards.length + ' · click the card to flip it' : '';
-  }
-  function move(n) { if (cards.length) at = (at + n + cards.length) % cards.length; flipped = false; drawCard(); }
-  $('card-face').addEventListener('click', function () { flipped = !flipped; drawCard(); });
-  $('c-prev').addEventListener('click', function () { move(-1); });
-  $('c-next').addEventListener('click', function () { move(1); });
-  $('c-del').addEventListener('click', function () { cards.splice(at, 1); save('qs-cards', cards); if (at >= cards.length) at = 0; flipped = false; drawCard(); });
-  $('c-form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var f = $('c-front').value.trim(), b = $('c-back').value.trim();
-    if (!f || !b) return;
-    cards.push({ f: f, b: b }); at = cards.length - 1; flipped = false; save('qs-cards', cards); this.reset(); drawCard(); $('c-front').focus();
-  });
-  drawCard();
-
-  /* word counter */
-  $('w-text').addEventListener('input', function () {
-    var t = this.value, words = (t.match(/\S+/g) || []).length;
-    $('w-words').textContent = words;
-    $('w-chars').textContent = t.length;
-    $('w-sent').textContent = t.split(/[.!?]+(?:\s|$)/).filter(function (s) { return s.trim(); }).length;
-    $('w-time').textContent = Math.ceil(words / 200);
-  });
-
-  /* unit converter: each factor is the size in the first (base) unit */
-  var UNITS = {
-    Length: { meters: 1, kilometers: 1000, centimeters: 0.01, miles: 1609.344, yards: 0.9144, feet: 0.3048, inches: 0.0254 },
-    Mass: { kilograms: 1, grams: 0.001, pounds: 0.45359237, ounces: 0.028349523125 },
-    Volume: { liters: 1, milliliters: 0.001, 'US gallons': 3.785411784, 'US cups': 0.2365882365 },
-    Temperature: { Celsius: 1, Fahrenheit: 1, Kelvin: 1 }
-  };
-  function fill(sel, names) { sel.textContent = ''; names.forEach(function (n) { sel.add(new Option(n, n)); }); }
-  function convert() {
-    var type = $('u-type').value, v = parseFloat($('u-val').value), a = $('u-from').value, b = $('u-to').value, r;
-    if (isNaN(v)) { $('u-out').textContent = 'Enter a number.'; return; }
-    if (type === 'Temperature') {
-      var c = a === 'Fahrenheit' ? (v - 32) * 5 / 9 : a === 'Kelvin' ? v - 273.15 : v;
-      r = b === 'Fahrenheit' ? c * 9 / 5 + 32 : b === 'Kelvin' ? c + 273.15 : c;
-    } else r = v * UNITS[type][a] / UNITS[type][b];
-    $('u-out').textContent = 'Result: ' + Number(r.toPrecision(8)) + ' ' + b;
-  }
-  function pickType() {
-    var names = Object.keys(UNITS[$('u-type').value]);
-    fill($('u-from'), names); fill($('u-to'), names); $('u-to').selectedIndex = 1; convert();
-  }
-  fill($('u-type'), Object.keys(UNITS));
-  $('u-type').addEventListener('change', pickType);
-  ['u-val', 'u-from', 'u-to'].forEach(function (id) { $(id).addEventListener('input', convert); });
-  pickType();
-
-  /* The other pages and the admin page open inside a full-screen frame, so the address and the tab title
-     never change (see shared/gate.js: those pages refuse to open on their own address). */
-  window.__jxShell = true;
-  var frame = null;
-  /* Opening the site (O + P, or holding the logo) turns this tab into the jaxxed site: the tab name and the icon match the menu page. */
-  function showSiteTab() {
-    siteTab = true;
-    document.title = 'jaxxed';
-    Array.prototype.forEach.call(document.querySelectorAll('link[rel~="icon"]'), function (l) { l.parentNode.removeChild(l); });
-    var ic = document.createElement('link');   // a fresh element (not just a new href) so every browser refreshes the icon
-    ic.rel = 'icon'; ic.type = 'image/gif'; ic.href = 'favicon-small.gif?v=2';
-    document.head.appendChild(ic);
-    var tc = document.querySelector('meta[name="theme-color"]');   // phone toolbar matches the dark menu page
-    if (tc) tc.setAttribute('content', '#0f0f0f');
-  }
-  function openFrame(src, siteLook) {
-    if (frame) return;
-    if (siteLook) showSiteTab();
-    Array.prototype.forEach.call(document.querySelectorAll('dialog[open]'), function (d) { try { d.close(); } catch (e) {} });
-    frame = document.createElement('iframe');
-    frame.src = src;
-    frame.title = document.title;
-    frame.setAttribute('allow', 'autoplay; fullscreen; clipboard-read; clipboard-write');
-    frame.setAttribute('allowfullscreen', '');
-    frame.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100vh;height:100dvh;border:0;background:#0f0f0f;z-index:2147483647';
-    Array.prototype.forEach.call(document.body.children, function (el) { el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); });
-    document.documentElement.style.overflow = 'hidden';
-    document.body.appendChild(frame);
-    frame.addEventListener('load', function () { try { frame.contentWindow.focus(); } catch (e) {} });
+  function setOpen(open) {
+    root.classList.toggle('aiinfo-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    panel.setAttribute('aria-hidden', String(!open));
   }
 
-  /* Way in without a keyboard (phones, tablets): press and hold the logo for 1 second. Letting go early,
-     sliding the finger away or scrolling cancels it. A normal tap just scrolls back to the top. */
+  // Hidden shortcut: press and hold the button for 1 second to open the admin page in this tab.
+  // Letting go early or sliding away cancels it. A normal tap still opens and closes the info panel.
+  var ADMIN_URL = '/admin/';     // root of the site + /admin/
   var HOLD_MS = 1000, SLIP_PX = 12;
-  var logo = document.querySelector('.logo'), holdTimer = null, holdX = 0, holdY = 0;
+  var holdTimer = null, holdX = 0, holdY = 0, held = false;
   function cancelHold() { clearTimeout(holdTimer); holdTimer = null; }
-  logo.addEventListener('pointerdown', function (e) {
+  btn.addEventListener('pointerdown', function (e) {
     cancelHold();
+    held = false;
     if (!e.isPrimary || e.button !== 0) return;
     holdX = e.clientX; holdY = e.clientY;
-    holdTimer = setTimeout(function () { holdTimer = null; openFrame('archive/?v=' + Date.now(), true); }, HOLD_MS);
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    holdTimer = setTimeout(function () {
+      holdTimer = null;
+      held = true;       // so letting go afterwards doesn't also toggle the panel
+      window.location.href = ADMIN_URL;   // opens in this tab, in place of the menu (this page runs inside the main page's frame, so the tab name and address don't change)
+    }, HOLD_MS);
   });
-  logo.addEventListener('pointermove', function (e) {
+  btn.addEventListener('pointermove', function (e) {
     if (holdTimer && Math.hypot(e.clientX - holdX, e.clientY - holdY) > SLIP_PX) cancelHold();
   });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) { logo.addEventListener(type, cancelHold); });
+  btn.addEventListener('pointerup', cancelHold);
+  btn.addEventListener('pointercancel', cancelHold);
   window.addEventListener('blur', cancelHold);
-  logo.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // no long-press menu (Android)
-  logo.addEventListener('click', function (e) { e.preventDefault(); window.scrollTo(0, 0); });
+  btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // no long-press menu (Android)
 
-  /* O + P together (the keyboard way in). Ignored while typing, so words like "open" can't set it off. */
-  var held = {};
-  window.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest && e.target.closest('input, textarea, select')) { held = {}; return; }
-    held[e.code] = true;
-    if (held.KeyO && held.KeyP) { held = {}; openFrame('archive/?v=' + Date.now(), true); }
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (held) { held = false; return; }
+
+    // restart the spin animation on every click
+    btn.classList.remove('aiinfo-spin');
+    void btn.offsetWidth;
+    btn.classList.add('aiinfo-spin');
+    setOpen(!root.classList.contains('aiinfo-open'));
   });
-  window.addEventListener('keyup', function (e) { delete held[e.code]; });
-  window.addEventListener('blur', function () { held = {}; });
-  window.addEventListener('pageshow', function () { held = {}; });
+  btn.addEventListener('animationend', function (e) {
+    if (e.animationName === 'aiinfo-spin') btn.classList.remove('aiinfo-spin');
+  });
+  document.addEventListener('click', function (e) {
+    if (!root.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setOpen(false);
+  });
 })();
+</script>
+<!-- ===== End AI Info Button Embed ===== -->
+
+<!-- ===== Snow: a light snowfall. A few flakes land on the cards and buttons, pile up a little,
+     then melt away. Add ?snow=off to the address to turn it off. It runs even if the device has "reduce motion" on. ===== -->
+<script>
+(function () {
+  'use strict';
+  if (/[?&]snow=(off|0|no|false)(&|#|$)/i.test(location.search)) return;
+
+  var LAND_CHANCE = 0.25;            // chance a flake sticks when it reaches the top of a button
+  var MAX_PER_BUTTON = 14;           // most snow dots sitting on one button at once
+  var HOLD_MIN = 5, HOLD_MAX = 10;   // seconds a dot sits there before it starts to melt
+  var MELT_S = 2.4;                  // seconds the melting (fade away) takes
+  var TARGETS = '.card, .brand, .aiinfo-btn, .suggest';   // what snow can land on
+
+  var canvas = document.createElement('canvas');
+  canvas.id = 'jx-snow';
+  canvas.setAttribute('aria-hidden', 'true');
+  // pointer-events:none so it never blocks a click; under the lock screen / loading screen (they use the max z-index)
+  canvas.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:2147483000;';
+  document.body.appendChild(canvas);
+  var ctx = canvas.getContext('2d');
+  if (!ctx) { canvas.remove(); return; }
+
+  // one soft round flake, drawn once and stamped everywhere
+  var sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 32;
+  var sg = sprite.getContext('2d'), grad = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(245,245,245,1)');
+  grad.addColorStop(0.4, 'rgba(245,245,245,.85)');
+  grad.addColorStop(1, 'rgba(245,245,245,0)');
+  sg.fillStyle = grad;
+  sg.fillRect(0, 0, 32, 32);
+
+  var W = 0, H = 0, flakes = [];
+
+  function spawn(f, anywhere) {
+    f.r = 0.8 + Math.pow(Math.random(), 2) * 1.9;          // mostly tiny, a few bigger
+    f.x = Math.random() * (W + 80) - 40;
+    f.y = anywhere ? Math.random() * H : -f.r * 3 - Math.random() * 60;
+    f.vy = 16 + f.r * 13 + Math.random() * 8;               // px per second (bigger = a bit faster)
+    f.drift = (Math.random() - 0.5) * 10;
+    f.amp = 8 + Math.random() * 14;                         // side-to-side sway
+    f.freq = 0.5 + Math.random() * 0.9;
+    f.ph = Math.random() * 6.283;
+    f.a = 0.22 + (f.r / 2.7) * 0.5;                         // small flakes are fainter
+  }
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = document.documentElement.clientWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var want = Math.max(18, Math.min(80, Math.round(W * H / 22000)));
+    while (flakes.length < want) { var f = {}; spawn(f, true); flakes.push(f); }
+    flakes.length = want;
+  }
+
+  // ---- the things snow can land on ----
+  var targets = [], known = new Map();
+
+  function radiusOf(el, rc) {
+    var v = getComputedStyle(el).borderTopLeftRadius || '0', n = parseFloat(v) || 0;
+    if (/%$/.test(v)) n = n / 100 * Math.min(rc.width, rc.height);
+    return Math.max(0, Math.min(n, rc.width / 2, rc.height / 2));
+  }
+  function refreshTargets() {
+    var list = document.querySelectorAll(TARGETS), next = [];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i], t = known.get(el), rc = el.getBoundingClientRect();
+      if (!t) { t = { el: el, R: 0, dots: [], l: 0, r: 0, top: 0, vis: false }; known.set(el, t); }
+      t.R = radiusOf(el, rc);
+      next.push(t);
+    }
+    targets = next;
+  }
+  function measure() {
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i], rc = t.el.getBoundingClientRect(), cl = t.el.classList;
+      t.l = rc.left; t.r = rc.right; t.top = rc.top;
+      // cards that haven't faded in yet can't hold snow
+      t.vis = rc.width > 0 && rc.bottom > 0 && rc.top < H && !(cl.contains('card') && !cl.contains('in'));
+    }
+  }
+  // height of a button's top edge at sideways position x (follows rounded corners and round buttons)
+  function surfaceY(t, x) {
+    var d = Math.min(x - t.l, t.r - x);
+    if (d >= t.R) return t.top;
+    var k = t.R - d;
+    return t.top + t.R - Math.sqrt(Math.max(0, t.R * t.R - k * k));
+  }
+  function addDot(t, f, now) {
+    var rr = f.r * 1.1 + 0.7, off = f.x - t.l, near = 0;
+    for (var i = 0; i < t.dots.length; i++) if (Math.abs(t.dots[i].off - off) < rr * 1.6) near++;
+    t.dots.push({
+      off: off, rr: rr,
+      lift: Math.min(3, near) * rr * 0.55,                  // lands on top of its neighbours, so it piles up
+      born: now,
+      life: HOLD_MIN + Math.random() * (HOLD_MAX - HOLD_MIN) + MELT_S
+    });
+  }
+  function blob(x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.2832); ctx.fill(); }
+
+  var last = 0;
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    var now = ms / 1000, dt = last ? Math.min(0.05, now - last) : 0.016;
+    last = now;
+    measure();
+    ctx.clearRect(0, 0, W, H);
+
+    // falling flakes
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i], py = f.y;
+      f.x += (f.drift + Math.cos(now * f.freq + f.ph) * f.amp) * dt;
+      f.y += f.vy * dt;
+      if (f.y > H + 8 || f.x < -50 || f.x > W + 50) { spawn(f, false); continue; }
+
+      var landed = false;
+      for (var k = 0; k < targets.length; k++) {
+        var tg = targets[k];
+        if (!tg.vis || f.x < tg.l + 3 || f.x > tg.r - 3) continue;
+        var s = surfaceY(tg, f.x);
+        if (py < s && f.y >= s) {                           // just reached the top of this button
+          if (tg.dots.length < MAX_PER_BUTTON && Math.random() < LAND_CHANCE) { addDot(tg, f, now); landed = true; }
+          break;
+        }
+      }
+      if (landed) { spawn(f, false); continue; }
+      ctx.globalAlpha = f.a;
+      ctx.drawImage(sprite, f.x - f.r * 1.7, f.y - f.r * 1.7, f.r * 3.4, f.r * 3.4);
+    }
+
+    // snow sitting on buttons: fades in, waits, then melts away
+    for (var j = 0; j < targets.length; j++) {
+      var t = targets[j];
+      for (var q = t.dots.length - 1; q >= 0; q--) if (now - t.dots[q].born >= t.dots[q].life) t.dots.splice(q, 1);
+      if (!t.vis) continue;
+      for (var n = 0; n < t.dots.length; n++) {
+        var d = t.dots[n], age = now - d.born;
+        var fin = Math.min(1, age / 0.4);
+        var fout = age > d.life - MELT_S ? Math.max(0, (d.life - age) / MELT_S) : 1;
+        var a = fin * fout;
+        if (a < 0.01) continue;
+        var x = Math.max(t.l + 1, Math.min(t.r - 1, t.l + d.off)), sc = 0.7 + 0.3 * fout;
+        var rx = d.rr * 1.45 * sc, ry = d.rr * 0.9 * sc;
+        var y = surfaceY(t, x) - ry * 0.55 - d.lift * sc;
+        ctx.globalAlpha = a * 0.3;  ctx.fillStyle = '#9a9a9a'; blob(x, y + 0.5, rx * 1.5, ry * 1.5);   // faint glow
+        ctx.globalAlpha = a * 0.95; ctx.fillStyle = '#ededed'; blob(x, y, rx, ry);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  resize();
+  refreshTargets();
+  setInterval(refreshTargets, 2500);
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(frame);
+})();
+</script>
+
+<script>
+/* Always open the newest copy of a page: a new address each visit skips the browser's saved (old) one. */
+Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), function (a) {
+  if (/slope|dunedash/.test(a.getAttribute('href'))) return;   // left alone so their saved progress stays put
+  a.setAttribute('href', a.getAttribute('href').split('?')[0] + '?v=' + Date.now());
+});
 </script>
 </body>
 </html>
