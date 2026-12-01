@@ -1,0 +1,423 @@
+/*
+ * settings.js: the Settings button on the menu, the themes, and what they change.
+ *
+ * Choices are saved in the browser (localStorage "jxSettings"), so each person has their own.
+ * shared/lock.js reads the same saved choices to hide notifications / polls, mute sounds or skip
+ * the loading screen on every page.
+ *
+ * To add a theme, copy one line in THEMES below:
+ *     label    name shown in the settings panel
+ *     hue      colour of the page, logo and tab icon (0 = red, 120 = green, 240 = blue, 300 = pink)
+ *     sat      how strong that colour is (1 = normal, 0 = gray)
+ *     name     website name (logo text and tab name). Leave out to keep "jaxxed"
+ *     welcome  the big greeting. Leave out to keep "Welcome!"  (keep it short so it fits on phones)
+ *     font     a different font. Leave out to keep the normal one
+ */
+(function () {
+  'use strict';
+
+  var KEY = 'jxSettings';
+  var MONO = 'ui-monospace, Menlo, Consolas, "Courier New", monospace';
+  var COMIC = '"Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive';
+  var SERIF = 'Georgia, "Times New Roman", serif';
+  var LOGO_HUE = 276;   // colour of the original purple logo
+
+  var THEMES = {
+    classic: { group: 'Colors', label: 'Classic' },
+    purple:  { group: 'Colors', label: 'Purple', hue: 276 },
+    blue:    { group: 'Colors', label: 'Blue',   hue: 214 },
+    teal:    { group: 'Colors', label: 'Teal',   hue: 175 },
+    green:   { group: 'Colors', label: 'Green',  hue: 135 },
+    orange:  { group: 'Colors', label: 'Orange', hue: 26 },
+    pink:    { group: 'Colors', label: 'Pink',   hue: 328 },
+
+    evil:    { group: 'Funny', label: 'Evil',     hue: 0,   sat: 1.25, name: 'EVIL jaxxed',    welcome: 'You again.', font: SERIF },
+    hacker:  { group: 'Funny', label: 'Hacker',   hue: 120, sat: 1.25, name: 'j4xx3d',         welcome: 'ACCESS OK',  font: MONO },
+    pirate:  { group: 'Funny', label: 'Pirate',   hue: 36,  sat: 0.8,  name: "Cap'n jaxxed",   welcome: 'Ahoy!',      font: SERIF },
+    royal:   { group: 'Funny', label: 'Fancy',    hue: 46,  sat: 1.1,  name: 'Sir jaxxed III', welcome: 'Good day.',  font: SERIF },
+    uwu:     { group: 'Funny', label: 'UwU',      hue: 315, sat: 1.2,  name: 'jaxxed uwu',     welcome: 'Hewwo!',     font: COMIC },
+    sleepy:  { group: 'Funny', label: 'Sleepy',   hue: 232, sat: 0.65, name: 'sleepy jaxxed',  welcome: '5 more mins', font: '' },
+    old:     { group: 'Funny', label: 'Grandpa',  hue: 32,  sat: 0.35, name: 'Ol’ jaxxed', welcome: 'Back in my day', font: SERIF }
+  };
+
+  var DEFAULTS = {
+    theme: 'classic',
+    notices: true, polls: true, sounds: true,
+    snow: true, motion: true, count: true, clock: true, seconds: true, hour24: false, loading: true,
+    size: 'normal'
+  };
+
+  var SWITCHES = [
+    ['Notifications', [
+      ['notices', 'Notification bar', 'Messages at the top of the page'],
+      ['polls', 'Polls', 'Vote pop-ups'],
+      ['sounds', 'Sounds', 'Soundboard sounds']
+    ]],
+    ['Display', [
+      ['snow', 'Snow'],
+      ['motion', 'Animations'],
+      ['count', 'People online'],
+      ['clock', 'Clock'],
+      ['seconds', 'Clock seconds'],
+      ['hour24', '24-hour clock'],
+      ['loading', 'Loading screen']
+    ]]
+  ];
+
+  /* ── saved choices ── */
+  var memory = {};
+  function saved() {
+    try { var v = JSON.parse(localStorage.getItem(KEY)); if (v && typeof v === 'object') return v; } catch (e) {}
+    return memory;
+  }
+  function get(name) {
+    var v = saved()[name];
+    if (name === 'theme') return Object.prototype.hasOwnProperty.call(THEMES, v) ? v : DEFAULTS.theme;
+    return typeof v === typeof DEFAULTS[name] ? v : DEFAULTS[name];
+  }
+  function store(values) {
+    memory = values;
+    try { localStorage.setItem(KEY, JSON.stringify(values)); } catch (e) {}
+  }
+  function set(name, value) {
+    var v = {}, old = saved();
+    Object.keys(old).forEach(function (k) { v[k] = old[k]; });
+    v[name] = value;
+    store(v);
+    apply();
+  }
+
+  /* ── colours ── */
+  function palette(t) {
+    var h = t.hue, s = t.sat === undefined ? 1 : t.sat;
+    function c(sat, light) { return 'hsl(' + h + ', ' + Math.min(100, Math.round(sat * s)) + '%, ' + light + '%)'; }
+    return {
+      '--bg': c(42, 6), '--surface': c(38, 11), '--raised': c(34, 19), '--line': c(34, 23),
+      '--text': c(55, 95), '--muted': c(24, 70), '--accent': c(80, 66)
+    };
+  }
+
+  /* Recolours a GIF by rewriting its colour tables, so every frame keeps its animation. */
+  function recolorGif(bytes, hue, sat) {
+    var b = new Uint8Array(bytes);
+    function table(at, n) {
+      for (var i = at; i < at + n * 3; i += 3) {
+        var r = b[i] / 255, g = b[i + 1] / 255, bl = b[i + 2] / 255;
+        var max = Math.max(r, g, bl), min = Math.min(r, g, bl), d = max - min, l = (max + min) / 2;
+        if (!d) continue;                                   // grays, black and white stay as they are
+        var s = Math.min(1, d / (1 - Math.abs(2 * l - 1)) * sat);
+        var h = max === r ? ((g - bl) / d) % 6 : max === g ? (bl - r) / d + 2 : (r - g) / d + 4;
+        h = ((h * 60 + hue - LOGO_HUE) % 360 + 360) % 360;
+        var a = s * Math.min(l, 1 - l);
+        [0, 8, 4].forEach(function (n, j) {
+          var k = (n + h / 30) % 12;
+          b[i + j] = Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+        });
+      }
+    }
+    var p = 13;
+    function skipBlocks() { while (p < b.length && b[p]) p += b[p] + 1; p++; }
+    if (b[10] & 0x80) { var n = 2 << (b[10] & 7); table(p, n); p += n * 3; }
+    while (p < b.length) {
+      var kind = b[p++];
+      if (kind === 0x21) { p++; skipBlocks(); }
+      else if (kind === 0x2c) {
+        var flags = b[p + 8]; p += 9;
+        if (flags & 0x80) { var m = 2 << (flags & 7); table(p, m); p += m * 3; }
+        p++; skipBlocks();
+      } else break;
+    }
+    return b;
+  }
+
+  var me = document.currentScript;
+  function siteFile(name) { return new URL('../' + name, me.src).href; }
+  var gifCache = {};
+  function iconUrl(file, themeId) {
+    var t = THEMES[themeId];
+    if (t.hue === undefined || (t.hue === LOGO_HUE && !t.sat)) return Promise.resolve(siteFile(file));
+    var key = file + '|' + themeId;
+    if (!gifCache[key]) {
+      gifCache[key] = fetch(siteFile(file)).then(function (r) {
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (buf) {
+        return new Promise(function (done, fail) {
+          var reader = new FileReader();
+          reader.onload = function () { done(reader.result); };
+          reader.onerror = fail;
+          reader.readAsDataURL(new Blob([recolorGif(buf, t.hue, t.sat === undefined ? 1 : t.sat)], { type: 'image/gif' }));
+        });
+      }).catch(function () { delete gifCache[key]; return siteFile(file); });
+    }
+    return gifCache[key];
+  }
+
+  /* ── putting the choices on the page ── */
+  var shownGreeting = null;
+
+  function greet(text) {
+    var h = document.querySelector('.welcome');
+    if (!h) return;
+    if (shownGreeting === null) shownGreeting = 'Welcome!';
+    if (text === shownGreeting) return;
+    shownGreeting = text;
+    h.setAttribute('aria-label', text);
+    h.textContent = '';
+    text.split('').forEach(function (ch, i) {
+      var s = document.createElement('span');
+      s.className = 'ch';
+      s.style.setProperty('--i', i);
+      s.setAttribute('aria-hidden', 'true');
+      s.textContent = ch === ' ' ? ' ' : ch;
+      h.appendChild(s);
+    });
+  }
+
+  /* The tab belongs to the main page this one is framed in, so the name and icon are set there. */
+  function dressTab(themeId, name, bg) {
+    var doc = document;
+    try { if (window.top !== window && window.top.__jxShell === true) doc = window.top.document; } catch (e) {}
+    doc.title = name;
+    var color = doc.querySelector('meta[name="theme-color"]');
+    if (color) color.setAttribute('content', bg);
+    iconUrl('favicon-small.gif', themeId).then(function (url) {
+      if (get('theme') !== themeId) return;                // another theme was picked meanwhile
+      Array.prototype.forEach.call(doc.querySelectorAll('link[rel~="icon"]'), function (l) { l.parentNode.removeChild(l); });
+      var link = doc.createElement('link');
+      link.rel = 'icon'; link.type = 'image/gif'; link.href = url;
+      doc.head.appendChild(link);
+    });
+  }
+
+  function styleCount() {
+    var frame = document.querySelector('.online iframe');
+    try {
+      var el = frame.contentDocument.getElementById('count');
+      var muted = document.documentElement.style.getPropertyValue('--muted');
+      var font = THEMES[get('theme')].font;
+      el.style.color = muted;
+      el.style.fontFamily = font || '';
+    } catch (e) {}
+  }
+
+  function apply() {
+    var html = document.documentElement, id = get('theme'), t = THEMES[id];
+    var colors = t.hue === undefined ? null : palette(t);
+
+    ['--bg', '--surface', '--raised', '--line', '--text', '--muted', '--accent'].forEach(function (v) {
+      if (colors) html.style.setProperty(v, colors[v]); else html.style.removeProperty(v);
+    });
+    if (colors) html.setAttribute('data-jx-theme', id); else html.removeAttribute('data-jx-theme');
+    if (colors) html.style.setProperty('--welcome-color', colors['--accent']); else html.style.removeProperty('--welcome-color');
+    if (t.font) html.style.setProperty('--jx-font', t.font); else html.style.removeProperty('--jx-font');
+    html.classList.toggle('jx-font', !!t.font);
+
+    html.classList.toggle('jx-no-snow', !get('snow'));
+    html.classList.toggle('jx-still', !get('motion'));
+    html.classList.toggle('jx-no-count', !get('count'));
+    html.classList.toggle('jx-no-clock', !get('clock'));
+    html.classList.toggle('jx-no-seconds', !get('seconds'));
+    html.setAttribute('data-jx-size', get('size'));
+
+    if (colors) html.style.setProperty('--jx-snow-turn', (t.hue - 38) + 'deg'); else html.style.removeProperty('--jx-snow-turn');
+
+    var name = t.name || 'jaxxed';
+    var brand = document.querySelector('.brand span'), logo = document.querySelector('.brand img');
+    if (brand) brand.textContent = name;
+    if (logo) iconUrl('favicon.gif', id).then(function (url) {
+      if (get('theme') === id && logo.src !== url) logo.src = url;
+    });
+    greet(t.welcome || 'Welcome!');
+    dressTab(id, name, colors ? colors['--bg'] : '#0f0f0f');
+    styleCount();
+    refreshPanel();
+
+    // game pages read these two to match their home button and loading screen to the theme
+    var v = saved(), filter = '', bg = colors ? colors['--bg'] : '';
+    if (colors) filter = 'hue-rotate(' + (t.hue - LOGO_HUE) + 'deg) saturate(' + (t.sat === undefined ? 1 : t.sat) + ')';
+    if ((v.iconFilter || '') !== filter || (v.loadBg || '') !== bg) {
+      var copy = {};
+      Object.keys(v).forEach(function (k) { copy[k] = v[k]; });
+      copy.iconFilter = filter; copy.loadBg = bg;
+      store(copy);
+    }
+
+    window.dispatchEvent(new Event('jx-settings'));
+  }
+
+  /* ── styles ── */
+  var T = 'html[data-jx-theme] ';
+  var css = [
+    /* themes: the few places the page uses a fixed gray */
+    T + '.search input { background: var(--surface); }',
+    T + '.search input:focus { box-shadow: 0 0 0 2px var(--accent); }',
+    T + '.suggest:hover { background: var(--raised); }',
+    T + '.card-go { background: var(--raised); }',
+    T + '.aiinfo-panel { background: var(--surface); border-color: var(--line); color: var(--text); }',
+    T + '.aiinfo-btn, ' + T + '.jx-gear { background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--text); }',
+    T + '.aiinfo-text { color: var(--muted); }',
+    T + '::-webkit-scrollbar-thumb { background: var(--raised); }',
+    T + '.pl-embed { --pl-v1: var(--accent); --pl-v2: var(--accent); --pl-v5: var(--text); }',
+    T + '.pl-time, ' + T + '.pl-wd { color: var(--text); }',
+    T + '.pl-mer, ' + T + '.pl-date { color: var(--muted); }',
+    T + '#jx-snow { filter: brightness(.65) sepia(1) saturate(5) hue-rotate(var(--jx-snow-turn, 0deg)); }',
+    'html.jx-font body, html.jx-font .welcome, html.jx-font .pl-embed, html.jx-font .aiinfo-root { font-family: var(--jx-font); }',
+
+    /* switches */
+    'html.jx-no-snow #jx-snow, html.jx-no-count .online, html.jx-no-clock .clock { display: none; }',
+    'html.jx-no-count .clock { margin-top: 5px; }',
+    'html.jx-no-seconds .pl-colon-s, html.jx-no-seconds .pl-sec { display: none; }',
+    'html.jx-still *, html.jx-still *::before, html.jx-still *::after { animation: none !important; transition: none !important; }',
+    'html.jx-still .card { transform: none !important; }',
+    'html.jx-still .pl-sparks, html.jx-still .card-media::after { display: none; }',
+
+    /* card size */
+    'html[data-jx-size="small"] .catalog { grid-template-columns: repeat(8, minmax(0, 1fr)); }',
+    'html[data-jx-size="large"] .catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); }',
+    '@media (max-width: 1100px) { html[data-jx-size="small"] .catalog { grid-template-columns: repeat(6, minmax(0, 1fr)); }',
+    '  html[data-jx-size="large"] .catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); } }',
+    '@media (max-width: 800px) { html[data-jx-size="small"] .catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); }',
+    '  html[data-jx-size="large"] .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); } }',
+    '@media (max-width: 560px) { html[data-jx-size="small"] .catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); }',
+    '  html[data-jx-size="large"] .catalog { grid-template-columns: minmax(0, 1fr); } }',
+
+    /* the button and the panel */
+    /* bottom right, mirroring the info button, so a notification at the top never covers it */
+    '.jx-gear { position: fixed; z-index: 99999; right: 24px; bottom: 24px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center;',
+    '  border: 0; border-radius: 50%; background: #272727; box-shadow: 0 0 0 1px #3d3d3d; color: var(--text); cursor: pointer; }',
+    '.jx-gear:hover { filter: brightness(1.3); }',
+    '@media (max-width: 480px) { .jx-gear { right: 16px; bottom: 16px; } html .aiinfo-panel { max-width: calc(100vw - 150px); } }',
+    '.jx-panel { width: min(100% - 24px, 440px); max-height: min(86vh, 720px); max-height: min(86dvh, 720px); padding: 0; overflow: auto; overscroll-behavior: contain;',
+    '  border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: var(--text); text-align: left; font: inherit; }',
+    '.jx-panel::backdrop { background: rgba(0, 0, 0, .65); }',
+    '.jx-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 20px;',
+    '  background: var(--bg); border-bottom: 1px solid var(--line); }',
+    '.jx-head h2 { margin: 0; font-size: 18px; font-weight: 500; }',
+    '.jx-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 22px; cursor: pointer; }',
+    '.jx-close:hover { background: var(--surface); color: var(--text); }',
+    '.jx-body { padding: 4px 20px 20px; }',
+    '.jx-body h3 { margin: 20px 0 8px; font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }',
+    '.jx-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }',
+    '.jx-choices + .jx-choices { margin-top: 8px; }',
+    '.jx-choice { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 6px 8px; font: inherit; font-size: 13px;',
+    '  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; }',
+    '.jx-choice[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }',
+    '.jx-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; }',
+    '.jx-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0; font-size: 15px; cursor: pointer; }',
+    '.jx-row small { display: block; font-size: 12px; color: var(--muted); }',
+    '.jx-row input { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 40px; height: 24px; margin: 0; border-radius: 99px; background: var(--raised); cursor: pointer; }',
+    '.jx-row input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .15s ease; }',
+    '.jx-row input:checked { background: var(--accent, #d6d6d6); }',
+    '.jx-row input:checked::after { transform: translateX(16px); background: var(--bg); }',
+    '.jx-reset { width: 100%; margin-top: 20px; }',
+    '.jx-panel button:focus-visible, .jx-panel input:focus-visible, .jx-gear:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }'
+  ].join('\n');
+
+  var style = document.createElement('style');
+  style.textContent = css;
+
+  /* ── the panel ── */
+  var panel = null;
+
+  function make(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+  function choice(label, group, value, dot) {
+    var b = make('button', 'jx-choice');
+    b.type = 'button';
+    b.setAttribute('data-group', group);
+    b.setAttribute('data-value', value);
+    if (dot) { var d = make('span', 'jx-dot'); d.style.background = dot; b.appendChild(d); }
+    b.appendChild(document.createTextNode(label));
+    b.addEventListener('click', function () { set(group, value); });
+    return b;
+  }
+  function refreshPanel() {
+    if (!panel) return;
+    Array.prototype.forEach.call(panel.querySelectorAll('.jx-choice[data-group]'), function (b) {
+      b.setAttribute('aria-pressed', String(get(b.getAttribute('data-group')) === b.getAttribute('data-value')));
+    });
+    Array.prototype.forEach.call(panel.querySelectorAll('input[data-name]'), function (i) { i.checked = get(i.getAttribute('data-name')); });
+  }
+
+  function buildPanel() {
+    var gear = make('button', 'jx-gear');
+    gear.type = 'button';
+    gear.title = 'Settings';
+    gear.setAttribute('aria-label', 'Settings');
+    gear.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+      '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>';
+
+    panel = make('dialog', 'jx-panel');
+    panel.setAttribute('aria-label', 'Settings');
+    var head = make('div', 'jx-head'), close = make('button', 'jx-close', '×'), body = make('div', 'jx-body');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close settings');
+    head.appendChild(make('h2', '', 'Settings'));
+    head.appendChild(close);
+    panel.appendChild(head);
+    panel.appendChild(body);
+
+    ['Colors', 'Funny'].forEach(function (group) {
+      body.appendChild(make('h3', '', group === 'Colors' ? 'Themes' : 'Funny themes'));
+      var grid = make('div', 'jx-choices');
+      Object.keys(THEMES).forEach(function (id) {
+        var t = THEMES[id];
+        if (t.group !== group) return;
+        grid.appendChild(choice(t.label, 'theme', id, t.hue === undefined ? '#9a9a9a' : palette(t)['--accent']));
+      });
+      body.appendChild(grid);
+    });
+
+    SWITCHES.forEach(function (section) {
+      body.appendChild(make('h3', '', section[0]));
+      section[1].forEach(function (s) {
+        var row = make('label', 'jx-row'), text = make('span', '', s[1]), input = make('input');
+        if (s[2]) text.appendChild(make('small', '', s[2]));
+        input.type = 'checkbox';
+        input.setAttribute('role', 'switch');
+        input.setAttribute('data-name', s[0]);
+        input.addEventListener('change', function () { set(s[0], input.checked); });
+        row.appendChild(text);
+        row.appendChild(input);
+        body.appendChild(row);
+      });
+    });
+
+    body.appendChild(make('h3', '', 'Game card size'));
+    var sizes = make('div', 'jx-choices');
+    [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']].forEach(function (s) { sizes.appendChild(choice(s[1], 'size', s[0])); });
+    body.appendChild(sizes);
+
+    var reset = make('button', 'jx-choice jx-reset', 'Reset to default');
+    reset.type = 'button';
+    reset.addEventListener('click', function () { store({}); apply(); });
+    body.appendChild(reset);
+
+    gear.addEventListener('click', function () { refreshPanel(); panel.showModal(); });
+    close.addEventListener('click', function () { panel.close(); });
+    // a click on the dimmed area around the panel closes it
+    panel.addEventListener('click', function (e) {
+      var r = panel.getBoundingClientRect();
+      if (e.target === panel && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) panel.close();
+    });
+
+    document.body.appendChild(gear);
+    document.body.appendChild(panel);
+  }
+
+  window.jxSettings = { get: get, set: set };
+
+  function start() {
+    document.head.appendChild(style);     // added last, so it wins over the page's own styles
+    buildPanel();
+    var count = document.querySelector('.online iframe');
+    if (count) count.addEventListener('load', styleCount);
+    apply();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
