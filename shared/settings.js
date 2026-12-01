@@ -12,6 +12,7 @@
  *     name     website name (logo text and tab name). Leave out to keep "jaxxed"
  *     welcome  the big greeting. Leave out to keep "Welcome!"  (keep it short so it fits on phones)
  *     font     a different font. Leave out to keep the normal one
+ *     rainbow  true = the colour keeps moving through the whole rainbow
  */
 (function () {
   'use strict';
@@ -21,6 +22,7 @@
   var COMIC = '"Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive';
   var SERIF = 'Georgia, "Times New Roman", serif';
   var LOGO_HUE = 276;   // colour of the original purple logo
+  var RAINBOW_S = 12;   // seconds the Rainbow theme takes to go all the way round
 
   var THEMES = {
     classic: { label: 'Classic' },
@@ -30,6 +32,7 @@
     green:   { label: 'Green',  hue: 135 },
     orange:  { label: 'Orange', hue: 26 },
     pink:    { label: 'Pink',   hue: 328 },
+    rainbow: { label: 'Rainbow', hue: 0, rainbow: true },
     evil:    { label: 'Evil',     hue: 0,   sat: 1.25, name: 'EVIL jaxxed',    welcome: 'You again.', font: SERIF },
     hacker:  { label: 'Hacker',   hue: 120, sat: 1.25, name: 'j4xx3d',         welcome: 'ACCESS OK',  font: MONO },
     pirate:  { label: 'Pirate',   hue: 36,  sat: 0.8,  name: "Cap'n jaxxed",   welcome: 'Ahoy!',      font: SERIF },
@@ -132,10 +135,11 @@
   var me = document.currentScript;
   function siteFile(name) { return new URL('../' + name, me.src).href; }
   var gifCache = {};
-  function iconUrl(file, themeId) {
-    var t = THEMES[themeId];
-    if (t.hue === undefined || (t.hue === LOGO_HUE && !t.sat)) return Promise.resolve(siteFile(file));
-    var key = file + '|' + themeId;
+  /* "turn" is only used by the Rainbow theme, which asks for one colour at a time */
+  function iconUrl(file, themeId, turn) {
+    var t = THEMES[themeId], hue = turn === undefined ? t.hue : turn;
+    if (hue === undefined || (hue === LOGO_HUE && !t.sat) || (t.rainbow && turn === undefined)) return Promise.resolve(siteFile(file));
+    var key = file + '|' + themeId + '|' + hue;
     if (!gifCache[key]) {
       gifCache[key] = fetch(siteFile(file)).then(function (r) {
         if (!r.ok) throw new Error('http ' + r.status);
@@ -145,7 +149,7 @@
           var reader = new FileReader();
           reader.onload = function () { done(reader.result); };
           reader.onerror = fail;
-          reader.readAsDataURL(new Blob([recolorGif(buf, t.hue, t.sat === undefined ? 1 : t.sat)], { type: 'image/gif' }));
+          reader.readAsDataURL(new Blob([recolorGif(buf, hue, t.sat === undefined ? 1 : t.sat)], { type: 'image/gif' }));
         });
       }).catch(function () { delete gifCache[key]; return siteFile(file); });
     }
@@ -180,7 +184,13 @@
     doc.title = name;
     var color = doc.querySelector('meta[name="theme-color"]');
     if (color) color.setAttribute('content', bg);
-    iconUrl('favicon-small.gif', themeId).then(function (url) {
+    if (!THEMES[themeId].rainbow) tabIcon(themeId);        // the rainbow sets its own as it goes
+  }
+
+  function tabIcon(themeId, turn) {
+    var doc = document;
+    try { if (window.top !== window && window.top.__jxShell === true) doc = window.top.document; } catch (e) {}
+    iconUrl('favicon-small.gif', themeId, turn).then(function (url) {
       if (get('theme') !== themeId) return;                // another theme was picked meanwhile
       Array.prototype.forEach.call(doc.querySelectorAll('link[rel~="icon"]'), function (l) { l.parentNode.removeChild(l); });
       var link = doc.createElement('link');
@@ -198,6 +208,32 @@
       el.style.color = muted;
       el.style.fontFamily = font || '';
     } catch (e) {}
+  }
+
+  function paint(colors, hue) {
+    var html = document.documentElement;
+    Object.keys(colors).forEach(function (v) { html.style.setProperty(v, colors[v]); });
+    html.style.setProperty('--welcome-color', colors['--accent']);
+    html.style.setProperty('--jx-snow-turn', (hue - 38) + 'deg');
+  }
+
+  /* The Rainbow theme repaints a few times a second. With Animations off it holds one colour. */
+  var rainbowTimer = null, rainbowIcon = null;
+  function rainbowStep() {
+    var hue = get('motion') ? Math.floor(Date.now() / (RAINBOW_S * 1000) * 360) % 360 : LOGO_HUE;
+    document.documentElement.style.setProperty('--jx-hue', hue);
+    paint(palette({ hue: hue }), hue);
+    styleCount();
+    var turn = Math.floor(hue / 60) * 60;                  // the tab icon changes in six bigger steps
+    if (turn !== rainbowIcon) { rainbowIcon = turn; tabIcon('rainbow', turn); }
+  }
+  function rainbow(on) {
+    clearInterval(rainbowTimer);
+    rainbowTimer = null;
+    rainbowIcon = null;
+    if (!on) { document.documentElement.style.removeProperty('--jx-hue'); return; }
+    rainbowStep();
+    if (get('motion')) rainbowTimer = setInterval(rainbowStep, 100);
   }
 
   function apply() {
@@ -229,12 +265,14 @@
     });
     greet(t.welcome || 'Welcome!');
     dressTab(id, name, colors ? colors['--bg'] : '#0f0f0f');
+    rainbow(!!t.rainbow);
     styleCount();
     refreshPanel();
 
     // game pages read these two to match their home button and loading screen to the theme
     var v = saved(), filter = '', bg = colors ? colors['--bg'] : '';
-    if (colors) filter = 'hue-rotate(' + (t.hue - LOGO_HUE) + 'deg) saturate(' + (t.sat === undefined ? 1 : t.sat) + ')';
+    if (t.rainbow) filter = 'rainbow';
+    else if (colors) filter = 'hue-rotate(' + (t.hue - LOGO_HUE) + 'deg) saturate(' + (t.sat === undefined ? 1 : t.sat) + ')';
     if ((v.iconFilter || '') !== filter || (v.loadBg || '') !== bg) {
       var copy = {};
       Object.keys(v).forEach(function (k) { copy[k] = v[k]; });
@@ -261,6 +299,9 @@
     T + '.pl-time, ' + T + '.pl-wd { color: var(--text); }',
     T + '.pl-mer, ' + T + '.pl-date { color: var(--muted); }',
     T + '#jx-snow { filter: brightness(.65) sepia(1) saturate(5) hue-rotate(var(--jx-snow-turn, 0deg)); }',
+    /* rainbow: every letter of the greeting gets its own colour, and the logo turns with it */
+    'html[data-jx-theme="rainbow"] .welcome .ch { color: hsl(calc(var(--jx-hue, 0) + var(--i) * 40), 90%, 68%); }',
+    'html[data-jx-theme="rainbow"] .brand img { filter: hue-rotate(calc((var(--jx-hue, 276) - 276) * 1deg)); }',
     'html.jx-font body, html.jx-font .welcome, html.jx-font .pl-embed, html.jx-font .aiinfo-root { font-family: var(--jx-font); }',
 
     /* switches */
@@ -475,7 +516,8 @@
     var grid = make('div', 'jx-choices');
     Object.keys(THEMES).forEach(function (id) {
       var t = THEMES[id];
-      grid.appendChild(choice(t.label, 'theme', id, t.hue === undefined ? '#9a9a9a' : palette(t)['--accent']));
+      var dot = t.rainbow ? 'conic-gradient(#f55, #fb3, #fe4, #5d6, #4be, #a6f, #f55)' : t.hue === undefined ? '#9a9a9a' : palette(t)['--accent'];
+      grid.appendChild(choice(t.label, 'theme', id, dot));
     });
     body.appendChild(grid);
 
