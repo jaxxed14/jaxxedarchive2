@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-11-30-c
+ * lock.js  -  build 2026-11-30-d
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch and the black lock screen.
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-30-c";
+  var BUILD = "2026-11-30-d";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -1024,7 +1024,7 @@
   // ===========================================================================
   // NOTIFICATION BAR + POLL CARD
   // ===========================================================================
-  var noteText, noteClose, pollCard, pollQ, pollTime, pollX, pollOpts, pollMsg, pollFill;
+  var noteBar, noteText, noteClose, pollCard, pollQ, pollTime, pollX, pollOpts, pollMsg, pollFill;
   var dismissedMsgId = null;
   var LINGER_MS = 3500;       // how long "Poll closed" stays up after the poll ends
   var OPT_STYLE = "flex:1 1 auto;min-height:44px;padding:8px 14px;margin:0 8px 8px 0;border:1px solid #444;border-radius:999px;" +
@@ -1070,11 +1070,12 @@
     box = el("div", cover
       ? "position:fixed;top:0;left:0;right:0;bottom:0;z-index:" + (Z - 1) + ";display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.75);font-family:" + FONT + ";"
       : "display:none;margin-bottom:8px;pointer-events:none;font-family:" + FONT + ";");
-    var bar = el("div", "pointer-events:auto;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;" +
+    var bar = noteBar = el("div", "pointer-events:auto;position:relative;display:flex;align-items:center;justify-content:center;" +
+      "min-height:" + (cover ? "64px" : "50px") + ";padding:12px 52px;" +      // equal room both sides keeps the text centred
       "background:#212121;color:#f1f1f1;border:1px solid #3d3d3d;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.35);" +
       "font-size:" + (cover ? "22px" : "16px") + ";font-weight:500;line-height:1.3;box-sizing:border-box;" + (cover ? "max-width:90%;" : ""));
-    noteText = el("span", "flex:1;min-width:0;overflow-wrap:anywhere;word-wrap:break-word;");
-    noteClose = el("button", "flex:none;margin-left:12px;border:0;background:transparent;color:#fff;font-size:20px;line-height:1;padding:8px 10px;cursor:pointer;font-family:inherit;");
+    noteText = el("span", "min-width:0;text-align:center;overflow-wrap:anywhere;word-wrap:break-word;");
+    noteClose = el("button", "position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#fff;font-size:20px;line-height:1;padding:8px 10px;cursor:pointer;font-family:inherit;");
     noteClose.type = "button";
     noteClose.textContent = "✕";
     noteClose.setAttribute("aria-label", "Dismiss");
@@ -1126,6 +1127,23 @@
     renderPoll();
   });
 
+  // Some pages have Home / Fullscreen buttons floating in the top left corner. Wide screens: leave
+  // that much room on both sides so the text stays centred. Narrow screens: sit just below them.
+  function layoutNotice() {
+    if (!uiBuilt) return;
+    var right = 0, bottom = 0;
+    Array.prototype.forEach.call(document.querySelectorAll(".jx-btn"), function (b) {
+      var r = b.getBoundingClientRect();
+      if (r.width && r.height) { right = Math.max(right, r.right); bottom = Math.max(bottom, r.bottom); }
+    });
+    var below = right > 0 && window.innerWidth < 600;
+    var side = right > 0 && !below ? Math.ceil(right) : 0;
+    stack.style.top = (below ? Math.ceil(bottom) + 8 : 8) + "px";
+    if (!cover) noteBar.style.paddingLeft = noteBar.style.paddingRight = Math.max(52, side) + "px";
+    pollCard.style.paddingLeft = pollCard.style.paddingRight = Math.max(14, side) + "px";
+  }
+  window.addEventListener("resize", layoutNotice);
+
   function gotMessage(v) {
     msg = v && typeof v === "object" ? v : null;
     dbg("message", msg ? JSON.stringify(msg) : "(none)");
@@ -1141,6 +1159,7 @@
     if (pollShowing()) { box.style.display = "none"; return; }   // a poll replaces the notification while it's up
     noteText.textContent = String(v.text);                  // textContent: messages can't inject HTML
     box.style.display = cover ? "flex" : "block";
+    layoutNotice();
   }
 
   // ---- polls: poll/public = {id, question, options[], seconds, endsAt, status} ----
@@ -1230,6 +1249,7 @@
     pollMsg.textContent = m;
     pollMsg.style.display = m ? "block" : "none";
     pollCard.style.display = "block";
+    layoutNotice();
   }
 
   function vote(i) {
@@ -1520,6 +1540,7 @@
     var r = root();
     if (stack && stack.parentNode !== r) r.appendChild(stack);
     if (cover && box && box.parentNode !== r) r.appendChild(box);
+    layoutNotice();
   }, 1000);
 
   setInterval(check, CHECK_MS);
