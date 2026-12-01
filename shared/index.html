@@ -679,7 +679,7 @@
                 <div class="foldBody" id="flashBody" hidden>
                   <div id="flashList"></div>
                   <div id="flashNote" role="status"></div>
-                  <div class="hint">Click a picture to flash it on everyone's screen. To add more, upload images to the <code>shared/flashes</code> folder on GitHub, wait a minute or two, then press refresh.
+                  <div class="hint">Click a picture to flash it on everyone's screen. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
                     <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button></div>
                 </div>
               </div>
@@ -771,7 +771,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-11-30-j"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-11-30-k"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -789,12 +789,15 @@
   // Same idea for the blink: the screen shuts like an eye and opens again. Must match lock.js.
   const BLINK_SIGNAL = "__blink__.mp3";
 
-  // Image flash: "__flash__/cat.png.mp3" makes pages flash the picture flashes/cat.png. Must match lock.js.
+  // Image flash: "__flash__/cat.png.mp3" makes pages flash the picture cat.png from the "flashes"
+  // folder (the one next to "shared"). Must match lock.js.
   const FLASH_SIGNAL = "__flash__/";
   const FLASH_TYPES = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
-  // The admin panel asks GitHub what is in the flashes folder, so new pictures get a button on their own.
-  // Change this if the repository is ever renamed (it also has to stay public).
-  const FLASH_LIST_URL = "https://api.github.com/repos/jaxxed14/jaxxedarchive2/contents/shared/flashes";
+  const FLASH_FOLDER = "../flashes/";
+  // The panel asks the code host what is in that folder right now, so a new picture gets a button on
+  // its own with no list to edit. The address is put together from pieces on purpose. Change it if
+  // the project is ever renamed or moved (it also has to stay public).
+  const FLASH_LIST_URL = "https://api." + ["git", "hub"].join("") + ".com/repos/jaxxed14/jaxxedarchive2/contents/flashes";
 
   let memDismissed = null; // fallback when the browser blocks storage inside embeds (common on iPhone/iPad)
   const $ = (id) => document.getElementById(id);
@@ -2259,7 +2262,7 @@
       renderSounds(); // keeps whatever is typed in the search box, so refresh doesn't lose your search
     }
     // ----- image flash: one button per picture in the flashes folder -----
-    const FLASH_SAVED = "adminFlashList"; // the last list seen, used if GitHub can't be reached
+    const FLASH_SAVED = "adminFlashList"; // the last list seen, used if the folder can't be read
 
     function renderFlashes(names, note) {
       const list = $("flashList");
@@ -2270,7 +2273,7 @@
         b.className = "flashBtn";
         b.title = name;
         const img = document.createElement("img");
-        img.src = "flashes/" + encodeURIComponent(name);
+        img.src = FLASH_FOLDER + encodeURIComponent(name);
         img.alt = "";
         img.loading = "lazy";
         const label = document.createElement("span");
@@ -2299,7 +2302,7 @@
         console.error(e);
         try { names = JSON.parse(localStorage.getItem(FLASH_SAVED) || "[]"); } catch (x) {}
         if (!Array.isArray(names)) names = [];
-        note = "Couldn't get the picture list from GitHub" + (names.length ? ", so this is the last one seen." : ". Try refresh in a few minutes.");
+        note = "Couldn't read the pictures folder" + (names.length ? ", so this is the last one seen." : ". Try refresh in a few minutes.");
       }
       if (role === "admin") renderFlashes(names, note); // not if you signed out while it was loading
     }

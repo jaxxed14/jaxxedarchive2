@@ -1,8 +1,8 @@
 /*
- * lock.js  -  build 2026-11-30-h
+ * lock.js  -  build 2026-11-30-k
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
- * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink and the black lock screen.
+ * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash and the black lock screen.
  * It also reports the page's name to the "Live traffic" list in the admin panel, and saves one
  * "visit" per person per page (shown in the admin's "Recent traffic" list). Refreshing or switching
  * pages doesn't count again until the person has been away from the site for 30 minutes.
@@ -21,7 +21,7 @@
  * Optional extras on that same line:
  *     data-cover="true"   the notification covers the whole page (tap the X to dismiss)
  *                         instead of being a bar across the top
- *     data-lock="off"     this page never gets locked, jumpscared, glitched or blinked (every other
+ *     data-lock="off"     this page never gets locked, jumpscared, glitched, blinked or flashed (every other
  *                         page does, the menu included)
  *     data-loading="off"  no loading screen on this page (the menu has one too, unless you turn it off like this)
  *     data-loading-seconds="3"  shortest time the loading screen stays up (default 3, up to 15)
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-30-j";
+  var BUILD = "2026-11-30-k";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -63,7 +63,7 @@
   var JS_MAX_S = 60;            // safety net so it can never get stuck on screen
   var GLITCH_SIGNAL = "__glitch__.mp3";  // sent like a sound, but means "glitch the screen" (no such file; must match index.html)
   var BLINK_SIGNAL = "__blink__.mp3";    // same idea, means "blink the screen"
-  var FLASH_SIGNAL = "__flash__/";       // "__flash__/cat.png.mp3" means "flash the picture flashes/cat.png" (must match index.html)
+  var FLASH_SIGNAL = "__flash__/";       // "__flash__/cat.png.mp3" means "flash flashes/cat.png" (must match index.html)
   var FLASH_TYPES = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
   var SOUND_MAX_AGE_MS = 45000; // ignore a sound older than this (a device that just woke up)
   var CHECK_MS = 5000;          // plain-web-request check, in case the live connection quietly drops (iPads do that)
@@ -1133,6 +1133,11 @@
 
   function flashStop() {
     flashRun++;                 // also cancels a picture that is still downloading
+    flashRemove();
+  }
+
+  // takes the picture off the screen
+  function flashRemove() {
     clearTimeout(flashTimer);
     if (flashEl && flashEl.parentNode) flashEl.parentNode.removeChild(flashEl);
     flashEl = null;
@@ -1159,11 +1164,11 @@
       if (flashBlocked() || Date.now() - asked > FLASH_LATE_MS) { dbg("last flash", "skipped"); return; }
       flashShow(img);
     };
-    img.src = assetUrl("flashes/" + encodeURIComponent(name));
+    img.src = assetUrl("../flashes/" + encodeURIComponent(name));
   }
 
   function flashShow(img) {
-    flashStop();
+    flashRemove();
     var total = FLASH_POP_MS + FLASH_FADE_MS;
     flashEl = el("sn-flash", "position:fixed;top:0;left:0;right:0;bottom:0;display:block;width:100%;height:100%;" +
       "max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:transparent;" +
@@ -1181,7 +1186,7 @@
       ], { duration: total, fill: "forwards" });
     } catch (e) {}
     flashShownAt = Date.now();
-    flashTimer = setTimeout(flashStop, total);
+    flashTimer = setTimeout(flashRemove, total);
     dbg("last flash", "shown");
   }
 
