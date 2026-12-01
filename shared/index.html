@@ -6,14 +6,14 @@
 <title>Site Notice</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
     background: transparent;
-    font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: "Roboto", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
@@ -48,11 +48,11 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px 16px;
-    background: #7c3aed;
+    background: #212121;
     color: #fff;
-    border: 2px solid #2e1065;
+    border: 1px solid #3d3d3d;
     border-radius: 12px;
-    box-shadow: 0 3px 0 #2e1065;
+    box-shadow: none;
     font-size: 16px;
     font-weight: 600;
     animation: pop .3s ease-out;
@@ -79,39 +79,39 @@
   html.siteStyle body { padding: 2px 4px; }
   html.siteStyle #banner {
     padding: 10px 16px;
-    background: #160a2b;
-    color: #f3e8ff;
-    border: 1px solid rgba(155, 47, 247, .7);
+    background: #212121;
+    color: #f1f1f1;
+    border: 1px solid #3d3d3d;
     border-radius: 14px;
     box-shadow: none;
     font-size: 15px;
     font-weight: 500;
   }
-  html.siteStyle #bannerClose { color: #c77dff; }
+  html.siteStyle #bannerClose { color: #a0a0a0; }
   html.siteStyle #bannerClose:hover { color: #fff; }
   html.siteStyle #pollCard {
-    background: #160a2b;
-    color: #f3e8ff;
-    border: 1px solid rgba(155, 47, 247, .7);
+    background: #212121;
+    color: #f1f1f1;
+    border: 1px solid #3d3d3d;
     border-radius: 14px;
     box-shadow: none;
   }
-  html.siteStyle #pollClose { color: #c77dff; }
+  html.siteStyle #pollClose { color: #a0a0a0; }
   html.siteStyle .pollOpt {
     background: transparent;
-    color: #e0aaff;
-    border: 1px solid #9b2ff7;
+    color: #f1f1f1;
+    border: 1px solid #555555;
     border-radius: 10px;
   }
-  html.siteStyle .pollOpt:hover:not(:disabled) { background: rgba(155, 47, 247, .25); }
-  html.siteStyle .pollOpt.mine { background: #9b2ff7; color: #fff; }
-  html.siteStyle #pollBar { background: rgba(199, 125, 255, .25); }
-  html.siteStyle #pollBarFill { background: #c77dff; }
+  html.siteStyle .pollOpt:hover:not(:disabled) { background: #2a2a2a; }
+  html.siteStyle .pollOpt.mine { background: #f1f1f1; color: #0f0f0f; }
+  html.siteStyle #pollBar { background: rgba(255,255,255,.14); }
+  html.siteStyle #pollBarFill { background: #f1f1f1; }
 
   /* ---------- Admin page (?mode=admin) ----------
      No button. The page opens on the code box; once the code is accepted, the panels
      fill the whole page. */
-  html.adminMode, html.adminMode body { background: #6d28d9; }
+  html.adminMode, html.adminMode body { background: #0f0f0f; }
   html.adminMode body {
     padding: 0;
     min-height: 100vh;
@@ -132,7 +132,7 @@
   /* Before the code is entered, the code box sits in the middle of the page */
   #panel:not(.signedIn) { justify-content: center; }
   /* Once signed in, the status line stays in view while the page scrolls */
-  #panel.signedIn #status { position: sticky; top: 0; z-index: 5; padding: 6px 0; background: #6d28d9; }
+  #panel.signedIn #status { position: sticky; top: 0; z-index: 5; padding: 6px 0; background: #0f0f0f; }
   #menuView { width: 100%; max-width: 1600px; margin: 0 auto; }
   @media (max-width: 640px) {
     #panel { padding: 16px; }
@@ -141,10 +141,10 @@
   input[type=password], input[type=search], #code, textarea {
     width: 100%;
     padding: 10px;
-    border: 2px solid #2e1065;
+    border: 1px solid #3d3d3d;
     border-radius: 8px;
-    background: #fff;
-    color: #2e1065;
+    background: #1c1c1c;
+    color: #f1f1f1;
     font: inherit;
     font-size: 16px; /* 16px or bigger stops iPhone Safari from zooming in on tap */
     resize: vertical;
@@ -154,23 +154,23 @@
   /* Looks like a password box (dots) but isn't one, so Chrome never offers to save it as a password */
   #code { -webkit-text-security: disc; text-security: disc; }
   input[type=password]:focus, input[type=search]:focus, #code:focus, textarea:focus {
-    outline: 3px solid #d8b4fe;
+    outline: 3px solid #8a8a8a;
     outline-offset: 1px;
   }
-  ::placeholder { color: #8b7aa8; opacity: 1; }
+  ::placeholder { color: #8a8a8a; opacity: 1; }
   .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   .btn {
     min-height: 44px;
     padding: 7px 14px;
-    border: 2px solid #2e1065;
+    border: 1px solid #3d3d3d;
     border-radius: 8px;
-    background: #fff;
-    color: #2e1065;
+    background: #272727;
+    color: #f1f1f1;
     font-weight: 600;
   }
-  .btn:hover { background: #ede9fe; }
-  .btn.primary { background: #d8b4fe; color: #2e1065; }
-  .btn.primary:hover { background: #c084fc; }
+  .btn:hover { background: #333333; }
+  .btn.primary { background: #f1f1f1; color: #0f0f0f; }
+  .btn.primary:hover { background: #d4d4d4; }
   #status { min-height: 18px; margin-bottom: 8px; font-size: 13px; font-weight: 600; text-align: center; }
 
   /* Sign-in box: centered on the page */
@@ -183,16 +183,16 @@
     .menuCols { flex-direction: column; }
     .menuCol + .menuCol { padding-left: 0; border-left: 0; }
   }
-  .menuCol + .menuCol { padding-left: 32px; border-left: 2px dashed rgba(255,255,255,.35); }
+  .menuCol + .menuCol { padding-left: 32px; border-left: 1px solid #303030; }
   #soundSection { margin-top: 0; padding-top: 0; border-top: 0; }
   #status.err { color: #fecaca; }
   #status.ok  { color: #bbf7d0; }
 
-  .section { margin-top: 14px; padding-top: 10px; border-top: 2px dashed rgba(255,255,255,.35); }
+  .section { margin-top: 14px; padding-top: 10px; border-top: 1px solid #303030; }
   .linkBtn {
     border: 0;
     background: transparent;
-    color: #e9d5ff;
+    color: #a0a0a0;
     font-size: 12px;
     font-weight: 600;
     text-decoration: underline;
@@ -214,12 +214,12 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: #5b21b6;
+    color: #f1f1f1;
     font-size: 16px;
     line-height: 1;
   }
-  #soundSearchClear:hover { background: #ede9fe; }
-  #soundCount { font-weight: 600; color: #e9d5ff; }
+  #soundSearchClear:hover { background: #2a2a2a; }
+  #soundCount { font-weight: 600; color: #a0a0a0; }
 
   #soundList {
     max-height: 420px;                 /* fallback */
@@ -227,29 +227,29 @@
     max-height: max(320px, calc(100dvh - 290px));
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    border: 2px solid #2e1065;
+    border: 1px solid #3d3d3d;
     border-radius: 8px;
-    background: #fff;
+    background: #1c1c1c;
   }
   /* Wider, easier-to-grab scrollbar (Chrome, Edge, Safari) */
   #soundList::-webkit-scrollbar { width: 18px; }
-  #soundList::-webkit-scrollbar-track { background: #f1ecfb; }
+  #soundList::-webkit-scrollbar-track { background: #1c1c1c; }
   #soundList::-webkit-scrollbar-thumb {
-    background: #7c3aed;
-    border: 4px solid #f1ecfb;
+    background: #212121;
+    border: 4px solid #1c1c1c;
     border-radius: 10px;
     min-height: 48px;
   }
-  #soundList .note { padding: 12px; font-size: 14px; color: #5b4a78; }
+  #soundList .note { padding: 12px; font-size: 14px; color: #a0a0a0; }
   .soundBtn {
     display: block;
     width: 100%;
     min-height: 52px;
     padding: 10px 12px;
     border: 0;
-    border-bottom: 1px solid #e5dcfa;
-    background: #fff;
-    color: #2e1065;
+    border-bottom: 1px solid #303030;
+    background: #1c1c1c;
+    color: #f1f1f1;
     text-align: left;
     font-size: 16px;
     overflow: hidden;
@@ -257,77 +257,77 @@
     white-space: nowrap;
   }
   .soundBtn:last-child { border-bottom: 0; }
-  .soundBtn:hover { background: #f5f3ff; }
-  .soundBtn:active { background: #ddd0ff; }
-  .soundBtn mark { background: #d8b4fe; color: #2e1065; border-radius: 3px; padding: 0 1px; }
+  .soundBtn:hover { background: #272727; }
+  .soundBtn:active { background: #333333; }
+  .soundBtn mark { background: #555555; color: #ffffff; border-radius: 3px; padding: 0 1px; }
 
   #trafficList {
     max-height: 260px;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    border: 2px solid #2e1065;
+    border: 1px solid #3d3d3d;
     border-radius: 8px;
-    background: #fff;
-    color: #2e1065;
+    background: #1c1c1c;
+    color: #f1f1f1;
   }
-  #trafficList .note { padding: 10px; font-size: 13px; color: #5b4a78; }
+  #trafficList .note { padding: 10px; font-size: 13px; color: #a0a0a0; }
   #trafficList .trow {
     display: flex;
     justify-content: space-between;
     gap: 10px;
     padding: 9px 10px;
-    border-bottom: 1px solid #e5dcfa;
+    border-bottom: 1px solid #303030;
     font-size: 14px;
   }
   #trafficList .trow:last-child { border-bottom: 0; }
   #trafficList .trow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #trafficList .trow b { flex: none; color: #5b21b6; }
-  #trafficTotal { font-weight: 600; color: #e9d5ff; }
+  #trafficList .trow b { flex: none; color: #f1f1f1; }
+  #trafficTotal { font-weight: 600; color: #a0a0a0; }
 
   /* ---------- Recent traffic (visits per page over the last 1 to 24 hours) ---------- */
-  #visitsTotal { font-weight: 600; color: #e9d5ff; }
+  #visitsTotal { font-weight: 600; color: #a0a0a0; }
   #visitsChips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .chip {
     min-height: 40px;
     min-width: 52px;
     padding: 6px 12px;
-    border: 2px solid #2e1065;
+    border: 1px solid #3d3d3d;
     border-radius: 8px;
-    background: #fff;
-    color: #2e1065;
+    background: #1c1c1c;
+    color: #f1f1f1;
     font-weight: 700;
   }
-  .chip:hover { background: #ede9fe; }
-  .chip.on { background: #d8b4fe; }
-  #visitsSlider { display: block; width: 100%; margin: 4px 0 2px; accent-color: #d8b4fe; height: 32px; }
+  .chip:hover { background: #2a2a2a; }
+  .chip.on { background: #f1f1f1; color: #0f0f0f; }
+  #visitsSlider { display: block; width: 100%; margin: 4px 0 2px; accent-color: #8a8a8a; height: 32px; }
   #visitsSlider.dim { opacity: .4; }
   #visitsLabel { font-size: 12px; margin-bottom: 8px; opacity: .9; }
   #visitsList {
     max-height: 320px;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    border: 2px solid #2e1065;
+    border: 1px solid #3d3d3d;
     border-radius: 8px;
-    background: #fff;
-    color: #2e1065;
+    background: #1c1c1c;
+    color: #f1f1f1;
   }
-  #visitsList .note { padding: 10px; font-size: 13px; color: #5b4a78; }
-  #visitsList .vrow { position: relative; padding: 9px 10px; border-bottom: 1px solid #e5dcfa; font-size: 14px; overflow: hidden; }
+  #visitsList .note { padding: 10px; font-size: 13px; color: #a0a0a0; }
+  #visitsList .vrow { position: relative; padding: 9px 10px; border-bottom: 1px solid #303030; font-size: 14px; overflow: hidden; }
   #visitsList .vrow:last-child { border-bottom: 0; }
-  #visitsList .vbar { position: absolute; left: 0; top: 0; bottom: 0; background: #ede9fe; z-index: 0; }
+  #visitsList .vbar { position: absolute; left: 0; top: 0; bottom: 0; background: #2e2e2e; z-index: 0; }
   #visitsList .vtop { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 10px; }
   #visitsList .vtop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #visitsList .vtop b { flex: none; color: #5b21b6; font-variant-numeric: tabular-nums; }
-  #visitsList .vrank { display: inline-block; min-width: 22px; color: #8b7aa8; font-weight: 700; }
-  #visitsList .vrow.menuRow { background: #faf8ff; color: #5b4a78; }
-  #visitsList .vrow.menuRow .vtop b { color: #5b4a78; }
+  #visitsList .vtop b { flex: none; color: #f1f1f1; font-variant-numeric: tabular-nums; }
+  #visitsList .vrank { display: inline-block; min-width: 22px; color: #8a8a8a; font-weight: 700; }
+  #visitsList .vrow.menuRow { background: #161616; color: #a0a0a0; }
+  #visitsList .vrow.menuRow .vtop b { color: #a0a0a0; }
 
   /* Clear traffic: deletes whatever range is selected above (admin only) */
   #clearTraffic { margin-top: 10px; }
   #clearTraffic .row { margin-top: 0; }
   #clearTraffic .btn:disabled { opacity: .6; cursor: default; }
-  .btn.danger { border-color: #7f1d1d; color: #7f1d1d; }
-  .btn.danger:hover:not(:disabled) { background: #fee2e2; }
+  .btn.danger { border-color: #7f1d1d; color: #fca5a5; }
+  .btn.danger:hover:not(:disabled) { background: #3a1717; }
   .btn.danger.armed { background: #dc2626; border-color: #7f1d1d; color: #fff; }
   .btn.danger.armed:hover:not(:disabled) { background: #b91c1c; }
   #clearMsg { min-height: 18px; margin-top: 8px; font-size: 13px; font-weight: 600; }
@@ -337,11 +337,11 @@
   /* ---------- Poll card (everyone sees this while a poll is running) ---------- */
   #pollCard {
     padding: 10px 14px 12px;
-    background: #7c3aed;
+    background: #212121;
     color: #fff;
-    border: 2px solid #2e1065;
+    border: 1px solid #3d3d3d;
     border-radius: 12px;
-    box-shadow: 0 3px 0 #2e1065;
+    box-shadow: none;
     animation: pop .3s ease-out;
   }
   #banner:not(.hidden) + #pollCard { margin-top: 8px; }
@@ -363,40 +363,40 @@
     flex: 1 1 auto;
     min-height: 44px;
     padding: 8px 14px;
-    border: 2px solid #2e1065;
+    border: 1px solid #3d3d3d;
     border-radius: 8px;
-    background: #fff;
-    color: #2e1065;
+    background: #1c1c1c;
+    color: #f1f1f1;
     font-size: 16px;
     font-weight: 600;
     overflow-wrap: anywhere;
   }
-  .pollOpt.mine { background: #d8b4fe; }
+  .pollOpt.mine { background: #f1f1f1; color: #0f0f0f; }
   .pollOpt.mine::before { content: "\2713\00a0"; }
   .pollOpt:disabled { opacity: .7; cursor: default; }
   #pollMsg { margin-top: 8px; font-size: 13px; }
   #pollBar { height: 6px; margin-top: 10px; background: rgba(255,255,255,.3); border-radius: 3px; overflow: hidden; }
-  #pollBarFill { height: 100%; width: 100%; background: #d8b4fe; transition: width .25s linear; }
+  #pollBarFill { height: 100%; width: 100%; background: #f1f1f1; transition: width .25s linear; }
 
   /* ---------- Poll results (admin panel) ---------- */
-  #loadingCount { font-weight: 600; color: #e9d5ff; }
+  #loadingCount { font-weight: 600; color: #a0a0a0; }
   #loadingSection .btn:disabled { opacity: .6; cursor: default; }
   #pollAdminQ { font-weight: 600; margin: 2px 0 8px; overflow-wrap: anywhere; }
-  #pollAdminState { font-weight: 600; color: #e9d5ff; }
+  #pollAdminState { font-weight: 600; color: #a0a0a0; }
   #pollAdminRes .prow { margin-bottom: 8px; }
   #pollAdminRes .ptop { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
   #pollAdminRes .ptop span { overflow-wrap: anywhere; }
-  #pollAdminRes .ptop b { flex: none; color: #e9d5ff; }
+  #pollAdminRes .ptop b { flex: none; color: #a0a0a0; }
   #pollAdminRes .track { height: 10px; margin-top: 3px; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.4); border-radius: 6px; overflow: hidden; }
-  #pollAdminRes .fill { height: 100%; background: #c4b5fd; }
-  #pollAdminRes .lead .fill { background: #fff; }
-  #pollAdminRes .note { font-size: 13px; color: #ede9fe; }
-  .hint { margin-top: 8px; font-size: 12px; color: #ede9fe; }
+  #pollAdminRes .fill { height: 100%; background: #9a9a9a; }
+  #pollAdminRes .lead .fill { background: #f1f1f1; }
+  #pollAdminRes .note { font-size: 13px; color: #a0a0a0; }
+  .hint { margin-top: 8px; font-size: 12px; color: #a0a0a0; }
   .hint code { padding: 1px 4px; background: rgba(0,0,0,.25); color: #fff; border-radius: 4px; font-size: 12px; }
 
   /* ---------- Count mode: ?mode=count ----------
-     Plain purple text, no box, transparent background, so it can sit inside another page.
-     Small by default (20px); &size=30 makes it bigger. It also shrinks to fit a very small
+     Plain gray text, no box, transparent background, so it can sit inside another page.
+     Small by default (14px); &size=30 makes it bigger. It also shrinks to fit a very small
      box, and the page never shows a scrollbar. */
   html.countMode { overflow: hidden; }
   html.countMode body {
@@ -410,11 +410,11 @@
   }
   #count {
     text-align: center;
-    font-size: min(var(--count-size, 20px), 9vw, 55vh);
-    font-weight: 800;
+    font-size: min(var(--count-size, 14px), 9vw, 55vh);
+    font-weight: 500;
     line-height: 1.1;
-    color: #7c3aed;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+    color: #a0a0a0;
+    text-shadow: none;
     -webkit-user-select: none;
     user-select: none;
     animation: pop .3s ease-out;
@@ -445,8 +445,8 @@
     font-size: clamp(14px, 4vw, 32px);
     font-weight: 600;
   }
-  #lockBtn.on { background: #b00020; color: #fff; border-color: #2e1065; }
-  #lockState { font-size: 13px; margin-top: 6px; color: #ede9fe; }
+  #lockBtn.on { background: #b00020; color: #fff; border-color: #3d3d3d; }
+  #lockState { font-size: 13px; margin-top: 6px; color: #a0a0a0; }
   .row.tight { margin-top: 0; }
 
   /* ---------- Jumpscare ----------
@@ -505,9 +505,9 @@
     41% { opacity: .3; }
     74% { opacity: .15; }
   }
-  #roleBadge { font-size: 12px; font-weight: 600; color: #e9d5ff; margin-bottom: 8px; }
+  #roleBadge { font-size: 12px; font-weight: 600; color: #a0a0a0; margin-bottom: 8px; }
 
-  #setupError { font-size: 13px; color: #b00020; padding: 6px; }
+  #setupError { font-size: 13px; color: #e5707f; padding: 6px; }
 
   /* Only shown when the address ends in ?debug=1 */
   #debug {
@@ -2594,12 +2594,12 @@
   main();
 </script>
 <style>
-.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,5,25,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
+.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}
 #jx-home{top:10px;left:10px;background:none}
 #jx-fs{top:10px;left:56px}
 .jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
-.jx-btn svg{width:20px;height:20px;stroke:#c78bff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.jx-btn svg{width:20px;height:20px;stroke:#e5e5e5;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* admin page only: keep the sticky status text clear of the two corner buttons */
 #panel.signedIn #status{padding-left:96px;padding-right:96px}
 </style>
