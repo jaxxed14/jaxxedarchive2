@@ -179,16 +179,49 @@
   /* Opened menu: two columns (message / lock / traffic  |  sounds) */
   .menuCols { display: flex; gap: 32px; align-items: stretch; }  /* stretch so the dashed divider runs the full height */
   .menuCol { flex: 1 1 0; min-width: 0; }
+  .menuCol + .menuCol { padding-left: 32px; border-left: 1px solid #303030; }
   @media (max-width: 640px) {
-    .menuCols { flex-direction: column; }
+    .menuCols { flex-direction: column; gap: 0; }
     .menuCol + .menuCol { padding-left: 0; border-left: 0; }
   }
-  .menuCol + .menuCol { padding-left: 32px; border-left: 1px solid #303030; }
-  #soundSection { margin-top: 0; padding-top: 0; border-top: 0; }
   #status.err { color: #fecaca; }
   #status.ok  { color: #bbf7d0; }
 
-  .section { margin-top: 14px; padding-top: 10px; border-top: 1px solid #303030; }
+  /* Collapsible panels: each has a header that opens and closes it */
+  .section { border-bottom: 1px solid #303030; }
+  .foldBtn {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #f1f1f1;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+  }
+  .foldBtn:hover { background: #1c1c1c; }
+  .foldBtn:focus-visible { outline: 3px solid #8a8a8a; outline-offset: -3px; }
+  /* Arrow: points right when closed, down when open */
+  .foldBtn::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: 0 8px 0 2px;
+    border-right: 2px solid #a0a0a0;
+    border-bottom: 2px solid #a0a0a0;
+    transform: rotate(-45deg);
+    transition: transform .15s;
+  }
+  .foldBtn[aria-expanded="true"]::before { transform: rotate(45deg); }
+  .foldBody { padding: 4px 0 16px; }
+  #lockSummary { color: #fca5a5; }
   .linkBtn {
     border: 0;
     background: transparent;
@@ -223,8 +256,8 @@
 
   #soundList {
     max-height: 420px;                 /* fallback */
-    max-height: max(320px, calc(100vh - 290px));   /* grows with the page */
-    max-height: max(320px, calc(100dvh - 290px));
+    max-height: max(320px, calc(100vh - 310px));   /* grows with the page */
+    max-height: max(320px, calc(100dvh - 310px));
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     border: 1px solid #3d3d3d;
@@ -505,7 +538,7 @@
     41% { opacity: .3; }
     74% { opacity: .15; }
   }
-  #roleBadge { font-size: 12px; font-weight: 600; color: #a0a0a0; margin-bottom: 8px; }
+  #roleBadge { font-size: 12px; font-weight: 600; color: #a0a0a0; padding: 10px 4px; border-bottom: 1px solid #303030; }
 
   #setupError { font-size: 13px; color: #e5707f; padding: 6px; }
 
@@ -567,96 +600,113 @@
 
     <div id="menuView" class="hidden">
       <div class="menuCols">
-        <!-- Left column: message, lock, live traffic -->
+        <!-- Left column: message, poll, lock, loading sentences, traffic -->
         <div class="menuCol">
-          <label for="msg">Message to show everyone</label>
-          <textarea id="msg" rows="3" maxlength="500" placeholder="Type your message..."></textarea>
-          <div class="row">
-            <button id="sendBtn" class="btn primary" type="button">Send</button>
-            <button id="clearBtn" class="btn" type="button">Clear</button>
-          </div>
-          <div class="hint">
-            To send a poll, end the message with the options in [ ] and the seconds in [ ], like
-            <code>Should I add a poll? [yes, no, maybe so] [30]</code>
-            (2 to 8 options; the seconds part is optional and defaults to 30).
+          <div class="section" id="msgSection">
+            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="msgBody"><span id="msgTitle">Message to show everyone</span></button>
+            <div class="foldBody" id="msgBody" hidden>
+              <textarea id="msg" aria-labelledby="msgTitle" rows="3" maxlength="500" placeholder="Type your message..."></textarea>
+              <div class="row">
+                <button id="sendBtn" class="btn primary" type="button">Send</button>
+                <button id="clearBtn" class="btn" type="button">Clear</button>
+              </div>
+              <div class="hint">
+                To send a poll, end the message with the options in [ ] and the seconds in [ ], like
+                <code>Should I add a poll? [yes, no, maybe so] [30]</code>
+                (2 to 8 options; the seconds part is optional and defaults to 30).
+              </div>
+            </div>
           </div>
 
           <div id="roleBadge" class="hidden">Moderator access: notifications and live traffic only.</div>
 
           <div class="section hidden" id="pollSection">
-            <label>Poll <span id="pollAdminState"></span></label>
-            <div id="pollAdminQ"></div>
-            <div id="pollAdminRes"></div>
-            <div class="row">
-              <button id="pollEndBtn" class="btn" type="button">End now</button>
-              <button id="pollCancelBtn" class="btn" type="button">Cancel poll</button>
-              <button id="pollClearBtn" class="btn" type="button">Clear</button>
+            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="pollBody"><span>Poll</span> <span id="pollAdminState"></span></button>
+            <div class="foldBody" id="pollBody" hidden>
+              <div id="pollAdminQ"></div>
+              <div id="pollAdminRes"></div>
+              <div class="row">
+                <button id="pollEndBtn" class="btn" type="button">End now</button>
+                <button id="pollCancelBtn" class="btn" type="button">Cancel poll</button>
+                <button id="pollClearBtn" class="btn" type="button">Clear</button>
+              </div>
             </div>
           </div>
 
           <div class="section" id="lockSection">
-            <label>Lock page screens</label>
-            <div class="row tight">
-              <button id="lockBtn" class="btn" type="button">&#128274; Lock all pages</button>
-              <button id="jumpscareBtn" class="btn" type="button">&#128561; Jumpscare everyone</button>
-              <button id="glitchBtn" class="btn" type="button">&#128250; Glitch everyone</button>
-              <button id="blinkBtn" class="btn" type="button">&#128065;&#65039; Blink everyone</button>
+            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="lockBody"><span>Lock page screens</span> <span id="lockSummary"></span></button>
+            <div class="foldBody" id="lockBody" hidden>
+              <div class="row tight">
+                <button id="lockBtn" class="btn" type="button">&#128274; Lock all pages</button>
+                <button id="jumpscareBtn" class="btn" type="button">&#128561; Jumpscare everyone</button>
+                <button id="glitchBtn" class="btn" type="button">&#128250; Glitch everyone</button>
+                <button id="blinkBtn" class="btn" type="button">&#128065;&#65039; Blink everyone</button>
+              </div>
+              <div id="lockState"></div>
             </div>
-            <div id="lockState"></div>
           </div>
 
           <div class="section hidden" id="loadingSection">
-            <label for="loadingList">Loading screen sentences <span id="loadingCount"></span></label>
-            <textarea id="loadingList" rows="7" maxlength="10000" disabled
-                      placeholder="One sentence per line, like:&#10;Warming up the pixels...&#10;Feeding the hamsters..."></textarea>
-            <div class="row">
-              <button id="loadingSaveBtn" class="btn primary" type="button" disabled>Save sentences</button>
-              <button id="loadingUndoBtn" class="btn hidden" type="button">Undo changes</button>
+            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="loadingBody"><span id="loadingTitle">Loading screen sentences</span> <span id="loadingCount"></span></button>
+            <div class="foldBody" id="loadingBody" hidden>
+              <textarea id="loadingList" aria-labelledby="loadingTitle" rows="7" maxlength="10000" disabled
+                        placeholder="One sentence per line, like:&#10;Warming up the pixels...&#10;Feeding the hamsters..."></textarea>
+              <div class="row">
+                <button id="loadingSaveBtn" class="btn primary" type="button" disabled>Save sentences</button>
+                <button id="loadingUndoBtn" class="btn hidden" type="button">Undo changes</button>
+              </div>
+              <div class="hint">One sentence per line. Each time a page loads, it shows a random one.</div>
             </div>
-            <div class="hint">One sentence per line. Each time a page loads, it shows a random one.</div>
           </div>
 
-          <div class="section">
-            <label>Live traffic <span id="trafficTotal"></span></label>
-            <div id="trafficList"></div>
+          <div class="section" id="trafficSection">
+            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="trafficBody"><span>Live traffic</span> <span id="trafficTotal"></span></button>
+            <div class="foldBody" id="trafficBody" hidden>
+              <div id="trafficList"></div>
+            </div>
           </div>
 
           <div class="section" id="visitsSection">
-            <label>Recent traffic <span id="visitsTotal"></span></label>
-            <div id="visitsChips" role="group" aria-label="Time frame">
-              <button type="button" class="chip" data-h="1">1h</button>
-              <button type="button" class="chip" data-h="3">3h</button>
-              <button type="button" class="chip" data-h="6">6h</button>
-              <button type="button" class="chip" data-h="12">12h</button>
-              <button type="button" class="chip" data-h="24">24h</button>
-              <button type="button" class="chip" data-h="all">All time</button>
-            </div>
-            <input id="visitsSlider" type="range" min="1" max="24" step="1" value="24" aria-label="Hours to look back">
-            <div id="visitsLabel"></div>
-            <div id="visitsList"></div>
-            <div id="clearTraffic" class="hidden">
-              <div class="row">
-                <button id="clearTrafficBtn" class="btn danger" type="button" disabled>Clear traffic</button>
-                <button id="clearCancelBtn" class="btn hidden" type="button">Cancel</button>
+            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="visitsBody"><span>Recent traffic</span> <span id="visitsTotal"></span></button>
+            <div class="foldBody" id="visitsBody" hidden>
+              <div id="visitsChips" role="group" aria-label="Time frame">
+                <button type="button" class="chip" data-h="1">1h</button>
+                <button type="button" class="chip" data-h="3">3h</button>
+                <button type="button" class="chip" data-h="6">6h</button>
+                <button type="button" class="chip" data-h="12">12h</button>
+                <button type="button" class="chip" data-h="24">24h</button>
+                <button type="button" class="chip" data-h="all">All time</button>
               </div>
-              <div id="clearMsg" role="status"></div>
+              <input id="visitsSlider" type="range" min="1" max="24" step="1" value="24" aria-label="Hours to look back">
+              <div id="visitsLabel"></div>
+              <div id="visitsList"></div>
+              <div id="clearTraffic" class="hidden">
+                <div class="row">
+                  <button id="clearTrafficBtn" class="btn danger" type="button" disabled>Clear traffic</button>
+                  <button id="clearCancelBtn" class="btn hidden" type="button">Cancel</button>
+                </div>
+                <div id="clearMsg" role="status"></div>
+              </div>
+              <div class="hint">"People" is the number of different browsers. A visit is one person opening one page: refreshing or switching between pages doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per page that only grows (until you clear it), and it started counting when this feature was added. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
             </div>
-            <div class="hint">"People" is the number of different browsers. A visit is one person opening one page: refreshing or switching between pages doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per page that only grows (until you clear it), and it started counting when this feature was added. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
           </div>
         </div>
 
         <!-- Right column: sounds -->
         <div class="menuCol" id="soundCol">
           <div class="section" id="soundSection">
-            <label>Sounds <span id="soundCount"></span> <button id="refreshBtn" class="linkBtn" type="button">refresh</button></label>
-            <div class="searchWrap">
-              <input id="soundSearch" type="search" placeholder="Search sounds..." aria-label="Search sounds"
-                     autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-              <button id="soundSearchClear" class="hidden" type="button" aria-label="Clear search">&#10005;</button>
-            </div>
-            <div id="soundList"></div>
-            <div class="row">
-              <button id="stopSoundBtn" class="btn" type="button">&#9632; Stop sound</button>
+            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="soundBody"><span>Sounds</span> <span id="soundCount"></span></button>
+            <div class="foldBody" id="soundBody" hidden>
+              <div class="searchWrap">
+                <input id="soundSearch" type="search" placeholder="Search sounds..." aria-label="Search sounds"
+                       autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+                <button id="soundSearchClear" class="hidden" type="button" aria-label="Clear search">&#10005;</button>
+              </div>
+              <div id="soundList"></div>
+              <div class="row">
+                <button id="stopSoundBtn" class="btn" type="button">&#9632; Stop sound</button>
+                <button id="refreshBtn" class="linkBtn" type="button">refresh</button>
+              </div>
             </div>
           </div>
         </div>
@@ -681,7 +731,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-11-28-b"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-11-30-i"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -1730,6 +1780,28 @@
 
     $("signOutBtn").addEventListener("click", signOut);
 
+    // ----- collapsible panels: everything starts closed, and this browser remembers what was left open -----
+    const PANELS_NAME = "adminOpenPanels";
+    let openPanels = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(PANELS_NAME) || "[]");
+      if (Array.isArray(saved)) openPanels = saved;
+    } catch (e) {}
+    panel.querySelectorAll(".foldBtn").forEach((btn) => {
+      const id = btn.getAttribute("aria-controls");
+      const show = (open) => {
+        btn.setAttribute("aria-expanded", String(open));
+        $(id).hidden = !open;
+      };
+      show(openPanels.includes(id));
+      btn.addEventListener("click", () => {
+        const open = $(id).hidden;
+        show(open);
+        openPanels = openPanels.filter((x) => x !== id).concat(open ? [id] : []);
+        try { localStorage.setItem(PANELS_NAME, JSON.stringify(openPanels)); } catch (e) {}
+      });
+    });
+
     async function unlock(saved) {
       const auto = typeof saved === "string";   // true when signing in from the saved code
       const attempt = auto ? saved : normalize(codeInput.value);
@@ -1806,6 +1878,7 @@
       const btn = $("lockBtn");
       btn.classList.toggle("on", on);
       btn.innerHTML = on ? "&#128275; Unlock all pages" : "&#128274; Lock all pages";
+      $("lockSummary").textContent = on ? "\u00b7 LOCKED" : "";   // visible even while the panel is closed
       $("lockState").textContent = on
         ? "Pages are LOCKED (black screen), the menu too. To get back here from the locked menu, press and hold its bottom left corner."
         : "Pages are unlocked.";
