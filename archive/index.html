@@ -58,9 +58,9 @@
   /* ───────────────────────── hero ───────────────────────── */
   .hero {
     position: relative; isolation: isolate; overflow: hidden;
-    padding: 56px 20px 10px;
+    padding: 68px 20px 0;   /* logo to "Welcome!": 24px */
   }
-  .hero-inner { display: flex; flex-direction: column; align-items: center; gap: clamp(0px, .8vw, 6px); }
+  .hero-inner { display: flex; flex-direction: column; align-items: center; }
 
   /* very faint pixel grid and drifting stars */
   .hero-bg {
@@ -92,15 +92,13 @@
   /* ── "Welcome!" (from Welcome text.html) ── */
   .welcome {
     margin: 0;
-    padding: 0.5em 0.6em;
+    padding: 0 0.6em;
     font-family: "Roboto", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
     font-weight: var(--welcome-weight);
     font-size: var(--welcome-size);
-    line-height: 1.1;
+    line-height: .74;   /* box hugs the letters, so the gaps are the same on every screen size */
     color: var(--welcome-color);
     white-space: nowrap;
-    /* idle float starts once the letters have landed */
-    animation: float 5s ease-in-out 1.6s infinite;
   }
   .welcome .ch {
     display: inline-block;
@@ -113,10 +111,6 @@
     0%   { opacity: 0; transform: translateY(0.5em) skewX(-14deg) scale(0.9); filter: blur(10px); }
     60%  { opacity: 1; filter: blur(0); }
     100% { opacity: 1; transform: none; filter: blur(0); }
-  }
-  @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50%      { transform: translateY(-7px); }
   }
   @keyframes glow {
     0%, 100% { text-shadow: 0 0 12px rgba(255, 255, 255, .04); }
@@ -135,14 +129,13 @@
   }
 
   /* ── players online (embed) ── */
-  .online { width: min(100%, 420px); }
-  .online iframe { display: block; width: 100%; height: 30px; border: 0; background: transparent; }
+  .online { width: min(100%, 420px); margin-top: 18px; }
+  .online iframe { display: block; width: 100%; height: 26px; border: 0; background: transparent; }
 
   /* ── clock (embed code from Time.html is injected below) ── */
   .clock { width: min(100%, 560px); }
 
   /* ───────────────────────── cards ───────────────────────── */
-  .rule { width: min(100% - 2 * var(--side), 1500px); height: 1px; margin: 4px auto 0; background: var(--line); }
   .catalog {
     width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding: 44px 0 44px;
     display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 10px;
@@ -295,7 +288,7 @@
   }
   /* ───────────────────────── search ───────────────────────── */
   .finder {
-    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding-top: 22px;
+    width: min(100% - 2 * var(--side), 1500px); margin: 0 auto; padding-top: 19px;
     display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px;
   }
   .search { position: relative; flex: 0 1 420px; min-width: 240px; }
@@ -309,6 +302,9 @@
   .no-results { text-align: center; color: var(--muted); padding: 20px var(--side) 50px; }
   .catalog .card[hidden], .no-results[hidden] { display: none; }
   .catalog { padding-top: 20px; }
+  .search input { display: block; }
+  .pl-rule { display: none; }
+  @media (max-width: 560px) { .hero { padding-top: 66px; } }
 
 </style>
 </head>
@@ -355,7 +351,7 @@
   .pl-embed *, .pl-embed *::before, .pl-embed *::after { box-sizing: border-box; }
   .pl-embed:not(.pl-ready) .pl-stage { opacity: 0; }
 
-  .pl-stage { display: flex; justify-content: center; padding: 8px 10px 14px; }
+  .pl-stage { display: flex; justify-content: center; padding: 15px 10px 0; }
 
   /* the whole thing is one line of text (it wraps onto two only if the box is very narrow) */
   .pl-line {
@@ -667,8 +663,6 @@
 
   </div>
 </header>
-
-<div class="rule" aria-hidden="true"></div>
 
 <div class="finder">
   <div class="search">
