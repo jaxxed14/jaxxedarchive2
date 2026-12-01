@@ -311,7 +311,8 @@
 <body>
 <!-- loading screen + notifications: same script the other pages use. It sits at the very top so the loading screen
      covers the page right away. "Menu" is never locked or jumpscared. -->
-<script src="../shared/lock.js?v=2026-11-30-b" data-name="Menu" data-style="site"></script>
+<script src="../shared/settings.js?v=2026-11-30-c"></script>
+<script src="../shared/lock.js?v=2026-11-30-c" data-name="Menu" data-style="site"></script>
 
 <a class="brand" href="./"><img src="../favicon.gif" alt=""><span>jaxxed</span></a>
 
@@ -502,12 +503,17 @@
   /* ─────────────────────────────────────────────────────────────── */
 
   const long = CONFIG.dateStyle === 'long';
-  const dtf = new Intl.DateTimeFormat('en-US', {
+  /* the visitor's Settings choices (shared/settings.js) */
+  const pref = (name) => window.jxSettings && window.jxSettings.get(name);
+  CONFIG.hour12 = !pref('hour24');
+
+  const makeFormat = () => new Intl.DateTimeFormat('en-US', {
     timeZone: CONFIG.timeZone, hourCycle: CONFIG.hour12 ? 'h12' : 'h23',
     hour: '2-digit', minute: '2-digit', second: '2-digit',
     weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', year: 'numeric',
     timeZoneName: 'short',
   });
+  let dtf = makeFormat();
 
   function snapshot(date) {
     const p = {};
@@ -549,7 +555,8 @@
   function init(root) {
     const $ = (s) => root.querySelector(s);
     const stage = $('.pl-stage'), line = $('.pl-line');
-    const calm = CONFIG.respectReducedMotion && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = CONFIG.respectReducedMotion && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let calm = reduced || pref('motion') === false;
     if (calm) root.classList.add('pl-calm');
     if (!CONFIG.hour12) root.classList.add('pl-24');
     if (!CONFIG.showSeconds) root.classList.add('pl-nosec');
@@ -637,6 +644,15 @@
       new IntersectionObserver(([e]) => root.classList.toggle('pl-paused', !e.isIntersecting)).observe(root);
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) render(false); });
+    window.addEventListener('jx-settings', () => {
+      calm = reduced || pref('motion') === false;
+      root.classList.toggle('pl-calm', calm);
+      if (CONFIG.hour12 === !pref('hour24')) return;
+      CONFIG.hour12 = !pref('hour24');
+      dtf = makeFormat();
+      root.classList.toggle('pl-24', !CONFIG.hour12);
+      if (booted) render(false);
+    });
 
     /* start once the font is ready, so the entrance never flashes a fallback font */
     function boot() {

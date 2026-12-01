@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-11-30-b
+ * lock.js  -  build 2026-11-30-c
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch and the black lock screen.
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-30-b";
+  var BUILD = "2026-11-30-c";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -181,6 +181,12 @@
     if (!dbgEl.parentNode) root().appendChild(dbgEl);
   }
 
+  // The visitor's own choices from the menu's Settings button (saved by settings.js)
+  function pref(name) {
+    try { var v = JSON.parse(localStorage.getItem("jxSettings")); return v ? v[name] : undefined; } catch (e) { return undefined; }
+  }
+  function wants(name) { return pref(name) !== false; }   // everything is on until it's switched off
+
   // ===========================================================================
   // State shared by the parts below
   // ===========================================================================
@@ -298,7 +304,7 @@
   }
 
   function loadStart() {
-    if (/^(off|false|no|0)$/i.test(opt("loading"))) return;
+    if (/^(off|false|no|0)$/i.test(opt("loading")) || !wants("loading")) return;
 
     var font = el("link");
     font.rel = "stylesheet";
@@ -312,7 +318,7 @@
     loadEl = el("div",
       "position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:" + Z + ";box-sizing:border-box;padding:24px;" +
       "display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;" +
-      "background:#0f0f0f;" +
+      "background:" + (/^hsl\([\d ,.%-]+\)$/.test(pref("loadBg") || "") ? pref("loadBg") : "#0f0f0f") + ";" +
       "-webkit-user-select:none;user-select:none;touch-action:none;opacity:1;transition:opacity .4s ease;");
     loadEl.setAttribute("role", "status");
     var spinner = el("div", "flex:none;width:48px;height:48px;box-sizing:border-box;border-radius:50%;" +
@@ -448,6 +454,7 @@
     // The menu never gets the jumpscare (neither the picture nor the sound), just like it never
     // gets locked. Other sounds still play there as usual.
     if (scare && isExempt()) { dbg("last sound", "jumpscare skipped (this page is exempt)"); return; }
+    if (!scare && !wants("sounds")) { jsStop(); dbg("last sound", "muted in Settings"); return; }
     var url = scare ? assetUrl(JS_AUDIO) : soundUrl(file);
     if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
     var token = 0;
@@ -1112,6 +1119,13 @@
     renderPoll();
   }
 
+  // A switch was flipped in Settings: show or hide things right away
+  window.addEventListener("jx-settings", function () {
+    if (!wants("sounds") && soundActive && !(jsBox && jsBox.style.display === "flex")) { audio.pause(); soundActive = false; }
+    renderNotice();
+    renderPoll();
+  });
+
   function gotMessage(v) {
     msg = v && typeof v === "object" ? v : null;
     dbg("message", msg ? JSON.stringify(msg) : "(none)");
@@ -1122,7 +1136,7 @@
   function renderNotice() {
     if (!uiBuilt) return;
     var v = msg;
-    if (locked || !v || !v.text) { box.style.display = "none"; return; }
+    if (locked || !v || !v.text || !wants("notices")) { box.style.display = "none"; return; }
     if (String(v.id) === String(dismissedMsgId) || isDismissed(v.id)) { box.style.display = "none"; return; }
     if (pollShowing()) { box.style.display = "none"; return; }   // a poll replaces the notification while it's up
     noteText.textContent = String(v.text);                  // textContent: messages can't inject HTML
@@ -1160,7 +1174,7 @@
   // The notification bar stays hidden for exactly this long.
   function pollShowing() {
     var d = pollData;
-    if (!d || locked) return false;
+    if (!d || locked || !wants("polls")) return false;
     var opts = toArr(d.options);
     if (!(typeof d.id === "number" && d.question && opts.length >= 2 && typeof d.endsAt === "number")) return false;
     if (d.status === "canceled" || pollDismissed === d.id || getPollDismissed() === d.id) return false;
@@ -1518,6 +1532,9 @@
     dbg("traffic name", pageName());
     dbg("page counts as", isExempt() ? "exempt (never locked or jumpscared)" : "a regular page");
     buildUi();
+    // the home button on a page takes the theme's colour
+    var home = document.querySelector("#jx-home img");
+    if (home && pref("iconFilter")) home.style.filter = String(pref("iconFilter"));
     if (!isExempt()) setTimeout(jsBuild, 1500);   // load the jumpscare picture and sound a moment after the page opens (the menu never needs them)
   });
 })();
