@@ -1,8 +1,8 @@
 /*
- * lock.js  -  build 2026-11-30-d
+ * lock.js  -  build 2026-11-30-e
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
- * sounds, the jumpscare (with its fade-out), the silent screen glitch and the black lock screen.
+ * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink and the black lock screen.
  * It also reports the page's name to the "Live traffic" list in the admin panel, and saves one
  * "visit" per person per page (shown in the admin's "Recent traffic" list). Refreshing or switching
  * pages doesn't count again until the person has been away from the site for 30 minutes.
@@ -21,7 +21,7 @@
  * Optional extras on that same line:
  *     data-cover="true"   the notification covers the whole page (tap the X to dismiss)
  *                         instead of being a bar across the top
- *     data-lock="off"     this page never gets locked, jumpscared or glitched (the menu is
+ *     data-lock="off"     this page never gets locked, jumpscared, glitched or blinked (the menu is
  *                         already exempt: just name it "Menu" with data-name="Menu")
  *     data-loading="off"  no loading screen on this page (the menu has one too, unless you turn it off like this)
  *     data-loading-seconds="3"  shortest time the loading screen stays up (default 3, up to 15)
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-30-d";
+  var BUILD = "2026-11-30-e";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -62,6 +62,7 @@
   var JS_FALLBACK_S = 3;        // how long to show it if the audio's length can't be read
   var JS_MAX_S = 60;            // safety net so it can never get stuck on screen
   var GLITCH_SIGNAL = "__glitch__.mp3";  // sent like a sound, but means "glitch the screen" (no such file; must match index.html)
+  var BLINK_SIGNAL = "__blink__.mp3";    // same idea, means "blink the screen"
   var SOUND_MAX_AGE_MS = 45000; // ignore a sound older than this (a device that just woke up)
   var CHECK_MS = 5000;          // plain-web-request check, in case the live connection quietly drops (iPads do that)
 
@@ -245,6 +246,7 @@
   function showLock() {
     loadRemove();
     glitchStop();
+    blinkStop();
     if (!lockEl) buildLock();
     attachLock();
     if (prevOverflow === null) { prevOverflow = root().style.overflow; root().style.overflow = "hidden"; }
@@ -441,12 +443,14 @@
     if (!v.file) { stopSound(); return; }                                   // "Stop sound" was pressed
     if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
     if (v.file === GLITCH_SIGNAL) { glitchStart(id); return; }              // silent: a sound that's playing carries on
+    if (v.file === BLINK_SIGNAL) { blinkStart(); return; }                  // silent too
     playSound(v.file);
   }
 
   function stopSound() {
     jsStop();                                                               // also pauses the audio
     glitchStop();
+    blinkStop();
   }
 
   function playSound(file) {
@@ -550,6 +554,7 @@
     jsBuild();
     jsStop();
     glitchStop();
+    blinkStop();
     leaveFullscreen();
     var mine = jsRun;
     function onEnded() { jsEnd(mine); }
@@ -1019,6 +1024,66 @@
       glitchUndo.push(function () { c.removeAttribute(GLITCH_MARK); });
     });
     probeCanvases(mine, big.map(function (c) { return { src: c, first: null, last: null }; }), 4);
+  }
+
+  // ===========================================================================
+  // BLINK: the screen shuts like an eye and opens again. Soft darkness with a rounded edge comes
+  // in from the top and the bottom, meets in the middle, then draws back out. It's silent, and
+  // the page keeps running underneath: taps / keys still reach it.
+  // ===========================================================================
+  var BLINK_CLOSE_MS = 600;   // closing
+  var BLINK_SHUT_MS = 150;    // fully dark
+  var BLINK_OPEN_MS = 700;    // opening again
+  var BLINK_WIDE = 200;       // height of the "eye" when open (% of the screen): the dark is out of sight
+  var blinkEl = null, blinkRaf = 0, blinkTimer = null;
+
+  function blinkStop() {
+    if (!blinkEl) return;
+    cancelAnimationFrame(blinkRaf);
+    clearTimeout(blinkTimer);
+    if (blinkEl.parentNode) blinkEl.parentNode.removeChild(blinkEl);
+    blinkEl = null;
+  }
+
+  // shut goes from 0 (wide open) to 1 (closed)
+  function blinkDraw(shut) {
+    var tall = Math.max(0.1, BLINK_WIDE * Math.pow(1 - shut, 1.5));
+    var dark = Math.max(0, (shut - 0.75) / 0.25);     // the last thin gap fades to solid black
+    blinkEl.style.opacity = Math.min(1, shut * 4).toFixed(3);   // so it fades in and out softly at the ends
+    blinkEl.style.backgroundImage =
+      "linear-gradient(rgba(0,0,0," + dark.toFixed(3) + "),rgba(0,0,0," + dark.toFixed(3) + "))," +
+      "radial-gradient(ellipse 75% " + tall.toFixed(2) + "% at 50% 50%,rgba(0,0,0,0) 56%," +
+      "rgba(0,0,0,.45) 72%,rgba(0,0,0,.85) 86%,#000 100%)";
+  }
+
+  function blinkStart() {
+    // not on the menu or other exempt pages, the lock screen, a jumpscare or a hidden tab
+    if (isExempt() || locked || document.hidden || (jsBox && jsBox.style.display === "flex")) {
+      dbg("last blink", "skipped");
+      return;
+    }
+    if (blinkEl) return;       // already blinking: let it finish
+    var shutAt = BLINK_CLOSE_MS, openAt = shutAt + BLINK_SHUT_MS, end = openAt + BLINK_OPEN_MS, began = null;
+    function smooth(t) { return t * t * (3 - 2 * t); }
+    function frame(now) {
+      if (!blinkEl) return;
+      if (began === null) began = now;
+      var t = Math.max(0, now - began);
+      if (t >= end) { blinkStop(); return; }
+      blinkDraw(t < shutAt ? smooth(t / shutAt) : t < openAt ? 1 : 1 - smooth((t - openAt) / BLINK_OPEN_MS));
+      blinkRaf = requestAnimationFrame(frame);
+    }
+    blinkEl = el("sn-blink", "position:fixed;top:0;left:0;right:0;bottom:0;display:block;width:100%;height:100%;" +
+      "max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background-color:transparent;" +
+      "pointer-events:none;z-index:" + Z + ";");
+    blinkEl.setAttribute("aria-hidden", "true");
+    blinkDraw(0);
+    root().appendChild(blinkEl);
+    // the browser's top layer, so it also covers anything that is full screen
+    try { blinkEl.setAttribute("popover", "manual"); blinkEl.showPopover(); } catch (e) { blinkEl.removeAttribute("popover"); }
+    blinkRaf = requestAnimationFrame(frame);
+    blinkTimer = setTimeout(blinkStop, end + 1000);   // safety net so it can never stay dark
+    dbg("last blink", "shown");
   }
 
   // ===========================================================================

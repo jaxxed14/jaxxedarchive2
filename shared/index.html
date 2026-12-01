@@ -600,6 +600,7 @@
               <button id="lockBtn" class="btn" type="button">&#128274; Lock all pages</button>
               <button id="jumpscareBtn" class="btn" type="button">&#128561; Jumpscare everyone</button>
               <button id="glitchBtn" class="btn" type="button">&#128250; Glitch everyone</button>
+              <button id="blinkBtn" class="btn" type="button">&#128065;&#65039; Blink everyone</button>
             </div>
             <div id="lockState"></div>
           </div>
@@ -694,6 +695,9 @@
   // Sent through the sound node to make page screens glitch. No such audio file exists and nothing
   // plays: lock.js sees this name and shows a silent, visual-only glitch. Must match lock.js.
   const GLITCH_SIGNAL = "__glitch__.mp3";
+
+  // Same idea for the blink: the screen shuts like an eye and opens again. Must match lock.js.
+  const BLINK_SIGNAL = "__blink__.mp3";
 
   let memDismissed = null; // fallback when the browser blocks storage inside embeds (common on iPhone/iPad)
   const $ = (id) => document.getElementById(id);
@@ -1545,7 +1549,7 @@
       lastId = id;
 
       if (!v.file) { audio.pause(); jump.stop(); tellParentStop(); return; }  // admin pressed Stop
-      if (v.file === GLITCH_SIGNAL) return;  // visual only, and lock.js on the page shows it
+      if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL) return;  // visual only, and lock.js on the page shows it
       if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
       const url = soundUrl(v.file);
       if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
@@ -2582,6 +2586,12 @@
     $("glitchBtn").addEventListener("click", () => {
       if (role !== "admin") return;
       publish("sound", { file: GLITCH_SIGNAL, id: Date.now() }, "Glitch sent to all pages!", soundDenied);
+    });
+
+    // Blink: every page's screen shuts like an eye and opens again. Sent the same way as the glitch.
+    $("blinkBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      publish("sound", { file: BLINK_SIGNAL, id: Date.now() }, "Blink sent to all pages!", soundDenied);
     });
 
     // Sign in automatically if this browser has a saved, unexpired code
