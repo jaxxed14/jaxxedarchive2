@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-11-30-g
+ * lock.js  -  build 2026-11-30-h
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink and the black lock screen.
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-30-g";
+  var BUILD = "2026-11-30-h";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -1650,7 +1650,7 @@
     // the home button on a page takes the theme's colour
     var home = document.querySelector("#jx-home img");
     if (home && pref("iconFilter") === "rainbow") {
-      if (wants("motion") && home.animate) home.animate([{ filter: "hue-rotate(0deg)" }, { filter: "hue-rotate(360deg)" }], { duration: 12000, iterations: Infinity });
+      if (wants("motion") && home.animate) home.animate([{ filter: "hue-rotate(0deg)" }, { filter: "hue-rotate(360deg)" }], { duration: 1000, iterations: Infinity, easing: "steps(12)" });
     } else if (home && pref("iconFilter")) home.style.filter = String(pref("iconFilter"));
     if (!isExempt()) setTimeout(jsBuild, 1500);   // load the jumpscare picture and sound a moment after the page opens
   });

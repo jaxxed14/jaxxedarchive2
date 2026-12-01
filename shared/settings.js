@@ -22,7 +22,8 @@
   var COMIC = '"Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive';
   var SERIF = 'Georgia, "Times New Roman", serif';
   var LOGO_HUE = 276;   // colour of the original purple logo
-  var RAINBOW_S = 12;   // seconds the Rainbow theme takes to go all the way round
+  var RAINBOW_S = 1;    // seconds the Rainbow theme takes to go all the way round (star power: keep it 0.5 or more)
+  var RAINBOW_STEPS = 12;   // colours per trip round; it snaps from one to the next
 
   var THEMES = {
     classic: { label: 'Classic' },
@@ -217,14 +218,16 @@
     html.style.setProperty('--jx-snow-turn', (hue - 38) + 'deg');
   }
 
-  /* The Rainbow theme repaints a few times a second. With Animations off it holds one colour. */
+  /* The Rainbow theme flips through colours like a Mario star. With Animations off it holds one colour. */
   var rainbowTimer = null, rainbowIcon = null;
   function rainbowStep() {
-    var hue = get('motion') ? Math.floor(Date.now() / (RAINBOW_S * 1000) * 360) % 360 : LOGO_HUE;
+    var step = Math.floor(Date.now() / (RAINBOW_S * 1000) * RAINBOW_STEPS) % RAINBOW_STEPS;
+    var hue = get('motion') ? step * (360 / RAINBOW_STEPS) : LOGO_HUE;
     document.documentElement.style.setProperty('--jx-hue', hue);
     paint(palette({ hue: hue }), hue);
     styleCount();
-    var turn = Math.floor(hue / 60) * 60;                  // the tab icon changes in six bigger steps
+    // the tab icon goes at a gentler pace, since browsers can't swap it this quickly
+    var turn = get('motion') ? Math.floor(Date.now() / 400) % 6 * 60 : Math.floor(hue / 60) * 60;
     if (turn !== rainbowIcon) { rainbowIcon = turn; tabIcon('rainbow', turn); }
   }
   function rainbow(on) {
@@ -233,7 +236,7 @@
     rainbowIcon = null;
     if (!on) { document.documentElement.style.removeProperty('--jx-hue'); return; }
     rainbowStep();
-    if (get('motion')) rainbowTimer = setInterval(rainbowStep, 100);
+    if (get('motion')) rainbowTimer = setInterval(rainbowStep, RAINBOW_S * 1000 / RAINBOW_STEPS / 2);
   }
 
   function apply() {
