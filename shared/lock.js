@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-11-30-f
+ * lock.js  -  build 2026-11-30-g
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink and the black lock screen.
@@ -21,8 +21,8 @@
  * Optional extras on that same line:
  *     data-cover="true"   the notification covers the whole page (tap the X to dismiss)
  *                         instead of being a bar across the top
- *     data-lock="off"     this page never gets locked, jumpscared, glitched or blinked (the menu is
- *                         already exempt: just name it "Menu" with data-name="Menu")
+ *     data-lock="off"     this page never gets locked, jumpscared, glitched or blinked (every other
+ *                         page does, the menu included)
  *     data-loading="off"  no loading screen on this page (the menu has one too, unless you turn it off like this)
  *     data-loading-seconds="3"  shortest time the loading screen stays up (default 3, up to 15)
  *     data-style="site"     the flat look (no shadow) for the notification and polls
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-30-f";
+  var BUILD = "2026-11-30-g";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -123,11 +123,11 @@
   function pageName() {
     return cleanName(opt("name") || document.title) || "Unknown page";
   }
-  // The menu is never locked and never gets the jumpscare
+  // The admin buttons (lock, jumpscare, glitch, blink) reach every page unless it says data-lock="off"
+  function isExempt() { return /^(off|false|no|0)$/i.test(opt("lock")); }
+  // The menu is the one page with a way into the admin panel, so its lock screen keeps one (see buildLock)
   var MENU_RE = /^([a-z]+[ _-]?)?menu$/i;
-  function isExempt() {
-    return /^(off|false|no|0)$/i.test(opt("lock")) || MENU_RE.test(pageParam("page")) || MENU_RE.test(pageName());
-  }
+  function isMenu() { return MENU_RE.test(pageName()); }
 
   // ===========================================================================
   // Small helpers
@@ -224,6 +224,32 @@
     ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu", "wheel"].forEach(function (t) {
       lockEl.addEventListener(t, stopEvent, { passive: false });
     });
+    if (isMenu()) addAdminCorner(lockEl);
+  }
+
+  // Without this, locking all pages would also shut the admin out of the button that unlocks them:
+  // on the locked menu, press and hold the bottom left corner (where the info button is) for 1 second
+  // to open the admin panel. It's invisible, and the panel still asks for the code.
+  function addAdminCorner(screen) {
+    var corner = el("div", "position:absolute;left:0;bottom:0;width:90px;height:90px;touch-action:none;" +
+      "-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;");
+    corner.setAttribute("data-sn-admin", "");
+    var timer = null;
+    function cancel() { clearTimeout(timer); timer = null; }
+    corner.addEventListener("pointerdown", function (e) {
+      cancel();
+      if (!e.isPrimary || e.button !== 0) return;
+      timer = setTimeout(function () { location.href = new URL("../admin/", base).href; }, 1000);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { corner.addEventListener(t, cancel); });
+    screen.appendChild(corner);
+  }
+
+  // An open pop-up window (such as Settings) is drawn above everything else, so it has to close
+  function closeDialogs() {
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll("dialog[open]"), function (d) { d.close(); });
+    } catch (e) {}
   }
 
   function attachLock() {
@@ -239,6 +265,7 @@
   // Called every second while locked: put the lock screen back if the page removed it or covered it
   function keepLock() {
     if (!lockEl) return;
+    closeDialogs();
     var r = root();
     if (lockEl.parentNode !== r || !ours(r.lastElementChild)) attachLock();
   }
@@ -247,6 +274,7 @@
     loadRemove();
     glitchStop();
     blinkStop();
+    closeDialogs();
     if (!lockEl) buildLock();
     attachLock();
     if (prevOverflow === null) { prevOverflow = root().style.overflow; root().style.overflow = "hidden"; }
@@ -455,8 +483,7 @@
 
   function playSound(file) {
     var scare = isScareFile(file);
-    // The menu never gets the jumpscare (neither the picture nor the sound), just like it never
-    // gets locked. Other sounds still play there as usual.
+    // An exempt page gets neither the jumpscare picture nor its sound. Other sounds still play there.
     if (scare && isExempt()) { dbg("last sound", "jumpscare skipped (this page is exempt)"); return; }
     if (!scare && !wants("sounds")) { jsStop(); dbg("last sound", "muted in Settings"); return; }
     var url = scare ? assetUrl(JS_AUDIO) : soundUrl(file);
@@ -555,6 +582,7 @@
     jsStop();
     glitchStop();
     blinkStop();
+    closeDialogs();
     leaveFullscreen();
     var mine = jsRun;
     function onEnded() { jsEnd(mine); }
@@ -879,7 +907,7 @@
   function pageTargets() {
     var min = window.innerWidth * window.innerHeight * 0.15;
     var found = Array.prototype.filter.call(document.querySelectorAll("iframe,canvas,video,embed,object,ruffle-player"),
-      function (e) { return !ours(e) && visibleArea(e) >= min; });
+      function (e) { return !ours(e) && e.id !== "jx-snow" && visibleArea(e) >= min; });
     if (!found.length && document.body) {
       found = Array.prototype.filter.call(document.body.children,
         function (e) { return !ours(e) && !/^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test(e.tagName) && visibleArea(e) > 0; });
@@ -1000,7 +1028,7 @@
   }
 
   function glitchStart(id) {
-    // not on the menu or other exempt pages, the lock screen, a jumpscare or a hidden tab
+    // not on exempt pages, the lock screen, a jumpscare or a hidden tab
     if (isExempt() || locked || document.hidden || (jsBox && jsBox.style.display === "flex")) {
       dbg("last glitch", "skipped");
       return;
@@ -1012,6 +1040,7 @@
         if (!c.width || !c.height || visibleArea(c) < min) return;
         // a canvas that is itself full screen can't have a copy laid over it
         if (c.ownerDocument.fullscreenElement === c || c.ownerDocument.webkitFullscreenElement === c) return;
+        if (c.id === "jx-snow") return;      // the menu's snow is decoration: glitch the page itself
         if (c.hasAttribute(GLITCH_MARK) || c.getAttribute(GLITCH_DONE) === String(id)) { taken = true; return; }
         big.push(c);
       });
@@ -1057,7 +1086,7 @@
   }
 
   function blinkStart() {
-    // not on the menu or other exempt pages, the lock screen, a jumpscare or a hidden tab
+    // not on exempt pages, the lock screen, a jumpscare or a hidden tab
     if (isExempt() || locked || document.hidden || (jsBox && jsBox.style.display === "flex")) {
       dbg("last blink", "skipped");
       return;
@@ -1623,6 +1652,6 @@
     if (home && pref("iconFilter") === "rainbow") {
       if (wants("motion") && home.animate) home.animate([{ filter: "hue-rotate(0deg)" }, { filter: "hue-rotate(360deg)" }], { duration: 12000, iterations: Infinity });
     } else if (home && pref("iconFilter")) home.style.filter = String(pref("iconFilter"));
-    if (!isExempt()) setTimeout(jsBuild, 1500);   // load the jumpscare picture and sound a moment after the page opens (the menu never needs them)
+    if (!isExempt()) setTimeout(jsBuild, 1500);   // load the jumpscare picture and sound a moment after the page opens
   });
 })();
