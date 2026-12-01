@@ -287,12 +287,16 @@
     '  border: 0; border-radius: 50%; background: #272727; box-shadow: 0 0 0 1px #3d3d3d; color: var(--text); cursor: pointer; }',
     '.jx-gear:hover { filter: brightness(1.3); }',
     '@media (max-width: 480px) { .jx-gear { right: 16px; bottom: 16px; } html .aiinfo-panel { max-width: calc(100vw - 150px); } }',
-    '.jx-panel { width: min(100% - 24px, 440px); max-height: min(86vh, 720px); max-height: min(86dvh, 720px); padding: 0; overflow: auto; overscroll-behavior: contain;',
+    '.jx-panel { width: min(100% - 24px, 440px); max-height: min(86vh, 720px); max-height: min(86dvh, 720px); padding: 0; overflow: hidden auto; overscroll-behavior: contain;',
     '  border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: var(--text); text-align: left; font: inherit; }',
     '.jx-panel::backdrop { background: rgba(0, 0, 0, .65); }',
     '.jx-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 20px;',
     '  background: var(--bg); border-bottom: 1px solid var(--line); }',
     '.jx-head h2 { margin: 0; font-size: 18px; font-weight: 500; }',
+    /* the title bar is the handle for dragging the window around */
+    '.jx-head { z-index: 1; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }',
+    '.jx-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: var(--raised); }',
+    '.jx-panel.jx-dragging .jx-head { cursor: grabbing; }',
     '.jx-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 22px; cursor: pointer; }',
     '.jx-close:hover { background: var(--surface); color: var(--text); }',
     '.jx-body { padding: 4px 20px 20px; }',
@@ -317,6 +321,113 @@
 
   /* ── the panel ── */
   var panel = null;
+
+  /* Dragging the title bar moves the window. It wobbles like jelly: a loose spring leans it with
+     sideways speed and squashes it with up / down speed, and each row follows a moment behind,
+     which sends a wave down the window. Switching Animations off keeps the dragging, minus the wobble. */
+  function makeDraggable(win, head, body) {
+    var x = 0, y = 0;                      // how far the window has been moved from the middle
+    var drag = null, frame = 0, last = 0;
+    var lastX = 0, lastY = 0, vx = 0, vy = 0;
+    var lean = { at: 0, v: 0 }, squash = { at: 0, v: 0 };
+    var trail = [];                        // recent wobble, newest first: rows further down read older values
+    var STIFF = 230, DAMP = 9.5;           // softer / bouncier: lower these
+
+    function limit(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+    function wobbly() { return get('motion'); }
+
+    // part of the window may hang off the left or bottom, but the title bar and close button stay on screen
+    function place(nx, ny) {
+      var w = win.offsetWidth, h = win.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      var left = (vw - w) / 2, top = (vh - h) / 2, keep = Math.min(120, w);
+      x = limit(nx, keep - w - left, vw - w - left);
+      y = limit(ny, -top, vh - head.offsetHeight - top);
+      win.style.translate = Math.round(x) + 'px ' + Math.round(y) + 'px';
+    }
+
+    function rest() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      lean.at = lean.v = squash.at = squash.v = vx = vy = 0;
+      trail = [];
+      win.style.transform = win.style.borderRadius = win.style.transformOrigin = '';
+      Array.prototype.forEach.call(body.children, function (row) { row.style.transform = ''; });
+    }
+
+    function spring(s, target, dt) {
+      s.v += (STIFF * (target - s.at) - DAMP * s.v) * dt;
+      s.at += s.v * dt;
+    }
+
+    function step(now) {
+      var dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      // pointer speed, smoothed (it fades out by itself when the pointer holds still)
+      var blend = Math.min(1, dt * 18);
+      vx += ((x - lastX) / dt - vx) * blend;
+      vy += ((y - lastY) / dt - vy) * blend;
+      lastX = x; lastY = y;
+
+      var toLean = drag ? limit(-vx * 0.008, -11, 11) : 0;
+      var toSquash = drag ? limit((Math.abs(vy) - Math.abs(vx)) * 0.00006, -0.07, 0.07) : 0;
+      for (var i = 0; i < 4; i++) { spring(lean, toLean, dt / 4); spring(squash, toSquash, dt / 4); }
+      var a = limit(lean.at, -14, 14), q = limit(squash.at, -0.12, 0.12);
+
+      win.style.transform = 'skewX(' + a.toFixed(2) + 'deg) scale(' + (1 - q).toFixed(4) + ', ' + (1 + q).toFixed(4) + ')';
+      var r1 = limit(16 + a * 2.2 + q * 120, 6, 40).toFixed(1) + 'px', r2 = limit(16 - a * 2.2 - q * 120, 6, 40).toFixed(1) + 'px';
+      win.style.borderRadius = r1 + ' ' + r2 + ' ' + r1 + ' ' + r2;
+
+      trail.unshift({ a: a, q: q });
+      if (trail.length > 40) trail.pop();
+      var moving = false;
+      Array.prototype.forEach.call(body.children, function (row, n) {
+        var old = trail[Math.min(trail.length - 1, 2 + n * 2)];
+        var dx = limit((old.a - a) * 1.8 + (old.q - q) * 90, -18, 18);
+        if (Math.abs(dx) > 0.1) moving = true;
+        row.style.transform = 'translateX(' + dx.toFixed(2) + 'px)';
+      });
+
+      var still = !drag && !moving && Math.abs(lean.at) < 0.05 && Math.abs(lean.v) < 0.5 &&
+        Math.abs(squash.at) < 0.001 && Math.abs(squash.v) < 0.01;
+      if (still) rest(); else frame = requestAnimationFrame(step);
+    }
+
+    function wake() {
+      if (frame || !wobbly()) return;
+      last = performance.now(); lastX = x; lastY = y;
+      frame = requestAnimationFrame(step);
+    }
+
+    head.addEventListener('pointerdown', function (e) {
+      if (drag || !e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
+      e.preventDefault();
+      drag = { id: e.pointerId, px: e.clientX - x, py: e.clientY - y };
+      try { head.setPointerCapture(e.pointerId); } catch (err) {}
+      win.classList.add('jx-dragging');
+      if (!wobbly()) return;
+      var r = win.getBoundingClientRect();
+      win.style.transformOrigin = Math.round(e.clientX - r.left) + 'px ' + Math.round(e.clientY - r.top) + 'px';   // stretches from where it's held
+      squash.v -= 0.5;                     // a little squish when grabbed
+      wake();
+    });
+    head.addEventListener('pointermove', function (e) {
+      if (drag && e.pointerId === drag.id) place(e.clientX - drag.px, e.clientY - drag.py);
+    });
+    function drop(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      drag = null;
+      win.classList.remove('jx-dragging');
+      if (wobbly()) { squash.v += 0.7; wake(); }   // and a plop when let go
+    }
+    head.addEventListener('pointerup', drop);
+    head.addEventListener('pointercancel', drop);
+    head.addEventListener('lostpointercapture', drop);
+    window.addEventListener('resize', function () { if (win.open) place(x, y); });
+    window.addEventListener('jx-settings', function () { if (!wobbly()) rest(); });
+    win.addEventListener('close', function () { drop(); rest(); });
+
+    return function () { place(x, y); };   // call after opening: it comes back where it was left
+  }
 
   function make(tag, cls, text) {
     var e = document.createElement(tag);
@@ -393,7 +504,8 @@
     reset.addEventListener('click', function () { store({}); apply(); });
     body.appendChild(reset);
 
-    gear.addEventListener('click', function () { refreshPanel(); panel.showModal(); });
+    var settle = makeDraggable(panel, head, body);
+    gear.addEventListener('click', function () { refreshPanel(); panel.showModal(); settle(); });
     close.addEventListener('click', function () { panel.close(); });
     // a click on the dimmed area around the panel closes it
     panel.addEventListener('click', function (e) {
