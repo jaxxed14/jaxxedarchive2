@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-11-30-a
+ * lock.js  -  build 2026-11-30-b
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch and the black lock screen.
@@ -25,7 +25,7 @@
  *                         already exempt: just name it "Menu" with data-name="Menu")
  *     data-loading="off"  no loading screen on this page (the menu has one too, unless you turn it off like this)
  *     data-loading-seconds="3"  shortest time the loading screen stays up (default 3, up to 15)
- *     data-style="site"     the dark purple look for the notification and polls (home page)
+ *     data-style="site"     the flat look (no shadow) for the notification and polls
  *     data-debug="1"      shows a little green status box (you can also add ?debug=1 to
  *                         the page's address) - handy to see why something isn't working
  *
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-30-a";
+  var BUILD = "2026-11-30-b";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -302,25 +302,25 @@
 
     var font = el("link");
     font.rel = "stylesheet";
-    font.href = "https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&display=swap";
+    font.href = "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap";
     var style = el("style");
     style.textContent = "@keyframes snSpin{to{transform:rotate(360deg)}}";
     (document.head || root()).appendChild(font);
     (document.head || root()).appendChild(style);
 
-    var text = "margin:0;padding:0;color:#fff;font-family:Montserrat," + FONT + ";letter-spacing:normal;text-transform:none;text-shadow:none;";
+    var text = "margin:0;padding:0;color:#fff;font-family:Roboto," + FONT + ";letter-spacing:normal;text-transform:none;text-shadow:none;";
     loadEl = el("div",
       "position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:" + Z + ";box-sizing:border-box;padding:24px;" +
       "display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;" +
-      "background:#6d28d9;background:radial-gradient(circle at 50% 40%,#7c3aed 0%,#5b21b6 55%,#2e1065 100%);" +
+      "background:#0f0f0f;" +
       "-webkit-user-select:none;user-select:none;touch-action:none;opacity:1;transition:opacity .4s ease;");
     loadEl.setAttribute("role", "status");
-    var spinner = el("div", "flex:none;width:64px;height:64px;box-sizing:border-box;border-radius:50%;" +
-      "border:7px solid rgba(255,255,255,.22);border-top-color:#d8b4fe;animation:snSpin .9s linear infinite;");
-    var title = el("div", text + "margin-top:24px;font-size:32px;font-weight:800;line-height:1.2;");
+    var spinner = el("div", "flex:none;width:48px;height:48px;box-sizing:border-box;border-radius:50%;" +
+      "border:4px solid rgba(255,255,255,.12);border-top-color:#f1f1f1;animation:snSpin .9s linear infinite;");
+    var title = el("div", text + "margin-top:24px;font-size:22px;font-weight:500;line-height:1.2;");
     title.textContent = "Loading...";
-    var line = el("div", text + "margin-top:14px;max-width:560px;min-height:3em;font-size:18px;font-weight:600;line-height:1.5;" +
-      "color:#ede9fe;overflow-wrap:anywhere;word-wrap:break-word;opacity:0;transition:opacity .3s ease;");
+    var line = el("div", text + "margin-top:14px;max-width:560px;min-height:3em;font-size:16px;font-weight:400;line-height:1.5;" +
+      "color:#a0a0a0;overflow-wrap:anywhere;word-wrap:break-word;opacity:0;transition:opacity .3s ease;");
     loadEl.appendChild(spinner); loadEl.appendChild(title); loadEl.appendChild(line);
     // Stop taps from reaching the page underneath
     ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu", "wheel"].forEach(function (t) {
@@ -1020,8 +1020,8 @@
   var noteText, noteClose, pollCard, pollQ, pollTime, pollX, pollOpts, pollMsg, pollFill;
   var dismissedMsgId = null;
   var LINGER_MS = 3500;       // how long "Poll closed" stays up after the poll ends
-  var OPT_STYLE = "flex:1 1 auto;min-height:44px;padding:8px 14px;margin:0 8px 8px 0;border:2px solid #2e1065;border-radius:8px;" +
-    "color:#2e1065;font-size:16px;font-weight:600;overflow-wrap:anywhere;cursor:pointer;font-family:" + FONT + ";";
+  var OPT_STYLE = "flex:1 1 auto;min-height:44px;padding:8px 14px;margin:0 8px 8px 0;border:1px solid #444;border-radius:999px;" +
+    "color:#f1f1f1;font-size:16px;font-weight:600;overflow-wrap:anywhere;cursor:pointer;font-family:" + FONT + ";";
   var builtFor = null, pollDismissed = null, myChoice = null, voteState = "";
   var memVoter = null, memChoice = null, memDismissed = null;
 
@@ -1058,14 +1058,14 @@
     if (uiBuilt) return;
     uiBuilt = true;
 
-    // The purple bar and the poll card share one stack at the top of the page.
+    // The notification bar and the poll card share one stack at the top of the page.
     stack = el("div", "position:fixed;top:8px;left:8px;right:8px;z-index:" + (Z - 1) + ";pointer-events:none;font-family:" + FONT + ";");
     box = el("div", cover
-      ? "position:fixed;top:0;left:0;right:0;bottom:0;z-index:" + (Z - 1) + ";display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(20,0,50,.75);font-family:" + FONT + ";"
+      ? "position:fixed;top:0;left:0;right:0;bottom:0;z-index:" + (Z - 1) + ";display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.75);font-family:" + FONT + ";"
       : "display:none;margin-bottom:8px;pointer-events:none;font-family:" + FONT + ";");
     var bar = el("div", "pointer-events:auto;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;" +
-      "background:#7c3aed;color:#fff;border:2px solid #2e1065;border-radius:12px;box-shadow:0 3px 0 #2e1065;" +
-      "font-size:" + (cover ? "22px" : "16px") + ";font-weight:600;line-height:1.3;box-sizing:border-box;" + (cover ? "max-width:90%;" : ""));
+      "background:#212121;color:#f1f1f1;border:1px solid #3d3d3d;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.35);" +
+      "font-size:" + (cover ? "22px" : "16px") + ";font-weight:500;line-height:1.3;box-sizing:border-box;" + (cover ? "max-width:90%;" : ""));
     noteText = el("span", "flex:1;min-width:0;overflow-wrap:anywhere;word-wrap:break-word;");
     noteClose = el("button", "flex:none;margin-left:12px;border:0;background:transparent;color:#fff;font-size:20px;line-height:1;padding:8px 10px;cursor:pointer;font-family:inherit;");
     noteClose.type = "button";
@@ -1075,22 +1075,15 @@
       if (msg) { dismissedMsgId = msg.id; addDismissed(msg.id); }
       box.style.display = "none";
     });
-    if (siteStyle) {
-      bar.style.background = "#160a2b"; bar.style.color = "#f3e8ff"; bar.style.border = "1px solid rgba(155,47,247,.7)";
-      bar.style.borderRadius = "14px"; bar.style.boxShadow = "none"; bar.style.fontWeight = "500";
-      noteClose.style.color = "#c77dff";
-    }
+    if (siteStyle) { bar.style.boxShadow = "none"; }
     bar.appendChild(noteText);
     bar.appendChild(noteClose);
     box.appendChild(bar);
 
     // poll card
-    pollCard = el("div", "display:none;pointer-events:auto;padding:10px 14px 12px;box-sizing:border-box;background:#7c3aed;color:#fff;" +
-      "border:2px solid #2e1065;border-radius:12px;box-shadow:0 3px 0 #2e1065;font-family:" + FONT + ";");
-    if (siteStyle) {
-      pollCard.style.background = "#160a2b"; pollCard.style.color = "#f3e8ff"; pollCard.style.border = "1px solid rgba(155,47,247,.7)";
-      pollCard.style.borderRadius = "14px"; pollCard.style.boxShadow = "none";
-    }
+    pollCard = el("div", "display:none;pointer-events:auto;padding:10px 14px 12px;box-sizing:border-box;background:#212121;color:#f1f1f1;" +
+      "border:1px solid #3d3d3d;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.35);font-family:" + FONT + ";");
+    if (siteStyle) { pollCard.style.boxShadow = "none"; }
     var pollTop = el("div", "display:flex;align-items:flex-start;");
     pollQ = el("span", "flex:1;min-width:0;font-size:16px;font-weight:600;overflow-wrap:anywhere;");
     pollTime = el("span", "flex:none;margin-left:8px;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;");
@@ -1105,8 +1098,8 @@
     });
     pollOpts = el("div", "display:flex;flex-wrap:wrap;margin-top:10px;");
     pollMsg = el("div", "display:none;margin-top:2px;font-size:13px;");
-    var track = el("div", "height:6px;margin-top:10px;background:rgba(255,255,255,.3);border-radius:3px;overflow:hidden;");
-    pollFill = el("div", "height:100%;width:100%;background:#fde68a;transition:width .25s linear;");
+    var track = el("div", "height:6px;margin-top:10px;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden;");
+    pollFill = el("div", "height:100%;width:100%;background:#f1f1f1;transition:width .25s linear;");
     track.appendChild(pollFill);
     pollTop.appendChild(pollQ); pollTop.appendChild(pollTime); pollTop.appendChild(pollX);
     pollCard.appendChild(pollTop); pollCard.appendChild(pollOpts); pollCard.appendChild(pollMsg); pollCard.appendChild(track);
@@ -1209,9 +1202,7 @@
     pollFill.style.width = (ended ? 0 : (left / total) * 100) + "%";
     Array.prototype.forEach.call(pollOpts.children, function (b, i) {
       var mine = i === myChoice;
-      var look = siteStyle
-        ? "background:" + (mine ? "#9b2ff7" : "transparent") + ";color:" + (mine ? "#fff" : "#e0aaff") + ";border:1px solid #9b2ff7;border-radius:10px;"
-        : "background:" + (mine ? "#fde68a" : "#fff") + ";";
+      var look = "background:" + (mine ? "#f1f1f1" : "transparent") + ";" + (mine ? "color:#0f0f0f;" : "");
       b.style.cssText = OPT_STYLE + look + (ended ? "opacity:.7;cursor:default;" : "");
       b.disabled = ended;
       var want = (mine ? "✓ " : "") + opts[i];
