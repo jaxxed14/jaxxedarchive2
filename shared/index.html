@@ -131,8 +131,11 @@
   }
   /* Before the code is entered, the code box sits in the middle of the page */
   #panel:not(.signedIn) { justify-content: center; }
-  /* Once signed in, the status line stays in view while the page scrolls */
-  #panel.signedIn #status { position: sticky; top: 0; z-index: 5; padding: 6px 0; background: #0f0f0f; }
+  /* Once signed in, the top (who is signed in, the tabs, the status line) stays in view while the page scrolls */
+  #stickyTop { width: 100%; max-width: 880px; margin: 0 auto; }
+  #panel.signedIn #stickyTop { position: sticky; top: 0; z-index: 5; background: #0f0f0f; }
+  #panel.signedIn #status { padding-top: 6px; padding-bottom: 0; margin-bottom: 0; }
+  #panel:not(.signedIn) #topBar, #panel:not(.signedIn) #tabs { display: none; }
   #menuView { width: 100%; max-width: 1600px; margin: 0 auto; }
   @media (max-width: 640px) {
     #panel { padding: 16px; }
@@ -176,57 +179,102 @@
   /* Sign-in box: centered on the page */
   #lockView { width: 100%; max-width: 360px; margin: 0 auto; }
 
-  /* Opened menu: two columns (message / lock / traffic  |  sounds) */
-  .menuCols { display: flex; gap: 32px; align-items: stretch; }  /* stretch so the dashed divider runs the full height */
-  .menuCol { flex: 1 1 0; min-width: 0; }
-  .menuCol + .menuCol { padding-left: 32px; border-left: 1px solid #303030; }
-  @media (max-width: 640px) {
-    .menuCols { flex-direction: column; gap: 0; }
-    .menuCol + .menuCol { padding-left: 0; border-left: 0; }
-  }
-  #status.err { color: #fecaca; }
-  #status.ok  { color: #bbf7d0; }
-
-  /* Collapsible panels: each has a header that opens and closes it */
-  .section { border-bottom: 1px solid #303030; }
-  .foldBtn {
+  /* Opened menu: a row of tabs, one page of controls under it */
+  #topBar {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    column-gap: 6px;
-    width: 100%;
+    gap: 8px;
     min-height: 48px;
-    padding: 10px 4px;
+    padding: 4px 0 4px 64px;       /* keeps clear of the two round buttons in the top left corner */
+  }
+  @media (max-width: 640px) { #topBar { gap: 6px; padding-left: 80px; } .pill { padding: 3px 8px; font-size: 12px; } }
+  @media (min-width: 1072px) { #topBar { padding-left: 0; } }
+  .pill {
+    padding: 3px 10px;
+    border: 1px solid #3d3d3d;
+    border-radius: 999px;
+    color: #a0a0a0;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pill.bad { border-color: #7f1d1d; color: #fca5a5; }
+  #signOutBtn { min-height: 36px; margin-left: auto; padding: 4px 12px; font-size: 14px; }
+  #tabs { display: flex; gap: 2px; border-bottom: 1px solid #303030; }
+  .tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 46px;
+    padding: 8px 6px;
     border: 0;
-    border-radius: 6px;
+    border-bottom: 2px solid transparent;
+    border-radius: 8px 8px 0 0;
     background: transparent;
-    color: #f1f1f1;
+    color: #a0a0a0;
     font-size: 14px;
     font-weight: 600;
-    text-align: left;
+    white-space: nowrap;
   }
-  .foldBtn:hover { background: #1c1c1c; }
-  .foldBtn:focus-visible { outline: 3px solid #8a8a8a; outline-offset: -3px; }
-  /* Arrow: points right when closed, down when open */
-  .foldBtn::before {
-    content: "";
-    flex: none;
-    width: 7px;
-    height: 7px;
-    margin: 0 8px 0 2px;
-    border-right: 2px solid #a0a0a0;
-    border-bottom: 2px solid #a0a0a0;
-    transform: rotate(-45deg);
-    transition: transform .15s;
-  }
-  .foldBtn[aria-expanded="true"]::before { transform: rotate(45deg); }
-  .foldBody { padding: 4px 0 16px; }
-  #lockSummary { color: #fca5a5; }
+  .tab:hover { background: #1c1c1c; color: #f1f1f1; }
+  .tab[aria-selected="true"] { color: #f1f1f1; border-bottom-color: #f1f1f1; }
+  .tab:focus-visible { outline: 3px solid #8a8a8a; outline-offset: -3px; }
+  .tab .dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #ef4444; }
+  @media (max-width: 400px) { .tab { font-size: 13px; padding: 8px 2px; } }
+  .tabPane { width: 100%; max-width: 880px; margin: 0 auto; padding: 16px 0 40px; }
+  .block { margin-bottom: 28px; }
+  .block > h2, .block > .blockHead { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #f1f1f1; }
+  .block > h2 span, .blockHead span { color: #a0a0a0; }
+  #status.err { color: #fecaca; }
+  #status.ok  { color: #bbf7d0; }
 
+  /* Image flash pictures (a block in the Effects tab) */
+  #flashCount { font-weight: 600; }
+  .btn.wide { width: 100%; }
+  #flashSearch { margin-bottom: 8px; }
+  #soundNote, #flashNote { font-size: 13px; color: #a0a0a0; }
+  #soundNote:not(:empty), #flashNote:not(:empty) { margin-top: 6px; }
+  /* Help list (Site tab) */
+  details.more { border-bottom: 1px solid #303030; }
+  details.more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; }
+  details.more summary:focus-visible { outline: 3px solid #8a8a8a; outline-offset: -3px; border-radius: 6px; }
+  details.more > :not(summary) { margin: 0 0 14px; font-size: 13px; color: #a0a0a0; line-height: 1.5; }
+  details.more code { padding: 1px 4px; background: rgba(0,0,0,.25); color: #fff; border-radius: 4px; font-size: 12px; }
+  details.more b { color: #f1f1f1; }
+  #aboutText { font-size: 13px; color: #a0a0a0; }
+  /* Message tab */
+  #nowCard { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; border: 1px solid #3d3d3d; border-radius: 10px; background: #1c1c1c; }
+  #nowText { flex: 1 1 auto; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+  #nowText.empty { color: #a0a0a0; }
+  #nowCard .btn { flex: none; }
+  #nowCard .btn:disabled { opacity: .5; cursor: default; }
+  #msgMeta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; color: #a0a0a0; }
+  #msgCount.over { color: #fca5a5; font-weight: 600; }
+  #recentList { border: 1px solid #3d3d3d; border-radius: 8px; background: #1c1c1c; overflow: hidden; }
+  .recentBtn {
+    display: block; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-bottom: 1px solid #303030;
+    background: #1c1c1c; color: #f1f1f1; text-align: left; font-size: 14px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .recentBtn:last-child { border-bottom: 0; }
+  .recentBtn:hover { background: #272727; }
+  /* Effects tab */
+  #fxGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; }
+  .fx {
+    display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px;
+    border: 1px solid #3d3d3d; border-radius: 10px; background: #1c1c1c; color: #f1f1f1; text-align: left;
+  }
+  .fx:hover { background: #272727; }
+  .fx:focus-visible { outline: 3px solid #8a8a8a; outline-offset: 2px; }
+  .fxIcon { flex: none; font-size: 24px; line-height: 1; }
+  .fxText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .fxText b { font-size: 15px; }
+  .fxText small { font-size: 12px; font-weight: 400; color: #a0a0a0; }
+  .fx.on { background: #b00020; border-color: #3d3d3d; }
+  .fx.on small { color: #ffd0d6; }
+  .fx.armed { background: #dc2626; border-color: #7f1d1d; color: #fff; }
+  .fx.armed small { color: #fecaca; }
   /* ---------- Image flash (a panel inside "Lock page screens") ---------- */
-  #flashSection { margin-top: 12px; border-top: 1px solid #303030; }
-  #flashSection .foldBody { padding-bottom: 0; }
-  #flashCount { color: #a0a0a0; }
   #flashList {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
@@ -251,8 +299,6 @@
   .flashBtn:active { background: #333333; }
   .flashBtn img { display: block; width: 100%; height: 80px; object-fit: contain; }
   .flashBtn span { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #flashNote { font-size: 13px; color: #a0a0a0; }
-  #flashNote:not(:empty) { margin-top: 6px; }
   .linkBtn {
     border: 0;
     background: transparent;
@@ -287,8 +333,8 @@
 
   #soundList {
     max-height: 420px;                 /* fallback */
-    max-height: max(320px, calc(100vh - 310px));   /* grows with the page */
-    max-height: max(320px, calc(100dvh - 310px));
+    max-height: max(320px, calc(100vh - 340px));   /* grows with the page */
+    max-height: max(320px, calc(100dvh - 340px));
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     border: 1px solid #3d3d3d;
@@ -510,7 +556,6 @@
     font-size: clamp(14px, 4vw, 32px);
     font-weight: 600;
   }
-  #lockBtn.on { background: #b00020; color: #fff; border-color: #3d3d3d; }
   #lockState { font-size: 13px; margin-top: 6px; color: #a0a0a0; }
   .row.tight { margin-top: 0; }
 
@@ -570,7 +615,7 @@
     41% { opacity: .3; }
     74% { opacity: .15; }
   }
-  #roleBadge { font-size: 12px; font-weight: 600; color: #a0a0a0; padding: 10px 4px; border-bottom: 1px solid #303030; }
+  #roleBadge { margin-bottom: 20px; padding: 8px 12px; border: 1px solid #3d3d3d; border-radius: 8px; font-size: 13px; color: #a0a0a0; }
 
   #setupError { font-size: 13px; color: #e5707f; padding: 6px; }
 
@@ -619,7 +664,21 @@
 <!-- Admin mode: ?mode=admin -->
 <div id="admin" class="hidden">
   <div id="panel">
-    <div id="status"></div>
+    <div id="stickyTop">
+      <div id="topBar">
+        <span id="whoChip" class="pill"><span id="whoName"></span><span id="onlineChip"></span></span>
+        <span id="lockChip" class="pill bad hidden">Locked</span>
+        <button id="signOutBtn" class="btn" type="button">Sign out</button>
+      </div>
+      <div id="tabs" role="tablist" aria-label="Admin sections">
+        <button type="button" class="tab" role="tab" id="tab-message" data-tab="message" aria-controls="pane-message" aria-selected="true">Message</button>
+        <button type="button" class="tab" role="tab" id="tab-effects" data-tab="effects" aria-controls="pane-effects" aria-selected="false">Effects<span id="effectsDot" class="dot hidden" title="Pages are locked"></span></button>
+        <button type="button" class="tab" role="tab" id="tab-sounds" data-tab="sounds" aria-controls="pane-sounds" aria-selected="false">Sounds</button>
+        <button type="button" class="tab" role="tab" id="tab-traffic" data-tab="traffic" aria-controls="pane-traffic" aria-selected="false">Traffic</button>
+        <button type="button" class="tab" role="tab" id="tab-site" data-tab="site" aria-controls="pane-site" aria-selected="false">Site</button>
+      </div>
+      <div id="status"></div>
+    </div>
 
     <div id="lockView">
       <label for="code">Enter code</label>
@@ -631,131 +690,179 @@
     </div>
 
     <div id="menuView" class="hidden">
-      <div class="menuCols">
-        <!-- Left column: message, poll, lock, loading sentences, traffic -->
-        <div class="menuCol">
-          <div class="section" id="msgSection">
-            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="msgBody"><span id="msgTitle">Message to show everyone</span></button>
-            <div class="foldBody" id="msgBody" hidden>
-              <textarea id="msg" aria-labelledby="msgTitle" rows="3" maxlength="500" placeholder="Type your message..."></textarea>
-              <div class="row">
-                <button id="sendBtn" class="btn primary" type="button">Send</button>
-                <button id="clearBtn" class="btn" type="button">Clear</button>
-              </div>
-              <div class="hint">
-                To send a poll, end the message with the options in [ ] and the seconds in [ ], like
-                <code>Should I add a poll? [yes, no, maybe so] [30]</code>
-                (2 to 8 options; the seconds part is optional and defaults to 30).
-              </div>
-            </div>
-          </div>
 
-          <div id="roleBadge" class="hidden">Moderator access: notifications and live traffic only.</div>
+      <!-- MESSAGE: what's showing now, a new message or poll, recent messages -->
+      <section class="tabPane" id="pane-message" role="tabpanel" aria-labelledby="tab-message">
+        <div id="roleBadge" class="hidden">Moderator access: notifications and live traffic only.</div>
 
-          <div class="section hidden" id="pollSection">
-            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="pollBody"><span>Poll</span> <span id="pollAdminState"></span></button>
-            <div class="foldBody" id="pollBody" hidden>
-              <div id="pollAdminQ"></div>
-              <div id="pollAdminRes"></div>
-              <div class="row">
-                <button id="pollEndBtn" class="btn" type="button">End now</button>
-                <button id="pollCancelBtn" class="btn" type="button">Cancel poll</button>
-                <button id="pollClearBtn" class="btn" type="button">Clear</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="section" id="lockSection">
-            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="lockBody"><span>Lock page screens</span> <span id="lockSummary"></span></button>
-            <div class="foldBody" id="lockBody" hidden>
-              <div class="row tight">
-                <button id="lockBtn" class="btn" type="button">&#128274; Lock all pages</button>
-                <button id="jumpscareBtn" class="btn" type="button">&#128561; Jumpscare everyone</button>
-                <button id="glitchBtn" class="btn" type="button">&#128250; Glitch everyone</button>
-                <button id="blinkBtn" class="btn" type="button">&#128065;&#65039; Blink everyone</button>
-              </div>
-              <div id="lockState"></div>
-              <div id="flashSection">
-                <button type="button" class="foldBtn" aria-expanded="false" aria-controls="flashBody"><span>Image flash</span> <span id="flashCount"></span></button>
-                <div class="foldBody" id="flashBody" hidden>
-                  <div id="flashList"></div>
-                  <div id="flashNote" role="status"></div>
-                  <div class="hint">Click a picture to flash it on everyone's screen. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
-                    <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="section hidden" id="loadingSection">
-            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="loadingBody"><span id="loadingTitle">Loading screen sentences</span> <span id="loadingCount"></span></button>
-            <div class="foldBody" id="loadingBody" hidden>
-              <textarea id="loadingList" aria-labelledby="loadingTitle" rows="7" maxlength="10000" disabled
-                        placeholder="One sentence per line, like:&#10;Warming up the pixels...&#10;Feeding the hamsters..."></textarea>
-              <div class="row">
-                <button id="loadingSaveBtn" class="btn primary" type="button" disabled>Save sentences</button>
-                <button id="loadingUndoBtn" class="btn hidden" type="button">Undo changes</button>
-              </div>
-              <div class="hint">One sentence per line. Each time a page loads, it shows a random one.</div>
-            </div>
-          </div>
-
-          <div class="section" id="trafficSection">
-            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="trafficBody"><span>Live traffic</span> <span id="trafficTotal"></span></button>
-            <div class="foldBody" id="trafficBody" hidden>
-              <div id="trafficList"></div>
-            </div>
-          </div>
-
-          <div class="section" id="visitsSection">
-            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="visitsBody"><span>Recent traffic</span> <span id="visitsTotal"></span></button>
-            <div class="foldBody" id="visitsBody" hidden>
-              <div id="visitsChips" role="group" aria-label="Time frame">
-                <button type="button" class="chip" data-h="1">1h</button>
-                <button type="button" class="chip" data-h="3">3h</button>
-                <button type="button" class="chip" data-h="6">6h</button>
-                <button type="button" class="chip" data-h="12">12h</button>
-                <button type="button" class="chip" data-h="24">24h</button>
-                <button type="button" class="chip" data-h="all">All time</button>
-              </div>
-              <input id="visitsSlider" type="range" min="1" max="24" step="1" value="24" aria-label="Hours to look back">
-              <div id="visitsLabel"></div>
-              <div id="visitsList"></div>
-              <div id="clearTraffic" class="hidden">
-                <div class="row">
-                  <button id="clearTrafficBtn" class="btn danger" type="button" disabled>Clear traffic</button>
-                  <button id="clearCancelBtn" class="btn hidden" type="button">Cancel</button>
-                </div>
-                <div id="clearMsg" role="status"></div>
-              </div>
-              <div class="hint">"People" is the number of different browsers. A visit is one person opening one page: refreshing or switching between pages doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per page that only grows (until you clear it), and it started counting when this feature was added. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
-            </div>
+        <div class="block">
+          <h2>On screen now</h2>
+          <div id="nowCard">
+            <div id="nowText" class="empty">Checking...</div>
+            <button id="clearBtn" class="btn" type="button" disabled>Clear</button>
           </div>
         </div>
 
-        <!-- Right column: sounds -->
-        <div class="menuCol" id="soundCol">
-          <div class="section" id="soundSection">
-            <button type="button" class="foldBtn" aria-expanded="false" aria-controls="soundBody"><span>Sounds</span> <span id="soundCount"></span></button>
-            <div class="foldBody" id="soundBody" hidden>
-              <div class="searchWrap">
-                <input id="soundSearch" type="search" placeholder="Search sounds..." aria-label="Search sounds"
-                       autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-                <button id="soundSearchClear" class="hidden" type="button" aria-label="Clear search">&#10005;</button>
-              </div>
-              <div id="soundList"></div>
-              <div class="row">
-                <button id="stopSoundBtn" class="btn" type="button">&#9632; Stop sound</button>
-                <button id="refreshBtn" class="linkBtn" type="button">refresh</button>
-              </div>
-            </div>
+        <div class="block">
+          <label for="msg" id="msgTitle" class="blockHead">Message to show everyone</label>
+          <textarea id="msg" rows="3" maxlength="500" placeholder="Type your message..."></textarea>
+          <div id="msgMeta">
+            <span id="msgCount">0 / 300</span>
+            <button id="pollTemplateBtn" class="linkBtn" type="button">make it a poll</button>
+          </div>
+          <div class="row">
+            <button id="sendBtn" class="btn primary" type="button">Send</button>
+          </div>
+          <div class="hint">
+            To send a poll, end the message with the options in [ ] and the seconds in [ ], like
+            <code>Should I add a poll? [yes, no, maybe so] [30]</code>
+            (2 to 8 options; the seconds part is optional and defaults to 30).
           </div>
         </div>
-      </div>
 
-      <div class="row">
-        <button id="signOutBtn" class="btn" type="button">Sign out</button>
-      </div>
+        <div class="block hidden" id="pollSection">
+          <h2>Poll <span id="pollAdminState"></span></h2>
+          <div id="pollAdminQ"></div>
+          <div id="pollAdminRes"></div>
+          <div class="row">
+            <button id="pollEndBtn" class="btn" type="button">End now</button>
+            <button id="pollCancelBtn" class="btn" type="button">Cancel poll</button>
+            <button id="pollClearBtn" class="btn" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div class="block hidden" id="recentSection">
+          <div class="blockHead">Recent messages <button id="recentClearBtn" class="linkBtn" type="button">clear list</button></div>
+          <div id="recentList"></div>
+          <div class="hint">Tap one to put it back in the box. The list is kept in this browser.</div>
+        </div>
+      </section>
+
+      <!-- EFFECTS: stop everything, screen effects, pictures -->
+      <section class="tabPane" id="pane-effects" role="tabpanel" aria-labelledby="tab-effects" hidden>
+        <div class="block">
+          <button id="stopAllBtn" class="btn danger wide" type="button">&#9632; Stop everything</button>
+          <div class="hint">Clears the notification and poll, stops any sound, and unlocks all pages.</div>
+        </div>
+
+        <div class="block">
+          <h2>Screen effects</h2>
+          <div id="fxGrid">
+            <button id="lockBtn" class="fx" type="button"><span class="fxIcon" id="lockIcon">&#128274;</span><span class="fxText"><b id="lockLabel">Lock all pages</b><small>Black screen on every page</small></span></button>
+            <button id="jumpscareBtn" class="fx" type="button"><span class="fxIcon">&#128561;</span><span class="fxText"><b>Jumpscare everyone</b><small>Loud picture and sound</small></span></button>
+            <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>The screen flickers</small></span></button>
+            <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink everyone</b><small>The screen shuts like an eye</small></span></button>
+          </div>
+          <div id="lockState"></div>
+        </div>
+
+        <div class="block" id="flashSection">
+          <h2>Flash a picture <span id="flashCount"></span></h2>
+          <input id="flashSearch" type="search" placeholder="Search pictures..." aria-label="Search pictures"
+                 autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <div id="flashList"></div>
+          <div id="flashNote" role="status"></div>
+          <div class="hint">Tap a picture to flash it on everyone's screen. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
+            <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button></div>
+        </div>
+      </section>
+
+      <!-- SOUNDS -->
+      <section class="tabPane" id="pane-sounds" role="tabpanel" aria-labelledby="tab-sounds" hidden>
+        <div class="block" id="soundSection">
+          <h2>Sounds <span id="soundCount"></span></h2>
+          <div class="searchWrap">
+            <input id="soundSearch" type="search" placeholder="Search sounds..." aria-label="Search sounds"
+                   autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+            <button id="soundSearchClear" class="hidden" type="button" aria-label="Clear search">&#10005;</button>
+          </div>
+          <div id="soundList"></div>
+          <div id="soundNote" role="status"></div>
+          <div class="row">
+            <button id="stopSoundBtn" class="btn" type="button">&#9632; Stop sound</button>
+            <button id="refreshBtn" class="linkBtn" type="button">refresh</button>
+          </div>
+          <div class="hint">To add a sound, upload an audio file to the <code>shared/sounds</code> folder, wait a minute or two, then press refresh.</div>
+        </div>
+      </section>
+
+      <!-- TRAFFIC -->
+      <section class="tabPane" id="pane-traffic" role="tabpanel" aria-labelledby="tab-traffic" hidden>
+        <div class="block" id="trafficSection">
+          <h2>Live traffic <span id="trafficTotal"></span></h2>
+          <div id="trafficList"></div>
+        </div>
+
+        <div class="block" id="visitsSection">
+          <h2>Recent traffic <span id="visitsTotal"></span></h2>
+          <div id="visitsChips" role="group" aria-label="Time frame">
+            <button type="button" class="chip" data-h="1">1h</button>
+            <button type="button" class="chip" data-h="3">3h</button>
+            <button type="button" class="chip" data-h="6">6h</button>
+            <button type="button" class="chip" data-h="12">12h</button>
+            <button type="button" class="chip" data-h="24">24h</button>
+            <button type="button" class="chip" data-h="all">All time</button>
+          </div>
+          <input id="visitsSlider" type="range" min="1" max="24" step="1" value="24" aria-label="Hours to look back">
+          <div id="visitsLabel"></div>
+          <div id="visitsList"></div>
+          <div id="clearTraffic" class="hidden">
+            <div class="row">
+              <button id="clearTrafficBtn" class="btn danger" type="button" disabled>Clear traffic</button>
+              <button id="clearCancelBtn" class="btn hidden" type="button">Cancel</button>
+            </div>
+            <div id="clearMsg" role="status"></div>
+          </div>
+          <details class="more">
+            <summary>How these numbers work</summary>
+            <div>"People" is the number of different browsers. A visit is one person opening one page: refreshing or switching between pages doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per page that only grows (until you clear it), and it started counting when this feature was added. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
+          </details>
+        </div>
+      </section>
+
+      <!-- SITE: loading screen sentences, how-to notes, version -->
+      <section class="tabPane" id="pane-site" role="tabpanel" aria-labelledby="tab-site" hidden>
+        <div class="block hidden" id="loadingSection">
+          <h2 id="loadingTitle">Loading screen sentences <span id="loadingCount"></span></h2>
+          <textarea id="loadingList" aria-labelledby="loadingTitle" rows="7" maxlength="10000" disabled
+                    placeholder="One sentence per line, like:&#10;Warming up the pixels...&#10;Feeding the hamsters..."></textarea>
+          <div class="row">
+            <button id="loadingSaveBtn" class="btn primary" type="button" disabled>Save sentences</button>
+            <button id="loadingUndoBtn" class="btn hidden" type="button">Undo changes</button>
+          </div>
+          <div class="hint">One sentence per line. Each time a page loads, it shows a random one.</div>
+        </div>
+
+        <div class="block">
+          <h2>How to...</h2>
+          <details class="more">
+            <summary>Add a picture to flash</summary>
+            <p>Upload the picture to the <code>flashes</code> folder and save it to the <code>main</code> branch. Wait a minute or two for the site to update, then press refresh in <b>Effects</b>.</p>
+          </details>
+          <details class="more">
+            <summary>Add a sound</summary>
+            <p>Upload an audio file (mp3, m4a, wav, ogg and so on) to the <code>shared/sounds</code> folder and save it to the <code>main</code> branch. Wait a minute or two, then press refresh in <b>Sounds</b>.</p>
+          </details>
+          <details class="more">
+            <summary>Send a poll</summary>
+            <p>In <b>Message</b>, press "make it a poll", or end your message with the options in [ ] and the seconds in [ ], like <code>Pizza or tacos? [pizza, tacos] [30]</code>.</p>
+          </details>
+          <details class="more">
+            <summary>Get back in when pages are locked</summary>
+            <p>Locking covers every page, the menu too. On the locked menu, press and hold the bottom left corner for 1 second to open this panel. It still asks for the code.</p>
+          </details>
+          <details class="more">
+            <summary>What moderators can do</summary>
+            <p>Moderators see <b>Message</b> and <b>Traffic</b>. They can send a notification or poll (one every 2 minutes) and clear what is showing. They can't use the effects, sounds, loading sentences or clearing of traffic.</p>
+          </details>
+        </div>
+
+        <div class="block">
+          <h2>About</h2>
+          <div id="aboutText">Panel version <span id="buildTag"></span>.</div>
+        </div>
+      </section>
+
     </div>
   </div>
 </div>
@@ -772,7 +879,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-11-30-k"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-01-a"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -795,10 +902,12 @@
   const FLASH_SIGNAL = "__flash__/";
   const FLASH_TYPES = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
   const FLASH_FOLDER = "../flashes/";
-  // The panel asks the code host what is in that folder right now, so a new picture gets a button on
-  // its own with no list to edit. The address is put together from pieces on purpose. Change it if
+  // The panel asks the code host what is in a folder right now, so a new picture or sound gets a button
+  // on its own with no list to edit. The address is put together from pieces on purpose. Change it if
   // the project is ever renamed or moved (it also has to stay public).
-  const FLASH_LIST_URL = "https://api." + ["git", "hub"].join("") + ".com/repos/jaxxed14/jaxxedarchive2/contents/flashes";
+  const FOLDER_LIST_URL = "https://api." + ["git", "hub"].join("") + ".com/repos/jaxxed14/jaxxedarchive2/contents/";
+  const FLASH_LIST_URL = FOLDER_LIST_URL + "flashes";
+  const SOUND_LIST_URL = FOLDER_LIST_URL + "shared/sounds";   // the same folder as SOUND_FOLDER below
 
   let memDismissed = null; // fallback when the browser blocks storage inside embeds (common on iPhone/iPad)
   const $ = (id) => document.getElementById(id);
@@ -1687,7 +1796,8 @@
 
   // ------------------------------------------------------------
   // Soundboard sounds (admin only). These are the files in the "sounds" folder next to this page.
-  // After adding a new sound to that folder, add its file name to this list so it gets a button.
+  // The panel reads that folder itself, so a new sound gets a button on its own. The list below is only
+  // the backup, used when the folder can't be read and nothing was saved from an earlier visit.
   // Audio outside that folder (the jumpscare) never gets a button.
   // ------------------------------------------------------------
   const SOUND_FOLDER = "sounds";                  // folder next to this page that holds the soundboard sounds
@@ -1789,10 +1899,45 @@
     // Ignores capitals, extra spaces and a trailing period
     const normalize = (s) => s.trim().toLowerCase().replace(/\s+/g, " ").replace(/[\s.]+$/, "");
 
+    // ----- tabs: Message | Effects | Sounds | Traffic | Site. Moderators only get Message and Traffic. -----
+    const TAB_KEY = "adminTab";
+    const allTabs = Array.from(document.querySelectorAll("#tabs .tab"));
+    const tabAllowed = (name) => role === "admin" || name === "message" || name === "traffic";
+    function showTab(name) {
+      if (!tabAllowed(name) || !$("pane-" + name)) name = "message";
+      for (const t of allTabs) {
+        const on = t.dataset.tab === name;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        $("pane-" + t.dataset.tab).hidden = !on;
+      }
+      try { localStorage.setItem(TAB_KEY, name); } catch (e) {}
+    }
+    allTabs.forEach((t) => t.addEventListener("click", () => {
+      showTab(t.dataset.tab);
+      window.scrollTo(0, 0);
+    }));
+    $("tabs").addEventListener("keydown", (e) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      const open = allTabs.filter((t) => !t.classList.contains("hidden"));
+      const at = open.indexOf(document.activeElement);
+      if (at < 0) return;
+      e.preventDefault();
+      const next = e.key === "Home" ? open[0]
+                 : e.key === "End" ? open[open.length - 1]
+                 : open[(at + (e.key === "ArrowRight" ? 1 : open.length - 1)) % open.length];
+      showTab(next.dataset.tab);
+      next.focus();
+    });
+
     function applyRole() {
       const isAdmin = role === "admin";
-      $("soundCol").classList.toggle("hidden", !isAdmin);
-      $("lockSection").classList.toggle("hidden", !isAdmin);
+      for (const t of allTabs) t.classList.toggle("hidden", !tabAllowed(t.dataset.tab));
+      let saved = "message";
+      try { saved = localStorage.getItem(TAB_KEY) || "message"; } catch (e) {}
+      showTab(saved);   // the tab this browser had open last time (Message if that one isn't allowed)
+      $("whoName").textContent = isAdmin ? "Admin" : "Moderator";
+      $("buildTag").textContent = BUILD;
       $("loadingSection").classList.toggle("hidden", !isAdmin);
       $("clearTraffic").classList.toggle("hidden", !isAdmin);   // moderators can't clear traffic
       $("roleBadge").classList.toggle("hidden", role !== "mod");
@@ -1814,6 +1959,17 @@
       $("flashList").textContent = "";
       $("flashCount").textContent = "";
       $("flashNote").textContent = "";
+      $("flashSearch").value = "";
+      flashAll = [];
+      $("soundNote").textContent = "";
+      $("onlineChip").textContent = "";
+      $("lockChip").classList.add("hidden");
+      $("effectsDot").classList.add("hidden");
+      $("nowText").textContent = "Checking...";
+      $("nowText").classList.add("empty");
+      $("clearBtn").disabled = true;
+      $("recentList").textContent = "";
+      updateCount();
       setStatus("");
       menuView.classList.add("hidden");
       lockView.classList.remove("hidden");
@@ -1835,28 +1991,6 @@
     }
 
     $("signOutBtn").addEventListener("click", signOut);
-
-    // ----- collapsible panels: everything starts closed, and this browser remembers what was left open -----
-    const PANELS_NAME = "adminOpenPanels";
-    let openPanels = [];
-    try {
-      const saved = JSON.parse(localStorage.getItem(PANELS_NAME) || "[]");
-      if (Array.isArray(saved)) openPanels = saved;
-    } catch (e) {}
-    panel.querySelectorAll(".foldBtn").forEach((btn) => {
-      const id = btn.getAttribute("aria-controls");
-      const show = (open) => {
-        btn.setAttribute("aria-expanded", String(open));
-        $(id).hidden = !open;
-      };
-      show(openPanels.includes(id));
-      btn.addEventListener("click", () => {
-        const open = $(id).hidden;
-        show(open);
-        openPanels = openPanels.filter((x) => x !== id).concat(open ? [id] : []);
-        try { localStorage.setItem(PANELS_NAME, JSON.stringify(openPanels)); } catch (e) {}
-      });
-    });
 
     async function unlock(saved) {
       const auto = typeof saved === "string";   // true when signing in from the saved code
@@ -1886,10 +2020,12 @@
         lockView.classList.add("hidden");
         menuView.classList.remove("hidden");
         panel.classList.add("signedIn");
+        readRecent();
+        renderRecent();
         if (where === "browser") setStatus("");
         else if (where === "tab") setStatus("Signed in. This browser only keeps the code until this tab is closed.", "ok");
         else setStatus("Signed in, but this browser blocked saving the code, so it will ask again after a refresh.", "err");
-        msgInput.focus();
+        if (!$("pane-message").hidden) msgInput.focus();
         if (role === "admin") { loadSounds(); loadFlashes(); startLoadingWatch(); }
         startTraffic();
         startVisits();
@@ -1966,37 +2102,74 @@
 
     function updateLockUi() {
       const on = isLocked();
-      const btn = $("lockBtn");
-      btn.classList.toggle("on", on);
-      btn.innerHTML = on ? "&#128275; Unlock all pages" : "&#128274; Lock all pages";
-      $("lockSummary").textContent = on ? "\u00b7 LOCKED" : "";   // visible even while the panel is closed
+      $("lockBtn").classList.toggle("on", on);
+      $("lockIcon").textContent = on ? "\u{1F513}" : "\u{1F512}";
+      lockReset();       // puts the label back (Lock / Unlock) and drops a half-finished confirm
+      $("lockChip").classList.toggle("hidden", !on);      // visible from every tab
+      $("effectsDot").classList.toggle("hidden", !on);
       $("lockState").textContent = on
         ? "Pages are LOCKED (black screen), the menu too. To get back here from the locked menu, press and hold its bottom left corner."
         : "Pages are unlocked.";
     }
 
+    // What the notification bar is showing right now
+    function updateNow(failed) {
+      const text = msgState && typeof msgState.text === "string" ? msgState.text.trim() : "";
+      $("nowText").textContent = failed ? "Couldn't check what is showing." : (text || "Nothing is showing.");
+      $("nowText").classList.toggle("empty", failed || !text);
+      $("clearBtn").disabled = !failed && !text;
+    }
+
     function startMsgWatch() {
       if (stopMsg) stopMsg();
+      $("nowText").textContent = "Checking...";
       stopMsg = onValue(
         ref(db, "message/public"),
-        (snap) => { msgState = snap.val(); updateLockUi(); },
-        (err) => { console.error(err); }
+        (snap) => { msgState = snap.val(); updateLockUi(); updateNow(); },
+        (err) => { console.error(err); updateNow(true); }
       );
     }
 
     const keepLock = () => (msgState && typeof msgState.locked === "boolean" ? { locked: msgState.locked } : {});
 
-    $("lockBtn").addEventListener("click", () => {
-      if (role !== "admin") return;
-      const cur = msgState || {};
-      const next = !isLocked();
-      publish(
-        "message",
-        { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next },
-        next ? "Pages locked." : "Pages unlocked.",
-        "Rejected. The database rules may need to allow a \"locked\" field in message/public."
-      );
-    });
+    // Buttons that are easy to hit by accident ask for a second tap: the first one turns the button red and
+    // says "Tap again to confirm", and it goes back to normal after 3 seconds. needsConfirm() can say a
+    // press doesn't need it (unlocking is always one tap). Returns a function that puts the label back.
+    function twoTap(btn, idleText, needsConfirm, run) {
+      const label = btn.querySelector("b");
+      let timer = null;
+      const reset = () => {
+        clearTimeout(timer);
+        timer = null;
+        btn.classList.remove("armed");
+        label.textContent = idleText();
+      };
+      btn.addEventListener("click", () => {
+        if (role !== "admin") return;
+        if (btn.classList.contains("armed")) { reset(); run(); return; }
+        if (!needsConfirm()) { run(); return; }
+        btn.classList.add("armed");
+        label.textContent = "Tap again to confirm";
+        timer = setTimeout(reset, 3000);
+      });
+      return reset;
+    }
+
+    const lockReset = twoTap(
+      $("lockBtn"),
+      () => (isLocked() ? "Unlock all pages" : "Lock all pages"),
+      () => !isLocked(),
+      () => {
+        const cur = msgState || {};
+        const next = !isLocked();
+        publish(
+          "message",
+          { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next },
+          next ? "Pages locked." : "Pages unlocked.",
+          "Rejected. The database rules may need to allow a \"locked\" field in message/public."
+        );
+      }
+    );
 
     let sendingNow = false;
     $("sendBtn").addEventListener("click", async () => {
@@ -2029,6 +2202,7 @@
           pollDenied
         );
         sendingNow = false;
+        if (sent) rememberMsg(text);
         if (sent && role === "mod") startModCooldown();
         return;
       }
@@ -2037,8 +2211,62 @@
       sendingNow = true;
       const sent = await publish("message", Object.assign({ text, id: Date.now() }, keepLock()), "Sent! Everyone will see it in a few seconds.");
       sendingNow = false;
+      if (sent) rememberMsg(text);
       if (sent && role === "mod") startModCooldown();
     });
+
+    // ----- under the message box: character count, "make it a poll", recent messages -----
+    function updateCount() {
+      const t = msgInput.value.trim();
+      const p = t ? parsePoll(t) : null;
+      const count = $("msgCount");
+      if (p && p.error) { count.textContent = p.error; count.classList.add("over"); return; }
+      const max = p ? 500 : 300;      // polls can be longer than a notification
+      count.textContent = (p ? "Poll \u00b7 " : "") + t.length + " / " + max;
+      count.classList.toggle("over", t.length > max);
+    }
+    msgInput.addEventListener("input", updateCount);
+
+    $("pollTemplateBtn").addEventListener("click", () => {
+      const t = msgInput.value.trim();
+      msgInput.focus();
+      if (t && parsePoll(t)) return;       // already a poll
+      const q = t || "Your question?";
+      msgInput.value = q + " [yes, no] [30]";
+      msgInput.setSelectionRange(t ? msgInput.value.length : 0, t ? msgInput.value.length : q.length);
+      updateCount();
+    });
+
+    const RECENT_KEY = "adminRecentMsgs";
+    const RECENT_MAX = 8;
+    let recentMsgs = [];       // newest first; also kept in this browser
+    function readRecent() {
+      try {
+        const a = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+        recentMsgs = Array.isArray(a) ? a.filter((x) => typeof x === "string" && x).slice(0, RECENT_MAX) : [];
+      } catch (e) {}
+    }
+    function saveRecent() { try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentMsgs)); } catch (e) {} }
+    function renderRecent() {
+      const list = $("recentList");
+      list.textContent = "";
+      $("recentSection").classList.toggle("hidden", !recentMsgs.length);
+      for (const text of recentMsgs) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "recentBtn";
+        b.textContent = text;
+        b.title = text;
+        b.addEventListener("click", () => { msgInput.value = text; updateCount(); msgInput.focus(); });
+        list.appendChild(b);
+      }
+    }
+    function rememberMsg(text) {
+      recentMsgs = [text].concat(recentMsgs.filter((x) => x !== text)).slice(0, RECENT_MAX);
+      saveRecent();
+      renderRecent();
+    }
+    $("recentClearBtn").addEventListener("click", () => { recentMsgs = []; saveRecent(); renderRecent(); });
     $("clearBtn").addEventListener("click", () => {
       publish("message", Object.assign({ text: "", id: Date.now() }, keepLock()), "Cleared.");
     });
@@ -2307,8 +2535,32 @@
       }
     }
 
-    function loadSounds() {
-      allSounds = SOUNDS.slice().sort((a, b) => a.localeCompare(b));
+    // The sounds are whatever is in the sounds folder right now. If the folder can't be read, the last list
+    // seen is used, and failing that the built-in list near the top of this file.
+    const SOUNDS_SAVED = "adminSoundList";
+    let soundLoadRun = 0;
+    async function loadSounds() {
+      const mine = ++soundLoadRun;
+      $("soundNote").textContent = "Loading sounds...";
+      let names, note = "";
+      try {
+        const r = await withTimeout(fetch(SOUND_LIST_URL, { cache: "no-cache" }), 8000);
+        if (!r.ok) throw new Error("http " + r.status);
+        const files = await r.json();
+        names = files.filter((f) => f.type === "file" && AUDIO_EXT.test(f.name)).map((f) => f.name);
+        if (!names.length) throw new Error("no sounds in the folder");
+        try { localStorage.setItem(SOUNDS_SAVED, JSON.stringify(names)); } catch (e) {}
+      } catch (e) {
+        console.error(e);
+        try { names = JSON.parse(localStorage.getItem(SOUNDS_SAVED) || "null"); } catch (x) {}
+        const saved = Array.isArray(names) && names.length > 0;
+        if (!saved) names = SOUNDS;
+        note = "Couldn't read the sounds folder, so this is " + (saved ? "the last list seen" : "the built-in list") +
+               ". New sounds may be missing. Try refresh in a few minutes.";
+      }
+      if (role !== "admin" || mine !== soundLoadRun) return;   // signed out, or refreshed again, while it loaded
+      allSounds = names.slice().sort((a, b) => a.localeCompare(b));
+      $("soundNote").textContent = note;
       soundList.textContent = "";
       if (!allSounds.length) { $("soundCount").textContent = ""; addNote("No sounds are listed yet."); return; }
       renderSounds(); // keeps whatever is typed in the search box, so refresh doesn't lose your search
@@ -2316,10 +2568,16 @@
     // ----- image flash: one button per picture in the flashes folder -----
     const FLASH_SAVED = "adminFlashList"; // the last list seen, used if the folder can't be read
 
+    let flashAll = [];          // every picture in the folder
+    let flashBaseNote = "";     // a problem to show under the pictures, if any
     function renderFlashes(names, note) {
+      if (names) { flashAll = names.slice().sort((a, b) => a.localeCompare(b)); flashBaseNote = note || ""; }
+      const query = $("flashSearch").value.trim();
+      const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+      const hits = terms.length ? flashAll.filter((n) => terms.every((t) => n.toLowerCase().includes(t))) : flashAll;
       const list = $("flashList");
       list.textContent = "";
-      names.slice().sort((a, b) => a.localeCompare(b)).forEach((name) => {
+      hits.forEach((name) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "flashBtn";
@@ -2337,9 +2595,11 @@
         });
         list.appendChild(b);
       });
-      $("flashCount").textContent = "\u00b7 " + names.length;
-      $("flashNote").textContent = note || (names.length ? "" : "No pictures in the folder yet.");
+      $("flashCount").textContent = "\u00b7 " + (terms.length ? hits.length + " of " + flashAll.length : flashAll.length);
+      $("flashNote").textContent = flashBaseNote ||
+        (!flashAll.length ? "No pictures in the folder yet." : !hits.length ? "No pictures match \"" + query + "\"." : "");
     }
+    $("flashSearch").addEventListener("input", () => renderFlashes());
 
     async function loadFlashes() {
       $("flashNote").textContent = "Loading pictures...";
@@ -2386,6 +2646,7 @@
               if (n > 0) { rows.push({ name: g.key, n }); sum += n; }
             });
             total.textContent = sum ? "· " + sum + " online" : "";
+            $("onlineChip").textContent = " \u00b7 " + sum + " online";
             if (!rows.length) { note("Nobody is online right now."); return; }
             rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
             list.textContent = "";
@@ -2408,6 +2669,7 @@
         (err) => {
           console.error(err);
           dbg("traffic error", (err && (err.code || err.message)) || String(err));
+          $("onlineChip").textContent = "";
           note("Can't read traffic. Make sure you published the updated database rules.");
         }
       );
@@ -2799,12 +3061,30 @@
       publish("sound", { file: "", id: Date.now() }, "Stopped.", soundDenied);
     });
 
+    // Stop everything: takes down the notification, the poll and any sound, and unlocks the pages.
+    $("stopAllBtn").addEventListener("click", async () => {
+      const btn = $("stopAllBtn");
+      if (role !== "admin" || btn.disabled) return;
+      btn.disabled = true;
+      setStatus("Stopping everything...");
+      const results = [];
+      results.push(await publish("sound", { file: "", id: Date.now() }, "", soundDenied));
+      results.push(await publish("message", { text: "", id: Date.now(), locked: false }, "",
+        "Rejected. The database rules may need to allow a \"locked\" field in message/public."));
+      if (pollState) results.push(await publish("poll", null, "", pollDenied));
+      btn.disabled = false;
+      if (results.every(Boolean)) setStatus("Stopped everything.", "ok");
+      else setStatus("Some of it didn't go through. Check your connection and try again.", "err");
+    });
+
     // Jumpscare: sends jumpscare.mp3 to everyone through the sound node. Every page shows the
     // picture for as long as the audio lasts. "Stop sound" cuts it short.
-    $("jumpscareBtn").addEventListener("click", () => {
-      if (role !== "admin") return;
-      publish("sound", { file: JUMPSCARE_AUDIO, id: Date.now() }, "Jumpscare sent to everyone!", soundDenied);
-    });
+    twoTap(
+      $("jumpscareBtn"),
+      () => "Jumpscare everyone",
+      () => true,
+      () => publish("sound", { file: JUMPSCARE_AUDIO, id: Date.now() }, "Jumpscare sent to everyone!", soundDenied)
+    );
 
     // Glitch: a silent visual hiccup on every page. It travels through the sound node like the
     // jumpscare, so no database rule changes are needed. A sound that is playing carries on.
