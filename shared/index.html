@@ -445,6 +445,7 @@
   /* ---------- Poll results (admin panel) ---------- */
   #loadingCount { font-weight: 600; color: #a0a0a0; }
   #loadingSection .btn:disabled { opacity: .6; cursor: default; }
+  #sendBtn:disabled { opacity: .6; cursor: default; }
   #pollAdminQ { font-weight: 600; margin: 2px 0 8px; overflow-wrap: anywhere; }
   #pollAdminState { font-weight: 600; color: #a0a0a0; }
   #pollAdminRes .prow { margin-bottom: 8px; }
@@ -1795,12 +1796,14 @@
       $("loadingSection").classList.toggle("hidden", !isAdmin);
       $("clearTraffic").classList.toggle("hidden", !isAdmin);   // moderators can't clear traffic
       $("roleBadge").classList.toggle("hidden", role !== "mod");
+      updateSendCooldown();
     }
 
     function signOut() {
       forgetCode(); // signing out also forgets the saved code
       key = null;
       role = null;
+      updateSendCooldown(); // role is null now: stops the timer and resets the button
       codeInput.value = "";
       msgInput.value = "";
       soundList.textContent = "";
@@ -1912,12 +1915,47 @@
         goOnline(db);
         await withTimeout(set(ref(db, node), { key, public: publicData }), 8000);
         setStatus(okText, "ok");
+        return true;
       } catch (e) {
         setStatus(
           isDenied(e) ? (deniedText || "Code rejected. Close and unlock again.") : "Couldn't reach the server. Try again.",
           "err"
         );
+        return false;
       }
+    }
+
+    // ----- moderator cooldown: a moderator can send one notification or poll every 2 minutes.
+    // The time of the last one is kept in this browser, so refreshing or signing out doesn't skip
+    // the wait. Admins have no cooldown. -----
+    const MOD_COOLDOWN_MS = 2 * 60 * 1000;
+    const MOD_COOLDOWN_KEY = "modLastSend";
+    let modLastSend = 0;      // fallback if the browser blocks localStorage
+    let modCooldownTimer = null;
+    function readModLastSend() {
+      try { return Math.max(Number(localStorage.getItem(MOD_COOLDOWN_KEY)) || 0, modLastSend); } catch (e) { return modLastSend; }
+    }
+    function modCooldownLeft() {
+      if (role !== "mod") return 0;
+      // Math.min: a clock that was set backwards can't lock a moderator out for longer than 2 minutes
+      return Math.max(0, Math.min(MOD_COOLDOWN_MS, readModLastSend() + MOD_COOLDOWN_MS - Date.now()));
+    }
+    const formatWait = (ms) => {
+      const sec = Math.ceil(ms / 1000);
+      return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+    };
+    function updateSendCooldown() {
+      const btn = $("sendBtn");
+      const left = modCooldownLeft();
+      btn.disabled = left > 0;
+      btn.textContent = left > 0 ? "Send (" + formatWait(left) + ")" : "Send";
+      if (left > 0 && !modCooldownTimer) modCooldownTimer = setInterval(updateSendCooldown, 500);
+      if (left <= 0 && modCooldownTimer) { clearInterval(modCooldownTimer); modCooldownTimer = null; }
+    }
+    function startModCooldown() {
+      modLastSend = Date.now();
+      try { localStorage.setItem(MOD_COOLDOWN_KEY, String(modLastSend)); } catch (e) {}
+      updateSendCooldown();
     }
 
     // ----- lock: stored inside message/public as "locked", so sending or clearing a
@@ -1960,15 +1998,24 @@
       );
     });
 
-    $("sendBtn").addEventListener("click", () => {
+    let sendingNow = false;
+    $("sendBtn").addEventListener("click", async () => {
       const text = msgInput.value.trim();
       if (!text) { setStatus("Type a message first.", "err"); return; }
+      if (sendingNow) return; // a double click can't send twice before the cooldown starts
+      const wait = modCooldownLeft();
+      if (wait > 0) {
+        setStatus("Moderators can send one notification or poll every 2 minutes. Try again in " + formatWait(wait) + ".", "err");
+        updateSendCooldown();
+        return;
+      }
 
       // "Question? [yes, no] [30]" starts a poll instead of a notification
       const poll = parsePoll(text);
       if (poll && poll.error) { setStatus(poll.error, "err"); return; }
       if (poll) {
-        publish(
+        sendingNow = true;
+        const sent = await publish(
           "poll",
           {
             id: Date.now(),
@@ -1981,11 +2028,16 @@
           "Poll sent! Everyone has " + poll.seconds + " seconds to answer.",
           pollDenied
         );
+        sendingNow = false;
+        if (sent && role === "mod") startModCooldown();
         return;
       }
 
       if (text.length > 300) { setStatus("Notifications can be up to 300 characters (polls can be longer).", "err"); return; }
-      publish("message", Object.assign({ text, id: Date.now() }, keepLock()), "Sent! Everyone will see it in a few seconds.");
+      sendingNow = true;
+      const sent = await publish("message", Object.assign({ text, id: Date.now() }, keepLock()), "Sent! Everyone will see it in a few seconds.");
+      sendingNow = false;
+      if (sent && role === "mod") startModCooldown();
     });
     $("clearBtn").addEventListener("click", () => {
       publish("message", Object.assign({ text: "", id: Date.now() }, keepLock()), "Cleared.");
