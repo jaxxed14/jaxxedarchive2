@@ -503,6 +503,9 @@
   #pollAdminRes .lead .fill { background: #f1f1f1; }
   #pollAdminRes .note { font-size: 13px; color: #a0a0a0; }
   .hint { margin-top: 8px; font-size: 12px; color: #a0a0a0; }
+  #onlineAlertRow { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 14px; font-weight: 500; cursor: pointer; }
+  #onlineAlertRow input { flex: none; width: 18px; height: 18px; margin: 0; cursor: pointer; }
+  #onlineAlertNote { margin: 0 0 10px; }
   .hint code { padding: 1px 4px; background: rgba(0,0,0,.25); color: #fff; border-radius: 4px; font-size: 12px; }
 
   /* ---------- Count mode: ?mode=count ----------
@@ -790,6 +793,8 @@
       <section class="tabPane" id="pane-traffic" role="tabpanel" aria-labelledby="tab-traffic" hidden>
         <div class="block" id="trafficSection">
           <h2>Live traffic <span id="trafficTotal"></span></h2>
+          <label id="onlineAlertRow"><input type="checkbox" id="onlineAlertToggle"> Notify me when someone comes online</label>
+          <div id="onlineAlertNote" class="hint"></div>
           <div id="trafficList"></div>
         </div>
 
@@ -2620,9 +2625,90 @@
     }
     $("flashRefreshBtn").addEventListener("click", loadFlashes);
 
+    // ----- online alerts: an optional notification from the browser when someone new comes online.
+    // It says how many people are online in total, and pressing it brings you back to this panel
+    // (the Traffic tab). It only works while this panel is open in a tab, even a background one.
+    // The switch is remembered in this browser. -----
+    const ALERT_KEY = "adminOnlineAlerts";
+    const ALERT_GAP_MS = 20000;     // at most one alert per 20 seconds
+    const ALERT_WINDOW_MS = 20000;  // someone hopping between pages (count dips, then comes back) is not new
+    let alertsOn = false;
+    try { alertsOn = localStorage.getItem(ALERT_KEY) === "1"; } catch (e) {}
+    let onlineHistory = [];         // [{ t, n }] recent totals
+    let lastOnline = null;          // previous total (null until the first one arrives)
+    let lastAlertAt = 0;
+    const alertsSupported = () => typeof Notification !== "undefined";
+
+    function syncAlertUi() {
+      const box = $("onlineAlertToggle"), note = $("onlineAlertNote");
+      if (!alertsSupported()) {
+        box.checked = false; box.disabled = true;
+        note.textContent = "This browser can't show notifications here. (On an iPhone or iPad, add the site to the Home Screen first.)";
+      } else if (Notification.permission === "denied") {
+        box.checked = false; box.disabled = false;
+        note.textContent = "Notifications are blocked for this site. Allow them in the browser's site settings, then switch this on again.";
+      } else {
+        box.disabled = false;
+        box.checked = alertsOn && Notification.permission === "granted";
+        note.textContent = box.checked ? "On. You'll get a notification when someone comes online while this panel is open in a tab." : "";
+      }
+    }
+    $("onlineAlertToggle").addEventListener("change", async (e) => {
+      if (!e.target.checked) {
+        alertsOn = false;
+      } else {
+        let perm = alertsSupported() ? Notification.permission : "denied";
+        if (perm === "default") {
+          try { perm = await Notification.requestPermission(); } catch (err) { perm = "denied"; }
+        }
+        alertsOn = perm === "granted";
+      }
+      try { localStorage.setItem(ALERT_KEY, alertsOn ? "1" : "0"); } catch (err) {}
+      syncAlertUi();
+    });
+
+    function showOnlineAlert(n) {
+      try {
+        const note = new Notification("Someone is active", {
+          body: n === 1 ? "1 person online in total" : n + " people online in total",
+          icon: "../favicon-small.gif",
+          tag: "online-alert",   // a new alert replaces the old one instead of piling up
+          renotify: true
+        });
+        note.onclick = () => {
+          try { window.top.focus(); } catch (e) {}
+          window.focus();
+          showTab("traffic");
+          window.scrollTo(0, 0);
+          note.close();
+        };
+      } catch (e) {
+        dbg("online alert", "couldn't show: " + ((e && e.message) || e)); // e.g. Chrome on Android doesn't allow this form
+      }
+    }
+
+    // Called with the total number online every time the list changes.
+    function checkOnlineAlert(n) {
+      const now = Date.now();
+      onlineHistory = onlineHistory.filter((h) => now - h.t < ALERT_WINDOW_MS);
+      const recentMax = onlineHistory.reduce((m, h) => Math.max(m, h.n), 0);
+      // New = the total went up and is higher than it has been in the last 20 seconds.
+      // The very first number after signing in is only the starting point.
+      const isNew = lastOnline !== null && n > lastOnline && n > recentMax;
+      onlineHistory.push({ t: now, n });
+      lastOnline = n;
+      if (!isNew || !alertsOn || !alertsSupported() || Notification.permission !== "granted") return;
+      if (now - lastAlertAt < ALERT_GAP_MS) return;
+      lastAlertAt = now;
+      showOnlineAlert(n);
+    }
+
     // ----- live traffic: how many people have each page (or the menu) open right now -----
     function startTraffic() {
       if (stopTraffic) stopTraffic();
+      onlineHistory = [];
+      lastOnline = null;
+      syncAlertUi();
       const list = $("trafficList");
       const total = $("trafficTotal");
       const note = (t) => {
@@ -2647,6 +2733,7 @@
             });
             total.textContent = sum ? "· " + sum + " online" : "";
             $("onlineChip").textContent = " \u00b7 " + sum + " online";
+            checkOnlineAlert(sum);
             if (!rows.length) { note("Nobody is online right now."); return; }
             rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
             list.textContent = "";
