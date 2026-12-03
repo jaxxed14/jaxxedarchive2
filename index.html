@@ -104,6 +104,10 @@
 
   footer { border-top: 1px solid var(--line); padding: 34px 0 44px; color: var(--soft); font-size: .95rem; }
   footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+  .btn svg { flex: none; }
+  .tip-foot { display: none; }      /* the header has the tip button on wide screens, the footer on narrow ones */
 
   dialog { width: min(100% - 28px, 620px); max-height: min(88vh, 760px); padding: 0; border: 0; border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); overflow: auto; overscroll-behavior: contain; }
   dialog::backdrop { background: rgba(14, 24, 19, .55); backdrop-filter: blur(3px); }
@@ -136,6 +140,8 @@
     .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; }
     nav { order: 3; width: 100%; gap: 20px; overflow-x: auto; padding-bottom: 10px; white-space: nowrap; }
     .top { position: static; }
+    .tip-head { display: none; }
+    .tip-foot { display: inline-flex; }
     section.block { scroll-margin-top: 0; }
   }
   @media (max-width: 460px) {
@@ -161,7 +167,10 @@
       <a href="#reference">Reference</a>
       <a href="#faq">FAQ</a>
     </nav>
-    <button class="btn small" data-open="d-timer">Start a timer</button>
+    <div class="top-actions">
+      <a class="btn ghost small tip-head" href="https://ko-fi.com/jaxxedarchive" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg> Leave a tip</a>
+      <button class="btn small" data-open="d-timer">Start a timer</button>
+    </div>
   </div>
 </header>
 
@@ -286,7 +295,10 @@
 <footer>
   <div class="wrap">
     <span>Jaxxed Archive · Study tools and guides</span>
-    <a href="#">Back to top</a>
+    <span class="foot-links">
+      <a class="btn ghost small tip-foot" href="https://ko-fi.com/jaxxedarchive" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg> Leave a tip</a>
+      <a href="#">Back to top</a>
+    </span>
   </div>
 </footer>
 
