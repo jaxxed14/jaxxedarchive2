@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="../shared/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scratch-Off Tycoon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1a1a;--line:rgba(255,214,102,.2);--ink:#fff8e6;--dim:#a9bfb4;--gold:#ffd666;--gold2:#ffb703;--green:#4ade80;--red:#ff6b6b;--tc:#4ade80}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.45 'Montserrat',system-ui,sans-serif;min-height:100vh;user-select:none;-webkit-user-select:none;background:radial-gradient(900px 600px at 0% -10%,rgba(16,185,129,.35),transparent 60%),radial-gradient(800px 600px at 100% 0,rgba(255,183,3,.14),transparent 60%),var(--bg);background-attachment:fixed}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;max-width:1280px;margin:0 auto;padding:12px 16px 0 104px;min-height:58px}
+h1{margin:0;font-size:clamp(22px,4.5vw,32px);font-weight:800;letter-spacing:-.02em;background:linear-gradient(90deg,#fff,var(--gold) 75%);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{margin:0 0 12px;font-size:18px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,390px);gap:20px;max-width:1280px;margin:0 auto;padding:12px 16px 48px;align-items:start}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:801px){.left{position:sticky;top:12px}}
+.card{background:rgba(10,36,32,.62);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 20px 50px -20px rgba(0,0,0,.7)}
+.dim{color:var(--dim)}
+.pill,.stats span{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px}
+.pill{cursor:pointer;transition:background .15s}
+.pill:hover{background:rgba(255,214,102,.18)}
+.pill:focus-visible,.big:focus-visible,.chip:focus-visible{outline:2px solid var(--gold)}
+.wallet{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.wallet b{font-size:clamp(34px,7vw,50px);font-weight:800;line-height:1;letter-spacing:-.02em;text-shadow:0 0 28px rgba(255,214,102,.45)}
+.coin{flex:none;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,var(--gold) 45%,var(--gold2));border:2px solid #b8860b;box-shadow:0 0 14px rgba(255,214,102,.6),inset 0 -3px 0 rgba(0,0,0,.15)}
+.table{position:relative;overflow:hidden;height:clamp(440px,calc(100vh - 300px),760px);border-radius:18px;border:10px solid #6b4423;background:repeating-linear-gradient(92deg,rgba(0,0,0,.07) 0 2px,transparent 2px 9px),radial-gradient(ellipse at 50% 40%,#9a6a3c,#6f4726 80%);box-shadow:inset 0 0 40px rgba(0,0,0,.55),0 14px 30px -14px #000}
+.tcard{position:absolute;width:min(310px,84%);border-radius:16px;padding:8px 8px 6px;background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 35%,#13302b),#0e2420 70%);border:2px dashed color-mix(in srgb,var(--tc) 70%,#fff);box-shadow:0 8px 18px -6px rgba(0,0,0,.75)}
+.tcard.gold{border-color:var(--gold);box-shadow:0 0 28px -4px rgba(255,214,102,.85)}
+.tcard.drag{box-shadow:0 24px 34px -8px rgba(0,0,0,.8);cursor:grabbing}
+.tHead{display:flex;align-items:center;gap:6px;margin-bottom:6px;cursor:grab;touch-action:none;min-height:26px}
+.tHead b{font-size:14px;font-weight:800;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap}
+.tag.g{background:linear-gradient(90deg,#ffe58a,#d9a21b);color:#3b2a00;border:0}
+.x{display:none;flex:none;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:var(--ink);font-family:inherit;font-weight:800;font-size:13px;line-height:1;cursor:pointer}
+.tcard.done .x{display:block}
+.board{position:relative;width:100%;aspect-ratio:3/2;border-radius:10px;overflow:hidden;background:#0a1715;container-type:inline-size}
+.cells{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr)}
+.cell{position:relative}
+.cell .bg{position:absolute;inset:3%;border-radius:8px;background:#fff8e6;display:grid;place-items:center;overflow:hidden}
+.sym{font-size:34px;font-size:17cqw;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.cell.open .sym{animation:pop .35s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pop{from{transform:scale(.4);opacity:.3}}
+.cell.win .bg{background:linear-gradient(135deg,#fff3b0,#ffd666);animation:glow .8s ease-in-out infinite alternate}
+@keyframes glow{from{box-shadow:inset 0 0 0 3px rgba(255,183,3,.3)}to{box-shadow:inset 0 0 0 5px rgba(255,183,3,1),0 0 20px rgba(255,214,102,.9)}}
+.board canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+.ring{position:absolute;pointer-events:none;border:2px solid rgba(255,255,255,.9);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,.5);z-index:3}
+.ring[hidden]{display:none}
+.idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-weight:800;font-size:clamp(16px,2.4vw,22px);color:rgba(255,248,230,.75);pointer-events:none;text-shadow:0 2px 4px rgba(0,0,0,.6)}
+.idle[hidden]{display:none}
+.bin{position:absolute;right:10px;bottom:10px;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:30px;line-height:1;background:rgba(0,0,0,.35);border:2px dashed rgba(255,248,230,.45);z-index:1}
+.bin small{display:block;font-size:10px;font-weight:700;color:var(--ink)}
+.bin.ready{z-index:9000}
+.bin.hot{background:rgba(255,107,107,.7);border-color:#fff;transform:scale(1.15)}
+.tFoot{margin-top:5px;font-size:11.5px;text-align:center;color:var(--dim);min-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcard.win .tFoot{color:var(--gold);font-weight:800;font-size:13px}
+#res{min-height:30px;margin:12px 0 4px;text-align:center;font-weight:800;font-size:clamp(17px,3.4vw,21px)}
+#res.good{color:var(--gold);animation:pop .4s cubic-bezier(.2,1.5,.4,1)}
+#res.bad{color:var(--dim);font-weight:600}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.big{flex:1;min-width:180px;font:inherit;font-weight:800;font-size:17px;color:#2b1d00;background:linear-gradient(180deg,#ffe58a,var(--gold2));border:0;border-radius:14px;padding:14px 16px;cursor:pointer;box-shadow:0 6px 0 #a96f00,0 12px 24px -8px rgba(255,183,3,.5);transition:transform .08s,box-shadow .08s,filter .15s}
+.big:hover:not(:disabled){filter:brightness(1.06)}
+.big:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 #a96f00}
+.big:disabled{filter:grayscale(.8) brightness(.7);cursor:not-allowed}
+.big.alt{font-size:14px;background:linear-gradient(180deg,#a7f3d0,#34d399);color:#053b27;box-shadow:0 6px 0 #0f7a52,0 12px 24px -8px rgba(52,211,153,.5);flex:none;min-width:0}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.chip{font:inherit;font-weight:600;font-size:13px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+.chip.on{background:var(--gold);color:#2b1d00;border-color:var(--gold)}
+.chip[hidden]{display:none}
+#abBtn{margin-top:8px}
+details{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:rgba(255,255,255,.03)}
+summary{cursor:pointer;font-weight:700}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+th{text-align:right;color:var(--dim);font-weight:600;padding:2px 6px}
+td{text-align:right;padding:3px 6px;border-top:1px solid rgba(255,255,255,.06);font-variant-numeric:tabular-nums}
+td.sy,th:first-child{text-align:left;font-size:20px}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.link{cursor:pointer;text-decoration:underline;color:var(--dim);display:inline-block;margin-top:16px}
+.row{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:10px 12px;border-radius:14px;margin-bottom:8px;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s,opacity .15s}
+.row.off{opacity:.5;cursor:not-allowed}
+.row.sel{border-color:var(--gold);background:rgba(255,214,102,.09)}
+.row.max{opacity:.75;cursor:default}
+.row:not(.off):not(.max):hover,.row:focus-visible{transform:translateY(-2px);border-color:var(--gold);box-shadow:0 10px 24px -10px rgba(255,214,102,.5);outline:none}
+.row small{display:block;color:var(--dim)}
+.row .mid{flex:1;min-width:0}
+.ic{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,#0f766e,#34d399)}
+.row .cost{flex:none;font-weight:800;color:var(--gold);text-align:right;font-size:14px}
+.row .lv{font-size:12px;color:var(--dim);font-weight:700}
+#ups .grp{margin:14px 0 8px;font-size:13px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.pop{position:fixed;pointer-events:none;color:#fff;font-size:22px;font-weight:800;z-index:5;text-shadow:0 0 12px var(--gold2),0 2px 4px #000;white-space:nowrap}
+.sp{position:fixed;width:8px;height:8px;border-radius:50%;background:var(--gold);pointer-events:none;z-index:5;box-shadow:0 0 10px var(--gold2)}
+/* custom scrollbar */
+::-webkit-scrollbar{width:14px;height:14px}
+::-webkit-scrollbar-track{background:#08130f;border-left:1px solid var(--line)}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#ffe58a,#c98a00);border-radius:8px;border:3px solid #08130f}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#fff0b0,#e0a000)}
+::-webkit-scrollbar-corner{background:#08130f}
+@supports not selector(::-webkit-scrollbar){html{scrollbar-width:thin;scrollbar-color:#c98a00 #08130f}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
+</head>
+<body>
+<header class="top"><h1>Scratch-Off Tycoon</h1><span class="pill" id="mute" role="button" tabindex="0"></span></header>
+<main>
+  <section class="card left">
+    <div class="wallet"><span class="coin"></span><b id="coins">0</b><span class="dim">coins</span></div>
+
+    <div class="table" id="table" aria-label="Table: your scratch cards. Drag a card by its top edge to move it.">
+      <div class="idle" id="idle">Buy a ticket and it lands on your table.</div>
+      <div class="bin" id="bin" title="Drag finished cards here"><span>&#128465;&#65039;<small>BIN</small></span></div>
+    </div>
+
+    <div id="res" role="status" aria-live="polite"></div>
+    <div class="actions">
+      <button class="big" id="buy" type="button"></button>
+      <button class="big alt" id="sweep" type="button" hidden>Clear finished</button>
+    </div>
+    <div id="chips"></div>
+    <span class="pill" id="abBtn" role="button" tabindex="0" hidden></span>
+
+    <details id="prizes"><summary>Prize table</summary><div id="ptab"></div></details>
+
+    <div class="stats dim">
+      <span>Scratched: <b id="stDone">0</b></span>
+      <span>Won: <b id="stWon">0</b></span>
+      <span>Best win: <b id="stBest">0</b></span>
+      <span>Time: <b id="stTime">0:00</b></span>
+    </div>
+    <span class="link" id="reset" role="button" tabindex="0">Reset save</span><span class="dim" id="saveNote" style="margin-left:10px;font-size:13px"></span>
+  </section>
+
+  <section class="card">
+    <h2>Tickets</h2>
+    <div id="tiers"></div>
+    <h2 style="margin-top:20px">Upgrades</h2>
+    <div id="ups"></div>
+  </section>
+</main>
+
+<script>
+/* ---------- game data ---------- */
+const KEY='scratchofftycoon';
+const MAX_CARDS=8;
+const COLS=3,ROWS=2,N=COLS*ROWS,CW=900,CH=600,CELLW=CW/COLS,CELLH=CH/ROWS,INSET=9;
+
+// Each ticket type: price, what it costs to unlock, theme colour, and 7 symbols ordered from least to most valuable.
+const TIERS=[
+ {n:'Lucky Clover',   cost:5,     unlock:0,        col:'#4ade80',sym:['🍀','🐞','🌼','🍄','🎲','🌈','⭐']},
+ {n:'Cherry Pop',     cost:25,    unlock:120,      col:'#fb7185',sym:['🍒','🍋','🍊','🍇','🔔','⭐','🎰']},
+ {n:'Gold Rush',      cost:150,   unlock:1500,     col:'#fbbf24',sym:['🔨','⛏️','🔑','💰','🏆','👑','💎']},
+ {n:'Diamond Dash',   cost:1000,  unlock:25000,    col:'#22d3ee',sym:['🔸','🔷','🟢','💍','💎','👑','🏆']},
+ {n:'Royal Flush',    cost:7500,  unlock:500000,   col:'#c084fc',sym:['♠️','♥️','♦️','♣️','🃏','👑','🏰']},
+ {n:'Cosmic Jackpot', cost:60000, unlock:12000000, col:'#818cf8',sym:['🌙','☄️','🪐','🌟','🚀','👽','🌌']}
+];
+// Prizes are multiples of the ticket price. Index = symbol rank (0 = least valuable).
+const W =[30,24,18,12,8,5,3];            // how often each symbol is the winning one
+const PM=[1,1.25,1.75,2.5,4,7,14];       // match 2
+const TM=[3,4,6,10,20,40,100];           // match 3
+const P_PAIR=.40,P_TRIPLE=.05;           // base chance of a pair / a triple
+const BONUS=[1.25,1.1,1.05,1,1,1];       // the early tickets are a bit more generous
+
+const TOOLS=['Fingernail','Penny','House Key','Utility Knife','Diamond Edge'];
+const STR=[.28,.42,.58,.78,1];           // how much coating one pass removes
+const RAD=[24,30,38,47,57,69,84];        // scratch radius
+const REV=[.60,.50,.40,.30,.20];         // a square opens by itself once this much is scratched
+const AUTO=[0,5,3.5,2.4,1.6,1,.6];       // seconds per square for the Auto-Scratcher
+const nice=x=>{const m=Math.pow(10,Math.floor(Math.log10(x))-1);return Math.round(x/m)*m};
+
+// id, icon, name, group, max level, cost of the next level, text for the next level
+const UPS=[
+ {id:'tool',  ic:'🔧',n:'Scratch Tool',  g:'Scratching',max:4,cost:l=>[25,300,5000,90000][l],           d:l=>TOOLS[l+1]+': takes the coating off in fewer swipes'},
+ {id:'size',  ic:'🖌️',n:'Scratch Size',  g:'Scratching',max:6,cost:l=>nice(10*Math.pow(3.2,l)),          d:l=>'Bigger scratch circle ('+Math.round(RAD[l+1]/RAD[0]*100)+'%)'},
+ {id:'reveal',ic:'⚡',n:'Quick Reveal',  g:'Scratching',max:4,cost:l=>[40,500,9000,150000][l],           d:l=>'A square opens by itself at '+Math.round(REV[l+1]*100)+'% scratched'},
+ {id:'pair',  ic:'✌️',n:'Pair Power',    g:'Prizes',    max:6,cost:l=>nice(30*Math.pow(4.6,l)),          d:l=>'Matching 2 pays '+Math.round((1+.25*(l+1))*100)+'% of normal'},
+ {id:'triple',ic:'🎯',n:'Triple Power',  g:'Prizes',    max:6,cost:l=>nice(50*Math.pow(4.6,l)),          d:l=>'Matching 3 pays '+Math.round((1+.25*(l+1))*100)+'% of normal'},
+ {id:'luck',  ic:'🍀',n:'Lucky Charm',   g:'Prizes',    max:8,cost:l=>nice(60*Math.pow(3.6,l)),          d:l=>'+1.2% chance that a ticket wins (now +'+(1.2*l).toFixed(1)+'%)'},
+ {id:'gold',  ic:'✨',n:'Golden Chance', g:'Prizes',    max:5,cost:l=>nice(250*Math.pow(5,l)),           d:l=>'+3% chance of a Golden ticket that pays 3x'},
+ {id:'coupon',ic:'🏷️',n:'Coupon Book',   g:'Savings',   max:5,cost:l=>[400,5000,60000,800000,1e7][l],   d:l=>'Tickets cost '+5*(l+1)+'% less'},
+ {id:'auto',  ic:'🤖',n:'Auto-Scratcher',g:'Automation',max:6,cost:l=>[250,3000,40000,6e5,8e6,1.2e8][l], d:l=>(l?'Faster: ':'')+'opens a square every '+AUTO[l+1]+'s by itself'},
+ {id:'autobuy',ic:'🛒',n:'Auto-Buyer',   g:'Automation',max:1,cost:l=>5000,                              d:l=>'Buys the next ticket for you when you can afford it'}
+];
+
+const s={c:10,earned:0,bought:0,done:0,best:0,t:0,sel:0,unl:1,up:{},tks:[],nid:1,muted:false,ab:true};
+UPS.forEach(u=>s.up[u.id]=0);
+
+/* ---------- saving ----------
+   The whole state is saved as JSON in localStorage under one key.
+   Every save is read back and compared to confirm it was really written. */
+function allFinite(v){
+  if(typeof v==='number')return isFinite(v);
+  if(v&&typeof v==='object'){for(const k in v){if(!allFinite(v[k]))return false}}
+  return true;
+}
+function readRaw(key){try{return localStorage.getItem(key)}catch(e){return null}}
+function parseSave(raw){
+  if(!raw)return null;
+  try{const o=JSON.parse(raw);return(o&&typeof o==='object'&&!Array.isArray(o))?o:null}catch(e){return null}
+}
+// one saved ticket: anything missing or invalid means it is dropped
+function cleanTicket(k){
+  if(!k||typeof k!=='object')return null;
+  const t=Math.floor(k.t);
+  if(!(t>=0&&t<TIERS.length))return null;
+  if(!Array.isArray(k.cells)||k.cells.length!==N||!k.cells.every(r=>Number.isInteger(r)&&r>=0&&r<=6))return null;
+  const done=k.done===true;
+  const rev=Array.isArray(k.rev)&&k.rev.length===N?k.rev.map(v=>v?1:0):new Array(N).fill(0);
+  if(done)rev.fill(1);
+  const won=(typeof k.won==='number'&&isFinite(k.won)&&k.won>=0)?k.won:0;
+  const f=(v,d,m)=>(typeof v==='number'&&isFinite(v)&&Math.abs(v)<=m)?v:d;
+  return{t,cells:k.cells.slice(),rev,gold:k.gold===true,face:TIERS[t].cost,done,won,x:Math.max(0,f(k.x,.5,1)),y:Math.max(0,f(k.y,.5,1)),a:f(k.a,0,8)};
+}
+// Checks every field of a loaded save; anything missing or invalid falls back to its default.
+function applySave(o){
+  if(!o)return;
+  const num=(v,def,min,max)=>(typeof v==='number'&&isFinite(v)&&v>=min&&(max===undefined||v<=max))?v:def;
+  s.c=num(o.c,10,0);
+  s.earned=num(o.earned,0,0);
+  s.bought=Math.floor(num(o.bought,0,0));
+  s.done=Math.floor(num(o.done,0,0));
+  s.best=num(o.best,0,0);
+  s.t=num(o.t,0,0);
+  UPS.forEach(u=>{s.up[u.id]=Math.floor(num(o.up&&o.up[u.id],0,0,u.max))});
+  s.unl=Math.floor(num(o.unl,1,1,TIERS.length));
+  s.sel=Math.floor(num(o.sel,0,0,s.unl-1));
+  s.muted=(o.muted===true);
+  s.ab=(o.ab!==false);
+  // older saves held a single ticket in "tk"
+  const list=Array.isArray(o.tks)?o.tks:[o.tk];
+  s.tks=list.map(cleanTicket).filter(Boolean).slice(-MAX_CARDS);
+  s.tks.forEach((k,i)=>k.id=i+1);s.nid=s.tks.length+1;
+}
+(function(){
+  const raw=readRaw(KEY);const o=parseSave(raw);
+  if(!o&&raw){try{localStorage.setItem(KEY+'.corrupt',raw)}catch(e){}} // keep a copy of an unreadable save
+  applySave(o);
+})();
+let saveOk=true,wiping=false;
+// the live state is "healthy" when nothing important is NaN/Infinity or negative
+function healthy(){return allFinite(s)&&s.c>=0&&s.earned>=0}
+// returns true if the save was written AND read back correctly
+function save(){
+  if(wiping||!healthy())return false; // never overwrite a good save with a broken state (or re-save during a reset)
+  let ok=false;
+  try{const d=JSON.stringify(s);localStorage.setItem(KEY,d);ok=(localStorage.getItem(KEY)===d)}catch(e){ok=false}
+  if(ok!==saveOk){saveOk=ok;const n=document.getElementById('saveNote');if(n)n.textContent=ok?'':'⚠️ Saving is blocked in this browser, so progress may be lost.'}
+  return ok;
+}
+function requestPersist(){
+  try{if(navigator.storage&&navigator.storage.persist){const p=navigator.storage.persist();if(p&&p.catch)p.catch(()=>{})}}catch(e){}
+}
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const SU=['','K','M','B','T','Qa'];
+function fmt(n){n=Math.floor(n+1e-9);if(n<1e4)return n.toLocaleString('en-US');const i=Math.min(5,Math.floor(Math.log10(n)/3));return +(n/Math.pow(1000,i)).toFixed(2)+SU[i]}
+function ftime(t){t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
+function act(e,fn){e.onclick=fn;e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();fn(ev)}}}
+const lv=id=>s.up[id];
+const rnd=n=>Math.floor(Math.random()*n);
+const price=t=>Math.max(1,Math.round(TIERS[t].cost*(1-.05*lv('coupon'))));
+const pairMul=()=>1+.25*lv('pair'),triMul=()=>1+.25*lv('triple');
+const brushR=()=>RAD[lv('size')],strength=()=>STR[lv('tool')],revThr=()=>REV[lv('reveal')];
+// prize for matching n of a symbol with this rank on a ticket of this type
+const prize=(t,r,n)=>Math.max(1,Math.round(TIERS[t].cost*BONUS[t]*(n>=3?TM[r]*triMul():PM[r]*pairMul())));
+function pop(t,x,y){const d=document.createElement('div');d.className='pop';d.textContent=t;d.style.left=(x-20)+'px';d.style.top=(y-30)+'px';document.body.append(d);d.animate([{transform:'translate(0,0) scale(.8)',opacity:1},{transform:'translate('+(Math.random()-.5)*60+'px,-80px) scale(1.1)',opacity:0}],{duration:900,easing:'ease-out'}).onfinish=()=>d.remove()}
+function burst(x,y,n=7,col){for(let i=0;i<n;i++){const d=document.createElement('i');d.className='sp';d.style.left=x+'px';d.style.top=y+'px';if(col)d.style.background=col;document.body.append(d);const a=Math.random()*6.28,r=40+Math.random()*70;d.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(calc(-50% + '+Math.cos(a)*r+'px),calc(-50% + '+Math.sin(a)*r+'px)) scale(0)',opacity:0}],{duration:500+Math.random()*300,easing:'cubic-bezier(.2,.8,.3,1)'}).onfinish=()=>d.remove()}}
+function deny(e){sfx.no();e.animate([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:200})}
+
+/* ---------- sound (synthesized, no files) ---------- */
+let ac,noiseBuf,lastScratchSnd=0;
+function initAudio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
+addEventListener('pointerdown',initAudio);addEventListener('keydown',initAudio);
+function tone(f,d=.08,type='sine',v=.1,t0=0,to){if(s.muted||!ac)return;const t=ac.currentTime+t0,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+function scratchSound(){
+  if(s.muted||!ac)return;const now=performance.now();if(now-lastScratchSnd<65)return;lastScratchSnd=now;
+  if(!noiseBuf){noiseBuf=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;
+  src.buffer=noiseBuf;f.type='bandpass';f.frequency.value=2200+Math.random()*2200;f.Q.value=.8;
+  g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.0001,t+.09);
+  src.connect(f).connect(g).connect(ac.destination);src.start(t,Math.random()*.1);src.stop(t+.1);
+}
+const sfx={
+  open(){tone(660,.09,'triangle',.07,0,990)},
+  buy(){tone(520,.09,'square',.05);tone(780,.12,'square',.05,.07)},
+  up(){[523,659,784,1047].forEach((f,i)=>tone(f,.14,'triangle',.09,i*.06))},
+  no(){tone(140,.12,'sawtooth',.06,0,90)},
+  lose(){tone(300,.25,'triangle',.07,0,150)},
+  win(){[523,659,784].forEach((f,i)=>tone(f,.18,'triangle',.1,i*.08))},
+  big(){[523,659,784,1047,1319,1568].forEach((f,i)=>tone(f,.3,'triangle',.1,i*.09))}
+};
+const setMute=()=>$('mute').textContent=s.muted?'🔇 Sound off':'🔊 Sound on';
+setMute();act($('mute'),()=>{s.muted=!s.muted;setMute();save();if(!s.muted){initAudio();sfx.buy()}});
+
+/* ---------- tickets ---------- */
+function sample(arr,k){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,k)}
+function pickRank(){let r=Math.random()*100,i=0;for(;i<W.length-1;i++){if(r<W[i])break;r-=W[i]}return i}
+// Decide the outcome first, then fill the other squares with different symbols so there are no surprise matches.
+function makeCells(mustWin){
+  const luck=.012*lv('luck'),pT=P_TRIPLE+luck*.3,pP=P_PAIR+luck*.7,all=[0,1,2,3,4,5,6];
+  const r=Math.random()*(mustWin?pT+pP:1); // a sure win only rolls inside the winning range
+  let cells;
+  if(r<pT){const a=pickRank();cells=[a,a,a].concat(sample(all.filter(x=>x!==a),3))}
+  else if(r<pT+pP){const a=pickRank();cells=[a,a].concat(sample(all.filter(x=>x!==a),4))}
+  else cells=sample(all,N);
+  return sample(cells,N);
+}
+function describe(tk){
+  const cnt={};tk.cells.forEach(r=>cnt[r]=(cnt[r]||0)+1);
+  let kind=0,rank=-1;
+  for(const r in cnt){if(cnt[r]>=3){kind=3;rank=+r}else if(cnt[r]===2&&kind<2){kind=2;rank=+r}}
+  return{kind,rank};
+}
+function evalTicket(tk){
+  const cnt={};tk.cells.forEach(r=>cnt[r]=(cnt[r]||0)+1);
+  let amt=0;
+  for(const r in cnt){if(cnt[r]>=2)amt+=prize(tk.t,+r,cnt[r])}
+  if(tk.gold)amt*=3;
+  return Math.round(amt);
+}
+// the squares that make up the prize (none on a losing ticket)
+function winCells(tk){
+  const cnt={};tk.cells.forEach(r=>cnt[r]=(cnt[r]||0)+1);
+  const out=[];tk.cells.forEach((r,i)=>{if(cnt[r]>=2)out.push(i)});
+  return out;
+}
+// A winning ticket pays out as soon as its matching squares are uncovered.
+// A losing ticket still needs every square, so an early payout never gives anything away.
+function ticketReady(tk){
+  const w=winCells(tk);
+  return w.length?w.every(i=>tk.rev[i]):tk.rev.every(Boolean);
+}
+const table=$('table'),bin=$('bin');
+const views=new Map(); // ticket id -> its card on the table
+let zTop=10,readyAt=0;
+const unfinished=()=>s.tks.filter(k=>!k.done);
+const tableFull=()=>unfinished().length>=MAX_CARDS;
+function buyTicket(){
+  const t=s.sel,p=price(t);
+  if(s.c<p||tableFull())return;
+  // make room by tidying away the oldest finished card
+  while(s.tks.length>=MAX_CARDS)removeTicket(s.tks.find(k=>k.done));
+  s.c-=p;s.bought++;
+  // If this purchase leaves you unable to buy even the cheapest ticket, it always wins. Nothing on screen says so.
+  const lastCoins=s.c<price(0);
+  const spot=findSpot();
+  const tk={id:s.nid++,t,cells:makeCells(lastCoins),rev:new Array(N).fill(0),gold:Math.random()<.03*lv('gold'),face:TIERS[t].cost,done:false,won:0,x:spot.x,y:spot.y,a:Math.round((Math.random()*8-4)*10)/10};
+  s.tks.push(tk);readyAt=0;
+  const v=mountTicket(tk);
+  v.el.animate([{translate:'0 -60px',scale:'1.12',opacity:0},{translate:'0 0',scale:'1',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.9,.3,1.2)'});
+  say('');save();sfx.buy();ui();
+}
+function say(text,cls){const r=$('res');r.textContent=text;r.className=cls||''}
+
+/* ---------- cards on the table ---------- */
+// x and y are stored as 0..1 of the free space, so the layout survives a resize
+function place(tk){
+  const v=views.get(tk.id);if(!v)return;
+  v.el.style.left=tk.x*Math.max(0,table.clientWidth-v.el.offsetWidth)+'px';
+  v.el.style.top=tk.y*Math.max(0,table.clientHeight-v.el.offsetHeight)+'px';
+}
+// the first card goes in the middle; later ones go where they cover the others least
+function findSpot(){
+  if(!s.tks.length)return{x:.5,y:.4};
+  const W0=table.clientWidth,H0=table.clientHeight,w=Math.min(310,W0*.84),h=w*.667+60;
+  const fw=Math.max(1,W0-w),fh=Math.max(1,H0-h);
+  let best=null,bs=Infinity;
+  for(const gy of [.03,.5,.97,.27,.73])for(const gx of [.5,.02,.98,.26,.74]){
+    let o=0;
+    s.tks.forEach(k=>{const ox=Math.max(0,w-Math.abs(gx-k.x)*fw),oy=Math.max(0,h-Math.abs(gy-k.y)*fh);o+=ox*oy*(k.done?.5:1)});
+    if(o<bs){bs=o;best={x:gx,y:gy}}
+  }
+  return best;
+}
+const raise=v=>{v.el.style.zIndex=++zTop};
+function removeTicket(tk){
+  if(!tk||!tk.done)return; // only finished cards can leave the table
+  const v=views.get(tk.id);if(v){v.el.remove();views.delete(tk.id)}
+  s.tks=s.tks.filter(k=>k!==tk);
+  $('idle').hidden=s.tks.length>0;
+}
+function throwAway(tk){removeTicket(tk);tone(220,.12,'triangle',.06,0,110);save();ui()}
+
+const cellBox=i=>({x:(i%COLS)*CELLW,y:Math.floor(i/COLS)*CELLH,w:CELLW,h:CELLH});
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function paintCoating(ctx,gold){
+  ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,CW,CH);
+  for(let i=0;i<N;i++){
+    const c=cellBox(i),x=c.x+INSET,y=c.y+INSET,w=c.w-2*INSET,h=c.h-2*INSET;
+    const g=ctx.createLinearGradient(x,y,x+w,y+h);
+    if(gold){g.addColorStop(0,'#ffe58a');g.addColorStop(.5,'#d9a21b');g.addColorStop(1,'#ffe58a')}
+    else{g.addColorStop(0,'#dde1e6');g.addColorStop(.5,'#9ba3ad');g.addColorStop(1,'#dde1e6')}
+    ctx.save();rr(ctx,x,y,w,h,20);ctx.fillStyle=g;ctx.fill();ctx.clip();
+    ctx.strokeStyle=gold?'rgba(255,255,255,.28)':'rgba(255,255,255,.3)';ctx.lineWidth=3;
+    for(let k=-h;k<w;k+=18){ctx.beginPath();ctx.moveTo(x+k,y+h);ctx.lineTo(x+k+h,y);ctx.stroke()}
+    for(let k=0;k<70;k++){ctx.fillStyle='rgba(0,0,0,'+(Math.random()*.08)+')';ctx.fillRect(x+Math.random()*w,y+Math.random()*h,2+Math.random()*3,2+Math.random()*3)}
+    ctx.fillStyle=gold?'rgba(90,60,0,.5)':'rgba(40,50,60,.45)';ctx.font='800 34px Montserrat,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(gold?'GOLDEN':'SCRATCH',x+w/2,y+h/2);
+    ctx.restore();
+  }
+}
+function clearCellRect(v,i){const c=cellBox(i),ctx=v.ctx;ctx.globalCompositeOperation='destination-out';ctx.fillStyle='#000';ctx.fillRect(c.x,c.y,c.w,c.h);ctx.globalCompositeOperation='source-over'}
+
+function mountTicket(tk){
+  const T=TIERS[tk.t],el=document.createElement('div');
+  el.className='tcard'+(tk.gold?' gold':'');el.style.setProperty('--tc',T.col);el.style.transform='rotate('+tk.a+'deg)';
+  el.innerHTML='<div class="tHead"><b>'+T.n+'</b>'+(tk.gold?'<span class="tag g">&#10024; GOLDEN &times;3</span>':'<span class="tag">'+fmt(tk.face)+'</span>')+'<button type="button" class="x" aria-label="Throw this card away">&#10005;</button></div>'+
+    '<div class="board"><div class="cells">'+tk.cells.map(r=>'<div class="cell"><div class="bg"><span class="sym">'+T.sym[r]+'</span></div></div>').join('')+'</div>'+
+    '<canvas aria-label="Scratch area: drag to scratch"></canvas><div class="ring" hidden></div></div><div class="tFoot">Match 2 or match 3 to win</div>';
+  const cvs=el.querySelector('canvas');cvs.width=CW;cvs.height=CH;
+  const v={tk,el,cvs,ctx:cvs.getContext('2d',{willReadFrequently:true}),ring:el.querySelector('.ring'),cells:el.querySelector('.cells'),foot:el.querySelector('.tFoot'),down:false,lx:0,ly:0,carry:0,dirty:null,chkT:0};
+  views.set(tk.id,v);table.append(el);raise(v);$('idle').hidden=true;
+  paintCoating(v.ctx,tk.gold);
+  tk.rev.forEach((r,i)=>{if(r)clearCellRect(v,i)});
+  bindDrag(v);bindScratch(v);place(tk);
+  if(tk.done)showResult(v,true);
+  else if(ticketReady(tk))finishTicket(v);
+  return v;
+}
+function bindDrag(v){
+  const tk=v.tk,head=v.el.querySelector('.tHead'),x=v.el.querySelector('.x');
+  let d=null;
+  v.el.addEventListener('pointerdown',()=>raise(v));
+  x.addEventListener('pointerdown',e=>e.stopPropagation());
+  x.addEventListener('click',()=>throwAway(tk));
+  const overBin=e=>{const r=bin.getBoundingClientRect();return Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)<r.width*.75};
+  head.addEventListener('pointerdown',e=>{
+    if(e.button)return;
+    e.preventDefault();raise(v);try{head.setPointerCapture(e.pointerId)}catch(_){}
+    d={px:e.clientX,py:e.clientY,l:parseFloat(v.el.style.left)||0,t:parseFloat(v.el.style.top)||0,x:tk.x,y:tk.y};
+    v.el.classList.add('drag');if(tk.done){bin.classList.add('ready');v.el.style.zIndex=9001}
+  });
+  head.addEventListener('pointermove',e=>{
+    if(!d)return;
+    const fw=Math.max(1,table.clientWidth-v.el.offsetWidth),fh=Math.max(1,table.clientHeight-v.el.offsetHeight);
+    tk.x=Math.min(1,Math.max(0,(d.l+e.clientX-d.px)/fw));tk.y=Math.min(1,Math.max(0,(d.t+e.clientY-d.py)/fh));
+    place(tk);bin.classList.toggle('hot',tk.done&&overBin(e));
+  });
+  const end=e=>{
+    if(!d)return;d=null;
+    const drop=e.type==='pointerup'&&tk.done&&overBin(e);
+    v.el.classList.remove('drag');bin.classList.remove('ready','hot');
+    if(drop)throwAway(tk);else{raise(v);save()}
+  };
+  head.addEventListener('pointerup',end);head.addEventListener('pointercancel',end);
+}
+function showResult(v,quiet){
+  const tk=v.tk,d=describe(tk),T=TIERS[tk.t];
+  v.el.classList.add('done');v.ring.hidden=true;
+  if(d.kind){
+    v.el.classList.add('win');
+    tk.cells.forEach((r,i)=>{if(r===d.rank)v.cells.children[i].classList.add('win')});
+    const msg=(d.kind>=3?'TRIPLE! ':'PAIR! ')+T.sym[d.rank].repeat(d.kind>=3?3:2)+' +'+fmt(tk.won)+' coins'+(tk.gold?' (Golden x3)':'');
+    v.foot.textContent=msg;
+    if(!quiet){
+      say(msg,'good');
+      const r=v.el.getBoundingClientRect();
+      pop('+'+fmt(tk.won),r.left+r.width/2,r.top+r.height/2);
+      burst(r.left+r.width/2,r.top+r.height/2,d.kind>=3?36:16,'#ffd666');
+      (d.kind>=3||tk.gold?sfx.big:sfx.win)();
+    }
+  }else{
+    v.foot.textContent='No match';
+    if(!quiet){say('No match this time. Try another ticket!','bad');sfx.lose()}
+  }
+}
+
+/* ---------- scratching ---------- */
+const stampA=()=>{const k=strength();return k>=1?1:1-Math.pow(1-k,.25)}; // a stroke lays down ~4 overlapping stamps
+function stamp(v,x,y,a,rad){
+  rad=rad||brushR();const ctx=v.ctx;
+  ctx.globalCompositeOperation='destination-out';ctx.fillStyle='rgba(0,0,0,'+a+')';
+  ctx.beginPath();ctx.arc(x,y,rad,0,6.2832);ctx.fill();ctx.globalCompositeOperation='source-over';
+  const q=v.dirty;
+  if(!q)v.dirty={x0:x-rad,y0:y-rad,x1:x+rad,y1:y+rad};
+  else{q.x0=Math.min(q.x0,x-rad);q.y0=Math.min(q.y0,y-rad);q.x1=Math.max(q.x1,x+rad);q.y1=Math.max(q.y1,y+rad)}
+}
+function strokeTo(v,x,y){
+  const dx=x-v.lx,dy=y-v.ly,d=Math.hypot(dx,dy),sp=brushR()*.5,a=stampA();
+  if(d>0){let t=sp-v.carry;while(t<=d){stamp(v,v.lx+dx*t/d,v.ly+dy*t/d,a);t+=sp}v.carry=d-(t-sp)}
+  v.lx=x;v.ly=y;
+  scratchSound();scheduleCheck(v);
+}
+// pointer position in canvas pixels, undoing the card's slight tilt
+function pt(v,e){
+  const r=v.cvs.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,a=-v.tk.a*Math.PI/180,k=CW/v.cvs.offsetWidth;
+  return{x:(dx*Math.cos(a)-dy*Math.sin(a))*k+CW/2,y:(dx*Math.sin(a)+dy*Math.cos(a))*k+CH/2};
+}
+function placeRing(v,e){
+  const ring=v.ring;
+  if(e.pointerType!=='mouse'||v.tk.done){ring.hidden=true;return}
+  const k=v.cvs.offsetWidth/CW,p=pt(v,e);
+  ring.hidden=false;ring.style.width=ring.style.height=2*brushR()*k+'px';ring.style.left=p.x*k+'px';ring.style.top=p.y*k+'px';
+}
+function bindScratch(v){
+  const c=v.cvs;
+  c.addEventListener('pointerdown',e=>{
+    placeRing(v,e);
+    if(v.tk.done||e.button)return;
+    e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch(x){}
+    v.down=true;const p=pt(v,e);v.lx=p.x;v.ly=p.y;v.carry=0;stamp(v,p.x,p.y,stampA());scratchSound();scheduleCheck(v);
+  });
+  c.addEventListener('pointermove',e=>{
+    placeRing(v,e);
+    if(!v.down)return;
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():null;
+    (evs&&evs.length?evs:[e]).forEach(ev=>{const p=pt(v,ev);strokeTo(v,p.x,p.y)});
+  });
+  const up=()=>{v.down=false};
+  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  c.addEventListener('pointerleave',()=>{v.ring.hidden=true});
+  c.addEventListener('contextmenu',e=>e.preventDefault());
+}
+function scheduleCheck(v){if(!v.chkT)v.chkT=setTimeout(()=>check(v),90)}
+// share of a square's coating that is (mostly) gone
+function clearedFrac(v,i){
+  const c=cellBox(i),x=Math.round(c.x+INSET),y=Math.round(c.y+INSET),w=Math.round(c.w-2*INSET),h=Math.round(c.h-2*INSET);
+  let data;try{data=v.ctx.getImageData(x,y,w,h).data}catch(e){return 0}
+  let n=0,gone=0;
+  for(let j=0;j<h;j+=4)for(let k=0;k<w;k+=4){n++;if(data[(j*w+k)*4+3]<90)gone++}
+  return gone/n;
+}
+function check(v){
+  v.chkT=0;
+  if(!v.dirty||v.tk.done)return;
+  const bb=v.dirty;v.dirty=null;
+  for(let i=0;i<N;i++){
+    if(v.tk.rev[i])continue;
+    const c=cellBox(i);
+    if(bb.x1<c.x||bb.x0>c.x+c.w||bb.y1<c.y||bb.y0>c.y+c.h)continue;
+    if(clearedFrac(v,i)>=revThr())revealCell(v,i);
+  }
+}
+function revealCell(v,i){
+  const tk=v.tk;if(tk.done||tk.rev[i])return;
+  tk.rev[i]=1;clearCellRect(v,i);
+  const el=v.cells.children[i];el.classList.add('open');sfx.open();
+  const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,5,'#fff8e6');
+  if(ticketReady(tk))finishTicket(v);else save();
+}
+function finishTicket(v){
+  const tk=v.tk;
+  tk.won=evalTicket(tk);tk.done=true;v.down=false;
+  s.c+=tk.won;s.earned+=tk.won;s.done++;if(tk.won>s.best)s.best=tk.won;
+  readyAt=Date.now();
+  // uncover whatever is still covered, one square after another, so the whole card shows
+  const rest=[];for(let i=0;i<N;i++)if(!tk.rev[i])rest.push(i);
+  tk.rev.fill(1);
+  rest.forEach((i,n)=>setTimeout(()=>{
+    if(views.get(tk.id)!==v)return; // already thrown away
+    clearCellRect(v,i);v.cells.children[i].classList.add('open');
+  },180+n*90));
+  save();showResult(v,false);ui();
+}
+
+// the Auto-Scratcher swipes a square clean by itself
+const swiping=new Set();
+function autoSwipe(v,i){
+  const tk=v.tk,c=cellBox(i),key=tk.id+':'+i;let k=0;const steps=14;swiping.add(key);
+  const id=setInterval(()=>{
+    if(tk.done||tk.rev[i]){clearInterval(id);swiping.delete(key);return}
+    const f=k/steps;
+    stamp(v,c.x+c.w*(.5+.38*Math.sin(k*1.9)),c.y+c.h*(.12+.76*f),1,Math.max(brushR(),50));scratchSound();
+    if(++k>steps){clearInterval(id);swiping.delete(key);revealCell(v,i)}
+  },22);
+}
+let autoT=0;
+
+/* ---------- buying ---------- */
+function buyUpgrade(u,el){
+  const l=lv(u.id);if(l>=u.max)return;
+  const c=u.cost(l);
+  if(!canSpend(c)){refuse(el,c);return}
+  s.c-=c;s.up[u.id]++;save();sfx.up();ui();
+  const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,16);
+}
+function unlockTier(i,el){
+  if(i!==s.unl)return;
+  const c=TIERS[i].unlock;
+  if(!canSpend(c)){refuse(el,c);return}
+  s.c-=c;s.unl++;s.sel=i;save();sfx.up();ui();
+  const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,20,TIERS[i].col);
+}
+function selectTier(i){if(i<s.unl&&s.sel!==i){s.sel=i;save();sfx.buy();ui()}}
+// upgrades and unlocks can't take the coins for your next ticket, so you can never get stuck
+const canSpend=c=>s.c-c>=price(0);
+function refuse(el,c){deny(el);if(s.c>=c)say('Keep '+fmt(price(0))+' coins for your next ticket.','bad')}
+
+/* ---------- the right-hand lists (built once, then only updated) ---------- */
+const tierEls=TIERS.map((T,i)=>{
+  const e=document.createElement('div');e.className='row off';e.setAttribute('role','button');e.tabIndex=0;
+  e.innerHTML='<span class="ic" style="background:linear-gradient(135deg,'+T.col+'55,'+T.col+')"></span><div class="mid"><b></b><small></small></div><span class="cost"></span>';
+  act(e,()=>{if(i<s.unl)selectTier(i);else unlockTier(i,e)});$('tiers').append(e);return e});
+const upEls={};let lastGrp='';
+UPS.forEach(u=>{
+  if(u.g!==lastGrp){lastGrp=u.g;const h=document.createElement('div');h.className='grp';h.textContent=u.g;$('ups').append(h)}
+  const e=document.createElement('div');e.className='row off';e.setAttribute('role','button');e.tabIndex=0;
+  e.innerHTML='<span class="ic">'+u.ic+'</span><div class="mid"><b></b> <span class="lv"></span><small></small></div><span class="cost"></span>';
+  act(e,()=>buyUpgrade(u,e));$('ups').append(e);upEls[u.id]=e;
+});
+let chipSig='',prizeSig='';
+function ui(){
+  const full=tableFull(),p=price(s.sel);
+  // buy buttons
+  const buy=$('buy');
+  buy.disabled=full||s.c<p;
+  buy.textContent=full?'Table full: scratch some cards!':'Buy '+TIERS[s.sel].n+' · '+fmt(p)+' coins'+(s.c<p?' (need more)':'');
+  $('sweep').hidden=!s.tks.some(k=>k.done);
+  // tier chips
+  const cs=s.unl+','+s.sel;
+  if(cs!==chipSig){chipSig=cs;$('chips').innerHTML='';
+    TIERS.forEach((t,i)=>{if(i>=s.unl)return;const b=document.createElement('button');b.type='button';b.className='chip'+(i===s.sel?' on':'');b.textContent=t.n+' · '+fmt(price(i));b.onclick=()=>selectTier(i);$('chips').append(b)})}
+  else{[...$('chips').children].forEach((b,i)=>{b.textContent=TIERS[i].n+' · '+fmt(price(i))})}
+  // auto-buyer switch
+  const ab=$('abBtn');ab.hidden=lv('autobuy')<1;ab.textContent=s.ab?'🛒 Auto-buy: ON':'🛒 Auto-buy: OFF';
+  // prize table
+  const ps=s.sel+','+lv('pair')+','+lv('triple');
+  if(ps!==prizeSig){prizeSig=ps;let h='<table><tr><th></th><th>Match 2</th><th>Match 3</th></tr>';
+    for(let r=6;r>=0;r--)h+='<tr><td class="sy">'+TIERS[s.sel].sym[r]+'</td><td>'+fmt(prize(s.sel,r,2))+'</td><td>'+fmt(prize(s.sel,r,3))+'</td></tr>';
+    $('ptab').innerHTML=h+'</table><div class="dim" style="font-size:12px;margin-top:6px">Golden tickets pay 3x.</div>'}
+  // ticket types
+  TIERS.forEach((t,i)=>{
+    const e=tierEls[i],ic=e.querySelector('.ic'),nm=e.querySelector('b'),sm=e.querySelector('small'),co=e.querySelector('.cost');
+    if(i<s.unl){
+      ic.textContent=t.sym[6];nm.textContent=t.n;sm.textContent='Price '+fmt(price(i))+' · top prize '+fmt(prize(i,6,3));
+      co.textContent=i===s.sel?'Selected':'Select';e.className='row'+(i===s.sel?' sel':'');
+    }else if(i===s.unl){
+      ic.textContent='🔒';nm.textContent=t.n;sm.textContent='Price '+fmt(price(i))+' · top prize '+fmt(prize(i,6,3));
+      co.textContent='Unlock '+fmt(t.unlock);e.className='row'+(canSpend(t.unlock)?'':' off');
+    }else{ic.textContent='❓';nm.textContent='???';sm.textContent='Unlock the ticket above first';co.textContent='';e.className='row off'}
+  });
+  // upgrades
+  UPS.forEach(u=>{
+    const e=upEls[u.id],l=lv(u.id),max=l>=u.max;
+    e.querySelector('b').textContent=u.n;
+    e.querySelector('.lv').textContent=u.max>1?'Lv '+l+'/'+u.max:(max?'Owned':'');
+    e.querySelector('small').textContent=max?(u.id==='tool'?'Now: '+TOOLS[l]:'Maxed out'):u.d(l);
+    e.querySelector('.cost').textContent=max?'MAX':fmt(u.cost(l));
+    e.className='row'+(max?' max':(canSpend(u.cost(l))?'':' off'));
+  });
+  // stats
+  $('stDone').textContent=fmt(s.done);$('stWon').textContent=fmt(s.earned);$('stBest').textContent=fmt(s.best);$('stTime').textContent=ftime(s.t);
+  document.title=fmt(s.c)+' coins - Scratch-Off Tycoon';
+}
+$('buy').onclick=buyTicket;   // real buttons: the browser already handles Enter and Space
+$('sweep').onclick=()=>{s.tks.filter(k=>k.done).forEach(removeTicket);tone(220,.12,'triangle',.06,0,110);save();ui()};
+act($('abBtn'),()=>{s.ab=!s.ab;save();ui()});
+
+// the coin counter eases up and down
+let shown=s.c,lastTxt='';
+(function loop(){
+  shown+=(s.c-shown)*.2;if(Math.abs(s.c-shown)<.5)shown=s.c;
+  const t=fmt(shown);if(t!==lastTxt){lastTxt=t;$('coins').textContent=t}
+  requestAnimationFrame(loop);
+})();
+
+/* ---------- reset ---------- */
+// wiping sets a flag first so the page-leaving save can't write the old progress back
+function wipe(){
+  wiping=true;
+  try{localStorage.removeItem(KEY)}catch(e){}
+  try{localStorage.removeItem(KEY+'.corrupt')}catch(e){}
+  location.reload();
+}
+act($('reset'),()=>{if(confirm('Erase all progress?'))wipe()});
+
+/* ---------- main loop + saving ---------- */
+let last=Date.now(),tick=0;
+setInterval(()=>{
+  const now=Date.now(),dt=Math.min(5,(now-last)/1000);last=now;
+  s.t+=dt;
+  // Auto-Scratcher: works on the oldest unfinished card
+  const every=AUTO[lv('auto')],next=s.tks.find(k=>!k.done);
+  if(every>0&&next){
+    autoT+=dt;
+    if(autoT>=every){autoT=0;const open=[];for(let i=0;i<N;i++)if(!next.rev[i]&&!swiping.has(next.id+':'+i))open.push(i);if(open.length)autoSwipe(views.get(next.id),open[rnd(open.length)])}
+  }else autoT=0;
+  // Auto-Buyer: once every card is scratched, waits a moment so you can see the result first
+  if(lv('autobuy')>0&&s.ab&&!next&&readyAt&&now-readyAt>1400&&s.c>=price(s.sel))buyTicket();
+  if(++tick%3===0)ui();
+},100);
+// saving: every 5 seconds, and whenever the page might be going away
+// (Safari/iPad often skip beforeunload, so all three are used)
+setInterval(save,5000);
+addEventListener('pagehide',save);
+addEventListener('beforeunload',save);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save()});
+requestPersist();
+// a save from the old "free ticket" version could be broke with nothing left to scratch: quietly cover one ticket
+if(s.c<price(0)&&!unfinished().length){s.c=price(0);shown=s.c}
+if(s.tks.length&&!unfinished().length)readyAt=Date.now();
+s.tks.forEach(mountTicket);
+new ResizeObserver(()=>s.tks.forEach(place)).observe(table);
+ui();
+save(); // once at startup
+</script>
+</body>
+</html>
+
+<script src="../shared/lock.js" data-name="Scratch-Off"></script>
+<style>
+.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
+.jx-btn:hover{opacity:1}
+#jx-home{top:10px;left:10px;background:none}
+#jx-fs{top:10px;left:56px}
+.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
+.jx-btn svg{width:20px;height:20px;stroke:#e5e5e5;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<a id="jx-home" class="jx-btn" popover="manual" href="../archive/" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
+<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<script>
+(function(){
+var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
+// keep both buttons in the browser's top layer, above anything lock.js adds
+function bump(){
+  [home,b].forEach(function(el){
+    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+  });
+}
+bump();
+addEventListener('load',bump);
+new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
+setTimeout(bump,1000);setTimeout(bump,3000);
+if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
+b.addEventListener('mousedown',function(e){e.preventDefault()});
+b.addEventListener('click',function(){
+  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
+  b.blur();
+});
+})();
+</script>
