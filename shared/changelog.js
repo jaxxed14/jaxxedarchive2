@@ -33,6 +33,15 @@
 
   var UPDATES = [
     {
+      version: '1.4.0',
+      date: '2026-12-04',
+      added: [
+        'Space Invaders: shoot your way through waves of aliens, hide behind shields that chip away, and shoot the mystery ship for bonus points'
+      ],
+      changed: [],
+      removed: []
+    },
+    {
       version: '1.3.0',
       date: '2026-12-04',
       added: [
