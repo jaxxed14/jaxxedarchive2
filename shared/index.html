@@ -745,7 +745,7 @@
       <section class="tabPane" id="pane-effects" role="tabpanel" aria-labelledby="tab-effects" hidden>
         <div class="block">
           <button id="stopAllBtn" class="btn danger wide" type="button">&#9632; Stop everything</button>
-          <div class="hint">Clears the notification and poll, stops any sound, turns the blur off and unlocks all pages.</div>
+          <div class="hint">Clears the notification and poll, stops any sound and disco, turns the blur off and unlocks all pages.</div>
         </div>
 
         <div class="block">
@@ -756,6 +756,7 @@
             <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>The screen flickers</small></span></button>
             <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink everyone</b><small>The screen shuts like an eye</small></span></button>
             <button id="blurBtn" class="fx" type="button"><span class="fxIcon">&#127787;&#65039;</span><span class="fxText"><b id="blurLabel">Blur all pages</b><small id="blurSub">Fades to blurry over 1 second</small></span></button>
+            <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b>Disco everyone</b><small>Party colors for 15 seconds</small></span></button>
           </div>
           <div id="lockState"></div>
         </div>
@@ -885,7 +886,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-12-03-a"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-03-b"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -902,6 +903,9 @@
 
   // Same idea for the blink: the screen shuts like an eye and opens again. Must match lock.js.
   const BLINK_SIGNAL = "__blink__.mp3";
+
+  // And disco mode: the screen turns into a colourful dance floor for 15 seconds. Must match lock.js.
+  const DISCO_SIGNAL = "__disco__.mp3";
 
   // Image flash: "__flash__/cat.png.mp3" makes pages flash the picture cat.png from the "flashes"
   // folder (the one next to "shared"). Must match lock.js.
@@ -1765,7 +1769,7 @@
       lastId = id;
 
       if (!v.file) { audio.pause(); jump.stop(); tellParentStop(); return; }  // admin pressed Stop
-      if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL || String(v.file).startsWith(FLASH_SIGNAL)) return;  // visual only, and lock.js on the page shows it
+      if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL || v.file === DISCO_SIGNAL || String(v.file).startsWith(FLASH_SIGNAL)) return;  // visual only, and lock.js on the page shows it
       if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
       const url = soundUrl(v.file);
       if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
@@ -3201,6 +3205,14 @@
     $("blinkBtn").addEventListener("click", () => {
       if (role !== "admin") return;
       publish("sound", { file: BLINK_SIGNAL, id: Date.now() }, "Blink sent to all pages!", soundDenied);
+    });
+
+    // Disco: coloured lights and spotlights over every page for 15 seconds, then it fades out by itself.
+    // Sent through the sound node like the glitch, so no database rule changes are needed. Tapping it again
+    // starts it over; "Stop sound" or "Stop everything" ends it early.
+    $("discoBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      publish("sound", { file: DISCO_SIGNAL, id: Date.now() }, "Disco sent to all pages!", soundDenied);
     });
 
     // Blur: one tap fades every page's screen to blurry over 1 second, the next tap fades it back out.
