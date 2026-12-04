@@ -491,6 +491,8 @@
   /* ---------- Poll results (admin panel) ---------- */
   #loadingCount { font-weight: 600; color: #a0a0a0; }
   #loadingSection .btn:disabled { opacity: .6; cursor: default; }
+  #specialCount { font-weight: 600; color: #a0a0a0; }
+  #specialSection .btn:disabled { opacity: .6; cursor: default; }
   #sendBtn:disabled { opacity: .6; cursor: default; }
   #pollAdminQ { font-weight: 600; margin: 2px 0 8px; overflow-wrap: anywhere; }
   #pollAdminState { font-weight: 600; color: #a0a0a0; }
@@ -840,6 +842,20 @@
           <div class="hint">One sentence per line. Each time a page loads, it shows a random one.</div>
         </div>
 
+        <div class="block hidden" id="specialSection">
+          <h2 id="specialTitle">Update log special <span id="specialCount"></span></h2>
+          <textarea id="specialText" aria-labelledby="specialTitle" rows="4" maxlength="2000" disabled
+                    placeholder="One line each, like:&#10;Double coins weekend: Casino payouts are doubled until Sunday&#10;Happy holidays from jaxxed!"></textarea>
+          <div class="row">
+            <button id="specialSaveBtn" class="btn primary" type="button" disabled>Post special</button>
+            <button id="specialUndoBtn" class="btn hidden" type="button">Undo changes</button>
+            <button id="specialRemoveBtn" class="btn danger hidden" type="button">Remove special</button>
+          </div>
+          <div class="hint">Shows as a highlighted <b>Special</b> section at the top of the update log on the menu.
+            Posting it opens the update log again for everyone, the next time they open the menu.
+            Start a line with a name and a colon (<code>Name: details</code>) to make the name bold.</div>
+        </div>
+
         <div class="block">
           <h2>How to...</h2>
           <details class="more">
@@ -849,6 +865,10 @@
           <details class="more">
             <summary>Add a sound</summary>
             <p>Upload an audio file (mp3, m4a, wav, ogg and so on) to the <code>shared/sounds</code> folder and save it to the <code>main</code> branch. Wait a minute or two, then press refresh in <b>Sounds</b>.</p>
+          </details>
+          <details class="more">
+            <summary>Post an update to the update log</summary>
+            <p>Change the version in <code>version.txt</code> (Major.Minor.Patch: a new game or feature <code>1.0.0</code> &rarr; <code>1.1.0</code>, a fix <code>1.1.0</code> &rarr; <code>1.1.1</code>, a big redesign <code>1.1.1</code> &rarr; <code>2.0.0</code>). Then add an entry with the same version at the top of <code>shared/changelog.js</code> (the steps are written at the top of that file) and change the <code>?v=</code> after <code>changelog.js</code> in <code>archive/index.html</code>. Leave admin and mod panel changes out of it.</p>
           </details>
           <details class="more">
             <summary>Send a poll</summary>
@@ -886,7 +906,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-12-03-c"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-03-d"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -1946,6 +1966,7 @@
       $("whoName").textContent = isAdmin ? "Admin" : "Moderator";
       $("buildTag").textContent = BUILD;
       $("loadingSection").classList.toggle("hidden", !isAdmin);
+      $("specialSection").classList.toggle("hidden", !isAdmin);   // moderators can't post to the update log
       $("clearTraffic").classList.toggle("hidden", !isAdmin);   // moderators can't clear traffic
       $("roleBadge").classList.toggle("hidden", role !== "mod");
       updateSendCooldown();
@@ -1992,6 +2013,7 @@
       if (stopMsg) { stopMsg(); stopMsg = null; }
       msgState = null;
       stopLoadingWatch();
+      stopSpecialWatch();
       stopPollWatch();
       $("trafficList").textContent = "";
       $("trafficTotal").textContent = "";
@@ -2039,7 +2061,7 @@
         else if (where === "tab") setStatus("Signed in. This browser only keeps the code until this tab is closed.", "ok");
         else setStatus("Signed in, but this browser blocked saving the code, so it will ask again after a refresh.", "err");
         if (!$("pane-message").hidden) msgInput.focus();
-        if (role === "admin") { loadSounds(); loadFlashes(); startLoadingWatch(); }
+        if (role === "admin") { loadSounds(); loadFlashes(); startLoadingWatch(); startSpecialWatch(); }
         startTraffic();
         startVisits();
         startMsgWatch();
@@ -2379,6 +2401,91 @@
       }
       publish("loading", { id: Date.now(), text }, "Loading sentences saved.",
         "Rejected. Add the \"loading\" rules to your Firebase database rules and publish them.");
+    });
+
+    // ----- update log special: changelog/public = {id, text}, one line per item.
+    // shared/changelog.js shows it as a highlighted "Special" section at the top of the update log on the
+    // menu, and opens the log again for everyone whenever the id changes. Same shape as the loading
+    // sentences, so its database rules are a copy of the "loading" rules with the name changed. -----
+    const SPECIAL_MAX_LINES = 6;
+    const SPECIAL_MAX_LENGTH = 200;   // per line
+    const SPECIAL_DENIED = "Rejected. Add the \"changelog\" rules to your Firebase database rules (a copy of the \"loading\" rules with the name changed) and publish them.";
+    const specialInput = $("specialText");
+    let stopSpecial = null;   // call this to stop watching the saved special
+    let savedSpecial = null;  // the special as saved in the database (null until it has been read)
+    let specialDirty = false; // unsaved typing in the box: don't overwrite it
+
+    function updateSpecialUi() {
+      const ready = savedSpecial !== null;
+      specialInput.disabled = !ready;
+      $("specialSaveBtn").disabled = !ready || !specialDirty || !tidyList(specialInput.value);
+      $("specialUndoBtn").classList.toggle("hidden", !specialDirty);
+      $("specialRemoveBtn").classList.toggle("hidden", !ready || !savedSpecial);
+      $("specialCount").textContent = !ready ? ""
+        : specialDirty ? "· not posted yet"
+        : savedSpecial ? "· showing on the update log" : "· none";
+    }
+
+    function startSpecialWatch() {
+      stopSpecialWatch();
+      stopSpecial = onValue(
+        ref(db, "changelog/public"),
+        (snap) => {
+          const v = snap.val();
+          savedSpecial = v && typeof v.text === "string" ? v.text : "";
+          if (!specialDirty || tidyList(specialInput.value) === savedSpecial) {
+            specialInput.value = savedSpecial;
+            specialDirty = false;
+          }
+          updateSpecialUi();
+        },
+        (err) => {
+          console.error(err);
+          $("specialCount").textContent = "· can't read it. Add the \"changelog\" database rules.";
+        }
+      );
+    }
+
+    function stopSpecialWatch() {
+      if (stopSpecial) { stopSpecial(); stopSpecial = null; }
+      savedSpecial = null;
+      specialDirty = false;
+      specialInput.value = "";
+      updateSpecialUi();
+    }
+
+    specialInput.addEventListener("input", () => {
+      specialDirty = tidyList(specialInput.value) !== savedSpecial;
+      updateSpecialUi();
+    });
+    $("specialUndoBtn").addEventListener("click", () => {
+      specialInput.value = savedSpecial || "";
+      specialDirty = false;
+      updateSpecialUi();
+    });
+    $("specialSaveBtn").addEventListener("click", async () => {
+      if (role !== "admin" || savedSpecial === null) return;
+      const text = tidyList(specialInput.value);
+      if (!text) return;
+      const all = text.split("\n");
+      if (all.length > SPECIAL_MAX_LINES) {
+        setStatus("The special can be up to " + SPECIAL_MAX_LINES + " lines.", "err");
+        return;
+      }
+      if (all.some((s) => s.length > SPECIAL_MAX_LENGTH)) {
+        setStatus("Each line can be up to " + SPECIAL_MAX_LENGTH + " characters.", "err");
+        return;
+      }
+      // a new id every time, so everyone who closed the last one sees this one
+      if (await publish("changelog", { id: Date.now(), text }, "Special posted. It shows on the update log next time the menu opens.", SPECIAL_DENIED)) {
+        specialDirty = false;
+      }
+    });
+    $("specialRemoveBtn").addEventListener("click", async () => {
+      if (role !== "admin" || !savedSpecial) return;
+      if (await publish("changelog", { id: Date.now(), text: "" }, "Special removed from the update log.", SPECIAL_DENIED)) {
+        specialDirty = false;
+      }
     });
 
     // ----- polls: live results, end early, cancel, clear -----

@@ -1,17 +1,23 @@
 /*
  * changelog.js: the "What's new" window on the menu.
  *
- * It opens by itself once the loading screen is gone: the first time someone visits, and again after
- * every update (whenever the top entry in UPDATES below is newer than the last one this browser closed).
- * Closing it is remembered in the browser (localStorage "jxChangelogSeen"), so it shows once per update.
+ * It opens by itself once the loading screen is gone: the first time someone visits, after every update
+ * (whenever the top entry in UPDATES below is newer than the last one this browser closed), and when the
+ * admin posts a new "Special" note. Closing it is remembered in the browser, so each thing shows once.
  *
- * VERSION NUMBER: the number of commits in the GitHub repo (the 113th commit = v113). It's read from
- * GitHub each time the window opens, so it's always the version the site is on right now. If GitHub
- * can't be reached, the last number this browser saw is used, or else the top entry's version.
+ * VERSION NUMBER (Major.Minor.Patch, like 1.4.2): read from version.txt in the main folder of the repo,
+ * so it's always the version the site is on right now. Change it in every update:
+ *     Major  a big redesign of the site             1.4.2 -> 2.0.0
+ *     Minor  a new game or feature                   1.4.2 -> 1.5.0
+ *     Patch  a fix, a small tweak, admin-only stuff  1.4.2 -> 1.4.3
+ * If version.txt can't be read, the top entry's version is shown instead.
+ *
+ * SPECIAL NOTE: written in the admin panel (Site tab > "Update log special"). It's saved in the database
+ * at changelog/public = {id, text} and shows as a highlighted "Special" section above everything else.
  *
  * TO ADD AN UPDATE: copy the top entry in UPDATES, paste it above, and change it:
- *     version   the commit number this update will be: the repo's commit count + 1
- *               (it must be bigger than the entry below it, or the window won't open for it)
+ *     version   the same version you put in version.txt, in quotes: '1.1.0'
+ *               (it must be higher than the entry below it, or the window won't open for it)
  *     date      'YYYY-MM-DD'
  *     note      optional line under the title. Leave it out if you don't need it
  *     added / changed / removed   one short line each; [] when there's nothing.
@@ -24,7 +30,7 @@
 
   var UPDATES = [
     {
-      version: 113,
+      version: '1.0.0',
       date: '2026-12-03',
       note: 'The first update log! Here’s everything from the past few days.',
       added: [
@@ -45,44 +51,69 @@
     }
   ];
 
-  var REPO = 'jaxxed14/jaxxedarchive2';   // owner/name on GitHub, for the version number
-  var SEEN_KEY = 'jxChangelogSeen';       // newest update this browser has closed
-  var VERSION_KEY = 'jxVersion';          // last version number read from GitHub, and when
-  var RECHECK_MS = 10 * 60 * 1000;        // ask GitHub at most this often (it allows about 60 asks an hour per network)
+  var DB_URL = 'https://jaxxedarchive-default-rtdb.firebaseio.com';   // same as firebase-config.js
+  var SEEN_KEY = 'jxUpdateSeen';          // newest update this browser has closed, like "1.0.0"
+  var SPECIAL_SEEN_KEY = 'jxSpecialSeen'; // id of the newest special note this browser has closed
   var MAX_SHOWN = 5;                      // someone who missed several updates sees up to this many, merged together
+  var WAIT_MS = 4000;                     // longest wait for the special note before carrying on without it
   var Z = '2147483647';                   // the loading and lock screens use this z-index
 
   if (!UPDATES.length || !document.createElement('dialog').showModal) return;
 
+  // where this file lives, so version.txt is found no matter which page loads it
+  var here = (document.currentScript && document.currentScript.src) || location.href;
+
   function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function write(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  try { localStorage.removeItem('jxChangelogSeen'); localStorage.removeItem('jxVersion'); } catch (e) {}   // the old commit-count version
+
+  // "1.4.2" -> [1, 4, 2] (anything else counts as 0.0.0)
+  function parts(v) {
+    var m = /^\s*v?(\d+)\.(\d+)\.(\d+)\s*$/i.exec(String(v == null ? '' : v));
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  }
+  function newer(a, b) {
+    var x = parts(a) || [0, 0, 0], y = parts(b) || [0, 0, 0];
+    for (var i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+    return false;
+  }
 
   var newest = UPDATES[0];
-  var seen = parseInt(read(SEEN_KEY), 10) || 0;
-  if (seen >= newest.version) return;   // nothing new for this browser
-
+  var seen = read(SEEN_KEY);
+  var newUpdate = !parts(seen) || newer(newest.version, seen);
   // first visit: just the latest update. Back after missing some: everything since their last one.
-  var shown = seen ? UPDATES.filter(function (u) { return u.version > seen; }).slice(0, MAX_SHOWN) : [newest];
+  var unseen = parts(seen) ? UPDATES.filter(function (u) { return newer(u.version, seen); }).slice(0, MAX_SHOWN) : [newest];
 
-  // ── version number ──
-  var saved = null;
-  try { saved = JSON.parse(read(VERSION_KEY) || 'null'); } catch (e) {}
-  var version = saved && saved.n > 0 ? saved.n : newest.version;
+  var version = newest.version;   // replaced by version.txt as soon as it's read
+  var special = null;             // {id, text} from the admin panel
+  var dialog, verEl;
 
-  function askGitHub(done) {
-    if (saved && saved.n > 0 && Date.now() - saved.at < RECHECK_MS) return;
+  function fresh(url) { return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now(), { cache: 'no-store' }); }
+
+  function readVersion() {
     if (!window.fetch) return;
-    fetch('https://api.github.com/repos/' + REPO + '/commits?per_page=1', { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw new Error('github ' + r.status);
-      // one commit per page, so the number of the last page is the number of commits
-      var m = /[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(r.headers.get('Link') || '');
-      if (m) return parseInt(m[1], 10);
-      return r.json().then(function (list) { return list.length; });
-    }).then(function (n) {
-      if (!(n > 0)) return;
-      write(VERSION_KEY, JSON.stringify({ n: n, at: Date.now() }));
-      done(n);
+    fresh(new URL('../version.txt', here).href).then(function (r) {
+      if (!r.ok) throw new Error('version.txt ' + r.status);
+      return r.text();
+    }).then(function (t) {
+      var p = parts(t);
+      if (!p) return;
+      version = p.join('.');
+      if (verEl) verEl.textContent = 'v' + version;
     }).catch(function () {});
+  }
+
+  function readSpecial(done) {
+    if (!window.fetch) return done();
+    var finished = false;
+    function finish() { if (!finished) { finished = true; done(); } }
+    setTimeout(finish, WAIT_MS);
+    fresh(DB_URL + '/changelog/public.json').then(function (r) {
+      if (!r.ok) throw new Error('special ' + r.status);
+      return r.json();
+    }).then(function (v) {
+      if (v && typeof v.text === 'string' && v.text.trim() && v.id != null) special = { id: String(v.id), text: v.text };
+    }).catch(function () {}).then(finish);
   }
 
   // ── styles (the same look as the Settings window, so the themes recolor it too) ──
@@ -121,6 +152,17 @@
     '.jx-cl-sec .jx-cl-none::before { display: none; }',
     '@keyframes jx-cl-item { from { opacity: 0; transform: translateY(8px); } }',
 
+    /* the admin's special note: a highlighted card with a slow shine across it */
+    '.jx-cl-special h3 { color: var(--text, #f1f1f1); }',
+    '.jx-cl-special .jx-cl-ico { color: var(--bg, #0f0f0f); background: var(--accent, var(--text, #f1f1f1)); }',
+    '.jx-cl-special ul { position: relative; overflow: hidden; padding: 6px; border-radius: 14px;',
+    '  border: 1px solid var(--accent, #8a8a8a); background: var(--surface, #1c1c1c); box-shadow: 0 0 24px -8px var(--accent, rgba(255, 255, 255, .35)); }',
+    '.jx-cl-special ul::after { content: ""; position: absolute; inset: 0; pointer-events: none;',
+    '  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .09) 50%, transparent 65%);',
+    '  transform: translateX(-120%); animation: jx-cl-shine 3.6s ease-in-out .6s infinite; }',
+    '.jx-cl-special li { background: var(--raised, #2a2a2a); color: var(--text, #f1f1f1); }',
+    '@keyframes jx-cl-shine { 55%, 100% { transform: translateX(120%); } }',
+
     '.jx-cl-foot { flex: none; padding: 14px 20px 18px; border-top: 1px solid var(--line, #303030); }',
     '.jx-cl-ok { display: block; width: 100%; padding: 11px 16px; border: 0; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 500;',
     '  color: var(--bg, #0f0f0f); background: var(--text, #f1f1f1); cursor: pointer; transition: filter .2s ease, transform .1s ease; }',
@@ -135,7 +177,7 @@
   function make(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
-    if (text != null) e.textContent = text;   // textContent: nothing in the lists can inject HTML
+    if (text != null) e.textContent = text;   // textContent: nothing in the lists (or the special note) can inject HTML
     return e;
   }
   function svg(path) {
@@ -154,18 +196,59 @@
     try { return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }); } catch (e) { return iso; }
   }
 
+  var STAR = 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z';
   var SECTIONS = [
     ['added', 'Added', 'M12 5v14M5 12h14', 'Nothing new added this update'],
     ['changed', 'Changed', 'M20 7h-9a4 4 0 0 0 0 8h1M17 4l3 3-3 3M4 17h9a4 4 0 0 0 0-8h-1', 'Nothing changed this update'],
     ['removed', 'Removed', 'M5 12h14', 'Nothing removed this update']
   ];
 
-  var dialog, verEl;
+  function section(cls, label, icon, items, emptyText, k) {
+    var sec = make('section', 'jx-cl-sec' + (cls ? ' ' + cls : ''));
+    var h = make('h3');
+    var ico = make('span', 'jx-cl-ico');
+    ico.appendChild(svg(icon));
+    h.appendChild(ico);
+    h.appendChild(document.createTextNode(label));
+    if (items.length && !cls) h.appendChild(make('span', 'jx-cl-n', String(items.length)));
+    sec.appendChild(h);
+
+    var ul = make('ul');
+    if (!items.length) {
+      var none = make('li', 'jx-cl-none', emptyText);
+      none.style.setProperty('--k', k.n++);
+      ul.appendChild(none);
+    }
+    items.forEach(function (line) {
+      var li = make('li');
+      li.style.setProperty('--k', k.n++);
+      var cut = line.indexOf(': ');
+      if (cut > 0 && cut <= 32) {   // "Name: details" -> the name in bold
+        li.appendChild(make('b', null, line.slice(0, cut)));
+        li.appendChild(document.createTextNode(' — ' + line.slice(cut + 2)));
+      } else {
+        li.textContent = line;
+      }
+      ul.appendChild(li);
+    });
+    sec.appendChild(ul);
+    return sec;
+  }
+
+  function lines(list) {
+    var out = [];
+    (list || []).forEach(function (line) { line = String(line).trim(); if (line) out.push(line); });
+    return out;
+  }
 
   function build() {
     var style = make('style');
     style.textContent = css;
     document.head.appendChild(style);
+
+    // a new update shows everything since the last one they closed; a special note on its own
+    // comes with the latest update underneath it
+    var shown = newUpdate ? unseen : [newest];
 
     dialog = make('dialog', 'jx-cl');
     dialog.setAttribute('aria-labelledby', 'jx-cl-title');
@@ -180,7 +263,7 @@
     title.appendChild(verEl);
     titles.appendChild(title);
     titles.appendChild(make('p', 'jx-cl-date', 'Updated ' + niceDate(newest.date)));
-    if (shown[0].note) titles.appendChild(make('p', 'jx-cl-note', shown[0].note));
+    if (newUpdate && shown[0].note) titles.appendChild(make('p', 'jx-cl-note', shown[0].note));
     var x = make('button', 'jx-cl-x', '×');
     x.type = 'button';
     x.setAttribute('aria-label', 'Close');
@@ -188,40 +271,12 @@
     head.appendChild(x);
 
     var body = make('div', 'jx-cl-body');
-    var k = 0;
+    var k = { n: 0 };
+    if (special) body.appendChild(section('jx-cl-special', 'Special', STAR, lines(special.text.split('\n')), '', k));
     SECTIONS.forEach(function (s) {
       var items = [];
-      shown.forEach(function (u) { (u[s[0]] || []).forEach(function (line) { if (String(line).trim()) items.push(String(line).trim()); }); });
-
-      var sec = make('section', 'jx-cl-sec');
-      var h = make('h3');
-      var ico = make('span', 'jx-cl-ico');
-      ico.appendChild(svg(s[2]));
-      h.appendChild(ico);
-      h.appendChild(document.createTextNode(s[1]));
-      if (items.length) h.appendChild(make('span', 'jx-cl-n', String(items.length)));
-      sec.appendChild(h);
-
-      var ul = make('ul');
-      if (!items.length) {
-        var none = make('li', 'jx-cl-none', s[3]);
-        none.style.setProperty('--k', k++);
-        ul.appendChild(none);
-      }
-      items.forEach(function (line) {
-        var li = make('li');
-        li.style.setProperty('--k', k++);
-        var cut = line.indexOf(': ');
-        if (cut > 0 && cut <= 32) {   // "Name: details" → the name in bold
-          li.appendChild(make('b', null, line.slice(0, cut)));
-          li.appendChild(document.createTextNode(' — ' + line.slice(cut + 2)));
-        } else {
-          li.textContent = line;
-        }
-        ul.appendChild(li);
-      });
-      sec.appendChild(ul);
-      body.appendChild(sec);
+      shown.forEach(function (u) { items = items.concat(lines(u[s[0]])); });
+      body.appendChild(section('', s[1], s[2], items, s[3], k));
     });
 
     var foot = make('div', 'jx-cl-foot');
@@ -236,7 +291,11 @@
 
     // Only closing it yourself counts as seen. (If the admin locks the page, lock.js closes every
     // open window; then it comes back next visit.)
-    function done() { write(SEEN_KEY, String(newest.version)); if (dialog.open) dialog.close(); }
+    function done() {
+      write(SEEN_KEY, String(newest.version));
+      if (special) write(SPECIAL_SEEN_KEY, special.id);
+      if (dialog.open) dialog.close();
+    }
     x.addEventListener('click', done);
     ok.addEventListener('click', done);
     dialog.addEventListener('cancel', function (e) { e.preventDefault(); done(); });   // Esc
@@ -260,13 +319,16 @@
     try { dialog.focus({ preventScroll: true }); } catch (e) {}   // the window itself, so no button starts with a focus ring
   }
 
-  askGitHub(function (n) { version = n; if (verEl) verEl.textContent = 'v' + n; });
-
-  var clear = 0;
-  var wait = setInterval(function () {
-    if (covered() || document.querySelector('dialog[open]')) { clear = 0; return; }   // also waits if Settings is open
-    if (++clear < 2) return;
-    clearInterval(wait);
-    setTimeout(open, 250);
-  }, 200);
+  readVersion();
+  readSpecial(function () {
+    var newSpecial = !!special && special.id !== read(SPECIAL_SEEN_KEY);
+    if (!newUpdate && !newSpecial) return;   // nothing new for this browser
+    var clear = 0;
+    var wait = setInterval(function () {
+      if (covered() || document.querySelector('dialog[open]')) { clear = 0; return; }   // also waits if Settings is open
+      if (++clear < 2) return;
+      clearInterval(wait);
+      setTimeout(open, 250);
+    }, 200);
+  });
 })();
