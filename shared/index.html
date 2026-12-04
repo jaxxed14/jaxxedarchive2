@@ -745,7 +745,7 @@
       <section class="tabPane" id="pane-effects" role="tabpanel" aria-labelledby="tab-effects" hidden>
         <div class="block">
           <button id="stopAllBtn" class="btn danger wide" type="button">&#9632; Stop everything</button>
-          <div class="hint">Clears the notification and poll, stops any sound and disco, turns the blur off and unlocks all pages.</div>
+          <div class="hint">Clears the notification and poll, stops any sound, turns the blur and disco off and unlocks all pages.</div>
         </div>
 
         <div class="block">
@@ -756,7 +756,7 @@
             <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>The screen flickers</small></span></button>
             <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink everyone</b><small>The screen shuts like an eye</small></span></button>
             <button id="blurBtn" class="fx" type="button"><span class="fxIcon">&#127787;&#65039;</span><span class="fxText"><b id="blurLabel">Blur all pages</b><small id="blurSub">Fades to blurry over 1 second</small></span></button>
-            <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b>Disco everyone</b><small>Party colors for 15 seconds</small></span></button>
+            <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b id="discoLabel">Disco all pages</b><small id="discoSub">Strobing party colors until you stop it</small></span></button>
           </div>
           <div id="lockState"></div>
         </div>
@@ -886,7 +886,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-12-03-b"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-03-c"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -903,9 +903,6 @@
 
   // Same idea for the blink: the screen shuts like an eye and opens again. Must match lock.js.
   const BLINK_SIGNAL = "__blink__.mp3";
-
-  // And disco mode: the screen turns into a colourful dance floor for 15 seconds. Must match lock.js.
-  const DISCO_SIGNAL = "__disco__.mp3";
 
   // Image flash: "__flash__/cat.png.mp3" makes pages flash the picture cat.png from the "flashes"
   // folder (the one next to "shared"). Must match lock.js.
@@ -1769,7 +1766,7 @@
       lastId = id;
 
       if (!v.file) { audio.pause(); jump.stop(); tellParentStop(); return; }  // admin pressed Stop
-      if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL || v.file === DISCO_SIGNAL || String(v.file).startsWith(FLASH_SIGNAL)) return;  // visual only, and lock.js on the page shows it
+      if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL || String(v.file).startsWith(FLASH_SIGNAL)) return;  // visual only, and lock.js on the page shows it
       if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
       const url = soundUrl(v.file);
       if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
@@ -1978,6 +1975,9 @@
       $("blurBtn").classList.remove("on");
       $("blurLabel").textContent = "Blur all pages";
       $("blurSub").textContent = "Fades to blurry over 1 second";
+      $("discoBtn").classList.remove("on");
+      $("discoLabel").textContent = "Disco all pages";
+      $("discoSub").textContent = "Strobing party colors until you stop it";
       $("nowText").textContent = "Checking...";
       $("nowText").classList.add("empty");
       $("clearBtn").disabled = true;
@@ -2113,6 +2113,7 @@
     let stopMsg = null;    // call this to stop watching it
     const isLocked = () => !!(msgState && msgState.locked === true);
     const isBlurred = () => !!(msgState && msgState.blur === true);
+    const isDisco = () => !!(msgState && msgState.disco === true);
 
     function updateLockUi() {
       const on = isLocked();
@@ -2125,16 +2126,31 @@
         : "Pages are unlocked.";
     }
 
-    // The blur toggle: stored next to "locked" as message/public "blur": true (left out when off)
+    // The blur and disco toggles: stored next to "locked" as message/public "blur": true / "disco": true
+    // (left out when off)
     function updateBlurUi() {
       const on = isBlurred();
       $("blurBtn").classList.toggle("on", on);
       $("blurLabel").textContent = on ? "Unblur all pages" : "Blur all pages";
       $("blurSub").textContent = on ? "Blurry now. Fades back out over 1 second" : "Fades to blurry over 1 second";
-      // a dot on the Effects tab while the pages are locked or blurred
+      updateFxDot();
+    }
+    function updateDiscoUi() {
+      const on = isDisco();
+      $("discoBtn").classList.toggle("on", on);
+      $("discoLabel").textContent = on ? "Stop disco" : "Disco all pages";
+      $("discoSub").textContent = on ? "Disco is on. Tap to stop it" : "Strobing party colors until you stop it";
+      updateFxDot();
+    }
+    // a dot on the Effects tab while the pages are locked, blurred or in disco mode
+    function updateFxDot() {
+      const states = [];
+      if (isLocked()) states.push("locked");
+      if (isBlurred()) states.push("blurred");
+      if (isDisco()) states.push("in disco mode");
       const dot = $("effectsDot");
-      dot.classList.toggle("hidden", !(isLocked() || on));
-      dot.title = isLocked() && on ? "Pages are locked and blurred" : isLocked() ? "Pages are locked" : "Pages are blurred";
+      dot.classList.toggle("hidden", !states.length);
+      dot.title = "Pages are " + states.join(" and ");
     }
 
     // What the notification bar is showing right now
@@ -2150,13 +2166,15 @@
       $("nowText").textContent = "Checking...";
       stopMsg = onValue(
         ref(db, "message/public"),
-        (snap) => { msgState = snap.val(); updateLockUi(); updateBlurUi(); updateNow(); },
+        (snap) => { msgState = snap.val(); updateLockUi(); updateBlurUi(); updateDiscoUi(); updateNow(); },
         (err) => { console.error(err); updateNow(true); }
       );
     }
 
     const keepLock = () => (msgState && typeof msgState.locked === "boolean" ? { locked: msgState.locked } : {});
     const keepBlur = () => (isBlurred() ? { blur: true } : {});   // only written while it's on
+    const keepDisco = () => (isDisco() ? { disco: true } : {});
+    const keepFx = () => Object.assign(keepBlur(), keepDisco());  // both toggles, for writes that don't change them
 
     // Buttons that are easy to hit by accident ask for a second tap: the first one turns the button red and
     // says "Tap again to confirm", and it goes back to normal after 3 seconds. needsConfirm() can say a
@@ -2190,7 +2208,7 @@
         const next = !isLocked();
         publish(
           "message",
-          Object.assign({ text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next }, keepBlur()),
+          Object.assign({ text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next }, keepFx()),
           next ? "Pages locked." : "Pages unlocked.",
           "Rejected. The database rules may need to allow a \"locked\" field in message/public."
         );
@@ -2235,7 +2253,7 @@
 
       if (text.length > 300) { setStatus("Notifications can be up to 300 characters (polls can be longer).", "err"); return; }
       sendingNow = true;
-      const sent = await publish("message", Object.assign({ text, id: Date.now() }, keepLock(), keepBlur()), "Sent! Everyone will see it in a few seconds.");
+      const sent = await publish("message", Object.assign({ text, id: Date.now() }, keepLock(), keepFx()), "Sent! Everyone will see it in a few seconds.");
       sendingNow = false;
       if (sent) rememberMsg(text);
       if (sent && role === "mod") startModCooldown();
@@ -2294,7 +2312,7 @@
     }
     $("recentClearBtn").addEventListener("click", () => { recentMsgs = []; saveRecent(); renderRecent(); });
     $("clearBtn").addEventListener("click", () => {
-      publish("message", Object.assign({ text: "", id: Date.now() }, keepLock(), keepBlur()), "Cleared.");
+      publish("message", Object.assign({ text: "", id: Date.now() }, keepLock(), keepFx()), "Cleared.");
     });
 
     // ----- loading screen sentences: loading/public = {id, text}, one sentence per line.
@@ -3207,12 +3225,23 @@
       publish("sound", { file: BLINK_SIGNAL, id: Date.now() }, "Blink sent to all pages!", soundDenied);
     });
 
-    // Disco: coloured lights and spotlights over every page for 15 seconds, then it fades out by itself.
-    // Sent through the sound node like the glitch, so no database rule changes are needed. Tapping it again
-    // starts it over; "Stop sound" or "Stop everything" ends it early.
+    // Disco: one tap puts every page into strobing disco mode (the whole screen jumps from colour to colour
+    // with spotlight beams, 2.5 flashes a second), the next tap ends it. Like the blur it stays on, so it is kept
+    // in message/public as "disco": true, which means new pages that open while it's on strobe too.
+    // Switching it off leaves the field out.
     $("discoBtn").addEventListener("click", () => {
       if (role !== "admin") return;
-      publish("sound", { file: DISCO_SIGNAL, id: Date.now() }, "Disco sent to all pages!", soundDenied);
+      const cur = msgState || {};
+      const next = !isDisco();
+      const data = { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now() };
+      Object.assign(data, keepLock(), keepBlur());
+      if (next) data.disco = true;
+      publish(
+        "message",
+        data,
+        next ? "Disco on." : "Disco off.",
+        "Rejected. The database rules may need to allow a \"disco\" field in message/public, the same way as \"locked\" and \"blur\"."
+      );
     });
 
     // Blur: one tap fades every page's screen to blurry over 1 second, the next tap fades it back out.
@@ -3223,7 +3252,7 @@
       const cur = msgState || {};
       const next = !isBlurred();
       const data = { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now() };
-      Object.assign(data, keepLock());
+      Object.assign(data, keepLock(), keepDisco());
       if (next) data.blur = true;
       publish(
         "message",

@@ -1,8 +1,8 @@
 /*
- * lock.js  -  build 2026-12-03-b
+ * lock.js  -  build 2026-12-03-c
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
- * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash, the blur toggle, disco mode and the black lock screen.
+ * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash, the blur and disco toggles and the black lock screen.
  * It also reports the page's name to the "Live traffic" list in the admin panel, and saves one
  * "visit" per person per page (shown in the admin's "Recent traffic" list). Refreshing or switching
  * pages doesn't count again until the person has been away from the site for 30 minutes.
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-12-03-b";
+  var BUILD = "2026-12-03-c";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -63,7 +63,6 @@
   var JS_MAX_S = 60;            // safety net so it can never get stuck on screen
   var GLITCH_SIGNAL = "__glitch__.mp3";  // sent like a sound, but means "glitch the screen" (no such file; must match index.html)
   var BLINK_SIGNAL = "__blink__.mp3";    // same idea, means "blink the screen"
-  var DISCO_SIGNAL = "__disco__.mp3";    // same idea, means "disco mode" (must match index.html)
   var FLASH_SIGNAL = "__flash__/";       // "__flash__/cat.png.mp3" means "flash flashes/cat.png" (must match index.html)
   var FLASH_TYPES = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
   var SOUND_MAX_AGE_MS = 45000; // ignore a sound older than this (a device that just woke up)
@@ -197,7 +196,7 @@
   var live = null;          // the Firebase live connection (null until loaded, or if the page blocks it)
   var liveAt = {};          // when the live connection last reported each node, so an older plain request can't undo it
   var serverOffset = 0;     // server clock minus this device's clock
-  var msg = null;           // latest message/public: {text, id, locked, blur}
+  var msg = null;           // latest message/public: {text, id, locked, blur, disco}
   var locked = false;
   var pollData = null;      // latest poll/public
   var lockEl = null, prevOverflow = null;
@@ -278,7 +277,6 @@
     glitchStop();
     blinkStop();
     flashStop();
-    discoStop();
     closeDialogs();
     if (!lockEl) buildLock();
     attachLock();
@@ -477,7 +475,6 @@
     if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
     if (v.file === GLITCH_SIGNAL) { glitchStart(id); return; }              // silent: a sound that's playing carries on
     if (v.file === BLINK_SIGNAL) { blinkStart(); return; }                  // silent too
-    if (v.file === DISCO_SIGNAL) { discoStart(); return; }                  // silent too
     if (String(v.file).indexOf(FLASH_SIGNAL) === 0) { flashStart(String(v.file)); return; }   // silent too
     playSound(v.file);
   }
@@ -487,7 +484,6 @@
     glitchStop();
     blinkStop();
     flashStop();
-    discoStop();
   }
 
   function playSound(file) {
@@ -592,7 +588,6 @@
     glitchStop();
     blinkStop();
     flashStop();
-    discoStop();
     closeDialogs();
     leaveFullscreen();
     var mine = jsRun;
@@ -1127,18 +1122,18 @@
   }
 
   // ===========================================================================
-  // DISCO: for DISCO_MS the screen turns into a dance floor: soft pools of colour that slowly cycle through
-  // every hue, with coloured spotlight beams turning around the middle. It fades in, runs, and fades out
-  // by itself. Silent, and the page keeps running underneath: taps / keys still reach it. Nothing flashes
-  // or strobes (the colours glide and the pulse is about once a second), and it's skipped for visitors who
-  // switched Animations off in Settings.
+  // DISCO: a toggle from the admin panel (message/public "disco": true). While it's on, every page strobes:
+  // the whole screen jumps from colour to colour with a hard flash each time, and coloured spotlight beams
+  // turn around the middle. It's one see-through layer, so the page underneath is never touched: taps and
+  // keys still reach it. The lock screen, jumpscare, loading screen and notifications are drawn above it.
+  // The strobe is kept at DISCO_HZ flashes a second, under the usual limit of 3 a second for people who are
+  // sensitive to flashing, and it's skipped for visitors who switched Animations off in Settings.
   // ===========================================================================
-  var DISCO_MS = 15000;       // how long it lasts, fade in and out included
-  var DISCO_IN_MS = 800;
-  var DISCO_OUT_MS = 1200;
-  var discoEl = null, discoTimer = null, discoStyle = null;
+  var DISCO_HZ = 2.5;         // flashes (and colour jumps) per second
+  var DISCO_FADE_MS = 400;    // fading in and out when it's switched on or off
+  var discoEl = null, discoOn = false, discoTimer = null, discoStyle = null;
 
-  function discoStop() {
+  function discoRemove() {
     clearTimeout(discoTimer);
     discoTimer = null;
     if (discoEl && discoEl.parentNode) discoEl.parentNode.removeChild(discoEl);
@@ -1147,46 +1142,58 @@
     discoStyle = null;
   }
 
-  function discoStart() {
-    // not on exempt pages, the lock screen, a jumpscare, a hidden tab, or when Animations are off
-    if (isExempt() || locked || document.hidden || !wants("motion") || (jsBox && jsBox.style.display === "flex")) {
-      dbg("last disco", "skipped");
+  function discoSet(on) {
+    on = !!on && !isExempt() && wants("motion");
+    dbg("disco", on ? "ON" : (isExempt() ? "off (this page is exempt)" : (!wants("motion") ? "off (Animations are off in Settings)" : "off")));
+    if (on === discoOn) {
+      // already as wanted: just make sure the page hasn't removed the layer
+      if (on && discoEl && discoEl.parentNode !== root()) root().appendChild(discoEl);
       return;
     }
-    discoStop();                // pressing it again while it's on starts it over
-    var inPct = (DISCO_IN_MS / DISCO_MS * 100).toFixed(2), outPct = (100 - DISCO_OUT_MS / DISCO_MS * 100).toFixed(2);
-    discoStyle = el("style");
-    discoStyle.textContent =
-      "@keyframes snDiscoLife{0%{opacity:0}" + inPct + "%{opacity:1}" + outPct + "%{opacity:1}100%{opacity:0}}" +
-      "@keyframes snDiscoHue{to{filter:hue-rotate(360deg)}}" +
-      "@keyframes snDiscoSpin{to{transform:rotate(360deg)}}" +
-      "@keyframes snDiscoPulse{0%,100%{opacity:.6}50%{opacity:.95}}";
-    (document.head || root()).appendChild(discoStyle);
-
-    var fill = "position:absolute;left:0;top:0;width:100%;height:100%;";
-    discoEl = el("sn-disco", "position:fixed;top:0;left:0;right:0;bottom:0;display:block;width:100%;height:100%;" +
-      "max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:transparent;" +
-      "pointer-events:none;z-index:" + (Z - 1) + ";opacity:0;" +
-      "animation:snDiscoLife " + DISCO_MS + "ms linear forwards;");
-    discoEl.setAttribute("aria-hidden", "true");
-    // pools of colour, drifting through the colour wheel
-    var floor = el("div", fill + "opacity:.8;" +
-      "background:radial-gradient(circle at 18% 22%,rgba(255,45,149,.62),transparent 48%)," +
-      "radial-gradient(circle at 84% 18%,rgba(0,229,255,.55),transparent 46%)," +
-      "radial-gradient(circle at 78% 86%,rgba(255,230,0,.5),transparent 50%)," +
-      "radial-gradient(circle at 14% 84%,rgba(124,77,255,.58),transparent 48%);" +
-      "animation:snDiscoHue 6s linear infinite,snDiscoPulse 1.2s ease-in-out infinite;");
-    // spotlight beams turning around the middle (bigger than the screen, so the corners are covered while it turns)
-    var beams = el("div", "position:absolute;left:-50%;top:-50%;width:200%;height:200%;" +
-      "background:repeating-conic-gradient(from 0deg at 50% 50%," +
-      "rgba(255,45,149,.34) 0deg,rgba(255,45,149,0) 9deg,rgba(0,229,255,0) 30deg," +
-      "rgba(0,229,255,.3) 39deg,rgba(0,229,255,0) 48deg,rgba(255,230,0,0) 60deg);" +
-      "animation:snDiscoSpin 9s linear infinite,snDiscoHue 6s linear infinite;");
-    discoEl.appendChild(floor);
-    discoEl.appendChild(beams);
-    root().appendChild(discoEl);
-    discoTimer = setTimeout(discoStop, DISCO_MS + 500);   // safety net so it can never stay on
-    dbg("last disco", "shown");
+    discoOn = on;
+    clearTimeout(discoTimer);
+    discoTimer = null;
+    if (on) {
+      if (!discoEl) {
+        var beat = Math.round(1000 / DISCO_HZ), steps = 5;     // 5 colour jumps of 72 degrees = once round the wheel
+        discoStyle = el("style");
+        discoStyle.textContent =
+          "@keyframes snDiscoHue{to{filter:hue-rotate(360deg)}}" +
+          "@keyframes snDiscoSpin{to{transform:rotate(360deg)}}" +
+          // bright for the first third of every beat, then dim: one flash per beat
+          "@keyframes snDiscoStrobe{0%,34%{opacity:1}35%,100%{opacity:.12}}";
+        (document.head || root()).appendChild(discoStyle);
+        var fill = "position:absolute;left:0;top:0;width:100%;height:100%;";
+        discoEl = el("sn-disco", "position:fixed;top:0;left:0;right:0;bottom:0;display:block;width:100%;height:100%;" +
+          "max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:transparent;" +
+          "pointer-events:none;z-index:" + (Z - 1) + ";opacity:0;transition:opacity " + DISCO_FADE_MS + "ms ease;");
+        discoEl.setAttribute("aria-hidden", "true");
+        // everything that strobes lives in one wrapper: it flashes every beat and jumps to the next colour
+        var flash = el("div", fill + "background:rgba(255,0,140,.34);" +
+          "animation:snDiscoStrobe " + beat + "ms linear infinite," +
+          "snDiscoHue " + (beat * steps) + "ms steps(" + steps + ",end) infinite;");
+        var pools = el("div", fill +
+          "background:radial-gradient(circle at 18% 22%,rgba(255,45,149,.6),transparent 48%)," +
+          "radial-gradient(circle at 84% 18%,rgba(0,229,255,.55),transparent 46%)," +
+          "radial-gradient(circle at 78% 86%,rgba(255,230,0,.5),transparent 50%)," +
+          "radial-gradient(circle at 14% 84%,rgba(124,77,255,.58),transparent 48%);");
+        // spotlight beams turning around the middle (bigger than the screen, so the corners are covered while it turns)
+        var beams = el("div", "position:absolute;left:-50%;top:-50%;width:200%;height:200%;" +
+          "background:repeating-conic-gradient(from 0deg at 50% 50%," +
+          "rgba(255,45,149,.4) 0deg,rgba(255,45,149,0) 9deg,rgba(0,229,255,0) 30deg," +
+          "rgba(0,229,255,.36) 39deg,rgba(0,229,255,0) 48deg,rgba(255,230,0,0) 60deg);" +
+          "animation:snDiscoSpin 9s linear infinite;");
+        flash.appendChild(pools);
+        flash.appendChild(beams);
+        discoEl.appendChild(flash);
+        root().appendChild(discoEl);
+        void discoEl.offsetWidth;     // let the browser see it clear first, so the fade-in runs
+      }
+      discoEl.style.opacity = "1";
+    } else if (discoEl) {
+      discoEl.style.opacity = "0";
+      discoTimer = setTimeout(discoRemove, DISCO_FADE_MS + 150);
+    }
   }
 
   // ===========================================================================
@@ -1439,6 +1446,7 @@
     dbg("message", msg ? JSON.stringify(msg) : "(none)");
     setLocked(!!msg && msg.locked === true);
     blurSet(!!msg && msg.blur === true);
+    discoSet(!!msg && msg.disco === true);
     renderNotice();
   }
 
@@ -1830,6 +1838,7 @@
     if (locked) { keepLock(); pauseMedia(); }
     var r = root();
     if (blurOn && blurEl && blurEl.parentNode !== r) r.appendChild(blurEl);
+    if (discoOn && discoEl && discoEl.parentNode !== r) r.appendChild(discoEl);
     if (stack && stack.parentNode !== r) r.appendChild(stack);
     if (cover && box && box.parentNode !== r) r.appendChild(box);
     layoutNotice();
