@@ -745,7 +745,7 @@
       <section class="tabPane" id="pane-effects" role="tabpanel" aria-labelledby="tab-effects" hidden>
         <div class="block">
           <button id="stopAllBtn" class="btn danger wide" type="button">&#9632; Stop everything</button>
-          <div class="hint">Clears the notification and poll, stops any sound, and unlocks all pages.</div>
+          <div class="hint">Clears the notification and poll, stops any sound, turns the blur off and unlocks all pages.</div>
         </div>
 
         <div class="block">
@@ -755,6 +755,7 @@
             <button id="jumpscareBtn" class="fx" type="button"><span class="fxIcon">&#128561;</span><span class="fxText"><b>Jumpscare everyone</b><small>Loud picture and sound</small></span></button>
             <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>The screen flickers</small></span></button>
             <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink everyone</b><small>The screen shuts like an eye</small></span></button>
+            <button id="blurBtn" class="fx" type="button"><span class="fxIcon">&#127787;&#65039;</span><span class="fxText"><b id="blurLabel">Blur all pages</b><small id="blurSub">Fades to blurry over 1 second</small></span></button>
           </div>
           <div id="lockState"></div>
         </div>
@@ -884,7 +885,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-12-01-a"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-03-a"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -1970,6 +1971,9 @@
       $("onlineChip").textContent = "";
       $("lockChip").classList.add("hidden");
       $("effectsDot").classList.add("hidden");
+      $("blurBtn").classList.remove("on");
+      $("blurLabel").textContent = "Blur all pages";
+      $("blurSub").textContent = "Fades to blurry over 1 second";
       $("nowText").textContent = "Checking...";
       $("nowText").classList.add("empty");
       $("clearBtn").disabled = true;
@@ -2104,6 +2108,7 @@
     let msgState = null;   // latest message/public value
     let stopMsg = null;    // call this to stop watching it
     const isLocked = () => !!(msgState && msgState.locked === true);
+    const isBlurred = () => !!(msgState && msgState.blur === true);
 
     function updateLockUi() {
       const on = isLocked();
@@ -2111,10 +2116,21 @@
       $("lockIcon").textContent = on ? "\u{1F513}" : "\u{1F512}";
       lockReset();       // puts the label back (Lock / Unlock) and drops a half-finished confirm
       $("lockChip").classList.toggle("hidden", !on);      // visible from every tab
-      $("effectsDot").classList.toggle("hidden", !on);
       $("lockState").textContent = on
         ? "Pages are LOCKED (black screen), the menu too. To get back here from the locked menu, press and hold its bottom left corner."
         : "Pages are unlocked.";
+    }
+
+    // The blur toggle: stored next to "locked" as message/public "blur": true (left out when off)
+    function updateBlurUi() {
+      const on = isBlurred();
+      $("blurBtn").classList.toggle("on", on);
+      $("blurLabel").textContent = on ? "Unblur all pages" : "Blur all pages";
+      $("blurSub").textContent = on ? "Blurry now. Fades back out over 1 second" : "Fades to blurry over 1 second";
+      // a dot on the Effects tab while the pages are locked or blurred
+      const dot = $("effectsDot");
+      dot.classList.toggle("hidden", !(isLocked() || on));
+      dot.title = isLocked() && on ? "Pages are locked and blurred" : isLocked() ? "Pages are locked" : "Pages are blurred";
     }
 
     // What the notification bar is showing right now
@@ -2130,12 +2146,13 @@
       $("nowText").textContent = "Checking...";
       stopMsg = onValue(
         ref(db, "message/public"),
-        (snap) => { msgState = snap.val(); updateLockUi(); updateNow(); },
+        (snap) => { msgState = snap.val(); updateLockUi(); updateBlurUi(); updateNow(); },
         (err) => { console.error(err); updateNow(true); }
       );
     }
 
     const keepLock = () => (msgState && typeof msgState.locked === "boolean" ? { locked: msgState.locked } : {});
+    const keepBlur = () => (isBlurred() ? { blur: true } : {});   // only written while it's on
 
     // Buttons that are easy to hit by accident ask for a second tap: the first one turns the button red and
     // says "Tap again to confirm", and it goes back to normal after 3 seconds. needsConfirm() can say a
@@ -2169,7 +2186,7 @@
         const next = !isLocked();
         publish(
           "message",
-          { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next },
+          Object.assign({ text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next }, keepBlur()),
           next ? "Pages locked." : "Pages unlocked.",
           "Rejected. The database rules may need to allow a \"locked\" field in message/public."
         );
@@ -2214,7 +2231,7 @@
 
       if (text.length > 300) { setStatus("Notifications can be up to 300 characters (polls can be longer).", "err"); return; }
       sendingNow = true;
-      const sent = await publish("message", Object.assign({ text, id: Date.now() }, keepLock()), "Sent! Everyone will see it in a few seconds.");
+      const sent = await publish("message", Object.assign({ text, id: Date.now() }, keepLock(), keepBlur()), "Sent! Everyone will see it in a few seconds.");
       sendingNow = false;
       if (sent) rememberMsg(text);
       if (sent && role === "mod") startModCooldown();
@@ -2273,7 +2290,7 @@
     }
     $("recentClearBtn").addEventListener("click", () => { recentMsgs = []; saveRecent(); renderRecent(); });
     $("clearBtn").addEventListener("click", () => {
-      publish("message", Object.assign({ text: "", id: Date.now() }, keepLock()), "Cleared.");
+      publish("message", Object.assign({ text: "", id: Date.now() }, keepLock(), keepBlur()), "Cleared.");
     });
 
     // ----- loading screen sentences: loading/public = {id, text}, one sentence per line.
@@ -3184,6 +3201,24 @@
     $("blinkBtn").addEventListener("click", () => {
       if (role !== "admin") return;
       publish("sound", { file: BLINK_SIGNAL, id: Date.now() }, "Blink sent to all pages!", soundDenied);
+    });
+
+    // Blur: one tap fades every page's screen to blurry over 1 second, the next tap fades it back out.
+    // Unlike glitch and blink it stays on, so it is kept in message/public as "blur": true (like "locked"),
+    // which means new pages that open while it's on are blurry too. Switching it off leaves the field out.
+    $("blurBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      const cur = msgState || {};
+      const next = !isBlurred();
+      const data = { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now() };
+      Object.assign(data, keepLock());
+      if (next) data.blur = true;
+      publish(
+        "message",
+        data,
+        next ? "Blur on. Pages fade to blurry over 1 second." : "Blur off. Pages fade back to normal over 1 second.",
+        "Rejected. The database rules may need to allow a \"blur\" field in message/public, the same way as \"locked\"."
+      );
     });
 
     // Sign in automatically if this browser has a saved, unexpired code

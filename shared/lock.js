@@ -1,8 +1,8 @@
 /*
- * lock.js  -  build 2026-11-30-k
+ * lock.js  -  build 2026-12-03-a
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
- * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash and the black lock screen.
+ * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash, the blur toggle and the black lock screen.
  * It also reports the page's name to the "Live traffic" list in the admin panel, and saves one
  * "visit" per person per page (shown in the admin's "Recent traffic" list). Refreshing or switching
  * pages doesn't count again until the person has been away from the site for 30 minutes.
@@ -21,7 +21,7 @@
  * Optional extras on that same line:
  *     data-cover="true"   the notification covers the whole page (tap the X to dismiss)
  *                         instead of being a bar across the top
- *     data-lock="off"     this page never gets locked, jumpscared, glitched, blinked or flashed (every other
+ *     data-lock="off"     this page never gets locked, jumpscared, glitched, blinked, blurred or flashed (every other
  *                         page does, the menu included)
  *     data-loading="off"  no loading screen on this page (the menu has one too, unless you turn it off like this)
  *     data-loading-seconds="3"  shortest time the loading screen stays up (default 3, up to 15)
@@ -46,7 +46,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-11-30-k";
+  var BUILD = "2026-12-03-a";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -125,7 +125,7 @@
   function pageName() {
     return cleanName(opt("name") || document.title) || "Unknown page";
   }
-  // The admin buttons (lock, jumpscare, glitch, blink) reach every page unless it says data-lock="off"
+  // The admin buttons (lock, jumpscare, glitch, blink, blur) reach every page unless it says data-lock="off"
   function isExempt() { return /^(off|false|no|0)$/i.test(opt("lock")); }
   // The menu is the one page with a way into the admin panel, so its lock screen keeps one (see buildLock)
   var MENU_RE = /^([a-z]+[ _-]?)?menu$/i;
@@ -196,7 +196,7 @@
   var live = null;          // the Firebase live connection (null until loaded, or if the page blocks it)
   var liveAt = {};          // when the live connection last reported each node, so an older plain request can't undo it
   var serverOffset = 0;     // server clock minus this device's clock
-  var msg = null;           // latest message/public: {text, id, locked}
+  var msg = null;           // latest message/public: {text, id, locked, blur}
   var locked = false;
   var pollData = null;      // latest poll/public
   var lockEl = null, prevOverflow = null;
@@ -262,7 +262,7 @@
     if (dbgEl && dbgEl.parentNode === r) r.appendChild(dbgEl);
   }
 
-  function ours(n) { return !!n && (n === lockEl || n === jsBox || n === stack || n === box || n === dbgEl); }
+  function ours(n) { return !!n && (n === lockEl || n === jsBox || n === stack || n === box || n === dbgEl || n === blurEl); }
 
   // Called every second while locked: put the lock screen back if the page removed it or covered it
   function keepLock() {
@@ -1122,6 +1122,59 @@
   }
 
   // ===========================================================================
+  // BLUR: a toggle from the admin panel (message/public "blur": true). The whole screen fades to blurry
+  // over 1 second and stays that way, on every page, until the admin turns it off and it fades back out
+  // over 1 second. It's one see-through layer with a backdrop blur, so the page underneath is never
+  // touched: taps and keys still reach it. The lock screen, jumpscare, loading screen and notifications
+  // are drawn above it, so they stay sharp.
+  // ===========================================================================
+  var BLUR_FADE_MS = 1000;    // fading in, and fading back out
+  var BLUR_PX = 14;           // how blurry the screen gets
+  var blurEl = null, blurOn = false, blurTimer = null;
+
+  function blurPaint(px) {
+    if (!blurEl) return;
+    blurEl.style.setProperty("-webkit-backdrop-filter", "blur(" + px + "px)");   // Safari (iPads and iPhones)
+    blurEl.style.setProperty("backdrop-filter", "blur(" + px + "px)");
+  }
+
+  function blurRemove() {
+    clearTimeout(blurTimer);
+    blurTimer = null;
+    if (blurEl && blurEl.parentNode) blurEl.parentNode.removeChild(blurEl);
+    blurEl = null;
+  }
+
+  function blurSet(on) {
+    on = !!on && !isExempt();
+    dbg("blur", on ? "ON" : (isExempt() ? "off (this page is exempt)" : "off"));
+    if (on === blurOn) {
+      // already as wanted: just make sure the page hasn't removed the layer
+      if (on && blurEl && blurEl.parentNode !== root()) root().appendChild(blurEl);
+      return;
+    }
+    blurOn = on;
+    clearTimeout(blurTimer);
+    blurTimer = null;
+    if (on) {
+      if (!blurEl) {
+        blurEl = el("sn-blur", "position:fixed;top:0;left:0;right:0;bottom:0;display:block;width:100%;height:100%;" +
+          "max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:transparent;" +
+          "pointer-events:none;z-index:" + (Z - 1) + ";" +
+          "transition:backdrop-filter " + BLUR_FADE_MS + "ms ease,-webkit-backdrop-filter " + BLUR_FADE_MS + "ms ease;");
+        blurEl.setAttribute("aria-hidden", "true");
+        blurPaint(0);
+        root().appendChild(blurEl);
+        void blurEl.offsetWidth;      // let the browser see it unblurred first, so the fade-in runs
+      }
+      blurPaint(BLUR_PX);
+    } else if (blurEl) {
+      blurPaint(0);
+      blurTimer = setTimeout(blurRemove, BLUR_FADE_MS + 150);
+    }
+  }
+
+  // ===========================================================================
   // IMAGE FLASH: a picture from the flashes folder pops up over the page, then fades away.
   // Silent, and taps / keys still reach the page underneath.
   // ===========================================================================
@@ -1317,6 +1370,7 @@
     msg = v && typeof v === "object" ? v : null;
     dbg("message", msg ? JSON.stringify(msg) : "(none)");
     setLocked(!!msg && msg.locked === true);
+    blurSet(!!msg && msg.blur === true);
     renderNotice();
   }
 
@@ -1707,6 +1761,7 @@
   setInterval(function () {
     if (locked) { keepLock(); pauseMedia(); }
     var r = root();
+    if (blurOn && blurEl && blurEl.parentNode !== r) r.appendChild(blurEl);
     if (stack && stack.parentNode !== r) r.appendChild(stack);
     if (cover && box && box.parentNode !== r) r.appendChild(box);
     layoutNotice();
