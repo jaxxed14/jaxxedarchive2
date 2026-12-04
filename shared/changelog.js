@@ -4,7 +4,8 @@
  * It opens by itself once the loading screen is gone: the first time someone visits, after every update
  * (whenever the top entry in UPDATES below is newer than the last one this browser closed), and when the
  * admin posts a new "Special" note. Closing it is remembered in the browser, so each thing shows once.
- * The round button above the Settings button opens it again any time, with the older updates under it.
+ * The round button above the Settings button opens it again any time. Every update is in the window's
+ * "Update archive" as a version pill (v1.1.0, v1.0.0, ...) that opens like a dropdown.
  *
  * VERSION NUMBER (Major.Minor.Patch, like 1.4.2): read from version.txt in the main folder of the repo,
  * so it's always the version the site is on right now. Change it in every update:
@@ -30,6 +31,15 @@
   'use strict';
 
   var UPDATES = [
+    {
+      version: '1.2.0',
+      date: '2026-12-04',
+      added: [
+        'Update archive: every update is listed by version, and each one opens like a dropdown'
+      ],
+      changed: [],
+      removed: []
+    },
     {
       version: '1.1.0',
       date: '2026-12-04',
@@ -64,8 +74,7 @@
   var DB_URL = 'https://jaxxedarchive-default-rtdb.firebaseio.com';   // same as firebase-config.js
   var SEEN_KEY = 'jxUpdateSeen';          // newest update this browser has closed, like "1.0.0"
   var SPECIAL_SEEN_KEY = 'jxSpecialSeen'; // id of the newest special note this browser has closed
-  var MAX_SHOWN = 5;                      // someone who missed several updates sees up to this many, merged together
-  var MAX_HISTORY = 15;                   // older updates listed when the window is opened with the button
+  var MAX_SHOWN = 5;                      // someone who missed several updates gets up to this many opened for them
   var WAIT_MS = 4000;                     // longest wait for the special note before carrying on without it
   var Z = '2147483647';                   // the loading and lock screens use this z-index
 
@@ -92,8 +101,8 @@
   var newest = UPDATES[0];
   var seen = read(SEEN_KEY);
   var newUpdate = !parts(seen) || newer(newest.version, seen);
-  // first visit: just the latest update. Back after missing some: everything since their last one.
-  var unseen = parts(seen) ? UPDATES.filter(function (u) { return newer(u.version, seen); }).slice(0, MAX_SHOWN) : [newest];
+  // the updates marked New: first visit, just the latest one; back after missing some, everything since their last one
+  function isNew(u) { return parts(seen) ? newer(u.version, seen) : u === newest; }
 
   var version = newest.version;   // replaced by version.txt as soon as it's read
   var special = null;             // {id, text} from the admin panel
@@ -132,6 +141,7 @@
     '.jx-cl { width: min(100% - 24px, 460px); max-height: min(86vh, 720px); max-height: min(86dvh, 720px); padding: 0; overflow: hidden;',
     '  border: 1px solid var(--line, #303030); border-radius: 16px; background: var(--bg, #0f0f0f); color: var(--text, #f1f1f1); text-align: left; font: inherit; }',
     '.jx-cl:focus { outline: none; }',
+    '.jx-cl { margin: max(16px, 7vh) auto auto; }',   /* pinned near the top, so opening a pill only grows it downward */
     '.jx-cl[open] { display: flex; flex-direction: column; animation: jx-cl-in .45s cubic-bezier(.16, 1, .3, 1); }',
     '.jx-cl::backdrop { background: rgba(0, 0, 0, .65); animation: jx-cl-fade .3s ease; }',
     '@keyframes jx-cl-in { from { opacity: 0; transform: translateY(18px) scale(.96); } }',
@@ -156,7 +166,8 @@
     '.jx-cl-sec ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }',
     '.jx-cl-sec li { position: relative; padding: 9px 12px 9px 26px; border-radius: 10px; background: var(--surface, #1c1c1c);',
     '  font-size: 14px; line-height: 1.45; color: var(--muted, #a0a0a0); overflow-wrap: anywhere;',
-    '  animation: jx-cl-item .5s cubic-bezier(.16, 1, .3, 1) calc(.12s + var(--k) * 45ms) backwards; }',
+    '}',
+    '.jx-cl-special li, .jx-cl-rel.open li { animation: jx-cl-item .5s cubic-bezier(.16, 1, .3, 1) calc(.1s + var(--k) * 45ms) backwards; }',
     '.jx-cl-sec li::before { content: ""; position: absolute; left: 12px; top: 1.05em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, var(--text, #f1f1f1)); opacity: .75; }',
     '.jx-cl-sec li b { font-weight: 500; color: var(--text, #f1f1f1); }',
     '.jx-cl-sec .jx-cl-none { padding-left: 12px; background: transparent; border: 1px dashed var(--line, #303030); font-size: 13px; }',
@@ -174,10 +185,30 @@
     '.jx-cl-special li { background: var(--raised, #2a2a2a); color: var(--text, #f1f1f1); }',
     '@keyframes jx-cl-shine { 55%, 100% { transform: translateX(120%); } }',
 
-    /* older updates, only when opened with the button */
-    '.jx-cl-earlier { margin: 26px 0 0; padding-top: 16px; border-top: 1px solid var(--line, #303030); font-size: 15px; font-weight: 500; color: var(--text, #f1f1f1); }',
-    '.jx-cl-old-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 -8px; font-size: 13px; color: var(--muted, #a0a0a0); }',
-    '.jx-cl-old-head span { padding: 2px 8px; border-radius: 999px; background: var(--raised, #2a2a2a); color: var(--text, #f1f1f1); font-size: 12px; font-variant-numeric: tabular-nums; }',
+    /* the update archive: one pill per version that opens like a dropdown (an open pill turns solid) */
+    '.jx-cl-arch { display: flex; align-items: center; gap: 8px; margin: 20px 0 10px; font-size: 12px; font-weight: 500; letter-spacing: .08em;',
+    '  text-transform: uppercase; color: var(--muted, #a0a0a0); }',
+    '.jx-cl-rels { display: grid; gap: 10px; padding-bottom: 8px; }',
+    '.jx-cl-pill { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 16px 8px 20px; border: 1px solid var(--line, #303030);',
+    '  border-radius: 999px; background: var(--surface, #1c1c1c); color: var(--text, #f1f1f1); font: inherit; text-align: left; cursor: pointer;',
+    '  -webkit-tap-highlight-color: transparent; transition: background .25s ease, color .25s ease, border-color .25s ease, transform .1s ease; }',
+    '.jx-cl-pill:hover { background: var(--raised, #2a2a2a); }',
+    '.jx-cl-pill:active { transform: scale(.985); }',
+    '.jx-cl-rel.open .jx-cl-pill { background: var(--text, #f1f1f1); border-color: var(--text, #f1f1f1); color: var(--bg, #0f0f0f); }',
+    '.jx-cl-pv { font-size: 17px; font-weight: 500; letter-spacing: .01em; font-variant-numeric: tabular-nums; }',
+    '.jx-cl-pd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; opacity: .6; }',
+    '.jx-cl-new { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;',
+    '  color: var(--bg, #0f0f0f); background: var(--accent, var(--text, #f1f1f1)); }',
+    '.jx-cl-rel.open .jx-cl-new { color: var(--text, #f1f1f1); background: var(--bg, #0f0f0f); }',
+    '.jx-cl-chev { flex: none; margin-left: auto; transition: transform .4s cubic-bezier(.34, 1.56, .64, 1); }',
+    '.jx-cl-rel.open .jx-cl-chev { transform: rotate(180deg); }',
+    '.jx-cl-drop { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s cubic-bezier(.16, 1, .3, 1); }',
+    '.jx-cl-rel.open .jx-cl-drop { grid-template-rows: 1fr; }',
+    '.jx-cl-inner { min-height: 0; overflow: hidden; padding: 0 2px; opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .4s; }',
+    '.jx-cl-rel.open .jx-cl-inner { opacity: 1; visibility: visible; transition: opacity .3s ease .05s, visibility 0s; }',
+    '.jx-cl-inner > :first-child { margin-top: 12px; }',
+    '.jx-cl-inner > :last-child { margin-bottom: 4px; }',
+    '.jx-cl-inner .jx-cl-note { padding: 0 2px; }',
 
     /* the button that opens it again: right above the Settings button, looking just like it */
     '.jx-cl-btn { position: fixed; z-index: 99999; right: 24px; bottom: 80px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center;',
@@ -196,7 +227,7 @@
     '.jx-cl-ok:active { transform: scale(.985); }',
     '.jx-cl button:focus-visible { outline: 2px solid var(--text, #f1f1f1); outline-offset: 2px; }',
     '@media (max-width: 480px) { .jx-cl-head { padding: 14px 8px 12px 16px; } .jx-cl-body { padding: 2px 16px 6px; } .jx-cl-foot { padding: 12px 16px 16px; }',
-    '  .jx-cl-title { font-size: 18px; } .jx-cl-sec li { font-size: 13.5px; } }'
+    '  .jx-cl-title { font-size: 18px; } .jx-cl-sec li { font-size: 13.5px; } .jx-cl-pill { padding-left: 18px; } .jx-cl-pv { font-size: 16px; } }'
   ].join('\n');
 
   // ── building the window ──
@@ -275,15 +306,52 @@
     document.head.appendChild(style);
   }
 
-  // manual: opened with the button (the latest update, then the older ones under it)
+  var CHEVRON = 'M6 9l6 6 6-6';
+
+  // one version pill and its dropdown
+  function release(u, i, startOpen) {
+    var rel = make('div', 'jx-cl-rel' + (startOpen ? ' open' : ''));
+    var pill = make('button', 'jx-cl-pill');
+    pill.type = 'button';
+    pill.setAttribute('aria-expanded', String(startOpen));
+    pill.setAttribute('aria-controls', 'jx-cl-rel-' + i);
+    pill.appendChild(make('span', 'jx-cl-pv', 'v' + u.version));
+    pill.appendChild(make('span', 'jx-cl-pd', niceDate(u.date)));
+    if (isNew(u)) pill.appendChild(make('span', 'jx-cl-new', 'New'));
+    var chev = svg(CHEVRON);
+    chev.setAttribute('class', 'jx-cl-chev');
+    chev.setAttribute('width', '18'); chev.setAttribute('height', '18'); chev.setAttribute('stroke-width', '2.4');
+    pill.appendChild(chev);
+
+    var drop = make('div', 'jx-cl-drop');
+    drop.id = 'jx-cl-rel-' + i;
+    drop.setAttribute('role', 'region');
+    drop.setAttribute('aria-label', 'Version ' + u.version);
+    var inner = make('div', 'jx-cl-inner');
+    if (u.note) inner.appendChild(make('p', 'jx-cl-note', u.note));
+    var k = { n: 0 };   // the items slide in one after another each time it opens
+    SECTIONS.forEach(function (s) { inner.appendChild(section('', s[1], s[2], lines(u[s[0]]), s[3], k)); });
+    drop.appendChild(inner);
+
+    pill.addEventListener('click', function () {
+      var on = !rel.classList.contains('open');
+      rel.classList.toggle('open', on);
+      pill.setAttribute('aria-expanded', String(on));
+      if (on) setTimeout(function () { try { rel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }, 420);
+    });
+    rel.appendChild(pill);
+    rel.appendChild(drop);
+    return rel;
+  }
+
+  // manual: opened with the button (just the latest update starts open)
   function build(manual) {
     addStyles();
-    if (dialog) { dialog.remove(); dialog = null; }   // built fresh each time: what's in it depends on why it opened
+    if (dialog) { dialog.remove(); dialog = null; }   // built fresh each time: what's open depends on why it opened
 
-    // a new update shows everything since the last one they closed; a special note on its own
-    // comes with the latest update underneath it
-    var shown = !manual && newUpdate ? unseen : [newest];
-    var older = manual ? UPDATES.slice(1, 1 + MAX_HISTORY) : [];
+    // opening by itself: the new updates start open (up to MAX_SHOWN); a special note on its own, or the
+    // button: just the latest one
+    var opened = !manual && newUpdate ? UPDATES.filter(isNew).slice(0, MAX_SHOWN) : [newest];
 
     dialog = make('dialog', 'jx-cl');
     dialog.setAttribute('aria-labelledby', 'jx-cl-title');
@@ -293,39 +361,25 @@
     var titles = make('div', 'jx-cl-titles');
     var title = make('h2', 'jx-cl-title');
     title.id = 'jx-cl-title';
-    title.appendChild(document.createTextNode('What’s new'));
+    title.appendChild(document.createTextNode('What\u2019s new'));
     verEl = make('span', 'jx-cl-ver', 'v' + version);
     title.appendChild(verEl);
     titles.appendChild(title);
     titles.appendChild(make('p', 'jx-cl-date', 'Updated ' + niceDate(newest.date)));
-    if ((manual || newUpdate) && shown[0].note) titles.appendChild(make('p', 'jx-cl-note', shown[0].note));
-    var x = make('button', 'jx-cl-x', '×');
+    var x = make('button', 'jx-cl-x', '\u00d7');
     x.type = 'button';
     x.setAttribute('aria-label', 'Close');
     head.appendChild(titles);
     head.appendChild(x);
 
     var body = make('div', 'jx-cl-body');
-    var k = { n: 0 };
-    if (special) body.appendChild(section('jx-cl-special', 'Special', STAR, lines(special.text.split('\n')), '', k));
-    SECTIONS.forEach(function (s) {
-      var items = [];
-      shown.forEach(function (u) { items = items.concat(lines(u[s[0]])); });
-      body.appendChild(section('', s[1], s[2], items, s[3], k));
-    });
-    if (older.length) {
-      body.appendChild(make('h3', 'jx-cl-earlier', 'Earlier updates'));
-      older.forEach(function (u) {
-        var head = make('p', 'jx-cl-old-head');
-        head.appendChild(make('span', null, 'v' + u.version));
-        head.appendChild(document.createTextNode(niceDate(u.date)));
-        body.appendChild(head);
-        SECTIONS.forEach(function (s) {
-          var items = lines(u[s[0]]);
-          if (items.length) body.appendChild(section('', s[1], s[2], items, '', k));
-        });
-      });
-    }
+    if (special) body.appendChild(section('jx-cl-special', 'Special', STAR, lines(special.text.split('\n')), '', { n: 0 }));
+    var arch = make('h3', 'jx-cl-arch', 'Update archive');
+    arch.appendChild(make('span', 'jx-cl-n', String(UPDATES.length)));
+    body.appendChild(arch);
+    var rels = make('div', 'jx-cl-rels');
+    UPDATES.forEach(function (u, i) { rels.appendChild(release(u, i, opened.indexOf(u) >= 0)); });
+    body.appendChild(rels);
 
     var foot = make('div', 'jx-cl-foot');
     var ok = make('button', 'jx-cl-ok', 'Got it');
@@ -341,6 +395,8 @@
     // open window; then it comes back next visit.)
     function done() {
       write(SEEN_KEY, String(newest.version));
+      seen = String(newest.version);
+      newUpdate = false;
       if (special) write(SPECIAL_SEEN_KEY, special.id);
       if (dialog.open) dialog.close();
     }
