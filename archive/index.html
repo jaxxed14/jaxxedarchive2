@@ -63,10 +63,15 @@
   .hero-inner { display: flex; flex-direction: column; align-items: center; }
 
   /* very faint pixel grid and drifting stars */
+  /* Speed notes (this header lagged on iPhone): nothing up here animates anything that makes the browser repaint
+     every frame. Moving things only slide (transform) or fade (opacity), which the phone's graphics chip handles
+     on its own, and the fade at the bottom of the hero is a plain gradient on top, not a mask over moving layers. */
   .hero-bg {
-    position: absolute; inset: 0; z-index: -1; background: var(--bg);
-    -webkit-mask-image: linear-gradient(#000 60%, transparent);
-            mask-image: linear-gradient(#000 60%, transparent);
+    position: absolute; inset: 0; z-index: -1; overflow: hidden; background: var(--bg);
+  }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(transparent 60%, var(--bg));
   }
   .hero-bg::before {
     content: ""; position: absolute; inset: 0;
@@ -80,14 +85,18 @@
     animation: hero-pulse 7s ease-in-out infinite;
   }
   .hero-bg::after {
-    content: ""; position: absolute; inset: 0;
+    /* one tile (560px) bigger on the top and left, then slid down-right by exactly one tile: same drift, seamless loop */
+    content: ""; position: absolute; inset: -560px 0 0 -560px;
     background:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='%23ffffff' fill-opacity='.022'%3E%3Cpath transform='translate(140 150) rotate(12)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(430 95) rotate(-20) scale(.62)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(360 400) rotate(30) scale(.95)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3Cpath transform='translate(50 480) rotate(-8) scale(.5)' d='M0 -150 22 -22 150 0 22 22 0 150 -22 22 -150 0 -22 -22z'/%3E%3C/g%3E%3C/svg%3E");
     background-size: 560px 560px;
     animation: hero-drift 140s linear infinite;
   }
-  @keyframes hero-drift { to { background-position: 560px 560px; } }
+  @keyframes hero-drift { to { transform: translate3d(560px, 560px, 0); } }
   @keyframes hero-pulse { 50% { opacity: .35; } }
+  /* the header's idle animations stop while it is scrolled out of view (set by the script at the bottom of the header) */
+  .hero.off-screen .hero-bg::before, .hero.off-screen .hero-bg::after,
+  .hero.off-screen .welcome .ch, .hero.off-screen .welcome .ch::before { animation-play-state: paused; }
 
   /* ── "Welcome!" (from Welcome text.html) ── */
   .welcome {
@@ -101,11 +110,16 @@
     white-space: nowrap;
   }
   .welcome .ch {
-    display: inline-block;
-    text-shadow: 0 0 14px rgba(255, 255, 255, .08);
-    animation:
-      enter 1s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 75ms + 150ms) both,
-      glow 4s ease-in-out calc(var(--i) * 75ms + 1.2s) infinite;
+    position: relative; isolation: isolate; display: inline-block;
+    animation: enter 1s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 75ms + 150ms) both;
+  }
+  /* the soft glow behind each letter: a fixed halo that fades in and out (the old text-shadow animation
+     had to be redrawn every frame) */
+  .welcome .ch::before {
+    content: ""; position: absolute; z-index: -1; inset: -.5em -.45em; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, .11), transparent);
+    opacity: .3;
+    animation: glow 4s ease-in-out calc(var(--i) * 75ms + 1.2s) infinite;
   }
   @keyframes enter {
     0%   { opacity: 0; transform: translateY(0.5em) skewX(-14deg) scale(0.9); filter: blur(10px); }
@@ -113,8 +127,8 @@
     100% { opacity: 1; transform: none; filter: blur(0); }
   }
   @keyframes glow {
-    0%, 100% { text-shadow: 0 0 12px rgba(255, 255, 255, .04); }
-    50%      { text-shadow: 0 0 18px rgba(255, 255, 255, .26); }
+    0%, 100% { opacity: .3; }
+    50%      { opacity: 1; }
   }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   /* Animation effects off (or reduce motion): no movement/blur/float, soft fade + glow instead.
@@ -122,9 +136,10 @@
   @media (prefers-reduced-motion: reduce) {
     html:not([data-motion="full"]) .welcome { animation: none; }
     html:not([data-motion="full"]) .welcome .ch {
-      animation:
-        fade 1.4s ease-out calc(var(--i) * 90ms + 150ms) both,
-        glow 5s ease-in-out calc(var(--i) * 90ms + 1.6s) infinite;
+      animation: fade 1.4s ease-out calc(var(--i) * 90ms + 150ms) both;
+    }
+    html:not([data-motion="full"]) .welcome .ch::before {
+      animation: glow 5s ease-in-out calc(var(--i) * 90ms + 1.6s) infinite;
     }
   }
 
@@ -376,23 +391,21 @@
 
   /* time */
   .pl-time {
+    position: relative; isolation: isolate;
     display: inline-flex; align-items: center; font-weight: 600; color: #f1f1f1;
+    /* a fixed glow; the "breathing" is the soft light behind it fading in and out (animating the
+       text-shadow itself made the phone redraw the clock every frame) */
     text-shadow:
-      0 0 .06em rgba(255,255,255,.55),
-      0 0 .3em  rgba(255,255,255,0.20),
-      0 0 .75em rgba(255,255,255,0.14),
-      0 0 1.5em rgba(255,255,255,0.05);
+      0 0 .06em rgba(255,255,255,.65),
+      0 0 .35em rgba(255,255,255,0.24);
+  }
+  .pl-time::before {
+    content: ""; position: absolute; z-index: -1; inset: -.5em -.7em; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(255,255,255,.16), transparent);
+    opacity: .45;
     animation: pl-glow 4.5s ease-in-out infinite;
   }
-  @keyframes pl-glow {
-    50% {
-      text-shadow:
-        0 0 .08em rgba(255,255,255,.8),
-        0 0 .4em  rgba(255,255,255,0.30),
-        0 0 .95em rgba(255,255,255,0.17),
-        0 0 1.9em rgba(255,255,255,0.06);
-    }
-  }
+  @keyframes pl-glow { 50% { opacity: 1; } }
   .pl-d  { display: inline-grid; place-items: center; width: .67em; height: 1.25em; }
   .pl-sw { display: inline-grid; place-items: center; }
   .pl-d > span, .pl-sw > span { grid-area: 1 / 1; display: block; }
@@ -406,8 +419,8 @@
   .pl-zone { color: var(--pl-v2); font-size: .8em; letter-spacing: .2em; }
   .pl-24 .pl-mer { display: none; }
 
-  .pl-sep { flex: none; width: .28em; height: .28em; border-radius: 50%; background: var(--pl-v2); box-shadow: 0 0 .8em var(--pl-v1); animation: pl-sep 3s ease-in-out infinite; }
-  @keyframes pl-sep { 50% { transform: scale(1.7); box-shadow: 0 0 1.2em var(--pl-v1), 0 0 2em var(--pl-v1); } }
+  .pl-sep { flex: none; width: .28em; height: .28em; border-radius: 50%; background: var(--pl-v2); box-shadow: 0 0 .8em var(--pl-v1), 0 0 1.4em var(--pl-v1); animation: pl-sep 3s ease-in-out infinite; }
+  @keyframes pl-sep { 50% { transform: scale(1.7); } }
   @container (max-width: 340px) { .pl-sep { display: none; } }
   .pl-nodate .pl-date, .pl-nodate .pl-sep { display: none; }
 
@@ -534,19 +547,18 @@
   };
   const TEXT = { dist: .6, dur: 700 };
 
+  /* The digits roll with slide + fade only. (They used to blur and brighten too: a filter effect has to be redrawn
+     every frame, and with the seconds ticking that ran nearly all the time.) */
   function enter(el, o, delay) {
     el.animate(
-      [{ transform: `translateY(${o.dist}em) scale(.8)` }, { transform: 'translateY(0) scale(1)' }],
+      [{ transform: `translateY(${o.dist}em) scale(.8)`, opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }],
       { duration: o.dur, delay, easing: 'cubic-bezier(.2,1.25,.4,1)', fill: 'backwards' });
-    el.animate(
-      [{ opacity: 0, filter: 'blur(.2em) brightness(2.2)' }, { opacity: 1, filter: 'blur(0em) brightness(1)' }],
-      { duration: o.dur * .8, delay, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
   }
   function leave(el, o) {
     const dur = o.dur * .55;
     const a = el.animate(
-      [{ opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0em)' },
-       { opacity: 0, transform: `translateY(${-o.dist}em) scale(.8)`, filter: 'blur(.2em)' }],
+      [{ opacity: 1, transform: 'translateY(0) scale(1)' },
+       { opacity: 0, transform: `translateY(${-o.dist}em) scale(.8)` }],
       { duration: dur, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' });
     a.onfinish = () => el.remove();
     setTimeout(() => el.remove(), dur + 250);
@@ -587,21 +599,19 @@
     function beat() {
       if (calm) return;
       colons.forEach((c, i) => c.animate([
-        { opacity: 1,  filter: 'brightness(1.7)' },
-        { opacity: .4, filter: 'brightness(1)', offset: .65 },
-        { opacity: .4, filter: 'brightness(1)' },
+        { opacity: 1 },
+        { opacity: .4, offset: .65 },
+        { opacity: .4 },
       ], { duration: 1000, delay: i * 60, easing: 'ease-out', fill: 'backwards' }));
     }
 
-    /* minute / hour change: the underline flares and the whole line brightens */
-    const rule = $('.pl-rule'), dot = $('.pl-dot');
+    /* minute / hour change: the line pulses (fade + tiny grow), and the dot pops on a new hour.
+       The underline is hidden by the page's CSS, so it isn't animated. */
+    const dot = $('.pl-dot');
     function flare(strong) {
       if (calm) return;
-      rule.animate(
-        [{ transform: 'scaleX(.12) scaleY(3.5)', filter: 'brightness(2.4)' }, { transform: 'scaleX(1) scaleY(1)', filter: 'brightness(1)' }],
-        { duration: strong ? 1500 : 950, easing: 'cubic-bezier(.16,1,.3,1)' });
       line.animate(
-        [{ filter: `brightness(${strong ? 1.9 : 1.5})` }, { filter: 'brightness(1)' }],
+        [{ opacity: .55, transform: 'scale(1.04)' }, { opacity: 1, transform: 'scale(1)' }],
         { duration: strong ? 1300 : 800, easing: 'ease-out' });
       if (strong) dot.animate([{ transform: 'scale(2.2)' }, { transform: 'scale(1)' }], { duration: 900, easing: 'cubic-bezier(.2,1.4,.4,1)' });
     }
@@ -627,9 +637,10 @@
       setTimeout(loop, 1000 - (Date.now() % 1000) + 6);     // wake just after the second turns
     }
 
-    /* sparks */
+    /* sparks (fewer on a phone) */
     const sparks = $('.pl-sparks');
-    for (let i = 0; i < CONFIG.sparks; i++) {
+    const sparkCount = matchMedia('(max-width: 560px)').matches ? Math.min(CONFIG.sparks, 4) : CONFIG.sparks;
+    for (let i = 0; i < sparkCount; i++) {
       const s = document.createElement('i');
       s.style.cssText =
         `--x:${(Math.random() * 96 + 2).toFixed(1)}%;--s:${(1.5 + Math.random() * 2).toFixed(1)}px;` +
@@ -638,11 +649,16 @@
       sparks.appendChild(s);
     }
 
-    /* pause idle animations while off-screen */
+    /* pause idle animations while off-screen (the whole header too: its background and "Welcome!") */
     let booted = false;
     if ('IntersectionObserver' in window) {
-      new IntersectionObserver(([e]) => root.classList.toggle('pl-paused', !e.isIntersecting)).observe(root);
+      const hero = root.closest('.hero');
+      new IntersectionObserver(([e]) => {
+        root.classList.toggle('pl-paused', !e.isIntersecting);
+        if (hero) hero.classList.toggle('off-screen', !e.isIntersecting);
+      }).observe(root);
     }
+    /* the clock only needs to tick while the tab is showing: stop the timer when hidden, catch up when back */
     document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) render(false); });
     window.addEventListener('jx-settings', () => {
       calm = reduced || pref('motion') === false;
@@ -1337,6 +1353,6 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
-<script src="../shared/changelog.js?v=2026-12-04-d"></script>
+<script src="../shared/changelog.js?v=2026-12-04-e"></script>
 </body>
 </html>

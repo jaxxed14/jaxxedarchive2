@@ -33,40 +33,17 @@
 
   var UPDATES = [
     {
-      version: '1.2.2',
-      date: '2026-12-04',
-      added: [],
-      changed: [
-        'Fixed the update log showing up empty on iPhone'
-      ],
-      removed: []
-    },
-    {
-      version: '1.2.1',
-      date: '2026-12-04',
-      added: [],
-      changed: [
-        'The newest update shows in full at the top again, with only earlier updates as dropdowns',
-        'Opening a dropdown no longer makes the update log jump'
-      ],
-      removed: []
-    },
-    {
-      version: '1.2.0',
+      version: '1.3.0',
       date: '2026-12-04',
       added: [
+        'What\u2019s new button: the megaphone above the Settings button opens this update log again',
         'Update archive: earlier updates are listed by version, and each one opens like a dropdown'
       ],
-      changed: [],
-      removed: []
-    },
-    {
-      version: '1.1.0',
-      date: '2026-12-04',
-      added: [
-        'What\u2019s new button: the megaphone above the Settings button opens this update log again, with older updates under it'
+      changed: [
+        'Smoother on iPhone: the top of the menu (background, \u201cWelcome!\u201d and the clock) no longer lags',
+        'The update log shows the newest update in full, and opening a dropdown no longer makes it jump',
+        'Fixed the update log showing up empty on iPhone'
       ],
-      changed: [],
       removed: []
     },
     {
