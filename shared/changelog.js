@@ -33,6 +33,15 @@
 
   var UPDATES = [
     {
+      version: '1.2.2',
+      date: '2026-12-04',
+      added: [],
+      changed: [
+        'Fixed the update log showing up empty on iPhone'
+      ],
+      removed: []
+    },
+    {
       version: '1.2.1',
       date: '2026-12-04',
       added: [],
@@ -169,7 +178,7 @@
     '  font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }',
     '.jx-cl-x:hover { background: var(--surface, #1c1c1c); color: var(--text, #f1f1f1); }',
 
-    '.jx-cl-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px 20px 6px; }',
+    '.jx-cl-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px 20px 6px; }',
     '.jx-cl-sec h3 { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 12px; font-weight: 500; letter-spacing: .08em;',
     '  text-transform: uppercase; color: var(--muted, #a0a0a0); }',
     '.jx-cl-ico { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--raised, #2a2a2a); color: var(--text, #f1f1f1); }',
@@ -436,11 +445,27 @@
     return false;
   }
 
+  // Some browsers (Safari on iPhone) can squash the middle of the window to nothing. If that happens,
+  // give it a height by hand: the window's tallest size minus the top and bottom bars.
+  function fitBody() {
+    if (!dialog || !dialog.open) return;
+    var body = dialog.querySelector('.jx-cl-body');
+    if (!body.style.maxHeight && (body.clientHeight > 40 || body.scrollHeight <= 40)) return;   // fine as it is
+    var head = dialog.querySelector('.jx-cl-head'), foot = dialog.querySelector('.jx-cl-foot');
+    var tallest = Math.min(window.innerHeight * 0.86, 720);
+    body.style.flex = 'none';
+    body.style.height = 'auto';
+    body.style.maxHeight = Math.max(120, Math.floor(tallest - head.offsetHeight - foot.offsetHeight - 2)) + 'px';
+  }
+  window.addEventListener('resize', fitBody);
+
   function open(manual) {
     if (dialog && dialog.open) return;
     build(manual);
     try { dialog.showModal(); } catch (e) { return; }
     try { dialog.focus({ preventScroll: true }); } catch (e) {}   // the window itself, so no button starts with a focus ring
+    fitBody();
+    setTimeout(fitBody, 60);
   }
 
   function addButton() {
