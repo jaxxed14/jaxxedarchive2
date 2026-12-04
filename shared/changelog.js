@@ -33,6 +33,16 @@
 
   var UPDATES = [
     {
+      version: '1.4.1',
+      date: '2026-12-04',
+      added: [],
+      changed: [
+        'Space Invaders is much easier: slower aliens that drop less, fewer and slower enemy shots, 5 lives, and shields that hold up longer',
+        'Space Invaders: you can have up to 3 bullets in the air at once, and hold fire to keep shooting'
+      ],
+      removed: []
+    },
+    {
       version: '1.4.0',
       date: '2026-12-04',
       added: [

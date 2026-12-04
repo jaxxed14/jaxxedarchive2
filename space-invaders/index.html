@@ -81,7 +81,7 @@ const SPR={
 };
 const ROWTYPE=['A','B','B','C','C'],POINTS={A:30,B:20,C:10};
 const COLS=11,ROWS=5,SX=38,SY=30,CELLW=30,AH=8*P;
-const PW=SPR.PLAYER.w,PH=SPR.PLAYER.h,PY=H-58,PSPEED=260,PBSPEED=640,GROUND=H-34;
+const PW=SPR.PLAYER.w,PH=SPR.PLAYER.h,PY=H-58,PSPEED=320,PBSPEED=780,GROUND=H-34;
 
 /* ---------- sound ---------- */
 let ac=null,muted=false;
@@ -126,7 +126,7 @@ $('mute').addEventListener('click',e=>{setMute(!muted);e.currentTarget.blur()});
 /* ---------- state ---------- */
 let state='ready',paused=false,time=0;
 let score=0,best=0,level=1,lives=3,nextLife=1500;
-let aliens,fx,fy,dir,frame,stepAcc,alive,shields,pb,eb=[],ufo,ufoT,shootT,px,deadT,clearT,fx_=[],pops=[];
+let aliens,fx,fy,dir,frame,stepAcc,alive,shields,pbs=[],eb=[],ufo,ufoT,shootT,px,deadT,clearT,fx_=[],pops=[],fireCd=0,invuln=0;
 const keys={left:false,right:false,fire:false};
 try{best=+localStorage.getItem('spaceInvadersBest')||0}catch(e){}
 $('best').textContent=best;
@@ -166,7 +166,7 @@ function shieldHit(b,fromBelow){
     for(let r=hr-3;r<=hr+3;r++)for(let c=hc-3;c<=hc+3;c++){
       if(r<0||c<0||r>=SR||c>=SC)continue;
       const d=Math.hypot(r-hr,c-hc);
-      if(d<=3.4&&(d<1.5||Math.random()<.8))s.cells[r*SC+c]=0;
+      if(d<=2.6&&(d<1.2||Math.random()<.7))s.cells[r*SC+c]=0;
     }
     return true;
   }
@@ -187,19 +187,19 @@ function newWave(){
   aliens=[];
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)aliens.push({r,c,t:ROWTYPE[r],on:true});
   alive=aliens.length;
-  fx=(W-((COLS-1)*SX+CELLW))/2-4;fy=68+Math.min(level-1,6)*12;dir=1;frame=0;stepAcc=0;
-  eb=[];pb=null;ufo=null;ufoT=rand(14,24);shootT=1;
+  fx=(W-((COLS-1)*SX+CELLW))/2-4;fy=50+Math.min(level-1,6)*8;dir=1;frame=0;stepAcc=0;
+  eb=[];pbs=[];ufo=null;ufoT=rand(14,24);shootT=2.5;
   makeShields();
   px=(W-PW)/2;
 }
 function interval(){ // milliseconds between marches: fewer aliens = faster
-  return Math.max(30,22+alive*9-(level-1)*22);
+  return Math.max(70,70+alive*14-(level-1)*20);
 }
 function rectOf(a){return {x:fx+a.c*SX+4+(CELLW-SPR[a.t][0].w)/2,y:fy+a.r*SY,w:SPR[a.t][0].w,h:AH}}
 
 function newGame(){
   sfx.start();
-  score=0;level=1;lives=3;nextLife=1500;fx_=[];pops=[];
+  score=0;level=1;lives=5;nextLife=1000;fx_=[];pops=[];fireCd=0;invuln=0;
   newWave();
   state='play';paused=false;$('ov').classList.add('hide');ui();
 }
@@ -209,7 +209,7 @@ function ui(){
 }
 function addScore(n){
   score+=n;
-  if(score>=nextLife&&lives<5){lives++;nextLife+=1500;sfx.life()}
+  if(score>=nextLife&&lives<7){lives++;nextLife+=1000;sfx.life()}
   if(score>best){best=score;try{localStorage.setItem('spaceInvadersBest',best)}catch(e){}}
   ui();
 }
@@ -220,6 +220,7 @@ function pop(x,y,text,color){pops.push({x,y,text,color,l:1})}
 
 function playerHit(all){
   if(state!=='play')return;
+  if(!all&&invuln>0)return;            // just respawned: can't be hit yet
   sfx.hit();
   lives=all?0:lives-1;
   burst(px+PW/2,PY+PH/2,'#f87171',30,160);burst(px+PW/2,PY+PH/2,'#facc15',14,110);
@@ -237,7 +238,7 @@ function marchStep(){
   const live=aliens.filter(a=>a.on);if(!live.length)return;
   let minC=99,maxC=-1;for(const a of live){if(a.c<minC)minC=a.c;if(a.c>maxC)maxC=a.c}
   const left=fx+minC*SX+4,right=fx+maxC*SX+4+CELLW;
-  if((dir>0&&right+8>W-8)||(dir<0&&left-8<8)){fy+=18;dir=-dir}else fx+=dir*8;
+  if((dir>0&&right+6>W-8)||(dir<0&&left-6<8)){fy+=10;dir=-dir}else fx+=dir*6;
   frame^=1;sfx.march();
   let low=0;
   for(const a of live){const r=rectOf(a);shieldsTrample(r);if(r.y+r.h>low)low=r.y+r.h}
@@ -248,7 +249,7 @@ function enemyShoot(){
   for(const a of aliens)if(a.on&&(!cols[a.c]||a.r>cols[a.c].r))cols[a.c]=a;
   const list=Object.values(cols);if(!list.length)return;
   let a;
-  if(Math.random()<.3){ // sometimes aim at the player
+  if(Math.random()<.15){ // occasionally aim at the player
     a=list.reduce((m,o)=>Math.abs(rectOf(o).x-px)<Math.abs(rectOf(m).x-px)?o:m);
   }else a=list[Math.floor(Math.random()*list.length)];
   const r=rectOf(a);
@@ -265,7 +266,7 @@ function update(dt){
     deadT-=dt;
     if(deadT<=0){
       if(lives<=0)gameOver();
-      else{eb=[];pb=null;px=(W-PW)/2;state='play'}
+      else{eb=[];pbs=[];px=(W-PW)/2;invuln=2;state='play'}
     }
     return;
   }
@@ -274,10 +275,14 @@ function update(dt){
 
   // player
   px=clamp(px+((keys.right?1:0)-(keys.left?1:0))*PSPEED*dt,8,W-8-PW);
-  if(keys.fire&&!pb){pb={x:px+PW/2-1.5,y:PY-12,w:3,h:12};sfx.shoot()}
+  invuln=Math.max(0,invuln-dt);
+  fireCd-=dt;
+  // up to 3 bullets in the air at once, a new one every 0.2s while fire is held
+  if(keys.fire&&fireCd<=0&&pbs.length<3){pbs.push({x:px+PW/2-1.5,y:PY-12,w:3,h:12});fireCd=.2;sfx.shoot()}
 
-  // player's bullet
-  if(pb){
+  // player's bullets
+  for(let bi=pbs.length-1;bi>=0;bi--){
+    const pb=pbs[bi];
     pb.y-=PBSPEED*dt;
     let gone=pb.y+pb.h<0;
     if(!gone){
@@ -300,7 +305,7 @@ function update(dt){
       }
     }
     if(!gone&&shieldHit(pb,true))gone=true;
-    if(gone)pb=null;
+    if(gone)pbs.splice(bi,1);
   }
 
   // march
@@ -315,10 +320,10 @@ function update(dt){
   // enemy fire
   shootT-=dt;
   if(shootT<=0){
-    if(eb.length<Math.min(3+Math.floor(level/2),6))enemyShoot();
-    shootT=rand(.35,1.1)/(1+.12*(level-1));
+    if(eb.length<Math.min(2+Math.floor(level/3),4))enemyShoot();
+    shootT=rand(1,2.4)/(1+.08*(level-1));
   }
-  const ebSpeed=210+level*14;
+  const ebSpeed=150+level*8;
   for(let i=eb.length-1;i>=0;i--){
     const b=eb[i];b.y+=ebSpeed*dt;
     if(b.y>GROUND){burst(b.x,GROUND,'#8d93b5',4,50);eb.splice(i,1);continue}
@@ -371,10 +376,13 @@ function draw(){
   // player
   if(state==='dead'){
     if(Math.floor(deadT*10)%2===0)sprite(SPR.PLAYERDEAD,px,PY);
-  }else if(state!=='over')sprite(SPR.PLAYER,px,PY);
+  }else if(state!=='over'){
+    if(invuln<=0||Math.floor(invuln*10)%2===0)sprite(SPR.PLAYER,px,PY);   // blinks while protected
+  }
 
   // bullets
-  if(pb){g.fillStyle='#e8eaf6';g.fillRect(pb.x,pb.y,pb.w,pb.h)}
+  g.fillStyle='#e8eaf6';
+  for(const b of pbs)g.fillRect(b.x,b.y,b.w,b.h);
   for(const b of eb){
     g.fillStyle=Math.floor(time*20+b.w0*5)%2?'#f87171':'#facc15';
     const wig=Math.sin(time*30+b.w0*9)*1.5;
