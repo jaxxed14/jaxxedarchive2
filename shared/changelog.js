@@ -4,6 +4,7 @@
  * It opens by itself once the loading screen is gone: the first time someone visits, after every update
  * (whenever the top entry in UPDATES below is newer than the last one this browser closed), and when the
  * admin posts a new "Special" note. Closing it is remembered in the browser, so each thing shows once.
+ * The round button above the Settings button opens it again any time, with the older updates under it.
  *
  * VERSION NUMBER (Major.Minor.Patch, like 1.4.2): read from version.txt in the main folder of the repo,
  * so it's always the version the site is on right now. Change it in every update:
@@ -30,6 +31,15 @@
 
   var UPDATES = [
     {
+      version: '1.1.0',
+      date: '2026-12-04',
+      added: [
+        'What\u2019s new button: the megaphone above the Settings button opens this update log again, with older updates under it'
+      ],
+      changed: [],
+      removed: []
+    },
+    {
       version: '1.0.0',
       date: '2026-12-03',
       note: 'The first update log! Here’s everything from the past few days.',
@@ -55,6 +65,7 @@
   var SEEN_KEY = 'jxUpdateSeen';          // newest update this browser has closed, like "1.0.0"
   var SPECIAL_SEEN_KEY = 'jxSpecialSeen'; // id of the newest special note this browser has closed
   var MAX_SHOWN = 5;                      // someone who missed several updates sees up to this many, merged together
+  var MAX_HISTORY = 15;                   // older updates listed when the window is opened with the button
   var WAIT_MS = 4000;                     // longest wait for the special note before carrying on without it
   var Z = '2147483647';                   // the loading and lock screens use this z-index
 
@@ -86,7 +97,7 @@
 
   var version = newest.version;   // replaced by version.txt as soon as it's read
   var special = null;             // {id, text} from the admin panel
-  var dialog, verEl;
+  var dialog, verEl, styled = false;
 
   function fresh(url) { return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now(), { cache: 'no-store' }); }
 
@@ -162,6 +173,21 @@
     '  transform: translateX(-120%); animation: jx-cl-shine 3.6s ease-in-out .6s infinite; }',
     '.jx-cl-special li { background: var(--raised, #2a2a2a); color: var(--text, #f1f1f1); }',
     '@keyframes jx-cl-shine { 55%, 100% { transform: translateX(120%); } }',
+
+    /* older updates, only when opened with the button */
+    '.jx-cl-earlier { margin: 26px 0 0; padding-top: 16px; border-top: 1px solid var(--line, #303030); font-size: 15px; font-weight: 500; color: var(--text, #f1f1f1); }',
+    '.jx-cl-old-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 -8px; font-size: 13px; color: var(--muted, #a0a0a0); }',
+    '.jx-cl-old-head span { padding: 2px 8px; border-radius: 999px; background: var(--raised, #2a2a2a); color: var(--text, #f1f1f1); font-size: 12px; font-variant-numeric: tabular-nums; }',
+
+    /* the button that opens it again: right above the Settings button, looking just like it */
+    '.jx-cl-btn { position: fixed; z-index: 99999; right: 24px; bottom: 80px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center;',
+    '  border: 0; border-radius: 50%; background: #272727; box-shadow: 0 0 0 1px #3d3d3d; color: var(--text, #f1f1f1); cursor: pointer;',
+    '  -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: filter .2s ease, transform .35s cubic-bezier(.34, 1.56, .64, 1); }',
+    '.jx-cl-btn:hover { filter: brightness(1.3); transform: rotate(-10deg) scale(1.06); }',
+    '.jx-cl-btn:active { transform: scale(.9); }',
+    '.jx-cl-btn:focus-visible { outline: 2px solid var(--text, #f1f1f1); outline-offset: 2px; }',
+    'html[data-jx-theme] .jx-cl-btn { background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--text); }',
+    '@media (max-width: 480px) { .jx-cl-btn { right: 16px; bottom: 70px; } }',
 
     '.jx-cl-foot { flex: none; padding: 14px 20px 18px; border-top: 1px solid var(--line, #303030); }',
     '.jx-cl-ok { display: block; width: 100%; padding: 11px 16px; border: 0; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 500;',
@@ -241,14 +267,23 @@
     return out;
   }
 
-  function build() {
+  function addStyles() {
+    if (styled) return;
+    styled = true;
     var style = make('style');
     style.textContent = css;
     document.head.appendChild(style);
+  }
+
+  // manual: opened with the button (the latest update, then the older ones under it)
+  function build(manual) {
+    addStyles();
+    if (dialog) { dialog.remove(); dialog = null; }   // built fresh each time: what's in it depends on why it opened
 
     // a new update shows everything since the last one they closed; a special note on its own
     // comes with the latest update underneath it
-    var shown = newUpdate ? unseen : [newest];
+    var shown = !manual && newUpdate ? unseen : [newest];
+    var older = manual ? UPDATES.slice(1, 1 + MAX_HISTORY) : [];
 
     dialog = make('dialog', 'jx-cl');
     dialog.setAttribute('aria-labelledby', 'jx-cl-title');
@@ -263,7 +298,7 @@
     title.appendChild(verEl);
     titles.appendChild(title);
     titles.appendChild(make('p', 'jx-cl-date', 'Updated ' + niceDate(newest.date)));
-    if (newUpdate && shown[0].note) titles.appendChild(make('p', 'jx-cl-note', shown[0].note));
+    if ((manual || newUpdate) && shown[0].note) titles.appendChild(make('p', 'jx-cl-note', shown[0].note));
     var x = make('button', 'jx-cl-x', '×');
     x.type = 'button';
     x.setAttribute('aria-label', 'Close');
@@ -278,6 +313,19 @@
       shown.forEach(function (u) { items = items.concat(lines(u[s[0]])); });
       body.appendChild(section('', s[1], s[2], items, s[3], k));
     });
+    if (older.length) {
+      body.appendChild(make('h3', 'jx-cl-earlier', 'Earlier updates'));
+      older.forEach(function (u) {
+        var head = make('p', 'jx-cl-old-head');
+        head.appendChild(make('span', null, 'v' + u.version));
+        head.appendChild(document.createTextNode(niceDate(u.date)));
+        body.appendChild(head);
+        SECTIONS.forEach(function (s) {
+          var items = lines(u[s[0]]);
+          if (items.length) body.appendChild(section('', s[1], s[2], items, '', k));
+        });
+      });
+    }
 
     var foot = make('div', 'jx-cl-foot');
     var ok = make('button', 'jx-cl-ok', 'Got it');
@@ -312,12 +360,29 @@
     return false;
   }
 
-  function open() {
-    if (!dialog) build();
-    if (dialog.open) return;
+  function open(manual) {
+    if (dialog && dialog.open) return;
+    build(manual);
     try { dialog.showModal(); } catch (e) { return; }
     try { dialog.focus({ preventScroll: true }); } catch (e) {}   // the window itself, so no button starts with a focus ring
   }
+
+  function addButton() {
+    if (document.querySelector('.jx-cl-btn')) return;
+    addStyles();
+    var b = make('button', 'jx-cl-btn');
+    b.type = 'button';
+    b.title = 'What\u2019s new';
+    b.setAttribute('aria-label', 'What\u2019s new (update log)');
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M3 11l18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>';   // a megaphone
+    b.addEventListener('click', function () { open(true); });
+    document.body.appendChild(b);
+  }
+
+  if (document.body) addButton();
+  else document.addEventListener('DOMContentLoaded', addButton);
 
   readVersion();
   readSpecial(function () {
