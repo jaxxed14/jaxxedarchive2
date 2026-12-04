@@ -4,8 +4,9 @@
  * It opens by itself once the loading screen is gone: the first time someone visits, after every update
  * (whenever the top entry in UPDATES below is newer than the last one this browser closed), and when the
  * admin posts a new "Special" note. Closing it is remembered in the browser, so each thing shows once.
- * The round button above the Settings button opens it again any time. Every update is in the window's
- * "Update archive" as a version pill (v1.1.0, v1.0.0, ...) that opens like a dropdown.
+ * The round button above the Settings button opens it again any time. The latest update is shown in full,
+ * and every update before it is under "Earlier updates" as a version pill (v1.1.0, v1.0.0, ...) that opens
+ * like a dropdown.
  *
  * VERSION NUMBER (Major.Minor.Patch, like 1.4.2): read from version.txt in the main folder of the repo,
  * so it's always the version the site is on right now. Change it in every update:
@@ -32,10 +33,20 @@
 
   var UPDATES = [
     {
+      version: '1.2.1',
+      date: '2026-12-04',
+      added: [],
+      changed: [
+        'The newest update shows in full at the top again, with only earlier updates as dropdowns',
+        'Opening a dropdown no longer makes the update log jump'
+      ],
+      removed: []
+    },
+    {
       version: '1.2.0',
       date: '2026-12-04',
       added: [
-        'Update archive: every update is listed by version, and each one opens like a dropdown'
+        'Update archive: earlier updates are listed by version, and each one opens like a dropdown'
       ],
       changed: [],
       removed: []
@@ -167,7 +178,7 @@
     '.jx-cl-sec li { position: relative; padding: 9px 12px 9px 26px; border-radius: 10px; background: var(--surface, #1c1c1c);',
     '  font-size: 14px; line-height: 1.45; color: var(--muted, #a0a0a0); overflow-wrap: anywhere;',
     '}',
-    '.jx-cl-special li, .jx-cl-rel.open li { animation: jx-cl-item .5s cubic-bezier(.16, 1, .3, 1) calc(.1s + var(--k) * 45ms) backwards; }',
+    '.jx-cl-special li, .jx-cl-latest li, .jx-cl-rel.open li { animation: jx-cl-item .5s cubic-bezier(.16, 1, .3, 1) calc(.1s + var(--k) * 45ms) backwards; }',
     '.jx-cl-sec li::before { content: ""; position: absolute; left: 12px; top: 1.05em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, var(--text, #f1f1f1)); opacity: .75; }',
     '.jx-cl-sec li b { font-weight: 500; color: var(--text, #f1f1f1); }',
     '.jx-cl-sec .jx-cl-none { padding-left: 12px; background: transparent; border: 1px dashed var(--line, #303030); font-size: 13px; }',
@@ -185,9 +196,10 @@
     '.jx-cl-special li { background: var(--raised, #2a2a2a); color: var(--text, #f1f1f1); }',
     '@keyframes jx-cl-shine { 55%, 100% { transform: translateX(120%); } }',
 
-    /* the update archive: one pill per version that opens like a dropdown (an open pill turns solid) */
-    '.jx-cl-arch { display: flex; align-items: center; gap: 8px; margin: 20px 0 10px; font-size: 12px; font-weight: 500; letter-spacing: .08em;',
-    '  text-transform: uppercase; color: var(--muted, #a0a0a0); }',
+    /* earlier updates: one pill per version that opens like a dropdown (an open pill turns solid) */
+    '.jx-cl-earlier { display: flex; align-items: center; gap: 8px; margin: 26px 0 12px; padding-top: 18px; border-top: 1px solid var(--line, #303030);',
+    '  font-size: 15px; font-weight: 500; color: var(--text, #f1f1f1); }',
+    '.jx-cl-earlier .jx-cl-n { color: var(--muted, #a0a0a0); }',
     '.jx-cl-rels { display: grid; gap: 10px; padding-bottom: 8px; }',
     '.jx-cl-pill { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 16px 8px 20px; border: 1px solid var(--line, #303030);',
     '  border-radius: 999px; background: var(--surface, #1c1c1c); color: var(--text, #f1f1f1); font: inherit; text-align: left; cursor: pointer;',
@@ -337,21 +349,19 @@
       var on = !rel.classList.contains('open');
       rel.classList.toggle('open', on);
       pill.setAttribute('aria-expanded', String(on));
-      if (on) setTimeout(function () { try { rel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }, 420);
     });
     rel.appendChild(pill);
     rel.appendChild(drop);
     return rel;
   }
 
-  // manual: opened with the button (just the latest update starts open)
+  // manual: opened with the button (the earlier updates all start closed)
   function build(manual) {
     addStyles();
     if (dialog) { dialog.remove(); dialog = null; }   // built fresh each time: what's open depends on why it opened
 
-    // opening by itself: the new updates start open (up to MAX_SHOWN); a special note on its own, or the
-    // button: just the latest one
-    var opened = !manual && newUpdate ? UPDATES.filter(isNew).slice(0, MAX_SHOWN) : [newest];
+    // opening by itself after missing a few updates: the earlier ones they haven't seen start open (up to MAX_SHOWN)
+    var opened = !manual && newUpdate ? UPDATES.slice(1).filter(isNew).slice(0, MAX_SHOWN - 1) : [];
 
     dialog = make('dialog', 'jx-cl');
     dialog.setAttribute('aria-labelledby', 'jx-cl-title');
@@ -366,6 +376,7 @@
     title.appendChild(verEl);
     titles.appendChild(title);
     titles.appendChild(make('p', 'jx-cl-date', 'Updated ' + niceDate(newest.date)));
+    if (newest.note) titles.appendChild(make('p', 'jx-cl-note', newest.note));
     var x = make('button', 'jx-cl-x', '\u00d7');
     x.type = 'button';
     x.setAttribute('aria-label', 'Close');
@@ -374,12 +385,21 @@
 
     var body = make('div', 'jx-cl-body');
     if (special) body.appendChild(section('jx-cl-special', 'Special', STAR, lines(special.text.split('\n')), '', { n: 0 }));
-    var arch = make('h3', 'jx-cl-arch', 'Update archive');
-    arch.appendChild(make('span', 'jx-cl-n', String(UPDATES.length)));
-    body.appendChild(arch);
-    var rels = make('div', 'jx-cl-rels');
-    UPDATES.forEach(function (u, i) { rels.appendChild(release(u, i, opened.indexOf(u) >= 0)); });
-    body.appendChild(rels);
+    // the latest update, in full
+    var latest = make('div', 'jx-cl-latest');
+    var k = { n: 0 };
+    SECTIONS.forEach(function (s) { latest.appendChild(section('', s[1], s[2], lines(newest[s[0]]), s[3], k)); });
+    body.appendChild(latest);
+    // every update before it, as dropdowns
+    var older = UPDATES.slice(1);
+    if (older.length) {
+      var earlier = make('h3', 'jx-cl-earlier', 'Earlier updates');
+      earlier.appendChild(make('span', 'jx-cl-n', String(older.length)));
+      body.appendChild(earlier);
+      var rels = make('div', 'jx-cl-rels');
+      older.forEach(function (u, i) { rels.appendChild(release(u, i, opened.indexOf(u) >= 0)); });
+      body.appendChild(rels);
+    }
 
     var foot = make('div', 'jx-cl-foot');
     var ok = make('button', 'jx-cl-ok', 'Got it');
