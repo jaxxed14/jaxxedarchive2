@@ -33,6 +33,18 @@
 
   var UPDATES = [
     {
+      version: '1.6.0',
+      date: '2026-12-04',
+      added: [
+        'Ink Riot: log in with a username and password (no email). Log out and change password are in the lobby'
+      ],
+      changed: [
+        'Ink Riot: the arena and lobby now fill your screen, including phones held sideways',
+        'Ink Riot: accounts are protected against tampering. Accounts made before this update need to be created again'
+      ],
+      removed: []
+    },
+    {
       version: '1.5.0',
       date: '2026-12-04',
       added: [

@@ -6,17 +6,22 @@
 <title>Ink Riot</title>
 <!--
   INK RIOT - online stick-figure fighting.
-  Data lives under wordle/riot/... so the existing "wordle" database rule already covers it.
-    accounts/{name}      saved account (permanent username, XP, coins, items)
-    online/{playerId}    who is on right now
+  ACCOUNTS use Firebase Authentication (username + password, no real email).
+  Data lives under inkriot/ and is protected by the rules in database-rules.json (next to this file).
+  SETUP, once, in the Firebase console:
+    1) Authentication > Sign-in method > enable "Email/Password"
+    2) Realtime Database > Rules > add the "inkriot" block from database-rules.json, then Publish
+    accounts/{uid}           saved account (only its owner can read or change it)
+    online/{uid}             who is on right now
     challenges/{to}/{from}   invites (same flow as Duel Chess)
-    matches/{id}         live match: each player simulates their own fighter and decides what hits them
+    matches/{id}             live match, only the two players can read it
 -->
 <style>
 :root{--bg:#14121c;--paper:#f6f0df;--ink:#17151f;--ac:#ff5a4f;--gold:#ffd45e;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.15);--tx:#f6f0df;--mu:#a8a2b8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
-#app{max-width:980px;margin:0 auto;padding:10px 14px 18px;display:flex;flex-direction:column;gap:10px}
+#app{max-width:1400px;margin:0 auto;min-height:100vh;min-height:100dvh;padding:10px 14px 12px;display:flex;flex-direction:column;gap:10px}
+body.playing #app{max-width:none;height:100vh;height:100dvh;min-height:0;overflow:hidden;padding:10px 10px 8px;gap:8px}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px}
 h1{margin:0;font-size:24px;letter-spacing:2px;font-weight:900;font-style:italic}h1 b{color:var(--ac)}
 h2{margin:0;font-size:18px}h3{margin:6px 0 0;font-size:14px;color:var(--mu)}
@@ -38,17 +43,21 @@ input[type=text]:focus{border-color:var(--ac)}
 .inv{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid var(--ac);border-radius:14px;padding:10px 14px;background:rgba(255,90,79,.16)}
 .inv div:last-child{display:flex;gap:8px}
 .lv{display:inline-block;font-size:11px;font-weight:800;color:#2a1d00;background:var(--gold);border-radius:7px;padding:1px 6px;margin-left:6px;vertical-align:middle;white-space:nowrap}
-#s-name{max-width:480px;width:100%;margin:0 auto}
+#s-name,#s-load{max-width:480px;width:100%;margin:auto}
+label.lab{font-size:13px;color:var(--mu);margin-bottom:-8px}
+input[type=password]{width:100%;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:rgba(0,0,0,.3);color:var(--tx);font-family:inherit;font-size:16px;outline:none}input[type=password]:focus{border-color:var(--ac)}
+form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{background:var(--ac);color:#1d0806}
 .warn{border:3px solid #ff4d4d;background:rgba(255,45,45,.14);border-radius:14px;padding:12px;font-size:14px}
 .warn strong{display:block;font-size:19px;color:#ff8a80;letter-spacing:.5px;margin-bottom:4px}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}.check input{width:18px;height:18px;flex:none;accent-color:#ff5a4f}
-#s-lobby{display:grid;grid-template-columns:1fr 1.15fr;gap:12px}
-@media(max-width:720px){#s-lobby{grid-template-columns:1fr}}
+#s-lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;flex:1}
+@media(max-width:720px){#s-lobby{grid-template-columns:minmax(0,1fr);flex:none}}
+.links{display:flex;justify-content:center;flex-wrap:wrap;margin-top:auto}
 .me{display:flex;gap:12px;align-items:center}
 #mePv{width:110px;height:140px;background:var(--paper);border-radius:12px;flex:none}
 .xp{height:10px;border-radius:6px;background:rgba(0,0,0,.4);overflow:hidden;margin:6px 0 4px}.xp i{display:block;height:100%;background:var(--gold)}
 .coins{color:var(--gold);font-weight:800}
-#ulist{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
+#ulist{display:flex;flex-direction:column;gap:6px;flex:1 1 220px;min-height:0;overflow:auto}
 .urow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05)}
 .un{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{font-size:11px;color:var(--mu);border:1px solid var(--line);border-radius:8px;padding:2px 6px}
@@ -60,16 +69,25 @@ input[type=text]:focus{border-color:var(--ac)}
 #shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
 .item{border:2px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
 .item.eq{border-color:var(--gold)}.item b{font-size:14px}.item .btn{margin-top:auto}
-/* match */
-#s-match{display:flex;flex-direction:column;gap:8px;align-items:center}
-#stage{position:relative;width:min(100%,960px,calc((100dvh - 190px)*2));min-width:min(100%,320px)}
-#cv{width:100%;aspect-ratio:2/1;display:block;border-radius:14px;background:var(--paper);box-shadow:0 14px 44px rgba(0,0,0,.55);touch-action:none}
-#botNote{font-size:13px;color:var(--mu);min-height:18px;text-align:center}
+/* match: the arena takes all the space that's left */
+#s-match{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;position:relative}
+#stage{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:14px;background:var(--paper);touch-action:none}
+#foot{display:flex;align-items:center;justify-content:center;gap:6px 14px;flex-wrap:wrap}
+#botNote{font-size:13px;color:var(--mu);text-align:center}
 #pad{display:none;width:100%;justify-content:space-between;gap:10px;user-select:none;-webkit-user-select:none;touch-action:none}
 #pad div{display:flex;gap:8px;flex-wrap:wrap}
 #pad button{width:56px;height:56px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.12);color:var(--tx);font-family:inherit;font-weight:800;font-size:13px;touch-action:none}
 #pad button.on{background:var(--ac);color:#1d0806}
-@media(pointer:coarse){#pad{display:flex}#keys{display:none}#stage{width:min(100%,960px,calc((100dvh - 250px)*2))}}
+@media(pointer:coarse){#pad{display:flex}#keys{display:none}}
+/* phone held sideways: buttons float over the arena so it can stay big */
+@media(pointer:coarse) and (orientation:landscape) and (max-height:600px){
+  body.playing header{display:none}
+  body.playing #app{padding:4px}
+  #pad{position:absolute;left:8px;right:8px;bottom:40px;width:auto;pointer-events:none;align-items:flex-end}
+  #pad div{max-width:200px}#pad button{pointer-events:auto;background:rgba(20,18,28,.55);width:54px;height:50px}
+  #botNote{display:none}
+}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
 .modal .card{background:#1d1a28;width:100%;max-width:420px;max-height:92dvh;overflow:auto;text-align:center}
 .crow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
@@ -93,13 +111,18 @@ input[type=text]:focus{border-color:var(--ac)}
   <section id="s-load" class="card"><p id="loadMsg" class="muted">Loading&hellip;</p><button class="btn hidden" id="retryB">Try again</button></section>
 
   <section id="s-name" class="card hidden">
-    <h2>Create your fighter</h2>
-    <div class="warn"><strong>&#9888; YOUR USERNAME IS FINAL</strong>You can never rename it. The only way to get a different one is to delete your account, which erases your level, coins, weapons and cosmetics.</div>
-    <input type="text" id="nameInput" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username (3-14 letters, numbers, _)">
-    <label class="check"><input type="checkbox" id="agree"><span>I understand my username is <b>permanent</b>.</span></label>
-    <button id="nameBtn" class="btn p big" disabled>Continue</button>
+    <div class="seg"><button type="button" class="btn on" id="tabIn">Log in</button><button type="button" class="btn" id="tabUp">Create account</button></div>
+    <form id="authForm" autocomplete="on">
+      <div class="warn up hidden"><strong>&#9888; YOUR USERNAME IS FINAL</strong>You can never rename it. The only way to get a different one is to delete your account, which erases your level, coins, weapons and cosmetics.</div>
+      <input type="text" id="nameInput" name="username" maxlength="14" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Username">
+      <input type="password" id="passInput" name="password" maxlength="64" autocomplete="current-password" placeholder="Password">
+      <input type="password" id="pass2Input" class="up hidden" maxlength="64" autocomplete="new-password" placeholder="Type the password again">
+      <p class="muted small up hidden">Username: 3-14 letters, numbers or _. Password: at least 6 characters. There is no email, so <b>a forgotten password cannot be reset</b>. Don't use your real name.</p>
+      <label class="check up hidden"><input type="checkbox" id="agree"><span>I understand my username is <b>permanent</b>.</span></label>
+      <label class="check"><input type="checkbox" id="stay"><span>Keep me logged in <span class="muted">(leave off on a shared or school computer)</span></span></label>
+      <button type="submit" id="nameBtn" class="btn p big">Log in</button>
+    </form>
     <div id="nameMsg" class="msg"></div>
-    <p class="muted small">Your account is remembered by this browser. Clearing site data loses access to it.</p>
   </section>
 
   <section id="s-lobby" class="hidden">
@@ -111,7 +134,7 @@ input[type=text]:focus{border-color:var(--ac)}
       <p class="muted small" id="botTx"></p>
       <button id="lockerB" class="btn big">Locker &amp; Shop</button>
       <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b></p>
-      <button id="delB" class="btn link">Delete account</button>
+      <div class="links"><button id="outB" class="btn link">Log out</button><button id="pwB" class="btn link">Change password</button><button id="delB" class="btn link">Delete account</button></div>
     </div>
     <div class="card">
       <h2>Players online</h2>
@@ -134,13 +157,12 @@ input[type=text]:focus{border-color:var(--ac)}
 
   <section id="s-match" class="hidden">
     <div id="stage"><canvas id="cv" width="960" height="480"></canvas></div>
-    <div id="botNote"></div>
     <div id="pad">
       <div><button data-k="left">&#9664;</button><button data-k="right">&#9654;</button><button data-k="block">BLOCK</button></div>
       <div style="justify-content:flex-end"><button data-k="jump">JUMP</button><button data-k="dash">DASH</button><button data-k="light">HIT</button><button data-k="heavy">HEAVY</button></div>
     </div>
-    <div class="small muted" id="keys">A/D move &middot; W jump &middot; S block &middot; J hit &middot; K heavy &middot; L dash</div>
-    <button class="btn sm" id="leaveB">Leave</button>
+    <div id="foot"><div id="botNote"></div><div class="small muted" id="keys">A/D move &middot; W jump &middot; S block &middot; J hit &middot; K heavy &middot; L dash</div>
+    <button class="btn sm" id="leaveB">Leave</button></div>
   </section>
 </div>
 
@@ -152,9 +174,17 @@ input[type=text]:focus{border-color:var(--ac)}
 <div id="delM" class="modal hidden"><div class="card">
   <h2>Delete your account?</h2>
   <div class="warn"><strong>EVERYTHING IS ERASED</strong>Level, coins, items and your username. This cannot be undone.</div>
-  <p class="small">Type <b id="delName"></b> to confirm.</p>
-  <input type="text" id="delInput" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p class="small">Enter your password to confirm deleting <b id="delName"></b>.</p>
+  <input type="password" id="delInput" maxlength="64" autocomplete="current-password" placeholder="Password">
+  <div id="delMsg" class="msg"></div>
   <div class="crow"><button class="btn" id="delNo">Keep my account</button><button class="btn p" id="delYes" disabled>Delete forever</button></div>
+</div></div>
+<div id="pwM" class="modal hidden"><div class="card">
+  <h2>Change password</h2>
+  <input type="password" id="pwOld" maxlength="64" autocomplete="current-password" placeholder="Current password">
+  <input type="password" id="pwNew" maxlength="64" autocomplete="new-password" placeholder="New password (6+ characters)">
+  <div id="pwMsg" class="msg"></div>
+  <div class="crow"><button class="btn" id="pwNo">Cancel</button><button class="btn p" id="pwYes">Change it</button></div>
 </div></div>
 <div id="endM" class="modal hidden"><div class="card">
   <h2 id="endT"></h2><p id="endS" class="muted"></p><div id="endG"></div>
@@ -162,6 +192,7 @@ input[type=text]:focus{border-color:var(--ac)}
 </div></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 (function () {
@@ -257,14 +288,14 @@ const lvOf = a => levelInfo(a.xp).lv;
 const lvTag = l => '<span class="lv">Lv ' + (+l || 1) + '</span>';
 
 /* ---------- account ---------- */
-let DB, TS, serverOffset = 0, connectedOnce = false;
-const R = p => DB.ref('wordle/riot/' + p);
-const me = { id: store('s', 'inkriot_pid') || rid() };
-store('s', 'inkriot_pid', me.id);
-let A = null, AKEY = '', TOKEN = '';
+let DB, TS, AUTH, serverOffset = 0, connectedOnce = false;
+const R = p => DB.ref('inkriot/' + p);
+const me = { id: '' };           // the signed-in account's id
+const MAIL = '@players.inkriot.example';   // usernames are turned into a fake address; nothing is ever emailed
+let A = null;
 
 function norm(a) {
-  a = Object.assign({ xp: 0, coins: 0, wins: 0, losses: 0, pvp: 0, skill: .25 }, a);
+  a = Object.assign({ xp: 0, lv: 1, coins: 0, wins: 0, losses: 0, pvp: 0, skill: .25, op: 'create', item: '', rewardAt: 0 }, a);
   a.owned = Object.assign({}, a.owned);
   a.eq = Object.assign({ weapon: 'fists', color: 'black', hat: 'none', face: 'dots', trail: 'none' }, a.eq);
   a.train = Object.assign({ power: 0, grit: 0, hustle: 0 }, a.train);
@@ -277,15 +308,19 @@ function owns(a, cat, id) {
   if (it.wins) return a.pvp >= it.wins;
   return it.price === 0 || !!a.owned[cat + '_' + id];
 }
-// every change to the account goes through here so two tabs can't overwrite each other
-async function mutate(fn) {
+// every change to the account goes through here so two tabs can't overwrite each other.
+// op says what kind of change it is ('reward', 'buy', 'train', 'equip'); the database rules check it.
+async function mutate(op, item, fn) {
   let refused = false;
-  const res = await R('accounts/' + AKEY).transaction(c => {
+  const res = await R('accounts/' + me.id).transaction(c => {
     if (!c) return c;                       // not loaded yet: Firebase retries with the real value
-    if (c.token !== TOKEN) return;
     const a = norm(c);
+    a.op = op; a.item = item;
     refused = fn(a) === false;
-    return refused ? undefined : a;
+    if (refused) return;
+    a.lv = lvOf(a);
+    if (op === 'reward') a.rewardAt = TS;
+    return a;
   }, undefined, false);
   if (res.committed && res.snapshot.val()) { A = norm(res.snapshot.val()); onAccount(); return true; }
   return false;
@@ -300,7 +335,7 @@ function setOnline() {
   if (!A) return;
   const r = R('online/' + me.id);
   r.onDisconnect().remove();
-  r.set({ id: me.id, name: A.name, lv: lvOf(A), g: !!(G && !G.done) }).catch(() => {});
+  r.set({ id: me.id, name: A.name, lv: A.lv, g: !!(G && !G.done) }).catch(() => {});
 }
 
 /* ---------- screens ---------- */
@@ -308,6 +343,7 @@ let mode = 'load', flashT = null, busy = false;
 function go(m) {
   mode = m;
   ['load', 'name', 'lobby', 'locker', 'match'].forEach(k => show('s-' + k, k === m));
+  document.body.classList.toggle('playing', m === 'match');
   if (m === 'lobby') { renderMe(); renderUsers(); renderPend(); }
   if (m === 'locker') renderShop();
   renderInv();
@@ -316,7 +352,14 @@ function go(m) {
 function flash(msg) { const f = $('flash'); f.textContent = msg; show('flash'); clearTimeout(flashT); flashT = setTimeout(() => show('flash', false), 4500); }
 function friendly(e) {
   const s = String((e && e.message) || e);
-  if (/permission_denied/i.test(s)) return 'The database refused the request. Check that the "wordle" rule is published.';
+  const code = (e && e.code) || '';
+  if (/email-already-in-use/.test(code)) return 'That username is taken.';
+  if (/wrong-password|user-not-found|invalid-credential|invalid-login/.test(code)) return 'Wrong username or password.';
+  if (/weak-password/.test(code)) return 'Use a password with at least 6 characters.';
+  if (/too-many-requests/.test(code)) return 'Too many tries. Wait a few minutes and try again.';
+  if (/operation-not-allowed|configuration-not-found/.test(code)) return "Accounts aren't switched on yet. The site owner needs to enable Email/Password sign-in in Firebase.";
+  if (/network-request-failed/.test(code)) return "Can't reach the login server. Your network may be blocking it.";
+  if (/permission_denied/i.test(s)) return 'The database refused the request. The "inkriot" rules may not be published yet.';
   if (/timeout/i.test(s)) return "Can't reach the database. Check your connection.";
   return s;
 }
@@ -326,10 +369,11 @@ function loadFail(t) { $('loadMsg').textContent = t; show('retryB'); go('load');
 function boot() {
   $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on');
   requestAnimationFrame(frame);
-  if (typeof firebase === 'undefined') return loadFail('Could not load Firebase. Check your internet connection.');
+  if (typeof firebase === 'undefined' || !firebase.auth) return loadFail('Could not load Firebase. Check your internet connection.');
   try {
-    if (!firebase.apps.length) firebase.initializeApp(CFG);
-    DB = firebase.database(); TS = firebase.database.ServerValue.TIMESTAMP;
+    // its own named app, so logging in here never affects other pages on the site
+    const app = firebase.apps.find(a => a.name === 'inkriot') || firebase.initializeApp(CFG, 'inkriot');
+    DB = app.database(); AUTH = app.auth(); TS = firebase.database.ServerValue.TIMESTAMP;
   } catch (e) { return loadFail('Firebase failed to start: ' + e.message); }
   DB.ref('.info/serverTimeOffset').on('value', s => { serverOffset = s.val() || 0; });
   DB.ref('.info/connected').on('value', s => {
@@ -338,39 +382,54 @@ function boot() {
     $('statusText').textContent = on ? 'Online' : (connectedOnce ? 'Reconnecting...' : 'Connecting...');
     if (on) { if (connectedOnce) onReconnect(); connectedOnce = true; }
   });
-  signIn();
+  AUTH.onAuthStateChanged(user => {
+    if (signingUp) return;
+    if (user) { if (user.uid !== me.id) signedIn(user); }
+    else { if (me.id) leaveAccount(); else go('name'); }
+  });
 }
-async function signIn() {
-  show('retryB', false); $('loadMsg').textContent = 'Loading…'; go('load');
-  let saved = null;
-  try { saved = JSON.parse(store('l', 'inkriot_account')); } catch (e) {}
-  if (!saved || !saved.name || !saved.token) return go('name');
+let unsub = [], signingUp = false, signUp = false;
+// loads the account for a signed-in user, creating it the first time
+async function signedIn(user) {
+  show('retryB', false); $('loadMsg').textContent = 'Loading\u2026'; go('load');
+  me.id = user.uid;
   try {
-    const v = (await withTimeout(R('accounts/' + saved.name.toLowerCase()).once('value'), 12000)).val();
-    if (!v || v.token !== saved.token) { store('l', 'inkriot_account', null); $('nameMsg').textContent = 'Your old account no longer exists. Create a new one.'; return go('name'); }
-    enter(saved.name.toLowerCase(), saved.token, v);
+    const ref = R('accounts/' + me.id);
+    let v = (await withTimeout(ref.once('value'), 12000)).val();
+    if (!v) {
+      const low = user.email.split('@')[0], shown = user.displayName;
+      v = norm({ name: shown && shown.toLowerCase() === low ? shown : low, coins: 100 });
+      await withTimeout(ref.set(v), 12000);
+    }
+    enter(v);
   } catch (e) { loadFail(friendly(e)); }
 }
-let unsub = [];
-function enter(key, token, data) {
-  AKEY = key; TOKEN = token; A = norm(data);
-  const acc = R('accounts/' + key), on = R('online'), ch = R('challenges/' + me.id);
-  const f1 = acc.on('value', s => { const v = s.val(); if (v && v.token === TOKEN) { A = norm(v); onAccount(); } else if (A) signedOut(); });
+function enter(data) {
+  A = norm(data);
+  const acc = R('accounts/' + me.id), on = R('online'), ch = R('challenges/' + me.id);
+  const f1 = acc.on('value', s => { const v = s.val(); if (v) { A = norm(v); onAccount(); } });
   const f2 = on.on('value', s => { usersData = s.val() || {}; renderUsers(); });
   const f3 = ch.on('value', onChallenges);
   unsub = [() => acc.off('value', f1), () => on.off('value', f2), () => ch.off('value', f3)];
   setOnline(); go('lobby');
 }
-function signedOut() {
-  unsub.forEach(f => f()); unsub = [];
+function dropListeners() { unsub.forEach(f => f()); unsub = []; }
+// clears everything about the current account from the screen
+function leaveAccount() {
+  dropListeners();
   stopOut(); closeMatch(true);
-  A = null; AKEY = TOKEN = ''; invList = []; seenInv = {};
-  store('l', 'inkriot_account', null);
-  R('online/' + me.id).remove().catch(() => {});
-  R('challenges/' + me.id).remove().catch(() => {});
-  show('delM', false); show('endM', false);
-  $('nameInput').value = ''; $('agree').checked = false; $('nameBtn').disabled = true;
+  A = null; me.id = ''; invList = []; seenInv = {}; usersData = {};
+  ['delM', 'pwM', 'endM', 'finalM'].forEach(k => show(k, false));
+  $('authForm').reset(); $('nameMsg').textContent = ''; setTab(false);
   go('name');
+}
+async function logOut() {
+  stopOut(); closeMatch(true);
+  dropListeners();
+  // these need to happen while still signed in
+  await Promise.all([R('online/' + me.id).remove(), R('challenges/' + me.id).remove()]).catch(() => {});
+  A = null;
+  await AUTH.signOut();
 }
 function onReconnect() {
   if (A) setOnline();
@@ -384,39 +443,81 @@ function validName(n) {
   if (['fuck', 'shit', 'bitch', 'cunt', 'porn', 'nazi', 'rape', 'slut', 'whore', 'nigg', 'fag', 'hitler', 'penis', 'vagina', 'sex', 'sketchbot'].some(b => flat.indexOf(b) !== -1)) return 'Please pick a different username.';
   return '';
 }
-async function askFinal() {
-  const n = $('nameInput').value.trim(), err = validName(n);
-  if (!$('agree').checked) return;
-  if (err) { $('nameMsg').textContent = err; return; }
-  if (busy) return; busy = true; $('nameMsg').textContent = '';
-  try {
-    if ((await withTimeout(R('accounts/' + n.toLowerCase()).once('value'), 12000)).exists()) { $('nameMsg').textContent = 'That username is taken.'; return; }
+function validPass(p, n) {
+  if (p.length < 6) return 'Use a password with at least 6 characters.';
+  if (p.toLowerCase() === n.toLowerCase()) return "Your password can't be your username.";
+  if (/^(password|123456|1234567|12345678|123456789|qwerty|abc123|111111|000000)$/i.test(p)) return 'That password is too easy to guess.';
+  return '';
+}
+function setTab(up) {
+  signUp = up;
+  $('tabIn').classList.toggle('on', !up); $('tabUp').classList.toggle('on', up);
+  document.querySelectorAll('#s-name .up').forEach(el => el.classList.toggle('hidden', !up));
+  $('passInput').autocomplete = up ? 'new-password' : 'current-password';
+  $('nameBtn').textContent = up ? 'Create account' : 'Log in';
+  $('nameMsg').textContent = '';
+}
+const persist = () => AUTH.setPersistence($('stay').checked ? 'local' : 'session');
+async function submitAuth(e) {
+  e.preventDefault();
+  if (busy) return;
+  const n = $('nameInput').value.trim(), pw = $('passInput').value, say = t => { $('nameMsg').textContent = t; };
+  say('');
+  if (signUp) {
+    const err = validName(n) || validPass(pw, n) || (pw !== $('pass2Input').value ? "The two passwords don't match." : '') || (!$('agree').checked ? 'Tick the box to confirm your username is permanent.' : '');
+    if (err) return say(err);
     $('finalName').textContent = n; show('finalM');
-  } catch (e) { $('nameMsg').textContent = friendly(e); }
-  finally { busy = false; }
+    return;
+  }
+  if (!/^[A-Za-z0-9_]{3,14}$/.test(n) || !pw) return say('Wrong username or password.');
+  busy = true; $('nameBtn').disabled = true;
+  try { await persist(); await withTimeout(AUTH.signInWithEmailAndPassword(n.toLowerCase() + MAIL, pw), 15000); $('passInput').value = ''; }
+  catch (err) { say(friendly(err)); }
+  finally { busy = false; $('nameBtn').disabled = false; }
 }
 async function createAccount() {
   if (busy) return; busy = true;
-  const name = $('finalName').textContent, key = name.toLowerCase(), token = rid() + rid();
+  const name = $('finalName').textContent;
+  signingUp = true;
   try {
-    const data = norm({ name: name, token: token, coins: 100 });
-    const res = await withTimeout(R('accounts/' + key).transaction(c => c ? undefined : data, undefined, false), 12000);
-    show('finalM', false);
-    if (!res.committed) { $('nameMsg').textContent = 'Someone just took that username.'; return; }
-    store('l', 'inkriot_account', JSON.stringify({ name: name, token: token }));
-    enter(key, token, data);
+    await persist();
+    const cred = await withTimeout(AUTH.createUserWithEmailAndPassword(name.toLowerCase() + MAIL, $('passInput').value), 15000);
+    await cred.user.updateProfile({ displayName: name }).catch(() => {});     // keeps the capital letters
+    show('finalM', false); $('authForm').reset();
+    signingUp = false;
+    await signedIn(AUTH.currentUser);
   } catch (e) { show('finalM', false); $('nameMsg').textContent = friendly(e); }
-  finally { busy = false; }
+  finally { signingUp = false; busy = false; }
 }
+// Firebase wants the password again before anything serious
+const recheck = pw => AUTH.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(AUTH.currentUser.email, pw));
 async function deleteAccount() {
-  if (!A || $('delInput').value.trim().toLowerCase() !== AKEY) return;
-  const key = AKEY;
+  if (busy || !A || !$('delInput').value) return;
+  busy = true; $('delMsg').textContent = '';
   try {
-    unsub.forEach(f => f()); unsub = [];
-    await withTimeout(R('accounts/' + key).remove(), 12000);
-    signedOut();
+    await withTimeout(recheck($('delInput').value), 15000);
+    stopOut(); closeMatch(true); dropListeners();
+    await R('online/' + me.id).remove(); await R('challenges/' + me.id).remove();
+    await withTimeout(R('accounts/' + me.id).remove(), 12000);
+    await withTimeout(AUTH.currentUser.delete(), 12000);
     flash('Account deleted.');
-  } catch (e) { show('delM', false); flash(friendly(e)); signIn(); }
+  } catch (e) {
+    $('delMsg').textContent = friendly(e);
+    if (A && !unsub.length) enter(A);
+    if (mode === 'lobby') show('delM');
+  } finally { busy = false; }
+}
+async function changePassword() {
+  if (busy || !A) return;
+  const pw = $('pwNew').value, err = validPass(pw, A.name);
+  if (err) { $('pwMsg').textContent = err; return; }
+  busy = true; $('pwMsg').textContent = '';
+  try {
+    await withTimeout(recheck($('pwOld').value), 15000);
+    await withTimeout(AUTH.currentUser.updatePassword(pw), 15000);
+    show('pwM', false); flash('Password changed.');
+  } catch (e) { $('pwMsg').textContent = friendly(e); }
+  finally { busy = false; }
 }
 
 /* ---------- lobby ---------- */
@@ -444,7 +545,7 @@ function renderUsers() {
 
 /* ---------- invites (same flow as Duel Chess) ---------- */
 let out = null, invList = [], lastInv = '', seenInv = {}, accepting = false;
-const myCard = () => ({ name: A.name, lv: lvOf(A), look: lookOf(A.eq), train: A.train });
+const myCard = () => ({ name: A.name, lv: A.lv, look: lookOf(A.eq), train: A.train });
 const inviteData = () => Object.assign(myCard(), { t: TS });
 function renderPend() { show('pend', !!out); if (out) $('pendTx').textContent = 'Invite sent to ' + out.name + '. Waiting for an answer...'; }
 async function sendInvite(id) {
@@ -490,27 +591,26 @@ function renderInv() {
   if (html === lastInv) return; lastInv = html; $('invBox').innerHTML = html;
 }
 function declineInv(id) {
-  R('challenges/' + me.id + '/' + id).transaction(c => (c && !c.match) ? Object.assign({}, c, { declined: true }) : c, undefined, false).catch(() => {});
+  R('challenges/' + me.id + '/' + id + '/declined').set(true).catch(() => {});
 }
 async function acceptInv(id) {
   if (accepting || !A) return;
   const inv = invList.find(i => i.id === id); if (!inv) return;
   accepting = true;
+  let mid = null;
   try {
-    const mid = R('matches').push().key, p = {};
-    p[id] = { name: inv.name, lv: inv.lv || 1, look: lookOf(inv.look || {}), train: inv.train || {} };
+    mid = R('matches').push().key;
+    const p = {};
+    p[id] = { name: inv.name, lv: inv.lv || 1, look: lookOf(inv.look || {}), train: Object.assign({ power: 0, grit: 0, hustle: 0 }, inv.train) };
     p[me.id] = myCard();
     await withTimeout(R('matches/' + mid).set({ a: id, b: me.id, p: p, t: TS }), 12000);
-    let stale = false;
-    const res = await R('challenges/' + me.id + '/' + id).transaction(c => {
-      if (!c) return c;
-      stale = !!(c.match || c.declined);
-      return stale ? undefined : Object.assign({}, c, { match: mid });
-    }, undefined, false);
-    if (!res.committed || stale || !res.snapshot.val()) { R('matches/' + mid).remove().catch(() => {}); flash('That invite is no longer available.'); return; }
+    await withTimeout(R('challenges/' + me.id + '/' + id + '/match').set(mid), 12000);   // refused if the invite is gone
     if (out) stopOut();
     enterMatch(mid);
-  } catch (e) { flash(friendly(e)); }
+  } catch (e) {
+    if (mid) R('matches/' + mid).remove().catch(() => {});
+    flash('That invite is no longer available.');
+  }
   finally { accepting = false; }
 }
 
@@ -673,7 +773,7 @@ async function enterMatch(mid) {
     regPresence();
     listen('presence', 'value', s => {
       const v = s.val() || {};
-      if (v[oid]) { g.seen = true; if (g.host && !g.starts[1]) R(base + '/start/1').transaction(c => c || now(), undefined, false); }
+      if (v[oid]) { g.seen = true; if (g.host && !g.starts[1]) startRound(g, 1); }
       else if (g.seen && !g.done && !decided(g)) finish(true, 'Opponent left the match');
     });
     listen('start', 'value', s => { g.starts = s.val() || {}; maybeStart(); });
@@ -722,9 +822,10 @@ function sendState(force) {
   G.lastSent = str;
   R('matches/' + G.mid + '/state/' + me.id).set(v).catch(() => {});
 }
+const startRound = (g, n) => R('matches/' + g.mid + '/start/' + n).transaction(c => c ? undefined : Math.round(now()), undefined, false).catch(() => {});
 // first write wins, so both players always agree on who took the round
 function roundResult(winner) {
-  if (G.online) R('matches/' + G.mid + '/rounds/' + G.round).transaction(c => c || winner, undefined, false).catch(() => {});
+  if (G.online) R('matches/' + G.mid + '/rounds/' + G.round).transaction(c => c ? undefined : winner, undefined, false).catch(() => {});
   else { G.results = G.results || {}; G.results[G.round] = winner; onResults(); }
 }
 function onResults() {
@@ -747,7 +848,7 @@ function onResults() {
     if (G !== g || g.done) return;
     if (over) return finish(a === b ? null : a > b, a === b ? 'Even match' : a + ' - ' + b + ' in rounds');
     if (!g.online) beginRound(rn + 1, now() + 2000);
-    else if (g.host) R('matches/' + g.mid + '/start/' + (rn + 1)).transaction(c => c || now(), undefined, false);
+    else if (g.host) startRound(g, rn + 1);
   }, 2400);
 }
 // won: true / false / null (draw)
@@ -778,7 +879,7 @@ async function reward(g, won, fought) {
   if (won === null) { xp = 25; coins = 10; }
   const margin = g.mine.score - g.foe.score;
   try {
-    const ok = await withTimeout(mutate(a => {
+    const ok = await withTimeout(mutate('reward', '', a => {
       const l0 = lvOf(a);
       a.xp += xp; a.coins += coins;
       a.coins += (lvOf(a) - l0) * 50;            // level-up bonus
@@ -818,7 +919,7 @@ function leaveMatch() {
       setTimeout(() => { if (G === g && !g.done) { g.leaveArmed = false; $('leaveB').textContent = 'Leave'; } }, 3000);
       return;
     }
-    mutate(a => { a.losses++; }).catch(() => {});
+    mutate('equip', '', a => { a.losses++; }).catch(() => {});
   }
   closeMatch();
 }
@@ -868,10 +969,11 @@ function update(dt) {
       if (f.hp <= 0) roundResult(me.id); else if (m.hp <= 0) roundResult('bot');
     }
     g.left = Math.max(0, (g.endAt - now()) / 1000);
-    // time up: whoever has more health (the host calls it; the other player steps in if the host is away)
-    if (g.phase === 'fight' && g.left <= 0 && (!g.online || g.host || now() > g.endAt + 3000)) {
-      const a = m.hp / m.maxHp, b = f.hp / f.maxHp;
-      roundResult(Math.abs(a - b) < .001 ? 'draw' : a > b ? me.id : g.online ? g.oid : 'bot');
+    // time up: whoever has less health reports the loss. If they don't, the winner may claim it a bit later.
+    if (g.phase === 'fight' && g.left <= 0 && !(Date.now() - g.claimT < 1000)) {
+      const a = m.hp / m.maxHp, b = f.hp / f.maxHp, foeId = g.online ? g.oid : 'bot';
+      const w = Math.abs(a - b) < .001 ? 'draw' : a > b ? me.id : foeId;
+      if (!g.online || w !== me.id || now() > g.endAt + 9000) { g.claimT = Date.now(); roundResult(w); }
     }
   }
   if (g.online) { g.sendT -= dt; if (g.sendT <= 0) { g.sendT = .05; sendState(false); } }
@@ -1027,14 +1129,26 @@ function drawParts(dt) {
   }
   cx.globalAlpha = 1;
 }
+// match the drawing surface to the space on screen. The 960x480 arena is scaled to fit, standing on the
+// bottom, and the paper carries on past it so there are never empty bars.
+const view = { s: 1, x: 0, y: 0, w: WW, h: WH };
+function fit() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth || WW, ch = cv.clientHeight || WH;
+  const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  const s = Math.min(pw / WW, ph / WH);
+  view.s = s; view.w = pw / s; view.h = ph / s;
+  view.x = (view.w - WW) / 2; view.y = view.h - WH;
+}
 function paper() {
-  cx.fillStyle = '#f6f0df'; cx.fillRect(-20, -20, WW + 40, WH + 40);
+  const l = -view.x - 20, t = -view.y - 20, rt = WW + view.x + 20;
+  cx.fillStyle = '#f6f0df'; cx.fillRect(l, t, rt - l, WH + 40 - t);
   cx.strokeStyle = '#c7d6e8'; cx.lineWidth = 1.5; cx.beginPath();
-  for (let y = 92; y < WH; y += 32) { cx.moveTo(-20, y); cx.lineTo(WW + 20, y); }
+  for (let y = WH - 4; y > t; y -= 32) { cx.moveTo(l, y); cx.lineTo(rt, y); }
   cx.stroke();
-  cx.strokeStyle = '#eea9a4'; cx.beginPath(); cx.moveTo(64, -20); cx.lineTo(64, WH + 20); cx.stroke();
-  cx.strokeStyle = '#17151f'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(-20, FLOOR + 5);
-  for (let x = 0; x <= WW + 20; x += 60) cx.lineTo(x, FLOOR + 5 + ((x / 60) % 2 ? 1.6 : -1));
+  cx.strokeStyle = '#eea9a4'; cx.beginPath(); cx.moveTo(64 - view.x, t); cx.lineTo(64 - view.x, WH + 20); cx.stroke();
+  cx.strokeStyle = '#17151f'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(l, FLOOR + 5);
+  for (let x = Math.floor(l / 60) * 60; x <= rt + 60; x += 60) cx.lineTo(x, FLOOR + 5 + (Math.abs(x / 60) % 2 ? 1.6 : -1));
   cx.stroke();
 }
 function text(s, x, y, size, color, align) {
@@ -1073,6 +1187,8 @@ function hud() {
 }
 function render(time, dt) {
   const g = G;
+  fit();
+  cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, view.y * view.s);
   cx.save();
   if (shake > .3) { cx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= Math.pow(.002, dt); }
   paper();
@@ -1085,7 +1201,9 @@ function render(time, dt) {
   if (g.phase !== 'done') { text('▼', g.mine.x, g.mine.y - 164, 14, '#d9352b'); }
   drawParts(dt);
   cx.restore();
+  cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, 0);      // the health bars stay at the top of the screen
   hud();
+  cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, view.y * view.s);
   let b = g.banner;
   if (g.phase === 'wait') b = 'Waiting for opponent…';
   else if (g.phase === 'count') { const s = Math.ceil((g.at - now()) / 1000); b = s > 3 ? 'ROUND ' + g.round : s + ''; }
@@ -1146,7 +1264,8 @@ async function shopClick(e) {
   const cat = tab; let bought = false;
   busy = true;
   try {
-    await withTimeout(mutate(a => {
+    const op = t ? 'train' : owns(A, cat, i.dataset.item) ? 'equip' : 'buy';
+    await withTimeout(mutate(op, t ? t.dataset.train : cat + '_' + i.dataset.item, a => {
       if (t) {
         const id = t.dataset.train, r = a.train[id];
         if (r >= TRAIN_MAX || a.coins < trainCost(r)) return false;
@@ -1154,6 +1273,7 @@ async function shopClick(e) {
       } else {
         const id = i.dataset.item, it = CATS[cat][1][id];
         if (!owns(a, cat, id)) {
+          if (op !== 'buy') return false;
           if (it.wins || lvOf(a) < (it.lv || 1) || a.coins < it.price) return false;
           a.coins -= it.price; a.owned[cat + '_' + id] = true; bought = true;
         }
@@ -1187,20 +1307,23 @@ document.querySelectorAll('#pad button').forEach(b => {
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
 
-$('nameInput').addEventListener('input', () => { $('nameMsg').textContent = ''; $('nameBtn').disabled = !$('agree').checked || !$('nameInput').value.trim(); });
-$('agree').addEventListener('change', () => { $('nameBtn').disabled = !$('agree').checked || !$('nameInput').value.trim(); });
-$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') askFinal(); });
-$('nameBtn').addEventListener('click', askFinal);
+$('authForm').addEventListener('submit', submitAuth);
+$('tabIn').addEventListener('click', () => setTab(false));
+$('tabUp').addEventListener('click', () => setTab(true));
 $('finalNo').addEventListener('click', () => show('finalM', false));
 $('finalYes').addEventListener('click', createAccount);
-$('retryB').addEventListener('click', () => { if (DB) signIn(); else location.reload(); });
+$('retryB').addEventListener('click', () => { if (AUTH && AUTH.currentUser) signedIn(AUTH.currentUser); else location.reload(); });
+$('outB').addEventListener('click', logOut);
+$('pwB').addEventListener('click', () => { $('pwOld').value = $('pwNew').value = ''; $('pwMsg').textContent = ''; show('pwM'); });
+$('pwNo').addEventListener('click', () => show('pwM', false));
+$('pwYes').addEventListener('click', changePassword);
 $('botGo').addEventListener('click', () => { if (out) stopOut(); startBot(); });
 $('lockerB').addEventListener('click', () => { pvEq = null; go('locker'); });
 $('lkBack').addEventListener('click', () => go('lobby'));
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; pvEq = null; renderShop(); } });
 $('shop').addEventListener('click', shopClick);
-$('delB').addEventListener('click', () => { $('delName').textContent = A.name; $('delInput').value = ''; $('delYes').disabled = true; show('delM'); });
-$('delInput').addEventListener('input', () => { $('delYes').disabled = $('delInput').value.trim().toLowerCase() !== AKEY; });
+$('delB').addEventListener('click', () => { $('delName').textContent = A.name; $('delInput').value = ''; $('delMsg').textContent = ''; $('delYes').disabled = true; show('delM'); });
+$('delInput').addEventListener('input', () => { $('delYes').disabled = !$('delInput').value; });
 $('delNo').addEventListener('click', () => show('delM', false));
 $('delYes').addEventListener('click', deleteAccount);
 $('search').addEventListener('input', renderUsers);
@@ -1226,7 +1349,8 @@ boot();
 .jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
 .jx-btn svg{width:20px;height:20px;stroke:#e5e5e5;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* keep the title clear of the two buttons */
-#app header h1{line-height:38px;padding-left:max(0px,calc(90px - max(0px,(100vw - 980px) / 2)))}
+#app header h1{line-height:38px;padding-left:max(0px,calc(90px - max(0px,(100vw - 1400px) / 2)))}
+body.playing #app header h1{padding-left:90px}
 </style>
 <a id="jx-home" class="jx-btn" popover="manual" href="../archive/" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
 <button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
