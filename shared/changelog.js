@@ -2,96 +2,65 @@
  * changelog.js: the "What's new" window on the menu.
  *
  * It opens by itself once the loading screen is gone: the first time someone visits, after every update
- * (whenever the top entry in UPDATES below is newer than the last one this browser closed), and when the
+ * (whenever the top entry in UPDATES below is a different version from the last one this browser closed), and when the
  * admin posts a new "Special" note. Closing it is remembered in the browser, so each thing shows once.
  * The round button above the Settings button opens it again any time. The latest update is shown in full,
  * and every update before it is under "Earlier updates" as a version pill (v1.1.0, v1.0.0, ...) that opens
  * like a dropdown.
  *
- * VERSION NUMBER (Major.Minor.Patch, like 1.4.2): read from version.txt in the main folder of the repo,
- * so it's always the version the site is on right now. Change it in every update:
+ * VERSION NUMBER (Major.Minor.Patch, like 1.4.2): it is the `version` of the TOP entry in UPDATES below, and
+ * nowhere else (there is no version.txt any more), so there is only one number to keep right.
+ * It changes only when you decide to post a new update. Pushing, testing and small fixes do NOT change it:
+ * add a line to the top entry instead (see below). When you do post a new update, pick the size:
  *     Major  a big redesign of the site             1.4.2 -> 2.0.0
  *     Minor  a new game or feature                   1.4.2 -> 1.5.0
- *     Patch  a fix, a small tweak, admin-only stuff  1.4.2 -> 1.4.3
- * If version.txt can't be read, the top entry's version is shown instead.
+ *     Patch  a fix or small tweak worth announcing   1.4.2 -> 1.4.3
+ * The window opens by itself when the top version is DIFFERENT from the one this browser last closed (not
+ * "bigger"), so merging updates together or renumbering can never hide a new one from anybody.
+ * Want to look at the window without changing anything? The megaphone button opens it any time.
  *
  * SPECIAL NOTE: written in the admin panel (Site tab > "Update log special"). It's saved in the database
  * at changelog/public = {id, text} and shows as a highlighted "Special" section above everything else.
  *
- * TO ADD AN UPDATE: copy the top entry in UPDATES, paste it above, and change it:
- *     version   the same version you put in version.txt, in quotes: '1.1.0'
- *               (it must be higher than the entry below it, or the window won't open for it)
+ * TO ADD SOMETHING TO THE CURRENT UPDATE (the usual case): add one short line to `added`, `changed` or
+ * `removed` of the TOP entry, and set its `date` to today. The number stays the same. Anyone who already closed
+ * this version won't get the window again, but they will see the new line under the megaphone button.
+ *
+ * TO POST A NEW UPDATE (only when you want everybody to see the window again): copy the top entry in UPDATES,
+ * paste it above, and change it:
+ *     version   a new number in quotes: '1.1.0' (it just has to differ from the entry below it, but keep going up)
  *     date      'YYYY-MM-DD'
  *     note      optional line under the title. Leave it out if you don't need it
  *     added / changed / removed   one short line each; [] when there's nothing.
  *               "Name: details" shows the name in bold.
+ *
+ * TO COMBINE UPDATES: merge their lines into one entry and give it one version. A number nobody has closed
+ * yet is safest: anyone whose last closed version is exactly that number won't get the window again.
+ *
  * Leave out anything in the admin panel or the mod panel: this window is for players.
- * Then change the ?v= after changelog.js in archive/index.html so browsers load the new copy.
+ * Whenever you change this file, also change the ?v= after changelog.js in archive/index.html so browsers load
+ * the new copy.
  */
 (function () {
   'use strict';
 
   var UPDATES = [
     {
-      version: '1.8.0',
+      version: '1.4.0',
       date: '2026-12-05',
       added: [
-        'Favorites: tap the star in the top right of a game on the menu to favorite it. Favorites slide to the top of the list and the star turns yellow. Tap it again to put the game back'
-      ],
-      changed: [],
-      removed: []
-    },
-    {
-      version: '1.7.0',
-      date: '2026-12-04',
-      added: [
+        'Favorites: tap the star in the top right of a game on the menu to favorite it. Favorites slide to the top of the list and the star turns yellow. Tap it again to put the game back',
+        'Space Invaders: shoot your way through waves of aliens, hide behind shields that chip away, and shoot the mystery ship for bonus points. You get 5 lives and up to 3 bullets in the air, and holding fire keeps shooting',
+        'Ink Riot: animated stickman fighting. Invite someone who\u2019s online, or fight the Sketchbot, which learns how you play',
+        'Ink Riot: levels shown next to names, weapons, hats, colors, training, and trophy items for beating players',
+        'Ink Riot: you pick a username once, and it is permanent unless you delete your account. Log in with a username and password (no email). Log out and change password are in the lobby',
         'Duel Wordle: a Players online list in the lobby, like Duel Chess. Search for someone and tap Invite, and you can see who is already in a match'
       ],
       changed: [
+        'Ink Riot: the arena and lobby now fill your screen, including phones held sideways',
+        'Ink Riot: accounts are protected against tampering. Accounts made before this update need to be created again',
         'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone'
       ],
-      removed: []
-    },
-    {
-      version: '1.6.0',
-      date: '2026-12-04',
-      added: [
-        'Ink Riot: log in with a username and password (no email). Log out and change password are in the lobby'
-      ],
-      changed: [
-        'Ink Riot: the arena and lobby now fill your screen, including phones held sideways',
-        'Ink Riot: accounts are protected against tampering. Accounts made before this update need to be created again'
-      ],
-      removed: []
-    },
-    {
-      version: '1.5.0',
-      date: '2026-12-04',
-      added: [
-        'Ink Riot: animated stickman fighting. Invite someone who\u2019s online, or fight the Sketchbot, which learns how you play',
-        'Ink Riot: levels shown next to names, weapons, hats, colors, training, and trophy items for beating players',
-        'Ink Riot: you pick a username once, and it is permanent unless you delete your account'
-      ],
-      changed: [],
-      removed: []
-    },
-    {
-      version: '1.4.1',
-      date: '2026-12-04',
-      added: [],
-      changed: [
-        'Space Invaders is much easier: slower aliens that drop less, fewer and slower enemy shots, 5 lives, and shields that hold up longer',
-        'Space Invaders: you can have up to 3 bullets in the air at once, and hold fire to keep shooting'
-      ],
-      removed: []
-    },
-    {
-      version: '1.4.0',
-      date: '2026-12-04',
-      added: [
-        'Space Invaders: shoot your way through waves of aliens, hide behind shields that chip away, and shoot the mystery ship for bonus points'
-      ],
-      changed: [],
       removed: []
     },
     {
@@ -131,7 +100,7 @@
   ];
 
   var DB_URL = 'https://jaxxedarchive-default-rtdb.firebaseio.com';   // same as firebase-config.js
-  var SEEN_KEY = 'jxUpdateSeen';          // newest update this browser has closed, like "1.0.0"
+  var SEEN_KEY = 'jxUpdateSeen';          // the version of the update this browser last closed, like "1.0.0"
   var SPECIAL_SEEN_KEY = 'jxSpecialSeen'; // id of the newest special note this browser has closed
   var MAX_SHOWN = 5;                      // someone who missed several updates gets up to this many opened for them
   var WAIT_MS = 4000;                     // longest wait for the special note before carrying on without it
@@ -139,48 +108,31 @@
 
   if (!UPDATES.length || !document.createElement('dialog').showModal) return;
 
-  // where this file lives, so version.txt is found no matter which page loads it
-  var here = (document.currentScript && document.currentScript.src) || location.href;
-
   function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function write(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   try { localStorage.removeItem('jxChangelogSeen'); localStorage.removeItem('jxVersion'); } catch (e) {}   // the old commit-count version
 
-  // "1.4.2" -> [1, 4, 2] (anything else counts as 0.0.0)
+  // "1.4.2" -> [1, 4, 2] (anything that isn't Major.Minor.Patch gives null)
   function parts(v) {
     var m = /^\s*v?(\d+)\.(\d+)\.(\d+)\s*$/i.exec(String(v == null ? '' : v));
     return m ? [+m[1], +m[2], +m[3]] : null;
   }
-  function newer(a, b) {
-    var x = parts(a) || [0, 0, 0], y = parts(b) || [0, 0, 0];
-    for (var i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
-    return false;
-  }
+  function same(a, b) { var x = parts(a), y = parts(b); return !!x && !!y && x.join('.') === y.join('.'); }
 
+  // The window opens by itself when the top version is DIFFERENT from the one this browser last closed.
+  // (Not "bigger": merging or renumbering updates can't hide a new one that way.)
   var newest = UPDATES[0];
   var seen = read(SEEN_KEY);
-  var newUpdate = !parts(seen) || newer(newest.version, seen);
-  // the updates marked New: first visit, just the latest one; back after missing some, everything since their last one
-  function isNew(u) { return parts(seen) ? newer(u.version, seen) : u === newest; }
+  var seenAt = -1;   // where in UPDATES the last closed version is; -1 = first visit, or a version that's no longer listed
+  for (var i = 0; i < UPDATES.length; i++) if (same(UPDATES[i].version, seen)) { seenAt = i; break; }
+  var newUpdate = seenAt !== 0;
+  // the updates marked New: after missing some, everything above the last one they closed; otherwise just the latest
+  function isNew(u) { var at = UPDATES.indexOf(u); return seenAt > 0 ? at < seenAt : at === 0; }
 
-  var version = newest.version;   // replaced by version.txt as soon as it's read
   var special = null;             // {id, text} from the admin panel
-  var dialog, verEl, styled = false;
+  var dialog, styled = false;
 
   function fresh(url) { return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now(), { cache: 'no-store' }); }
-
-  function readVersion() {
-    if (!window.fetch) return;
-    fresh(new URL('../version.txt', here).href).then(function (r) {
-      if (!r.ok) throw new Error('version.txt ' + r.status);
-      return r.text();
-    }).then(function (t) {
-      var p = parts(t);
-      if (!p) return;
-      version = p.join('.');
-      if (verEl) verEl.textContent = 'v' + version;
-    }).catch(function () {});
-  }
 
   function readSpecial(done) {
     if (!window.fetch) return done();
@@ -420,8 +372,7 @@
     var title = make('h2', 'jx-cl-title');
     title.id = 'jx-cl-title';
     title.appendChild(document.createTextNode('What\u2019s new'));
-    verEl = make('span', 'jx-cl-ver', 'v' + version);
-    title.appendChild(verEl);
+    title.appendChild(make('span', 'jx-cl-ver', 'v' + newest.version));
     titles.appendChild(title);
     titles.appendChild(make('p', 'jx-cl-date', 'Updated ' + niceDate(newest.date)));
     if (newest.note) titles.appendChild(make('p', 'jx-cl-note', newest.note));
@@ -464,6 +415,7 @@
     function done() {
       write(SEEN_KEY, String(newest.version));
       seen = String(newest.version);
+      seenAt = 0;
       newUpdate = false;
       if (special) write(SPECIAL_SEEN_KEY, special.id);
       if (dialog.open) dialog.close();
@@ -524,7 +476,6 @@
   if (document.body) addButton();
   else document.addEventListener('DOMContentLoaded', addButton);
 
-  readVersion();
   readSpecial(function () {
     var newSpecial = !!special && special.id !== read(SPECIAL_SEEN_KEY);
     if (!newUpdate && !newSpecial) return;   // nothing new for this browser

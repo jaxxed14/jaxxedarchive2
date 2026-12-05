@@ -868,7 +868,7 @@
           </details>
           <details class="more">
             <summary>Post an update to the update log</summary>
-            <p>Change the version in <code>version.txt</code> (Major.Minor.Patch: a new game or feature <code>1.0.0</code> &rarr; <code>1.1.0</code>, a fix <code>1.1.0</code> &rarr; <code>1.1.1</code>, a big redesign <code>1.1.1</code> &rarr; <code>2.0.0</code>). Then add an entry with the same version at the top of <code>shared/changelog.js</code> (the steps are written at the top of that file) and change the <code>?v=</code> after <code>changelog.js</code> in <code>archive/index.html</code>. Leave admin and mod panel changes out of it.</p>
+            <p>Open <code>shared/changelog.js</code> (the steps are written at the top of that file). To add something to the current update, add a line to the first entry and set its date. The version number does not change, so pushing and testing never use up numbers. To post a brand new update, copy the first entry, paste it above, and change its <code>version</code> (Major.Minor.Patch: a new game or feature <code>1.0.0</code> &rarr; <code>1.1.0</code>, a fix <code>1.1.0</code> &rarr; <code>1.1.1</code>, a big redesign <code>1.1.1</code> &rarr; <code>2.0.0</code>). Either way, change the <code>?v=</code> after <code>changelog.js</code> in <code>archive/index.html</code>. Leave admin and mod panel changes out of it.</p>
           </details>
           <details class="more">
             <summary>Send a poll</summary>
