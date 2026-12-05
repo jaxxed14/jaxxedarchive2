@@ -49,6 +49,9 @@ body{display:flex;justify-content:center;min-height:100vh}
 /* menu screens: keep them narrow and centered in the embed */
 #s-name,#s-lobby,#s-queue,#s-invite,#s-setup{width:100%;max-width:520px;align-self:center;margin:auto 0}
 #flash,#inviteBox{width:100%;max-width:520px;align-self:center}
+/* lobby: two cards side by side (play options | players online), stacked on narrow screens */
+#s-lobby{max-width:860px;display:grid;grid-template-columns:1fr 1.25fr;gap:12px;align-items:start}
+@media (max-width:700px){#s-lobby{grid-template-columns:1fr}}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;
   border-bottom:1px solid var(--line);padding-bottom:8px}
 h1{margin:0;font-size:20px;letter-spacing:.5px}
@@ -81,11 +84,17 @@ input:focus{border-color:var(--accent)}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* friend invites */
-.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin-top:2px}
-.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
-.inviteRow{display:flex;gap:10px}
-.inviteRow input{flex:1;min-width:0;width:auto}
-.inviteRow .btn{flex:none}
+#ulist{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}
+.urow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);
+  transition:transform .2s,background .2s}
+.urow:hover{transform:translateX(4px);background:rgba(255,255,255,.1)}
+.urow.new{animation:uin .4s backwards}
+@keyframes uin{from{opacity:0;transform:translateY(10px)}}
+.uav{width:32px;height:32px;border-radius:50%;background:var(--accent);color:#07111f;display:flex;align-items:center;
+  justify-content:center;font-weight:800;flex:none}
+.un{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:2px 6px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.urow,.urow.new{animation:none;transition:none}}
 .flash{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;
   font-size:14px;text-align:center}
 #inviteBox{border-color:var(--accent);gap:12px}
@@ -183,19 +192,21 @@ input:focus{border-color:var(--accent)}
   </section>
 
   <!-- lobby -->
-  <section id="s-lobby" class="card hidden">
-    <h2 id="hello"></h2>
-    <p class="muted">You each get 3 random words. Pick one for your opponent to guess, then race to crack theirs first.</p>
-    <div id="waitCount" class="muted small"></div>
-    <button id="findBtn" class="btn primary big">Find a match</button>
-    <div id="lobbyMsg" class="msg"></div>
-    <div class="divider"><span>or play a friend</span></div>
-    <div class="inviteRow">
-      <input id="inviteInput" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Friend's username">
-      <button id="inviteBtn" class="btn">Invite</button>
+  <section id="s-lobby" class="hidden">
+    <div class="card">
+      <h2 id="hello"></h2>
+      <p class="muted">You each get 3 random words. Pick one for your opponent to guess, then race to crack theirs first. Find a random match, or invite someone who&rsquo;s online.</p>
+      <div id="waitCount" class="muted small"></div>
+      <button id="findBtn" class="btn primary big">Find a match</button>
+      <div id="lobbyMsg" class="msg"></div>
+      <button id="renameBtn" class="btn link">Change username</button>
     </div>
-    <div id="inviteMsg" class="msg"></div>
-    <button id="renameBtn" class="btn link">Change username</button>
+    <div class="card">
+      <h2>Players online</h2>
+      <div id="cnt" class="muted small"></div>
+      <input id="search" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search for a player&hellip;">
+      <div id="ulist"></div>
+    </div>
   </section>
 
   <!-- queue -->
@@ -369,6 +380,7 @@ let typed = '', selectedPick = null, toastT = null, leftTimer = null;
 let out = null;             // our outgoing friend invite: { toId, toName, ref, userRef, accepted, timer, offT, onSnap, onUser }
 let invList = [];           // incoming friend invites: [{ id, name, t }]
 let accepting = false, lastInvHtml = '', flashT = null;
+let usersData = {}, seenU = {};   // everyone online (wordle/users), and who we've already shown in the list
 let lastFitSig = '';
 let showWord = false, wordT = null;   // "Show my word" button state (auto-hides after 3s)
 
@@ -403,7 +415,7 @@ function render() {
   const map = { setup: 's-setup', name: 's-name', lobby: 's-lobby', queue: 's-queue', invite: 's-invite', match: 's-match' };
   Object.keys(map).forEach(k => show(map[k], false));
   if (map[mode]) show(map[mode], true);
-  if (mode === 'lobby') { $('hello').textContent = 'Hi, ' + me.name + '!'; updateQueueUI(); }
+  if (mode === 'lobby') { $('hello').textContent = 'Hi, ' + me.name + '!'; updateQueueUI(); renderUsers(); }
   if (mode === 'queue') updateQueueUI();
   if (mode === 'match') renderMatch();
   renderInvites();
@@ -411,7 +423,6 @@ function render() {
 }
 function fatal(msg) { mode = 'setup'; $('setupMsg').textContent = msg; render(); }
 function nameMsg(t, ok) { const m = $('nameMsg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); }
-function inviteMsg(t, ok) { const m = $('inviteMsg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); }
 function flash(msg) {
   const f = $('flash'); f.textContent = msg; f.classList.remove('hidden'); fit();
   clearTimeout(flashT); flashT = setTimeout(() => { f.classList.add('hidden'); fit(); }, 4500);
@@ -481,7 +492,7 @@ async function onReconnect() {
     r.onDisconnect().remove();
     r.set({ name: me.name, t: TS }).catch(() => {});
   }
-  if (mode === 'match' && cur) registerPresence();
+  if (mode === 'match' && cur) { registerPresence(); markInMatch(true); }
 }
 
 /* ---------- usernames ---------- */
@@ -518,10 +529,33 @@ async function submitName() {
 function attachListeners() {
   if (listening) return; listening = true;
   R('queue').on('value', onQueueSnap);
+  R('users').on('value', s => { usersData = s.val() || {}; renderUsers(); });
   R('invites/' + me.id).on('value', onInviteSnap);
   R('challenges/' + me.id).on('value', onChallengeSnap);
 }
-function goLobby(note) { mode = 'lobby'; $('lobbyMsg').textContent = ''; inviteMsg(note || '', true); attachListeners(); render(); }
+function goLobby(note) { mode = 'lobby'; $('lobbyMsg').textContent = ''; attachListeners(); render(); if (note) flash(note); }
+
+/* ---------- players online (wordle/users) ---------- */
+function renderUsers() {
+  if (mode !== 'lobby') return;
+  const q = $('search').value.trim().toLowerCase();
+  const all = Object.values(usersData).filter(u => u && u.id && u.name && u.id !== me.id);
+  $('cnt').textContent = all.length + ' other player' + (all.length === 1 ? '' : 's') + ' online';
+  const l = all.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+  const nw = {}; l.forEach(u => { nw[u.id] = !seenU[u.id]; });
+  $('ulist').innerHTML = l.length ? l.map(u =>
+    '<div class="urow' + (nw[u.id] ? ' new' : '') + '"><span class="uav">' + esc(u.name[0].toUpperCase()) + '</span><span class="un">' + esc(u.name) + '</span>' +
+    (u.g ? '<span class="tag">In match</span>' : '') +
+    '<button class="btn primary sm" data-inv="' + esc(u.id) + '"' + (u.g || busy ? ' disabled' : '') + '>Invite</button></div>').join('')
+    : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
+  l.forEach(u => { seenU[u.id] = 1; });
+}
+/* flag ourselves as "In match" in the online list while a match is open */
+function markInMatch(on) {
+  if (!me.name) return;
+  const r = R('users/' + me.name.toLowerCase() + '/g');
+  (on ? r.set(true) : r.remove()).catch(() => {});
+}
 
 function onQueueSnap(s) {
   queueData = s.val() || {};
@@ -651,17 +685,18 @@ function showInviteScreen(title, sub, canCancel) {
   $('inviteTitle').textContent = title; $('inviteSub').textContent = sub; show('inviteCancelBtn', canCancel);
 }
 
-async function sendInvite() {
+async function sendInvite(id) {
   if (busy || mode !== 'lobby') return;
-  const name = $('inviteInput').value.trim();
-  if (!/^[A-Za-z0-9_]{3,14}$/.test(name)) return inviteMsg("Type your friend's username (3-14 letters, numbers or underscores).");
-  if (name.toLowerCase() === me.name.toLowerCase()) return inviteMsg("That's your own username. Invite someone else!");
-  busy = true; $('inviteBtn').disabled = true; inviteMsg('Looking for ' + name + '...', true);
+  const listed = Object.values(usersData).find(x => x && x.id === id);
+  if (!listed || !listed.name) return flash('That player just went offline.');
+  if (listed.id === me.id) return;
+  busy = true; renderUsers();
   try {
-    const key = name.toLowerCase();
+    const name = listed.name, key = name.toLowerCase();
     const snap = await withTimeout(R('users/' + key).once('value'), 12000);
     const u = snap.val();
-    if (!u || !u.id) { inviteMsg('No one is online as "' + name + '". Check the spelling and make sure they have this page open.'); return; }
+    if (!u || !u.id) { flash(name + ' just went offline.'); return; }
+    if (u.g) { flash(name + ' is in a match right now.'); return; }
     if (mode !== 'lobby') return;
     const ref = R('challenges/' + u.id + '/' + me.id);
     await withTimeout(ref.onDisconnect().remove(), 12000);
@@ -695,8 +730,8 @@ async function sendInvite() {
     mode = 'invite';
     showInviteScreen('Waiting for ' + o.toName + '...', 'Your invite was sent. The match starts as soon as they accept.', true);
     render();
-  } catch (e) { inviteMsg(friendlyError(e)); }
-  finally { busy = false; $('inviteBtn').disabled = false; }
+  } catch (e) { flash(friendlyError(e)); }
+  finally { busy = false; renderUsers(); }
 }
 
 /* Detach from our outgoing invite and delete it from the database. */
@@ -791,6 +826,7 @@ function enterMatch(mid) {
   typed = ''; selectedPick = null; showWord = false; clearTimeout(wordT);
   R('matches/' + mid).on('value', onMatchSnap);
   registerPresence();
+  markInMatch(true);
   clearInterval(leftTimer); leftTimer = setInterval(checkOppLeft, 1500);
   render();
 }
@@ -821,6 +857,7 @@ function leaveMatch() {
   const m = cur; cur = null; typed = ''; showWord = false; clearTimeout(wordT);
   if (!m) return;
   R('matches/' + m.id).off('value', onMatchSnap);
+  markInMatch(false);
   R('matches/' + m.id + '/presence/' + me.id).remove()
     .then(() => R('matches/' + m.id + '/presence').once('value'))
     .then(s => { if (!s.exists()) return R('matches/' + m.id).remove(); })
@@ -988,8 +1025,11 @@ $('nameBtn').addEventListener('click', submitName);
 $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
 $('findBtn').addEventListener('click', joinQueue);
 $('cancelBtn').addEventListener('click', leaveQueue);
-$('inviteBtn').addEventListener('click', sendInvite);
-$('inviteInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendInvite(); });
+$('search').addEventListener('input', renderUsers);
+$('ulist').addEventListener('click', e => {
+  const b = e.target.closest('[data-inv]');
+  if (b && !b.disabled) sendInvite(b.dataset.inv);
+});
 $('inviteCancelBtn').addEventListener('click', cancelInvite);
 $('inviteBox').addEventListener('click', e => {
   const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
