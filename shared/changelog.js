@@ -33,6 +33,15 @@
 
   var UPDATES = [
     {
+      version: '1.8.0',
+      date: '2026-12-05',
+      added: [
+        'Favorites: tap the star in the top right of a game on the menu to favorite it. Favorites slide to the top of the list and the star turns yellow. Tap it again to put the game back'
+      ],
+      changed: [],
+      removed: []
+    },
+    {
       version: '1.7.0',
       date: '2026-12-04',
       added: [

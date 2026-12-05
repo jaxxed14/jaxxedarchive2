@@ -281,6 +281,28 @@
   .card.in { animation: card-in .85s cubic-bezier(.16, 1, .3, 1) var(--d, 0ms) backwards; }
   @keyframes card-in { from { opacity: 0; transform: translateY(30px) scale(.95); } }
 
+  /* ── favorite star: top right of each card's picture ── */
+  .fav {
+    position: absolute; top: 8px; right: 8px; z-index: 6;
+    display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+    color: #e8e8e8; background: rgba(15, 15, 15, .62); cursor: pointer;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    transition: transform .2s cubic-bezier(.2, .8, .2, 1), background .2s ease, color .2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .fav svg { display: block; fill: none; stroke: currentColor; transition: fill .2s ease, transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+  .fav[aria-pressed="true"] { color: #ffd21f; }
+  .fav[aria-pressed="true"] svg { fill: #ffd21f; transform: scale(1.12); }
+  @media (hover: hover) {
+    .fav:hover { transform: scale(1.12); background: rgba(15, 15, 15, .85); }
+  }
+  .fav:active { transform: scale(.92); }
+  .fav:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  @media (max-width: 560px) {
+    .fav { top: 6px; right: 6px; width: 28px; height: 28px; }
+    .fav svg { width: 16px; height: 16px; }
+  }
+
   /* fewer per row on smaller screens */
   @media (max-width: 1100px) { .catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 800px)  { .catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -894,6 +916,79 @@
 })();
 </script>
 
+<!-- favorites: a star on each card. Starred cards slide to the front of the list (newest favorite first),
+     and are remembered in this browser (localStorage "archiveFavorites", a list of game folder names). -->
+<script>
+(() => {
+  'use strict';
+  const KEY = 'archiveFavorites';
+  const catalog = document.getElementById('catalog');
+  const cards = [...catalog.querySelectorAll('.card')];
+  const idOf = (c) => c.getAttribute('href').split('?')[0].replace(/^(\.\.\/)+/, '').replace(/\/+$/, '');
+  const ids = new Map(cards.map((c) => [c, idOf(c)]));
+  const home = new Map(cards.map((c, i) => [c, i]));   // the original order, used for everything not starred
+  const STAR = '<svg viewBox="0 0 24 24" width="18" height="18" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>';
+
+  let favs = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (Array.isArray(saved)) favs = saved.filter((x) => typeof x === 'string');
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(favs)); } catch (e) {} };
+
+  // starred cards first (newest favorite on top), then the rest in their normal order
+  function ordered() {
+    const rank = (c) => { const i = favs.indexOf(ids.get(c)); return i < 0 ? Infinity : i; };
+    return cards.slice().sort((a, b) => {
+      const ra = rank(a), rb = rank(b);
+      return ra === rb ? home.get(a) - home.get(b) : ra < rb ? -1 : 1;
+    });
+  }
+
+  function render(animate) {
+    const active = document.activeElement;
+    const before = new Map(cards.map((c) => [c, [c.offsetLeft, c.offsetTop]]));
+    ordered().forEach((c) => catalog.appendChild(c));
+    cards.forEach((c) => {
+      const btn = c.querySelector('.fav'), on = favs.includes(ids.get(c)), name = c.querySelector('.card-title').textContent;
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', (on ? 'Remove from favorites: ' : 'Add to favorites: ') + name);
+      btn.title = on ? 'Remove from favorites' : 'Add to favorites';
+    });
+    if (active && active.classList && active.classList.contains('fav')) active.focus({ preventScroll: true });   // moving a node drops focus
+    if (!animate || !cards[0].animate) return;
+    cards.forEach((c) => {
+      if (c.hidden) return;   // hidden by the search box
+      const [x, y] = before.get(c), dx = x - c.offsetLeft, dy = y - c.offsetTop;
+      if (!dx && !dy) return;
+      // `translate` stacks on top of the hover tilt instead of replacing it
+      c.animate({ translate: [dx + 'px ' + dy + 'px', '0px 0px'] }, { duration: 520, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    });
+  }
+
+  cards.forEach((c) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'fav';
+    btn.innerHTML = STAR;
+    c.querySelector('.card-media').appendChild(btn);
+  });
+
+  // the star sits inside the card's link, so stop the click from opening the game
+  const stop = (e) => { if (e.target.closest('.fav')) { e.preventDefault(); e.stopPropagation(); return true; } return false; };
+  catalog.addEventListener('auxclick', stop);
+  catalog.addEventListener('click', (e) => {
+    if (!stop(e)) return;
+    const id = ids.get(e.target.closest('.card'));
+    favs = favs.includes(id) ? favs.filter((x) => x !== id) : [id].concat(favs);
+    save();
+    render(true);
+  });
+
+  render(false);
+})();
+</script>
+
 <!-- submit an idea: opens the Google Form in a new tab -->
 <div class="suggest-wrap">
   <a class="suggest" href="https://forms.gle/au6NnWQqD6bLYrmw7" target="_blank" rel="noopener noreferrer">
@@ -1367,6 +1462,6 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
-<script src="../shared/changelog.js?v=2026-12-04-j"></script>
+<script src="../shared/changelog.js?v=2026-12-05-a"></script>
 </body>
 </html>
