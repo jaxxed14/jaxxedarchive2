@@ -33,6 +33,17 @@
 
   var UPDATES = [
     {
+      version: '1.7.0',
+      date: '2026-12-04',
+      added: [
+        'Duel Wordle: a Players online list in the lobby, like Duel Chess. Search for someone and tap Invite, and you can see who is already in a match'
+      ],
+      changed: [
+        'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone'
+      ],
+      removed: []
+    },
+    {
       version: '1.6.0',
       date: '2026-12-04',
       added: [
