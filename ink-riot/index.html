@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="../shared/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ink Riot</title>
+<!--
+  INK RIOT - online stick-figure fighting.
+  Data lives under wordle/riot/... so the existing "wordle" database rule already covers it.
+    accounts/{name}      saved account (permanent username, XP, coins, items)
+    online/{playerId}    who is on right now
+    challenges/{to}/{from}   invites (same flow as Duel Chess)
+    matches/{id}         live match: each player simulates their own fighter and decides what hits them
+-->
+<style>
+:root{--bg:#14121c;--paper:#f6f0df;--ink:#17151f;--ac:#ff5a4f;--gold:#ffd45e;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.15);--tx:#f6f0df;--mu:#a8a2b8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+#app{max-width:980px;margin:0 auto;padding:10px 14px 18px;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px}
+h1{margin:0;font-size:24px;letter-spacing:2px;font-weight:900;font-style:italic}h1 b{color:var(--ac)}
+h2{margin:0;font-size:18px}h3{margin:6px 0 0;font-size:14px;color:var(--mu)}
+p{margin:0;line-height:1.4}.muted{color:var(--mu)}.small{font-size:13px}.hidden{display:none!important}
+.hr{display:flex;align-items:center;gap:8px}
+.status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mu)}
+.dot{width:8px;height:8px;border-radius:50%;background:#e5534b}.status.on .dot{background:#3fb950}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+input[type=text]{width:100%;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:rgba(0,0,0,.3);color:var(--tx);font-family:inherit;font-size:16px;outline:none}
+input[type=text]:focus{border-color:var(--ac)}
+.btn{padding:11px 16px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:var(--tx);font-family:inherit;font-weight:700;font-size:15px;cursor:pointer;transition:transform .15s,filter .15s}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.15)}.btn:active{transform:scale(.96)}
+.btn:disabled{background:rgba(255,255,255,.12);color:var(--tx);opacity:.45;cursor:default;transform:none;filter:none}
+.btn.p{background:var(--ac);color:#1d0806}.btn.sm{padding:7px 12px;font-size:13px}.btn.big{padding:14px;font-size:17px}
+.btn.link{background:none;color:var(--mu);font-weight:500;text-decoration:underline;font-size:13px}
+.msg{min-height:18px;font-size:14px;color:#ff8a80}
+.flash{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;text-align:center}
+#invBox{display:flex;flex-direction:column;gap:8px}
+.inv{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid var(--ac);border-radius:14px;padding:10px 14px;background:rgba(255,90,79,.16)}
+.inv div:last-child{display:flex;gap:8px}
+.lv{display:inline-block;font-size:11px;font-weight:800;color:#2a1d00;background:var(--gold);border-radius:7px;padding:1px 6px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+#s-name{max-width:480px;width:100%;margin:0 auto}
+.warn{border:3px solid #ff4d4d;background:rgba(255,45,45,.14);border-radius:14px;padding:12px;font-size:14px}
+.warn strong{display:block;font-size:19px;color:#ff8a80;letter-spacing:.5px;margin-bottom:4px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}.check input{width:18px;height:18px;flex:none;accent-color:#ff5a4f}
+#s-lobby{display:grid;grid-template-columns:1fr 1.15fr;gap:12px}
+@media(max-width:720px){#s-lobby{grid-template-columns:1fr}}
+.me{display:flex;gap:12px;align-items:center}
+#mePv{width:110px;height:140px;background:var(--paper);border-radius:12px;flex:none}
+.xp{height:10px;border-radius:6px;background:rgba(0,0,0,.4);overflow:hidden;margin:6px 0 4px}.xp i{display:block;height:100%;background:var(--gold)}
+.coins{color:var(--gold);font-weight:800}
+#ulist{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
+.urow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05)}
+.un{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:11px;color:var(--mu);border:1px solid var(--line);border-radius:8px;padding:2px 6px}
+#pend{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;padding:8px 12px;border-radius:12px;border:1px dashed var(--ac)}
+/* locker */
+#lockTop{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#lkPv{width:200px;height:190px;background:var(--paper);border-radius:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button.on{background:var(--ac);color:#1d0806}
+#shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.item{border:2px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.item.eq{border-color:var(--gold)}.item b{font-size:14px}.item .btn{margin-top:auto}
+/* match */
+#s-match{display:flex;flex-direction:column;gap:8px;align-items:center}
+#stage{position:relative;width:min(100%,960px,calc((100dvh - 190px)*2));min-width:min(100%,320px)}
+#cv{width:100%;aspect-ratio:2/1;display:block;border-radius:14px;background:var(--paper);box-shadow:0 14px 44px rgba(0,0,0,.55);touch-action:none}
+#botNote{font-size:13px;color:var(--mu);min-height:18px;text-align:center}
+#pad{display:none;width:100%;justify-content:space-between;gap:10px;user-select:none;-webkit-user-select:none;touch-action:none}
+#pad div{display:flex;gap:8px;flex-wrap:wrap}
+#pad button{width:56px;height:56px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.12);color:var(--tx);font-family:inherit;font-weight:800;font-size:13px;touch-action:none}
+#pad button.on{background:var(--ac);color:#1d0806}
+@media(pointer:coarse){#pad{display:flex}#keys{display:none}#stage{width:min(100%,960px,calc((100dvh - 250px)*2))}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.modal .card{background:#1d1a28;width:100%;max-width:420px;max-height:92dvh;overflow:auto;text-align:center}
+.crow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.bigname{font-size:30px;font-weight:900;color:var(--gold);word-break:break-all}
+.gain{font-size:17px;font-weight:800;color:var(--gold)}
+</style>
+<link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>INK <b>RIOT</b></h1>
+    <div class="hr">
+      <button class="btn sm" id="sfxB">Sound: on</button>
+      <div class="status" id="status"><span class="dot"></span><span id="statusText">Connecting&hellip;</span></div>
+    </div>
+  </header>
+  <div id="flash" class="flash hidden"></div>
+  <div id="invBox"></div>
+
+  <section id="s-load" class="card"><p id="loadMsg" class="muted">Loading&hellip;</p><button class="btn hidden" id="retryB">Try again</button></section>
+
+  <section id="s-name" class="card hidden">
+    <h2>Create your fighter</h2>
+    <div class="warn"><strong>&#9888; YOUR USERNAME IS FINAL</strong>You can never rename it. The only way to get a different one is to delete your account, which erases your level, coins, weapons and cosmetics.</div>
+    <input type="text" id="nameInput" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username (3-14 letters, numbers, _)">
+    <label class="check"><input type="checkbox" id="agree"><span>I understand my username is <b>permanent</b>.</span></label>
+    <button id="nameBtn" class="btn p big" disabled>Continue</button>
+    <div id="nameMsg" class="msg"></div>
+    <p class="muted small">Your account is remembered by this browser. Clearing site data loses access to it.</p>
+  </section>
+
+  <section id="s-lobby" class="hidden">
+    <div class="card">
+      <div class="me"><canvas id="mePv" width="220" height="280"></canvas><div style="flex:1;min-width:0">
+        <h2 id="hello"></h2><div class="xp"><i id="xpBar"></i></div>
+        <div class="small muted" id="xpTx"></div><div class="small" id="recTx"></div></div></div>
+      <button id="botGo" class="btn p big">Fight the Sketchbot</button>
+      <p class="muted small" id="botTx"></p>
+      <button id="lockerB" class="btn big">Locker &amp; Shop</button>
+      <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b></p>
+      <button id="delB" class="btn link">Delete account</button>
+    </div>
+    <div class="card">
+      <h2>Players online</h2>
+      <div id="cnt" class="muted small"></div>
+      <div id="pend" class="hidden"><span id="pendTx"></span><button class="btn sm" id="pendX">Cancel</button></div>
+      <input type="text" id="search" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Search for a player&hellip;">
+      <div id="ulist"></div>
+    </div>
+  </section>
+
+  <section id="s-locker" class="card hidden">
+    <div id="lockTop"><canvas id="lkPv" width="400" height="380"></canvas>
+      <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:8px">
+        <h2>Locker &amp; Shop</h2><div id="lkInfo"></div>
+        <p class="muted small">Win fights to earn coins and XP. Beating real players pays the most and unlocks trophy items.</p>
+        <button class="btn" id="lkBack">Back to lobby</button></div></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="shop"></div>
+  </section>
+
+  <section id="s-match" class="hidden">
+    <div id="stage"><canvas id="cv" width="960" height="480"></canvas></div>
+    <div id="botNote"></div>
+    <div id="pad">
+      <div><button data-k="left">&#9664;</button><button data-k="right">&#9654;</button><button data-k="block">BLOCK</button></div>
+      <div style="justify-content:flex-end"><button data-k="jump">JUMP</button><button data-k="dash">DASH</button><button data-k="light">HIT</button><button data-k="heavy">HEAVY</button></div>
+    </div>
+    <div class="small muted" id="keys">A/D move &middot; W jump &middot; S block &middot; J hit &middot; K heavy &middot; L dash</div>
+    <button class="btn sm" id="leaveB">Leave</button>
+  </section>
+</div>
+
+<div id="finalM" class="modal hidden"><div class="card">
+  <h2>Last chance to check</h2><div class="bigname" id="finalName"></div>
+  <div class="warn"><strong>THIS CANNOT BE CHANGED</strong>This is your name for as long as the account exists.</div>
+  <div class="crow"><button class="btn" id="finalNo">Go back</button><button class="btn p" id="finalYes">Lock it in forever</button></div>
+</div></div>
+<div id="delM" class="modal hidden"><div class="card">
+  <h2>Delete your account?</h2>
+  <div class="warn"><strong>EVERYTHING IS ERASED</strong>Level, coins, items and your username. This cannot be undone.</div>
+  <p class="small">Type <b id="delName"></b> to confirm.</p>
+  <input type="text" id="delInput" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="crow"><button class="btn" id="delNo">Keep my account</button><button class="btn p" id="delYes" disabled>Delete forever</button></div>
+</div></div>
+<div id="endM" class="modal hidden"><div class="card">
+  <h2 id="endT"></h2><p id="endS" class="muted"></p><div id="endG"></div>
+  <div class="crow"><button class="btn p hidden" id="endAgain">Rematch bot</button><button class="btn" id="endLobby">Lobby</button></div>
+</div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+(function () {
+'use strict';
+const CFG = {
+  apiKey: "AIzaSyC7_n5f5x1a1bz8Cko_3E7nzhX4sBp362w", authDomain: "jaxxedarchive.firebaseapp.com",
+  databaseURL: "https://jaxxedarchive-default-rtdb.firebaseio.com", projectId: "jaxxedarchive",
+  storageBucket: "jaxxedarchive.firebasestorage.app", messagingSenderId: "495939418727",
+  appId: "1:495939418727:web:32a574d4b492647ee8f2c2"
+};
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle('hidden', on === false);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+function store(kind, key, val) {
+  try { const s = kind === 's' ? sessionStorage : localStorage; if (val === undefined) return s.getItem(key); if (val === null) s.removeItem(key); else s.setItem(key, val); } catch (e) {}
+  return null;
+}
+function rid() { const a = new Uint8Array(12); crypto.getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join(''); }
+
+/* ---------- sound (synthesized) ---------- */
+let AC = null, muted = store('l', 'inkriot_mute') === '1';
+function tone(f, d, ty, v, t0, f2) {
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + (t0 || 0);
+    o.type = ty || 'sine'; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(v || .12, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
+  } catch (e) {}
+}
+const sfx = {
+  swing: () => tone(380, .08, 'sine', .05, 0, 120),
+  hit: () => { tone(160, .12, 'square', .13, 0, 50); },
+  heavy: () => { tone(110, .22, 'sawtooth', .2, 0, 35); },
+  block: () => tone(900, .06, 'square', .06, 0, 600),
+  jump: () => tone(260, .1, 'triangle', .08, 0, 520),
+  bell: () => { tone(880, .35, 'triangle', .14); tone(1320, .25, 'triangle', .07); },
+  inv: () => { tone(660, .12); tone(880, .2, 'sine', .12, .12); },
+  buy: () => { tone(784, .08, 'triangle', .12); tone(1175, .15, 'triangle', .12, .08); },
+  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .25, 'triangle', .14, i * .12)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, .3, 'sawtooth', .08, i * .15))
+};
+
+/* ---------- items ---------- */
+// weapon timings are [wind-up, active, recovery] in seconds: l = hit, h = heavy
+const W = {
+  fists:    { name: 'Fists', price: 0, lv: 1, reach: 48, dmg: [6, 13], l: [.07, .08, .13], h: [.26, .10, .28], kb: 1, note: 'Quick and balanced' },
+  bat:      { name: 'Baseball Bat', price: 200, lv: 2, reach: 70, dmg: [7, 16], l: [.11, .08, .17], h: [.32, .10, .32], kb: 1.35, note: 'Big knockback' },
+  nunchucks:{ name: 'Nunchucks', price: 350, lv: 4, reach: 62, dmg: [5, 12], l: [.05, .08, .09], h: [.20, .12, .22], kb: .8, note: 'Fastest weapon' },
+  katana:   { name: 'Katana', price: 600, lv: 6, reach: 86, dmg: [7, 16], l: [.10, .08, .17], h: [.30, .10, .32], kb: 1, note: 'Long and sharp' },
+  spear:    { name: 'Spear', price: 750, lv: 8, reach: 112, dmg: [7, 14], l: [.13, .08, .21], h: [.36, .10, .38], kb: 1, note: 'Longest reach, slower' },
+  hammer:   { name: 'Mega Hammer', price: 1000, lv: 10, reach: 76, dmg: [11, 23], l: [.18, .09, .25], h: [.46, .12, .44], kb: 1.7, note: 'Slow. Hurts a lot' }
+};
+const COLORS = {
+  black: { name: 'Black Ink', c: '#17151f', price: 0 }, red: { name: 'Red Ink', c: '#d9352b', price: 0 },
+  blue: { name: 'Blue Ink', c: '#2257d6', price: 0 }, green: { name: 'Green Ink', c: '#188a45', price: 80 },
+  purple: { name: 'Purple Ink', c: '#7b3fd1', price: 120 }, orange: { name: 'Orange Ink', c: '#e8731a', price: 120 },
+  pink: { name: 'Pink Ink', c: '#e23c8e', price: 150 }, rainbow: { name: 'Rainbow Ink', c: 'rainbow', price: 900, lv: 12 },
+  gold: { name: 'Gold Ink', c: '#c89400', wins: 25 }
+};
+const HATS = {
+  none: { name: 'No hat', price: 0 }, cap: { name: 'Ball Cap', price: 100 }, tophat: { name: 'Top Hat', price: 250 },
+  wizard: { name: 'Wizard Hat', price: 350, lv: 5 }, horns: { name: 'Horns', price: 400, lv: 7 }, halo: { name: 'Halo', price: 500, lv: 9 },
+  headband: { name: 'Fighter Headband', wins: 1 }, crown: { name: 'Champion Crown', wins: 10 }
+};
+const FACES = {
+  dots: { name: 'Dot Eyes', price: 0 }, angry: { name: 'Angry Brows', price: 80 }, shades: { name: 'Shades', price: 200 },
+  cyclops: { name: 'Cyclops', price: 300, lv: 4 }
+};
+const TRAILS = {
+  none: { name: 'No trail', price: 0 }, ink: { name: 'Ink Drips', price: 150 }, sparks: { name: 'Sparks', wins: 5 },
+  flames: { name: 'Flames', price: 700, lv: 10 }
+};
+const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { name: 'Grit', note: '+5% health per rank' }, hustle: { name: 'Hustle', note: '+3% speed per rank' } };
+const CATS = { weapon: ['Weapons', W], color: ['Ink color', COLORS], hat: ['Hats', HATS], face: ['Faces', FACES], trail: ['Trails', TRAILS], train: ['Training', TRAIN] };
+const TRAIN_MAX = 5, trainCost = r => 150 * (r + 1);
+
+/* ---------- levels ---------- */
+function levelInfo(xp) {
+  let lv = 1, left = xp || 0;
+  while (lv < 99 && left >= 100 + (lv - 1) * 50) { left -= 100 + (lv - 1) * 50; lv++; }
+  return { lv: lv, into: left, need: 100 + (lv - 1) * 50 };
+}
+const lvOf = a => levelInfo(a.xp).lv;
+const lvTag = l => '<span class="lv">Lv ' + (+l || 1) + '</span>';
+
+/* ---------- account ---------- */
+let DB, TS, serverOffset = 0, connectedOnce = false;
+const R = p => DB.ref('wordle/riot/' + p);
+const me = { id: store('s', 'inkriot_pid') || rid() };
+store('s', 'inkriot_pid', me.id);
+let A = null, AKEY = '', TOKEN = '';
+
+function norm(a) {
+  a = Object.assign({ xp: 0, coins: 0, wins: 0, losses: 0, pvp: 0, skill: .25 }, a);
+  a.owned = Object.assign({}, a.owned);
+  a.eq = Object.assign({ weapon: 'fists', color: 'black', hat: 'none', face: 'dots', trail: 'none' }, a.eq);
+  a.train = Object.assign({ power: 0, grit: 0, hustle: 0 }, a.train);
+  a.habits = Object.assign({ light: 0, heavy: 0, jump: 0, block: 0, dash: 0 }, a.habits);
+  return a;
+}
+const lookOf = eq => ({ weapon: W[eq.weapon] ? eq.weapon : 'fists', color: COLORS[eq.color] ? eq.color : 'black', hat: HATS[eq.hat] ? eq.hat : 'none', face: FACES[eq.face] ? eq.face : 'dots', trail: TRAILS[eq.trail] ? eq.trail : 'none' });
+function owns(a, cat, id) {
+  const it = CATS[cat][1][id];
+  if (it.wins) return a.pvp >= it.wins;
+  return it.price === 0 || !!a.owned[cat + '_' + id];
+}
+// every change to the account goes through here so two tabs can't overwrite each other
+async function mutate(fn) {
+  let refused = false;
+  const res = await R('accounts/' + AKEY).transaction(c => {
+    if (!c) return c;                       // not loaded yet: Firebase retries with the real value
+    if (c.token !== TOKEN) return;
+    const a = norm(c);
+    refused = fn(a) === false;
+    return refused ? undefined : a;
+  }, undefined, false);
+  if (res.committed && res.snapshot.val()) { A = norm(res.snapshot.val()); onAccount(); return true; }
+  return false;
+}
+function onAccount() {
+  if (!A) return;
+  if (mode === 'lobby') renderMe();
+  if (mode === 'locker') renderShop();
+  setOnline();
+}
+function setOnline() {
+  if (!A) return;
+  const r = R('online/' + me.id);
+  r.onDisconnect().remove();
+  r.set({ id: me.id, name: A.name, lv: lvOf(A), g: !!(G && !G.done) }).catch(() => {});
+}
+
+/* ---------- screens ---------- */
+let mode = 'load', flashT = null, busy = false;
+function go(m) {
+  mode = m;
+  ['load', 'name', 'lobby', 'locker', 'match'].forEach(k => show('s-' + k, k === m));
+  if (m === 'lobby') { renderMe(); renderUsers(); renderPend(); }
+  if (m === 'locker') renderShop();
+  renderInv();
+  window.scrollTo(0, 0);
+}
+function flash(msg) { const f = $('flash'); f.textContent = msg; show('flash'); clearTimeout(flashT); flashT = setTimeout(() => show('flash', false), 4500); }
+function friendly(e) {
+  const s = String((e && e.message) || e);
+  if (/permission_denied/i.test(s)) return 'The database refused the request. Check that the "wordle" rule is published.';
+  if (/timeout/i.test(s)) return "Can't reach the database. Check your connection.";
+  return s;
+}
+
+/* ---------- boot + sign in ---------- */
+function loadFail(t) { $('loadMsg').textContent = t; show('retryB'); go('load'); }
+function boot() {
+  $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on');
+  requestAnimationFrame(frame);
+  if (typeof firebase === 'undefined') return loadFail('Could not load Firebase. Check your internet connection.');
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(CFG);
+    DB = firebase.database(); TS = firebase.database.ServerValue.TIMESTAMP;
+  } catch (e) { return loadFail('Firebase failed to start: ' + e.message); }
+  DB.ref('.info/serverTimeOffset').on('value', s => { serverOffset = s.val() || 0; });
+  DB.ref('.info/connected').on('value', s => {
+    const on = s.val() === true;
+    $('status').classList.toggle('on', on);
+    $('statusText').textContent = on ? 'Online' : (connectedOnce ? 'Reconnecting...' : 'Connecting...');
+    if (on) { if (connectedOnce) onReconnect(); connectedOnce = true; }
+  });
+  signIn();
+}
+async function signIn() {
+  show('retryB', false); $('loadMsg').textContent = 'Loading…'; go('load');
+  let saved = null;
+  try { saved = JSON.parse(store('l', 'inkriot_account')); } catch (e) {}
+  if (!saved || !saved.name || !saved.token) return go('name');
+  try {
+    const v = (await withTimeout(R('accounts/' + saved.name.toLowerCase()).once('value'), 12000)).val();
+    if (!v || v.token !== saved.token) { store('l', 'inkriot_account', null); $('nameMsg').textContent = 'Your old account no longer exists. Create a new one.'; return go('name'); }
+    enter(saved.name.toLowerCase(), saved.token, v);
+  } catch (e) { loadFail(friendly(e)); }
+}
+let unsub = [];
+function enter(key, token, data) {
+  AKEY = key; TOKEN = token; A = norm(data);
+  const acc = R('accounts/' + key), on = R('online'), ch = R('challenges/' + me.id);
+  const f1 = acc.on('value', s => { const v = s.val(); if (v && v.token === TOKEN) { A = norm(v); onAccount(); } else if (A) signedOut(); });
+  const f2 = on.on('value', s => { usersData = s.val() || {}; renderUsers(); });
+  const f3 = ch.on('value', onChallenges);
+  unsub = [() => acc.off('value', f1), () => on.off('value', f2), () => ch.off('value', f3)];
+  setOnline(); go('lobby');
+}
+function signedOut() {
+  unsub.forEach(f => f()); unsub = [];
+  stopOut(); closeMatch(true);
+  A = null; AKEY = TOKEN = ''; invList = []; seenInv = {};
+  store('l', 'inkriot_account', null);
+  R('online/' + me.id).remove().catch(() => {});
+  R('challenges/' + me.id).remove().catch(() => {});
+  show('delM', false); show('endM', false);
+  $('nameInput').value = ''; $('agree').checked = false; $('nameBtn').disabled = true;
+  go('name');
+}
+function onReconnect() {
+  if (A) setOnline();
+  if (out) { out.ref.onDisconnect().remove(); out.ref.set(inviteData()).catch(() => {}); }
+  if (G && G.online) regPresence();
+}
+function validName(n) {
+  if (!/^[A-Za-z0-9_]{3,14}$/.test(n)) return 'Use 3-14 letters, numbers or underscores.';
+  const leet = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't' };
+  const flat = n.toLowerCase().replace(/_/g, '').replace(/[013457]/g, c => leet[c]);
+  if (['fuck', 'shit', 'bitch', 'cunt', 'porn', 'nazi', 'rape', 'slut', 'whore', 'nigg', 'fag', 'hitler', 'penis', 'vagina', 'sex', 'sketchbot'].some(b => flat.indexOf(b) !== -1)) return 'Please pick a different username.';
+  return '';
+}
+async function askFinal() {
+  const n = $('nameInput').value.trim(), err = validName(n);
+  if (!$('agree').checked) return;
+  if (err) { $('nameMsg').textContent = err; return; }
+  if (busy) return; busy = true; $('nameMsg').textContent = '';
+  try {
+    if ((await withTimeout(R('accounts/' + n.toLowerCase()).once('value'), 12000)).exists()) { $('nameMsg').textContent = 'That username is taken.'; return; }
+    $('finalName').textContent = n; show('finalM');
+  } catch (e) { $('nameMsg').textContent = friendly(e); }
+  finally { busy = false; }
+}
+async function createAccount() {
+  if (busy) return; busy = true;
+  const name = $('finalName').textContent, key = name.toLowerCase(), token = rid() + rid();
+  try {
+    const data = norm({ name: name, token: token, coins: 100 });
+    const res = await withTimeout(R('accounts/' + key).transaction(c => c ? undefined : data, undefined, false), 12000);
+    show('finalM', false);
+    if (!res.committed) { $('nameMsg').textContent = 'Someone just took that username.'; return; }
+    store('l', 'inkriot_account', JSON.stringify({ name: name, token: token }));
+    enter(key, token, data);
+  } catch (e) { show('finalM', false); $('nameMsg').textContent = friendly(e); }
+  finally { busy = false; }
+}
+async function deleteAccount() {
+  if (!A || $('delInput').value.trim().toLowerCase() !== AKEY) return;
+  const key = AKEY;
+  try {
+    unsub.forEach(f => f()); unsub = [];
+    await withTimeout(R('accounts/' + key).remove(), 12000);
+    signedOut();
+    flash('Account deleted.');
+  } catch (e) { show('delM', false); flash(friendly(e)); signIn(); }
+}
+
+/* ---------- lobby ---------- */
+let usersData = {};
+function renderMe() {
+  if (!A) return;
+  const li = levelInfo(A.xp);
+  $('hello').innerHTML = esc(A.name) + lvTag(li.lv);
+  $('xpBar').style.width = (li.into / li.need * 100) + '%';
+  $('xpTx').textContent = li.into + ' / ' + li.need + ' XP to level ' + (li.lv + 1);
+  $('recTx').innerHTML = '<span class="coins">' + A.coins + ' coins</span> &middot; ' + A.wins + 'W ' + A.losses + 'L &middot; ' + A.pvp + ' players beaten';
+  $('botTx').textContent = 'It learns how you fight and adjusts. Right now it is level ' + botLevel(A.skill) + '. ' + habitText(A.habits);
+}
+function renderUsers() {
+  if (mode !== 'lobby' || !A) return;
+  const q = $('search').value.trim().toLowerCase(), seen = {};
+  const all = Object.values(usersData).filter(u => u && u.id && u.name && u.id !== me.id && u.name !== A.name && !seen[u.name] && (seen[u.name] = 1));
+  $('cnt').textContent = all.length + ' other player' + (all.length === 1 ? '' : 's') + ' online';
+  const l = all.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+  $('ulist').innerHTML = l.length ? l.map(u =>
+    '<div class="urow"><span class="un">' + esc(u.name) + lvTag(u.lv) + '</span>' + (u.g ? '<span class="tag">In match</span>' : '') +
+    '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button></div>').join('')
+    : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
+}
+
+/* ---------- invites (same flow as Duel Chess) ---------- */
+let out = null, invList = [], lastInv = '', seenInv = {}, accepting = false;
+const myCard = () => ({ name: A.name, lv: lvOf(A), look: lookOf(A.eq), train: A.train });
+const inviteData = () => Object.assign(myCard(), { t: TS });
+function renderPend() { show('pend', !!out); if (out) $('pendTx').textContent = 'Invite sent to ' + out.name + '. Waiting for an answer...'; }
+async function sendInvite(id) {
+  if (busy || out || mode !== 'lobby') return;
+  const u = Object.values(usersData).find(x => x && x.id === id);
+  if (!u) return;
+  busy = true;
+  try {
+    const ref = R('challenges/' + id + '/' + me.id);
+    await withTimeout(ref.onDisconnect().remove(), 12000);
+    await withTimeout(ref.set(inviteData()), 12000);
+    const o = { ref: ref, name: u.name };
+    out = o;
+    o.fn = s => {
+      if (out !== o) return;
+      const v = s.val(); if (!v) return;
+      if (v.declined) { stopOut(); flash(o.name + ' declined your invite.'); }
+      else if (v.match) { stopOut(); enterMatch(v.match); }
+    };
+    ref.on('value', o.fn);
+    o.timer = setTimeout(() => { if (out === o) { stopOut(); flash(o.name + " didn't answer, so the invite expired."); } }, 60000);
+    renderPend(); renderUsers();
+  } catch (e) { flash(friendly(e)); }
+  finally { busy = false; }
+}
+function stopOut() {
+  const o = out; if (!o) return; out = null;
+  clearTimeout(o.timer); o.ref.off('value', o.fn); o.ref.remove().catch(() => {});
+  renderPend(); renderUsers();
+}
+function onChallenges(s) {
+  const v = s.val() || {};
+  invList = Object.keys(v).filter(k => v[k] && v[k].name && !v[k].match && !v[k].declined).map(k => Object.assign({ id: k }, v[k])).sort((a, b) => (a.t || 0) - (b.t || 0));
+  if (invList.some(i => !seenInv[i.id])) sfx.inv();
+  seenInv = {}; invList.forEach(i => { seenInv[i.id] = 1; });
+  renderInv();
+}
+function renderInv() {
+  const ok = mode === 'lobby' || mode === 'locker' || (mode === 'match' && G && (!G.online || G.done));
+  const html = ok ? invList.map(i =>
+    '<div class="inv"><div><b>' + esc(i.name) + '</b>' + lvTag(i.lv) + ' invited you to fight</div><div>' +
+    '<button class="btn p sm" data-acc="' + esc(i.id) + '">Accept</button><button class="btn sm" data-dec="' + esc(i.id) + '">Decline</button></div></div>').join('') : '';
+  if (html === lastInv) return; lastInv = html; $('invBox').innerHTML = html;
+}
+function declineInv(id) {
+  R('challenges/' + me.id + '/' + id).transaction(c => (c && !c.match) ? Object.assign({}, c, { declined: true }) : c, undefined, false).catch(() => {});
+}
+async function acceptInv(id) {
+  if (accepting || !A) return;
+  const inv = invList.find(i => i.id === id); if (!inv) return;
+  accepting = true;
+  try {
+    const mid = R('matches').push().key, p = {};
+    p[id] = { name: inv.name, lv: inv.lv || 1, look: lookOf(inv.look || {}), train: inv.train || {} };
+    p[me.id] = myCard();
+    await withTimeout(R('matches/' + mid).set({ a: id, b: me.id, p: p, t: TS }), 12000);
+    let stale = false;
+    const res = await R('challenges/' + me.id + '/' + id).transaction(c => {
+      if (!c) return c;
+      stale = !!(c.match || c.declined);
+      return stale ? undefined : Object.assign({}, c, { match: mid });
+    }, undefined, false);
+    if (!res.committed || stale || !res.snapshot.val()) { R('matches/' + mid).remove().catch(() => {}); flash('That invite is no longer available.'); return; }
+    if (out) stopOut();
+    enterMatch(mid);
+  } catch (e) { flash(friendly(e)); }
+  finally { accepting = false; }
+}
+
+/* ---------- fighters ---------- */
+const WW = 960, WH = 480, FLOOR = 410, GRAV = 2300, ROUND_S = 60, WINS = 2;
+function makeFighter(info, side) {
+  const t = Object.assign({ power: 0, grit: 0, hustle: 0 }, info.train);
+  Object.keys(t).forEach(k => { t[k] = clamp(+t[k] || 0, 0, TRAIN_MAX); });
+  const f = { name: info.name, lv: info.lv, look: lookOf(info.look || {}), train: t, side: side, maxHp: Math.round(100 * (1 + .05 * t.grit)), dmgK: 1 + .04 * t.power, spd: 275 * (1 + .03 * t.hustle), score: 0, seq: 0, fx: [] };
+  resetFighter(f);
+  return f;
+}
+function resetFighter(f) {
+  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null });
+}
+function setAct(f, a, dur) { f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
+const phases = (f, a) => W[f.look.weapon][a === 'heavy' ? 'h' : 'l'];
+const busyAct = f => (f.act === 'light' || f.act === 'heavy' || f.act === 'dash' || f.act === 'hurt') && f.t < f.dur;
+const onGround = f => f.y >= FLOOR - .5;
+
+// one step of a fighter that this device controls (you, or the bot)
+function stepFighter(f, foe, inp, dt) {
+  f.t += dt; f.dashCd -= dt; f.inv -= dt; f.comboT -= dt;
+  if (f.comboT <= 0) f.combo = 0;
+  if (f.act === 'ko' || f.act === 'win') { f.vx *= .9; }
+  else if (!busyAct(f)) {
+    f.face = foe.x >= f.x ? 1 : -1;
+    const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), g = onGround(f);
+    if (inp.dash > 0 && f.dashCd <= 0) {
+      inp.dash = 0; setAct(f, 'dash', .2); f.dashDir = dir || f.face; f.dashCd = .75; f.inv = .16; sfx.swing();
+    } else if (inp.light > 0 || inp.heavy > 0) {
+      const a = inp.heavy > 0 ? 'heavy' : 'light', p = phases(f, a);
+      inp.light = inp.heavy = 0; setAct(f, a, p[0] + p[1] + p[2]); sfx.swing();
+    } else if (inp.jump > 0 && g) {
+      inp.jump = 0; f.vy = -760; f.y -= 1; setAct(f, 'jump'); sfx.jump();
+    } else if (inp.block && g) {
+      if (f.act !== 'block') setAct(f, 'block');
+      f.vx = 0;
+    } else {
+      f.vx = dir * f.spd;
+      const want = !onGround(f) ? 'jump' : dir ? 'run' : 'idle';
+      if (f.act !== want) setAct(f, want);
+    }
+  }
+  if (f.act === 'dash') f.vx = f.dashDir * 720;
+  else if (busyAct(f) && onGround(f)) f.vx *= Math.pow(.0008, dt);
+  f.vy += GRAV * dt;
+  f.x = clamp(f.x + f.vx * dt, 34, WW - 34);
+  f.y += f.vy * dt;
+  if (f.y >= FLOOR) { f.y = FLOOR; f.vy = 0; }
+  // don't stand inside each other
+  const dx = f.x - foe.x;
+  if (f.act !== 'dash' && f.act !== 'ko' && foe.act !== 'ko' && Math.abs(dx) < 34 && Math.abs(f.y - foe.y) < 60) f.x = clamp(f.x + (dx >= 0 ? 1 : -1) * (34 - Math.abs(dx)) * .5, 34, WW - 34);
+  for (const k of ['light', 'heavy', 'jump', 'dash']) if (inp[k] > 0) inp[k] -= dt;
+}
+// did this fighter's attack just reach the other one?
+function checkAttack(f, foe) {
+  if ((f.act !== 'light' && f.act !== 'heavy') || f.hitDone || foe.act === 'ko') return null;
+  const p = phases(f, f.act);
+  if (f.t < p[0] || f.t > p[0] + p[1]) return null;
+  const w = W[f.look.weapon], d = (foe.x - f.x) * f.face;
+  if (d < -18 || d > w.reach + 20 || Math.abs(f.y - foe.y) > 84) return null;
+  f.hitDone = true;
+  const h = f.act === 'heavy';
+  return { dmg: Math.round(w.dmg[h ? 1 : 0] * f.dmgK * 10) / 10, heavy: h, dir: f.face, kb: w.kb };
+}
+// the fighter being hit decides what the hit does
+function takeHit(f, h) {
+  if (f.act === 'ko' || f.inv > 0) return 'miss';
+  const blocking = f.act === 'block' && f.face === -h.dir;
+  if (blocking && !h.heavy) { f.hp = Math.max(1, f.hp - 1); f.x = clamp(f.x + h.dir * 14, 34, WW - 34); spark(f, 'block'); sfx.block(); return 'block'; }
+  const dmg = blocking ? h.dmg * .5 : h.dmg;
+  f.hp = Math.max(0, f.hp - dmg);
+  f.combo++; f.comboT = 1.1;
+  f.vx = h.dir * (h.heavy ? 430 : 210) * h.kb;
+  if (h.heavy) { f.vy = -240; f.y = Math.min(f.y, FLOOR - 1); }
+  spark(f, blocking ? 'break' : h.heavy ? 'heavy' : 'hit', Math.round(dmg));
+  (h.heavy ? sfx.heavy : sfx.hit)();
+  shake = h.heavy ? 12 : 5;
+  if (f.hp <= 0) { setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1); return 'ko'; }
+  setAct(f, 'hurt', blocking ? .6 : h.heavy ? .42 : .24);
+  if (f.combo >= 3) { f.inv = .6; f.combo = 0; }       // no endless combos
+  return 'hit';
+}
+
+/* ---------- adaptive bot ---------- */
+const botLevel = s => 1 + Math.round(clamp(s, 0, 1) * 29);
+function habitShare(h) { const n = h.light + h.heavy + h.jump + h.block + h.dash; const s = {}; for (const k in h) s[k] = n ? h[k] / n : 0; s.n = n; return s; }
+function habitText(h) {
+  const s = habitShare(h);
+  if (s.n < 12) return 'It is still studying you.';
+  const top = ['light', 'heavy', 'jump', 'block', 'dash'].sort((a, b) => s[b] - s[a])[0];
+  return { light: 'It noticed you spam quick hits, so it blocks and punishes.', heavy: 'It noticed you love heavy attacks, so it dodges and interrupts them.', jump: 'It noticed you jump a lot, so it catches you on the way down.', block: 'It noticed you block a lot, so it breaks your guard with heavies.', dash: 'It noticed you dash a lot, so it waits and strikes after.' }[top];
+}
+function botThink(b, p, dt) {
+  const k = G.ai, inp = G.botInp, s = clamp(A.skill, 0, 1), h = habitShare(merged(A.habits, G.habits));
+  k.next -= dt; k.hold -= dt;
+  if (k.hold <= 0) inp.block = false;
+  if (k.next > 0) return;
+  k.next = lerp(.34, .09, s) * (.7 + Math.random() * .6);
+  inp.left = inp.right = false;
+  const reach = W[b.look.weapon].reach, d = Math.abs(p.x - b.x), toward = p.x > b.x ? 'right' : 'left', away = p.x > b.x ? 'left' : 'right';
+  const threat = (p.act === 'light' || p.act === 'heavy') && p.t < p.dur * .6 && d < W[p.look.weapon].reach + 40;
+  const r = Math.random();
+  if (threat && r < .12 + s * .62 + (p.act === 'light' ? h.light * .3 : h.heavy * .3) * s) {
+    if (p.act === 'heavy') { if (Math.random() < .55) { inp[away] = true; inp.dash = .15; } else if (d < reach) inp.light = .15; else inp.jump = .15; }
+    else { inp.block = true; k.hold = .22 + Math.random() * .2; }
+    return;
+  }
+  if (h.jump > .25 && !onGround(p) && p.vy > 0 && d < reach + 30 && Math.random() < s) { inp.light = .2; return; }
+  if (p.act === 'hurt' && d < reach + 10) { inp[Math.random() < .3 ? 'heavy' : 'light'] = .2; return; }
+  if (d > reach + 6) {
+    inp[toward] = true;
+    if (d > 230 && Math.random() < s * .25) inp.dash = .15;
+    if (Math.random() < .03 + s * .05) inp.jump = .15;
+  } else if (Math.random() < .3 + s * .55) {
+    const heavyP = p.act === 'block' ? .35 + s * .6 : .16 + h.block * .6 * s;
+    if (Math.random() < heavyP) inp.heavy = .2; else inp.light = .2;
+  } else if (Math.random() < .35) inp[away] = true;
+  else if (Math.random() < .3 + h.light * s) { inp.block = true; k.hold = .3; }
+}
+const merged = (a, b) => ({ light: a.light + b.light, heavy: a.heavy + b.heavy, jump: a.jump + b.jump, block: a.block + b.block, dash: a.dash + b.dash });
+
+/* ---------- matches ---------- */
+let G = null, gk = 0, shake = 0, parts = [];
+const held = { left: false, right: false, block: false }, presses = { light: 0, heavy: 0, jump: 0, dash: 0 };
+const noPress = () => ({ left: false, right: false, block: false, light: 0, heavy: 0, jump: 0, dash: 0 });
+const now = () => Date.now() + serverOffset;
+function clearInput() { held.left = held.right = held.block = false; presses.light = presses.heavy = presses.jump = presses.dash = 0; document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on')); }
+
+function newMatch(o) {
+  closeMatch(true);
+  G = Object.assign({ key: ++gk, round: 1, phase: 'wait', pt: 0, left: ROUND_S, done: false, banner: '', habits: { light: 0, heavy: 0, jump: 0, block: 0, dash: 0 }, off: [] }, o);
+  parts = []; clearInput();
+  show('endM', false);
+  $('botNote').textContent = G.online ? '' : 'Sketchbot: ' + habitText(A.habits);
+  $('leaveB').textContent = 'Leave';
+  go('match');
+  setOnline();
+}
+function startBot() {
+  const s = clamp(A.skill, 0, 1);
+  const pool = Object.keys(W).slice(0, 1 + Math.round(s * 5));
+  const pickK = o => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
+  const info = { name: 'Sketchbot', lv: botLevel(s), look: { weapon: pool[Math.floor(Math.random() * pool.length)], color: ['red', 'blue', 'green', 'purple', 'orange'][Math.floor(Math.random() * 5)], hat: pickK(HATS), face: pickK(FACES), trail: 'none' }, train: { power: Math.floor(s * 3), grit: Math.floor(s * 3), hustle: Math.floor(s * 2) } };
+  if (COLORS[info.look.color].c === COLORS[A.eq.color].c) info.look.color = 'black';
+  const mine = makeFighter(myCard(), 0), bot = makeFighter(info, 1);
+  bot.dmgK *= .65 + s * .35; bot.spd *= .72 + s * .28;
+  newMatch({ online: false, mine: mine, foe: bot, ai: { next: .5, hold: 0 }, botInp: noPress() });
+  beginRound(1, now() + 2600);
+}
+async function enterMatch(mid) {
+  try {
+    const d = (await withTimeout(R('matches/' + mid).once('value'), 12000)).val();
+    if (!d || !d.p || !A) return;
+    const side = d.a === me.id ? 0 : 1, oid = side ? d.a : d.b;
+    newMatch({ online: true, mid: mid, host: side === 0, oid: oid, mine: makeFighter(d.p[me.id], side), foe: makeFighter(d.p[oid], 1 - side), seen: false, results: {}, starts: {}, sendT: 0, lastSent: '', waited: 0 });
+    const g = G, base = 'matches/' + mid;
+    const listen = (path, ev, fn) => { const ref = R(base + '/' + path); const cb = ref.on(ev, s => { if (G === g) fn(s); }); g.off.push(() => ref.off(ev, cb)); };
+    regPresence();
+    listen('presence', 'value', s => {
+      const v = s.val() || {};
+      if (v[oid]) { g.seen = true; if (g.host && !g.starts[1]) R(base + '/start/1').transaction(c => c || now(), undefined, false); }
+      else if (g.seen && !g.done && !decided(g)) finish(true, 'Opponent left the match');
+    });
+    listen('start', 'value', s => { g.starts = s.val() || {}; maybeStart(); });
+    listen('rounds', 'value', s => { g.results = s.val() || {}; onResults(); });
+    listen('state/' + oid, 'value', s => {
+      const v = s.val(); if (!v || v.r !== g.round) return;
+      const f = g.foe;
+      if (v.n !== f.netN) { f.netN = v.n; f.act = v.a; f.t = 0; f.hitDone = false; f.dur = (v.a === 'light' || v.a === 'heavy') ? phases(f, v.a).reduce((x, y) => x + y) : v.a === 'dash' ? .2 : v.a === 'hurt' ? .3 : 0; if (v.a === 'light' || v.a === 'heavy') sfx.swing(); }
+      if (v.hp < f.hp) { spark(f, v.a === 'block' ? 'block' : 'hit', Math.round(f.hp - v.hp)); if (v.a === 'block') sfx.block(); else sfx.hit(); }
+      f.hp = v.hp; f.face = v.f;
+      f.net = { x: v.x, y: v.y, vx: v.vx, vy: v.vy, age: 0 };
+    });
+    listen('hits/' + me.id, 'child_added', s => {
+      const h = s.val(); s.ref.remove().catch(() => {});
+      maybeFight(g);          // a background tab stops animating, so catch up here
+      if (!h || h.r !== g.round || g.phase !== 'fight') return;
+      if (document.hidden) g.mine.inv = 0;
+      takeHit(g.mine, h);
+      sendState(true);
+      if (g.mine.hp <= 0) roundResult(g.oid);
+    });
+  } catch (e) { flash(friendly(e)); }
+}
+function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
+function beginRound(n, at) {
+  G.round = n; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = '';
+  resetFighter(G.mine); resetFighter(G.foe); G.foe.netN = -1; G.mine.seq = 0;
+  presses.light = presses.heavy = presses.jump = presses.dash = 0;
+  if (G.botInp) G.botInp = noPress();
+}
+function maybeFight(g) {
+  if (g.phase === 'count' && now() >= g.at) { g.phase = 'fight'; g.endAt = g.at + ROUND_S * 1000; g.pt = 0; sfx.bell(); }
+}
+const decided = g => g.phase === 'over' && (g.mine.score >= WINS || g.foe.score >= WINS || g.round >= 5);
+function maybeStart() {
+  const n = G.phase === 'wait' ? 1 : G.round + 1;
+  if (G.done || !G.starts[n]) return;
+  if (G.phase === 'wait' || G.phase === 'over') { beginRound(n, G.starts[n] + 3000); sendState(true); }
+}
+function sendState(force) {
+  if (!G || !G.online) return;
+  const f = G.mine;
+  const v = { r: G.round, x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), f: f.face, a: f.act, n: f.seq, hp: Math.round(f.hp * 10) / 10 };
+  const str = JSON.stringify(v);
+  if (!force && str === G.lastSent) return;
+  G.lastSent = str;
+  R('matches/' + G.mid + '/state/' + me.id).set(v).catch(() => {});
+}
+// first write wins, so both players always agree on who took the round
+function roundResult(winner) {
+  if (G.online) R('matches/' + G.mid + '/rounds/' + G.round).transaction(c => c || winner, undefined, false).catch(() => {});
+  else { G.results = G.results || {}; G.results[G.round] = winner; onResults(); }
+}
+function onResults() {
+  if (!G || G.done) return;
+  const res = G.results || {};
+  let a = 0, b = 0;
+  const myId = me.id, foeId = G.online ? G.oid : 'bot';
+  Object.values(res).forEach(w => { if (w === myId) a++; else if (w === foeId) b++; });
+  G.mine.score = a; G.foe.score = b;
+  const w = res[G.round];
+  if (!w || G.phase === 'over') return;
+  G.phase = 'over'; G.pt = 0;
+  G.banner = w === 'draw' ? 'DRAW' : w === myId ? 'ROUND WON' : 'ROUND LOST';
+  const winner = w === myId ? G.mine : w === foeId ? G.foe : null, loser = winner === G.mine ? G.foe : G.mine;
+  if (winner) { setAct(winner, 'win'); if (loser.hp <= 0 && loser.act !== 'ko') setAct(loser, 'ko'); }
+  sfx.bell();
+  if (G.online) sendState(true);
+  const g = G, rn = g.round, over = a >= WINS || b >= WINS || rn >= 5;
+  setTimeout(() => {
+    if (G !== g || g.done) return;
+    if (over) return finish(a === b ? null : a > b, a === b ? 'Even match' : a + ' - ' + b + ' in rounds');
+    if (!g.online) beginRound(rn + 1, now() + 2000);
+    else if (g.host) R('matches/' + g.mid + '/start/' + (rn + 1)).transaction(c => c || now(), undefined, false);
+  }, 2400);
+}
+// won: true / false / null (draw)
+async function finish(won, why) {
+  const g = G; if (!g || g.done) return;
+  g.done = true; g.phase = 'done';
+  g.banner = won === null ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT';
+  if (won) { setAct(g.mine, 'win'); sfx.win(); } else if (won === false) { setAct(g.foe, 'win'); sfx.lose(); }
+  $('leaveB').textContent = 'Back to lobby';
+  const fought = !g.online || Object.keys(g.results).length > 0 || g.mine.hp < g.mine.maxHp || g.foe.hp < g.foe.maxHp;
+  const gains = await reward(g, won, fought);
+  if (G !== g) return;
+  setOnline(); renderInv();
+  setTimeout(() => {
+    if (G !== g) return;
+    $('endT').textContent = won === null ? 'Draw' : won ? 'You win!' : 'You lose';
+    $('endS').textContent = why;
+    $('endG').innerHTML = gains;
+    show('endAgain', !g.online); show('endM');
+  }, 900);
+}
+async function reward(g, won, fought) {
+  if (!fought) return '<p class="muted small">The fight never really started, so nothing changed.</p>';
+  const before = norm(JSON.parse(JSON.stringify(A)));
+  let xp, coins;
+  if (g.online) { const bonus = Math.max(0, Math.min(10, g.foe.lv - g.mine.lv)); xp = won ? 120 + bonus * 10 : 35; coins = won ? 90 + bonus * 8 : 20; }
+  else { const s = before.skill; xp = Math.round(won ? 40 + s * 50 : 12); coins = Math.round(won ? 25 + s * 35 : 6); }
+  if (won === null) { xp = 25; coins = 10; }
+  const margin = g.mine.score - g.foe.score;
+  try {
+    const ok = await withTimeout(mutate(a => {
+      const l0 = lvOf(a);
+      a.xp += xp; a.coins += coins;
+      a.coins += (lvOf(a) - l0) * 50;            // level-up bonus
+      if (won) { a.wins++; if (g.online) a.pvp++; } else if (won === false) a.losses++;
+      if (!g.online) {
+        if (won !== null) a.skill = Math.round(clamp(a.skill + (won ? .06 + Math.max(0, margin) * .02 : -.07), 0, 1) * 1000) / 1000;
+        for (const k in a.habits) a.habits[k] = Math.round((a.habits[k] * .7 + g.habits[k]) * 10) / 10;
+      }
+    }), 12000);
+    if (!ok) throw new Error('not saved');
+  } catch (e) { return '<p class="msg">Could not save your rewards. Check your connection.</p>'; }
+  let h = '<p class="gain">+' + xp + ' XP &middot; +' + coins + ' coins</p>';
+  const l1 = lvOf(A);
+  if (l1 > lvOf(before)) h += '<p class="gain">LEVEL UP! You are level ' + l1 + ' (+' + (l1 - lvOf(before)) * 50 + ' coins)</p>';
+  ['hat', 'color', 'trail'].forEach(c => Object.keys(CATS[c][1]).forEach(id => { const it = CATS[c][1][id]; if (it.wins && A.pvp >= it.wins && before.pvp < it.wins) h += '<p class="gain">Trophy unlocked: ' + it.name + '</p>'; }));
+  return h;
+}
+function closeMatch(keepScreen) {
+  const g = G; G = null;
+  if (g) {
+    g.off.forEach(f => f());
+    if (g.online) {
+      const base = 'matches/' + g.mid;
+      R(base + '/presence/' + me.id).remove().then(() => R(base + '/presence').once('value')).then(s => { if (!s.exists()) return R(base).remove(); }).catch(() => {});
+    }
+  }
+  clearInput(); show('endM', false);
+  if (A) setOnline();
+  if (!keepScreen) go('lobby');
+}
+function leaveMatch() {
+  const g = G;
+  if (g && !g.done && g.online && g.phase !== 'wait') {
+    // two taps instead of a pop-up: pop-ups can be blocked inside the site's frame
+    if (!g.leaveArmed) {
+      g.leaveArmed = true; $('leaveB').textContent = 'Tap again to forfeit (counts as a loss)';
+      setTimeout(() => { if (G === g && !g.done) { g.leaveArmed = false; $('leaveB').textContent = 'Leave'; } }, 3000);
+      return;
+    }
+    mutate(a => { a.losses++; }).catch(() => {});
+  }
+  closeMatch();
+}
+
+/* ---------- main loop ---------- */
+let last = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.033, (ts - last) / 1000 || 0); last = ts;
+  if (mode === 'lobby' && A) preview($('mePv'), A.eq, ts / 1000);
+  if (mode === 'locker' && A) preview($('lkPv'), pvEq || A.eq, ts / 1000);
+  if (mode !== 'match' || !G) return;
+  update(dt);
+  render(ts / 1000, dt);
+}
+function update(dt) {
+  const g = G, m = g.mine, f = g.foe;
+  g.pt += dt;
+  if (g.phase === 'wait') { g.waited += dt; if (g.waited > 20 && !g.done) { flash('Your opponent never joined.'); closeMatch(); } return; }
+  maybeFight(g);
+  const fighting = g.phase === 'fight';
+  const inp = fighting ? Object.assign(presses, held) : noPress();
+  stepFighter(m, f, inp, dt);
+  if (g.online) {
+    // the other fighter: glide toward what they last sent
+    f.t += dt;
+    const n = f.net;
+    if (n) {
+      n.age += dt;
+      const e = Math.min(n.age, .12), k = Math.min(1, dt * 18);
+      f.x = lerp(f.x, clamp(n.x + n.vx * e, 34, WW - 34), k);
+      f.y = lerp(f.y, Math.min(FLOOR, n.y + n.vy * e), k);
+      f.vx = n.vx; f.vy = n.vy;
+    }
+  } else {
+    if (fighting) botThink(f, m, dt);
+    stepFighter(f, m, fighting ? g.botInp : noPress(), dt);
+  }
+  if (fighting) {
+    const h = checkAttack(m, f);
+    if (g.online) {
+      if (h) { spark(f, 'swish'); R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {}); }
+    } else {
+      const bh = checkAttack(f, m);
+      if (h) takeHit(f, h);
+      if (bh) takeHit(m, bh);
+      if (f.hp <= 0) roundResult(me.id); else if (m.hp <= 0) roundResult('bot');
+    }
+    g.left = Math.max(0, (g.endAt - now()) / 1000);
+    // time up: whoever has more health (the host calls it; the other player steps in if the host is away)
+    if (g.phase === 'fight' && g.left <= 0 && (!g.online || g.host || now() > g.endAt + 3000)) {
+      const a = m.hp / m.maxHp, b = f.hp / f.maxHp;
+      roundResult(Math.abs(a - b) < .001 ? 'draw' : a > b ? me.id : g.online ? g.oid : 'bot');
+    }
+  }
+  if (g.online) { g.sendT -= dt; if (g.sendT <= 0) { g.sendT = .05; sendState(false); } }
+}
+
+/* ---------- drawing ---------- */
+const cv = $('cv'), cx = cv.getContext('2d');
+function P(lean, hip, a1, a2, l1, l2, wa) { return { lean: lean, hip: hip, a1: a1, a2: a2, l1: l1, l2: l2, wa: wa }; }
+function mix(a, b, t) {
+  const m = (x, y) => Array.isArray(x) ? [lerp(x[0], y[0], t), lerp(x[1], y[1], t)] : lerp(x, y, t);
+  const r = {}; for (const k in a) r[k] = m(a[k], b[k]); return r;
+}
+// angles are measured from "straight down"; positive = toward the way the fighter faces
+function targetPose(f, time) {
+  const fists = f.look.weapon === 'fists';
+  const breathe = Math.sin(time * 3.2 + f.side * 2);
+  const idle = P(.06, breathe * 1.6, [.55, 2.0 + breathe * .06], [.2, 1.8 - breathe * .06], [.35, .05], [-.35, -.2], fists ? 2 : 2.55);
+  switch (f.act) {
+    case 'run': { const p = f.walk, s = Math.sin(p), c = Math.cos(p); return P(.24, Math.abs(c) * -4, [-s * .7 + .2, -s * .7 + 1.4], [s * .8, s * .8 + 1.2], [s * .85, s * .85 - Math.max(0, c) * 1.3], [-s * .85, -s * .85 - Math.max(0, -c) * 1.3], 2.2); }
+    case 'jump': return f.vy < 0 ? P(.12, -4, [1.7, 2.7], [-1.0, -.4], [1.2, -.1], [.1, -1.0], 2.8) : P(-.05, 0, [2.2, 2.7], [-2.0, -2.5], [.55, .15], [-.45, -.5], 2.9);
+    case 'block': return P(-.1, 6, [1.0, 2.85], [1.25, 2.7], [.55, -.05], [-.5, -.25], 3.05);
+    case 'dash': return P(.65, 6, [-1.1, -.4], [-1.3, -.8], [1.0, .2], [-1.0, -1.2], 4.6);
+    case 'hurt': return P(-.45, 2, [-1.3, -.6], [2.4, 2.9], [.5, .3], [-.25, -.7], 4);
+    case 'ko': return P(-.2, 0, [2.6, 3.0], [-2.4, -2.9], [.6, .2], [-.4, -.1], 3);
+    case 'win': { const b = Math.abs(Math.sin(time * 7)); return P(0, -b * 8, [2.7, 3.15], [-.9, .6], [.28, .05], [-.28, -.05], 3.14); }
+    case 'light': case 'heavy': {
+      const heavy = f.act === 'heavy', ph = phases(f, f.act);
+      let wind, strike;
+      if (!heavy) {
+        wind = P(-.05, 2, [-.7, 1.5], [.9, 2.3], [.3, 0], [-.45, -.3], fists ? 1.6 : 3.7);
+        strike = P(.26, 3, [1.55, 1.62], [-.3, 1.2], [.7, .1], [-.6, -.45], f.look.weapon === 'spear' ? 1.57 : 1.35);
+      } else if (fists) {       // heavy with bare hands is a kick
+        wind = P(.1, 2, [.7, 2.1], [-.2, 1.5], [1.5, -.5], [-.15, 0], 2);
+        strike = P(-.42, 0, [-.3, 1.4], [-1.0, -.2], [1.75, 1.8], [-.2, -.05], 2);
+      } else if (f.look.weapon === 'spear') {
+        wind = P(-.22, 4, [-1.1, 1.0], [.4, 1.7], [.2, 0], [-.6, -.4], 1.57);
+        strike = P(.5, 8, [1.55, 1.57], [.9, 1.8], [1.0, .1], [-.9, -.7], 1.57);
+      } else {
+        wind = P(-.25, 0, [2.8, 3.7], [2.4, 3.3], [.2, 0], [-.4, -.2], 4.3);
+        strike = P(.5, 9, [1.2, .85], [.9, .7], [1.0, .05], [-.8, -.65], .75);
+      }
+      if (f.t < ph[0]) return mix(idle, wind, Math.min(1, f.t / (ph[0] * .7)));
+      if (f.t < ph[0] + ph[1]) return strike;
+      return mix(strike, idle, clamp((f.t - ph[0] - ph[1]) / ph[2], 0, 1));
+    }
+    default: return idle;
+  }
+}
+function inkColor(look, time) { const c = COLORS[look.color].c; return c === 'rainbow' ? 'hsl(' + ((time * 140) % 360) + ',80%,45%)' : c; }
+function drawStick(c, f, time, dt) {
+  if (f.act === 'run') f.walk += dt * 13;
+  const want = targetPose(f, time);
+  const quick = f.act === 'light' || f.act === 'heavy' ? 38 : 20;
+  f.pose = f.pose ? mix(f.pose, want, Math.min(1, dt * quick)) : want;
+  const p = f.pose, col = inkColor(f.look, time);
+  const end = (o, a, len) => [o[0] + Math.sin(a) * len, o[1] + Math.cos(a) * len];
+  const hip = [0, -46 + p.hip], neck = [Math.sin(p.lean) * 38, hip[1] - Math.cos(p.lean) * 38];
+  const head = [neck[0] + Math.sin(p.lean) * 15, neck[1] - Math.cos(p.lean) * 15];
+  const sh = [lerp(neck[0], hip[0], .12), lerp(neck[1], hip[1], .12)];
+  c.save();
+  // shadow
+  c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(f.x, FLOOR + 4, 28 * (1 - Math.min(.6, (FLOOR - f.y) / 300)), 6, 0, 0, 7); c.fill();
+  c.translate(f.x, f.y); c.scale(f.face, 1);
+  if (f.act === 'ko') { const k = Math.min(1, f.t * 2.6); c.translate(0, -6 * k); c.rotate(-k * Math.PI / 2); }
+  if (f.inv > 0 && f.act !== 'dash') c.globalAlpha = .55 + .45 * Math.sin(time * 40);
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round';
+  const limb = (o, a, l) => { const m = end(o, a[0], l), e = end(m, a[1], l); c.beginPath(); c.moveTo(o[0], o[1]); c.lineTo(m[0], m[1]); c.lineTo(e[0], e[1]); c.stroke(); return e; };
+  c.save(); c.globalAlpha *= .62; limb(sh, p.a2, 22); limb(hip, p.l2, 24); c.restore();
+  c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(neck[0], neck[1]); c.stroke();
+  limb(hip, p.l1, 24);
+  c.fillStyle = '#f6f0df'; c.beginPath(); c.arc(head[0], head[1], 14, 0, 7); c.fill(); c.stroke();
+  drawFace(c, f.look.face, head, col, f.act);
+  drawHat(c, f.look.hat, head, col, time);
+  c.strokeStyle = col; c.lineWidth = 7;
+  const hand = limb(sh, p.a1, 22);
+  // swing streak
+  if ((f.act === 'light' || f.act === 'heavy') && f.look.weapon !== 'fists') {
+    const ph = phases(f, f.act);
+    if (f.t >= ph[0] && f.t < ph[0] + ph[1] + .06) {
+      c.save(); c.globalAlpha *= .3; c.lineWidth = 12; c.beginPath();
+      if (f.look.weapon === 'spear') { c.moveTo(hand[0], hand[1] - 8); c.lineTo(hand[0] + 70, hand[1] - 8); c.moveTo(hand[0], hand[1] + 8); c.lineTo(hand[0] + 70, hand[1] + 8); c.lineWidth = 3; }
+      else c.arc(sh[0], sh[1], W[f.look.weapon].reach * .86, -1.5, .35);
+      c.stroke(); c.restore();
+    }
+  }
+  drawWeapon(c, f.look.weapon, hand, p.wa, col, time, f.act);
+  if (f.look.weapon === 'fists') { c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
+  c.restore();
+}
+function drawFace(c, face, h, col, act) {
+  c.save(); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2.4;
+  const x = h[0] + 4, y = h[1] - 2;
+  const eye = (ex, r) => { c.beginPath(); c.arc(ex, y, r, 0, 7); c.fill(); };
+  if (act === 'ko') { for (const ex of [x - 3, x + 6]) { c.beginPath(); c.moveTo(ex - 3, y - 3); c.lineTo(ex + 3, y + 3); c.moveTo(ex + 3, y - 3); c.lineTo(ex - 3, y + 3); c.stroke(); } }
+  else if (face === 'shades') { c.fillStyle = '#111'; c.fillRect(x - 7, y - 4, 9, 7); c.fillRect(x + 4, y - 4, 9, 7); c.fillRect(x - 12, y - 4, 26, 2); }
+  else if (face === 'cyclops') { c.beginPath(); c.arc(x + 2, y, 6, 0, 7); c.stroke(); eye(x + 3, 2.5); }
+  else { eye(x - 2, 2.2); eye(x + 7, 2.2); if (face === 'angry') { c.beginPath(); c.moveTo(x - 6, y - 8); c.lineTo(x + 1, y - 4); c.moveTo(x + 11, y - 8); c.lineTo(x + 4, y - 4); c.stroke(); } }
+  c.restore();
+}
+function drawHat(c, hat, h, col, time) {
+  const x = h[0], y = h[1];
+  c.save(); c.lineWidth = 3; c.strokeStyle = '#17151f'; c.lineJoin = 'round';
+  const poly = (pts, fill) => { c.beginPath(); pts.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](x + q[0], y + q[1])); c.closePath(); c.fillStyle = fill; c.fill(); c.stroke(); };
+  if (hat === 'cap') { c.fillStyle = '#d9352b'; c.beginPath(); c.arc(x, y - 6, 13, Math.PI, 0); c.fill(); c.stroke(); poly([[8, -8], [25, -7], [25, -4], [8, -4]], '#d9352b'); }
+  else if (hat === 'tophat') { poly([[-10, -12], [-9, -34], [9, -34], [10, -12]], '#222'); poly([[-18, -12], [18, -12], [18, -9], [-18, -9]], '#222'); }
+  else if (hat === 'wizard') { poly([[-17, -9], [-4, -42], [4, -28], [17, -9]], '#5b3fd1'); c.fillStyle = '#ffd45e'; c.fillRect(x - 3, y - 24, 5, 5); }
+  else if (hat === 'horns') { poly([[-12, -7], [-18, -25], [-3, -13]], '#d9352b'); poly([[5, -13], [18, -25], [13, -6]], '#d9352b'); }
+  else if (hat === 'halo') { c.strokeStyle = '#e0a800'; c.lineWidth = 4; c.beginPath(); c.ellipse(x, y - 23 + Math.sin(time * 4) * 2, 14, 4.5, 0, 0, 7); c.stroke(); }
+  else if (hat === 'headband') { c.strokeStyle = '#d9352b'; c.lineWidth = 5; const w = Math.sin(time * 9) * 3; c.beginPath(); c.moveTo(x - 13, y - 7); c.lineTo(x + 13, y - 7); c.moveTo(x - 13, y - 7); c.lineTo(x - 27, y - 4 + w); c.moveTo(x - 13, y - 7); c.lineTo(x - 24, y + 4 - w); c.stroke(); }
+  else if (hat === 'crown') { poly([[-13, -10], [-14, -28], [-6, -19], [0, -30], [6, -19], [14, -28], [13, -10]], '#ffd45e'); }
+  c.restore();
+}
+function drawWeapon(c, id, h, a, col, time, act) {
+  if (id === 'fists') return;
+  const dir = [Math.sin(a), Math.cos(a)];
+  const at = d => [h[0] + dir[0] * d, h[1] + dir[1] * d];
+  const line = (d0, d1, width, color) => { const p = at(d0), q = at(d1); c.strokeStyle = color; c.lineWidth = width; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); };
+  c.save(); c.lineCap = 'round';
+  if (id === 'bat') { line(-6, 22, 5, '#7a4a21'); line(22, 50, 11, '#b9772f'); }
+  else if (id === 'katana') { line(-10, 8, 6, '#17151f'); line(10, 12, 15, '#c89400'); line(13, 66, 4.5, '#7d8798'); line(15, 62, 1.5, '#fff'); }
+  else if (id === 'spear') { line(-34, 74, 4.5, '#8a5a2b'); const t = at(94), l = at(72), n = [-dir[1] * 8, dir[0] * 8]; c.fillStyle = '#7d8798'; c.beginPath(); c.moveTo(t[0], t[1]); c.lineTo(l[0] + n[0], l[1] + n[1]); c.lineTo(l[0] - n[0], l[1] - n[1]); c.fill(); }
+  else if (id === 'hammer') { line(-8, 46, 6, '#7a4a21'); const p = at(50), n = [-dir[1] * 19, dir[0] * 19]; c.strokeStyle = '#555b68'; c.lineWidth = 22; c.lineCap = 'butt'; c.beginPath(); c.moveTo(p[0] - n[0], p[1] - n[1]); c.lineTo(p[0] + n[0], p[1] + n[1]); c.stroke(); }
+  else if (id === 'nunchucks') {
+    line(-4, 20, 6, '#7a4a21');
+    const tip = at(20), swing = (act === 'light' || act === 'heavy') ? a - .5 : .25 + Math.sin(time * 6) * .35;
+    const j = [tip[0] + Math.sin(swing) * 12, tip[1] + Math.cos(swing) * 12], e = [j[0] + Math.sin(swing) * 24, j[1] + Math.cos(swing) * 24];
+    c.strokeStyle = '#7d8798'; c.lineWidth = 2; c.beginPath(); c.moveTo(tip[0], tip[1]); c.lineTo(j[0], j[1]); c.stroke();
+    c.strokeStyle = '#7a4a21'; c.lineWidth = 6; c.beginPath(); c.moveTo(j[0], j[1]); c.lineTo(e[0], e[1]); c.stroke();
+  }
+  c.restore();
+}
+function spark(f, kind, dmg) {
+  const y = f.y - 64;
+  const col = kind === 'block' ? '#2257d6' : kind === 'swish' ? '#8b8798' : '#17151f';
+  const n = kind === 'swish' ? 4 : kind === 'heavy' || kind === 'break' ? 18 : 9;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 80 + Math.random() * (n * 18); parts.push({ x: f.x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 500, life: .4, r: 2 + Math.random() * 3, c: col }); }
+  if (dmg) parts.push({ x: f.x + (Math.random() - .5) * 30, y: y - 40, vx: 0, vy: -60, g: 0, life: .8, text: kind === 'break' ? 'GUARD BREAK ' + dmg : kind === 'block' ? 'BLOCK' : '' + dmg, c: kind === 'heavy' || kind === 'break' ? '#d9352b' : col });
+}
+function trail(f) {
+  const t = f.look.trail;
+  if (t === 'none' || (Math.abs(f.vx) < 60 && onGround(f)) || Math.random() > .5) return;
+  const c = t === 'ink' ? inkColor(f.look, performance.now() / 1000) : t === 'sparks' ? '#e0a800' : ['#ff5a1f', '#ffb000', '#d9352b'][Math.floor(Math.random() * 3)];
+  parts.push({ x: f.x - f.face * 8 + (Math.random() - .5) * 16, y: f.y - 20 - Math.random() * 50, vx: (Math.random() - .5) * 40, vy: t === 'flames' ? -70 : 20, g: t === 'ink' ? 400 : 0, life: .4, r: t === 'flames' ? 5 : 3, c: c });
+}
+function drawParts(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; }
+    p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    cx.globalAlpha = Math.min(1, p.life * 3); cx.fillStyle = p.c;
+    if (p.text) { cx.font = '900 20px "Trebuchet MS",sans-serif'; cx.textAlign = 'center'; cx.fillText(p.text, p.x, p.y); }
+    else { cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); }
+  }
+  cx.globalAlpha = 1;
+}
+function paper() {
+  cx.fillStyle = '#f6f0df'; cx.fillRect(-20, -20, WW + 40, WH + 40);
+  cx.strokeStyle = '#c7d6e8'; cx.lineWidth = 1.5; cx.beginPath();
+  for (let y = 92; y < WH; y += 32) { cx.moveTo(-20, y); cx.lineTo(WW + 20, y); }
+  cx.stroke();
+  cx.strokeStyle = '#eea9a4'; cx.beginPath(); cx.moveTo(64, -20); cx.lineTo(64, WH + 20); cx.stroke();
+  cx.strokeStyle = '#17151f'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(-20, FLOOR + 5);
+  for (let x = 0; x <= WW + 20; x += 60) cx.lineTo(x, FLOOR + 5 + ((x / 60) % 2 ? 1.6 : -1));
+  cx.stroke();
+}
+function text(s, x, y, size, color, align) {
+  cx.font = '900 ' + size + 'px "Trebuchet MS",sans-serif'; cx.textAlign = align || 'center'; cx.lineJoin = 'round';
+  cx.lineWidth = Math.max(3, size / 7); cx.strokeStyle = '#f6f0df'; cx.strokeText(s, x, y);
+  cx.fillStyle = color || '#17151f'; cx.fillText(s, x, y);
+}
+function badge(x, y, lv) {
+  cx.font = '900 14px "Trebuchet MS",sans-serif';
+  const s = 'Lv ' + lv, w = cx.measureText(s).width + 12;
+  cx.fillStyle = '#ffd45e'; cx.strokeStyle = '#17151f'; cx.lineWidth = 2; cx.beginPath(); cx.rect(x, y, w, 20); cx.fill(); cx.stroke();
+  cx.fillStyle = '#17151f'; cx.textAlign = 'left'; cx.fillText(s, x + 6, y + 15);
+  return w;
+}
+function nameWithLevel(f, x, y, align, size) {
+  cx.font = '900 ' + size + 'px "Trebuchet MS",sans-serif';
+  const nw = cx.measureText(f.name).width;
+  cx.font = '900 14px "Trebuchet MS",sans-serif';
+  const bw = cx.measureText('Lv ' + f.lv).width + 12, total = nw + 8 + bw;
+  const left = align === 'left' ? x : align === 'right' ? x - total : x - total / 2;
+  text(f.name, left, y, size, '#17151f', 'left');
+  badge(left + nw + 8, y - 16, f.lv);
+}
+function hud() {
+  const g = G, L = g.mine.side === 0 ? g.mine : g.foe, Rf = L === g.mine ? g.foe : g.mine;
+  [L, Rf].forEach((f, i) => {
+    const x = i ? WW - 20 - 360 : 20, k = clamp(f.hp / f.maxHp, 0, 1);
+    nameWithLevel(f, i ? WW - 20 : 20, 28, i ? 'right' : 'left', 20);
+    cx.fillStyle = '#fff'; cx.fillRect(x, 38, 360, 18);
+    cx.fillStyle = k > .5 ? '#2f9e55' : k > .25 ? '#e8a21a' : '#d9352b'; cx.fillRect(i ? x + 360 * (1 - k) : x, 38, 360 * k, 18);
+    cx.strokeStyle = '#17151f'; cx.lineWidth = 3; cx.strokeRect(x, 38, 360, 18);
+    for (let r = 0; r < WINS; r++) { cx.beginPath(); cx.arc(i ? WW - 28 - r * 22 : 28 + r * 22, 70, 7, 0, 7); cx.fillStyle = r < f.score ? '#d9352b' : '#fff'; cx.fill(); cx.stroke(); }
+  });
+  text(Math.ceil(g.left) + '', WW / 2, 56, 34);
+  text('ROUND ' + g.round, WW / 2, 76, 13);
+}
+function render(time, dt) {
+  const g = G;
+  cx.save();
+  if (shake > .3) { cx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= Math.pow(.002, dt); }
+  paper();
+  [g.foe, g.mine].forEach(f => {
+    trail(f); drawStick(cx, f, time, dt);
+    // stack the two name tags when the fighters are close
+    const lift = f === g.foe && Math.abs(g.foe.x - g.mine.x) < 150 && Math.abs(g.foe.y - g.mine.y) < 40 ? 48 : 0;
+    if (f.act !== 'ko') nameWithLevel(f, clamp(f.x, 80, WW - 80), f.y - 138 - lift, 'center', 15);
+  });
+  if (g.phase !== 'done') { text('▼', g.mine.x, g.mine.y - 164, 14, '#d9352b'); }
+  drawParts(dt);
+  cx.restore();
+  hud();
+  let b = g.banner;
+  if (g.phase === 'wait') b = 'Waiting for opponent…';
+  else if (g.phase === 'count') { const s = Math.ceil((g.at - now()) / 1000); b = s > 3 ? 'ROUND ' + g.round : s + ''; }
+  else if (g.phase === 'fight' && g.pt < .7) b = 'FIGHT!';
+  if (b) text(b, WW / 2, 190, b.length > 14 ? 36 : 64, '#d9352b');
+}
+// standing preview used by the lobby and the locker
+const pvF = {};
+let pvEq = null, pvAct = 0;
+function preview(canvas, eq, time) {
+  const c = canvas.getContext('2d'), key = canvas.id;
+  const f = pvF[key] || (pvF[key] = { x: 0, y: 0, vx: 0, vy: 0, face: 1, act: 'idle', t: 0, side: 0, walk: 0, inv: 0, pose: null });
+  const dt = clamp(time - (f.at || time), 0, .05); f.at = time; f.t += dt;
+  f.look = lookOf(eq);
+  if (key === 'lkPv') {
+    const cyc = time % 3.6, a = cyc < 2 ? 'idle' : cyc < 2.5 ? 'light' : cyc < 2.9 ? 'idle' : 'heavy';
+    if (a !== f.act) { f.act = a; f.t = 0; }
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
+  const small = key === 'mePv', k = small ? 1.7 : 2.1;
+  c.setTransform(k, 0, 0, k, canvas.width * (small ? .45 : .36), canvas.height - 18 - FLOOR * k);
+  f.x = 0; f.y = FLOOR;
+  drawStick(c, f, time, dt);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+/* ---------- locker + shop ---------- */
+let tab = 'weapon';
+function renderShop() {
+  if (!A) return;
+  const lv = lvOf(A);
+  $('lkInfo').innerHTML = '<b>' + esc(A.name) + '</b>' + lvTag(lv) + ' &middot; <span class="coins">' + A.coins + ' coins</span> &middot; players beaten: ' + A.pvp;
+  $('tabs').innerHTML = Object.keys(CATS).map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + CATS[k][0] + '</button>').join('');
+  const items = CATS[tab][1];
+  $('shop').innerHTML = Object.keys(items).map(id => {
+    const it = items[id];
+    if (tab === 'train') {
+      const r = A.train[id], max = r >= TRAIN_MAX, cost = trainCost(r);
+      return '<div class="item"><b>' + it.name + ' ' + '●'.repeat(r) + '○'.repeat(TRAIN_MAX - r) + '</b><span class="small muted">' + it.note + '</span>' +
+        '<button class="btn sm p" data-train="' + id + '"' + (max || A.coins < cost ? ' disabled' : '') + '>' + (max ? 'Maxed' : 'Upgrade: ' + cost + ' coins') + '</button></div>';
+    }
+    const have = owns(A, tab, id), eq = A.eq[tab] === id;
+    let label, off = false, note = it.note || '';
+    if (tab === 'weapon') note += ' · ' + it.dmg[0] + '/' + it.dmg[1] + ' dmg';
+    if (eq) { label = 'Equipped'; off = true; }
+    else if (have) label = 'Equip';
+    else if (it.wins) { label = 'Beat ' + it.wins + ' player' + (it.wins > 1 ? 's' : '') + ' (' + A.pvp + '/' + it.wins + ')'; off = true; note = 'Trophy item'; }
+    else if (lv < (it.lv || 1)) { label = 'Reach level ' + it.lv; off = true; note = note || it.price + ' coins'; }
+    else { label = 'Buy: ' + it.price + ' coins'; off = A.coins < it.price; }
+    return '<div class="item' + (eq ? ' eq' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b>' + (note ? '<span class="small muted">' + note + '</span>' : '') +
+      '<button class="btn sm' + (have && !eq ? '' : ' p') + '" data-item="' + id + '"' + (off ? ' disabled' : '') + '>' + label + '</button></div>';
+  }).join('');
+}
+async function shopClick(e) {
+  const t = e.target.closest('[data-train]'), i = e.target.closest('[data-item]'), card = e.target.closest('[data-pv]');
+  if (card && tab !== 'train') pvEq = Object.assign({}, A.eq, { [tab]: card.dataset.pv });
+  if (busy || (!t && !i)) return;
+  const cat = tab; let bought = false;
+  busy = true;
+  try {
+    await withTimeout(mutate(a => {
+      if (t) {
+        const id = t.dataset.train, r = a.train[id];
+        if (r >= TRAIN_MAX || a.coins < trainCost(r)) return false;
+        a.coins -= trainCost(r); a.train[id] = r + 1; bought = true;
+      } else {
+        const id = i.dataset.item, it = CATS[cat][1][id];
+        if (!owns(a, cat, id)) {
+          if (it.wins || lvOf(a) < (it.lv || 1) || a.coins < it.price) return false;
+          a.coins -= it.price; a.owned[cat + '_' + id] = true; bought = true;
+        }
+        a.eq[cat] = id;
+      }
+    }), 12000);
+    if (bought) sfx.buy();
+  } catch (err) { flash(friendly(err)); }
+  finally { busy = false; }
+}
+
+/* ---------- controls ---------- */
+const KEYS = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'block', ArrowDown: 'block', KeyW: 'jump', ArrowUp: 'jump', Space: 'jump', KeyJ: 'light', KeyK: 'heavy', KeyL: 'dash', ShiftLeft: 'dash', KeyZ: 'light', KeyX: 'heavy', KeyC: 'dash' };
+function press(k, down) {
+  if (k in held) held[k] = down; else if (down) presses[k] = .16;
+  if (down && G && !G.online && G.phase === 'fight') { const h = k === 'left' || k === 'right' ? null : k; if (h) G.habits[h]++; }
+}
+addEventListener('keydown', e => {
+  const k = KEYS[e.code];
+  if (mode !== 'match' || !k || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
+  if (!e.repeat) press(k, true);
+});
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k && k in held) held[k] = false; });
+addEventListener('blur', clearInput);
+document.querySelectorAll('#pad button').forEach(b => {
+  const k = b.dataset.k;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} press(k, true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => { b.classList.remove('on'); if (k in held) held[k] = false; }));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+$('nameInput').addEventListener('input', () => { $('nameMsg').textContent = ''; $('nameBtn').disabled = !$('agree').checked || !$('nameInput').value.trim(); });
+$('agree').addEventListener('change', () => { $('nameBtn').disabled = !$('agree').checked || !$('nameInput').value.trim(); });
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') askFinal(); });
+$('nameBtn').addEventListener('click', askFinal);
+$('finalNo').addEventListener('click', () => show('finalM', false));
+$('finalYes').addEventListener('click', createAccount);
+$('retryB').addEventListener('click', () => { if (DB) signIn(); else location.reload(); });
+$('botGo').addEventListener('click', () => { if (out) stopOut(); startBot(); });
+$('lockerB').addEventListener('click', () => { pvEq = null; go('locker'); });
+$('lkBack').addEventListener('click', () => go('lobby'));
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; pvEq = null; renderShop(); } });
+$('shop').addEventListener('click', shopClick);
+$('delB').addEventListener('click', () => { $('delName').textContent = A.name; $('delInput').value = ''; $('delYes').disabled = true; show('delM'); });
+$('delInput').addEventListener('input', () => { $('delYes').disabled = $('delInput').value.trim().toLowerCase() !== AKEY; });
+$('delNo').addEventListener('click', () => show('delM', false));
+$('delYes').addEventListener('click', deleteAccount);
+$('search').addEventListener('input', renderUsers);
+$('ulist').addEventListener('click', e => { const b = e.target.closest('[data-inv]'); if (b && !b.disabled) sendInvite(b.dataset.inv); });
+$('pendX').addEventListener('click', stopOut);
+$('invBox').addEventListener('click', e => {
+  const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
+  if (a) acceptInv(a.dataset.acc); else if (d) declineInv(d.dataset.dec);
+});
+$('leaveB').addEventListener('click', leaveMatch);
+$('endLobby').addEventListener('click', () => closeMatch());
+$('endAgain').addEventListener('click', startBot);
+$('sfxB').addEventListener('click', () => { muted = !muted; store('l', 'inkriot_mute', muted ? '1' : '0'); $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on'); });
+boot();
+})();
+</script>
+<script src="../shared/lock.js" data-name="Ink Riot"></script>
+<style>
+.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
+.jx-btn:hover{opacity:1}
+#jx-home{top:10px;left:10px;background:none}
+#jx-fs{top:10px;left:56px}
+.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
+.jx-btn svg{width:20px;height:20px;stroke:#e5e5e5;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* keep the title clear of the two buttons */
+#app header h1{line-height:38px;padding-left:max(0px,calc(90px - max(0px,(100vw - 980px) / 2)))}
+</style>
+<a id="jx-home" class="jx-btn" popover="manual" href="../archive/" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
+<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<script>
+(function(){
+var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
+// keep both buttons in the browser's top layer, above anything lock.js adds
+function bump(){
+  [home,b].forEach(function(el){
+    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+  });
+}
+bump();
+addEventListener('load',bump);
+new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
+setTimeout(bump,1000);setTimeout(bump,3000);
+if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
+b.addEventListener('mousedown',function(e){e.preventDefault()});
+b.addEventListener('click',function(){
+  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
+  b.blur();
+});
+})();
+</script>
+</body>
+</html>

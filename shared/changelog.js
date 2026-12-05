@@ -33,6 +33,17 @@
 
   var UPDATES = [
     {
+      version: '1.5.0',
+      date: '2026-12-04',
+      added: [
+        'Ink Riot: animated stickman fighting. Invite someone who\u2019s online, or fight the Sketchbot, which learns how you play',
+        'Ink Riot: levels shown next to names, weapons, hats, colors, training, and trophy items for beating players',
+        'Ink Riot: you pick a username once, and it is permanent unless you delete your account'
+      ],
+      changed: [],
+      removed: []
+    },
+    {
       version: '1.4.1',
       date: '2026-12-04',
       added: [],
