@@ -29,3 +29,13 @@ When a commit changes something players can see:
 The admin panel (Site tab) can also post a "Special" note to the top of the update log. It's stored in
 the Firebase database at `changelog/public = {id, text}`, not in the repo. It's the way to announce something
 to everyone without touching the version number.
+
+## Sort games ("Recently updated")
+
+Settings has a "Sort games" choice (Default / A–Z / Recently updated); the sorting is in the favorites script in
+`archive/index.html`. "Recently updated" is the date a game's folder last changed on GitHub. `shared/game-dates.json`
+holds every game's date as of one commit, and visitors' browsers ask GitHub only for what changed after it, so the
+file never has to be kept current. Refreshing it now and then just keeps those GitHub requests small. From a clone
+with full history (`git fetch --depth=1000 origin main` in a shallow one), regenerate it with:
+
+    head=$(git rev-parse HEAD); { printf '{\n  "sha": "%s",\n  "dates": {\n' "$head"; first=1; for d in $(grep -o 'class="card" href="\.\./[^/"]*' archive/index.html | sed 's#.*\.\./##'); do [ $first = 1 ] || printf ',\n'; first=0; printf '    "%s": "%s"' "$d" "$(git log -1 --format=%cI -- "$d/")"; done; printf '\n  }\n}\n'; } > shared/game-dates.json

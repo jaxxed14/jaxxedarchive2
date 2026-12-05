@@ -347,7 +347,7 @@
 <body>
 <!-- loading screen + notifications: same script the other pages use. It sits at the very top so the loading screen
      covers the page right away. The admin buttons apply here too. -->
-<script src="../shared/settings.js?v=2026-11-30-h"></script>
+<script src="../shared/settings.js?v=2026-12-05-a"></script>
 <script src="../shared/lock.js?v=2026-12-03-c" data-name="Menu" data-style="site"></script>
 
 <a class="brand" href="./"><img src="../favicon.gif" alt=""><span>jaxxed</span></a>
@@ -915,18 +915,35 @@
 })();
 </script>
 
-<!-- favorites: a star on each card. Starred cards slide to the front of the list (newest favorite first),
-     and are remembered in this browser (localStorage "archiveFavorites", a list of game folder names). -->
+<!-- favorites and sorting.
+     Favorites: a star on each card. Starred cards slide to the front of the list (newest favorite first), and are
+     remembered in this browser (localStorage "archiveFavorites", a list of game folder names).
+     Sorting: everything that isn't starred follows "Sort games" in Settings (shared/settings.js):
+       Default            the order the cards are written above
+       A-Z                by name
+       Recently updated   the game whose folder last changed on GitHub first.
+     Where the dates come from: shared/game-dates.json has every game's date as of one commit. The page then asks
+     GitHub only what changed since that commit (one request, plus one per game that changed), remembers the answer
+     in this browser (localStorage "jxGameDates") and checks again at most every 10 minutes. GitHub allows 60
+     questions an hour per network, so if it says no, the last known dates are used. A game that isn't in the dates
+     yet is a new one, so it goes first.
+     Only people who pick "Recently updated" ever ask GitHub anything. -->
 <script>
 (() => {
   'use strict';
   const KEY = 'archiveFavorites';
+  const REPO = 'jaxxed14/jaxxedarchive2';
+  const DATES_KEY = 'jxGameDates';
+  const RECHECK_MS = 10 * 60 * 1000;
   const catalog = document.getElementById('catalog');
   const cards = [...catalog.querySelectorAll('.card')];
   const idOf = (c) => c.getAttribute('href').split('?')[0].replace(/^(\.\.\/)+/, '').replace(/\/+$/, '');
   const ids = new Map(cards.map((c) => [c, idOf(c)]));
-  const home = new Map(cards.map((c, i) => [c, i]));   // the original order, used for everything not starred
+  const home = new Map(cards.map((c, i) => [c, i]));   // the order the cards are written in
+  const names = new Map(cards.map((c) => [c, c.querySelector('.card-title').textContent.trim()]));
   const STAR = '<svg viewBox="0 0 24 24" width="18" height="18" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>';
+  const setting = (name) => window.jxSettings && window.jxSettings.get(name);
+  const sortMode = () => setting('sort') || 'default';
 
   let favs = [];
   try {
@@ -935,23 +952,97 @@
   } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(favs)); } catch (e) {} };
 
-  // starred cards first (newest favorite on top), then the rest in their normal order
+  /* ── last-updated dates ── */
+  let known = null;   // { sha, checked, dates: { folder: time in ms } }
+  try {
+    const v = JSON.parse(localStorage.getItem(DATES_KEY));
+    if (v && typeof v.sha === 'string' && v.dates && typeof v.dates === 'object') known = v;
+  } catch (e) {}
+  const keep = (v) => { try { if (v) localStorage.setItem(DATES_KEY, JSON.stringify(v)); else localStorage.removeItem(DATES_KEY); } catch (e) {} };
+  const when = (c) => { const t = known && known.dates[ids.get(c)]; return typeof t === 'number' ? t : Infinity; };
+
+  const API = 'https://api.github.com/repos/' + REPO;
+  async function getJSON(url, options) {
+    const r = await fetch(url, options);
+    if (!r.ok) { const e = new Error('http ' + r.status); e.status = r.status; throw e; }
+    return r.json();
+  }
+  const timeOf = (commit) => Date.parse(commit.commit.committer.date);
+
+  let busy = false;
+  async function refreshDates() {
+    if (busy) return;
+    busy = true;
+    try {
+      if (!known) {
+        const file = await getJSON('../shared/game-dates.json', { cache: 'no-cache' });
+        const dates = {};
+        Object.keys(file.dates || {}).forEach((k) => { const t = Date.parse(file.dates[k]); if (t) dates[k] = t; });
+        known = { sha: String(file.sha), checked: 0, dates };
+        if (sortMode() === 'recent') render(true);
+      }
+      if (Date.now() - (known.checked || 0) < RECHECK_MS) return;
+
+      const next = { sha: known.sha, checked: Date.now(), dates: Object.assign({}, known.dates) };
+      try {
+        const diff = await getJSON(API + '/compare/' + known.sha + '...main');
+        const commits = diff.commits || [];
+        if (diff.ahead_by > 0 && commits.length) {
+          const games = new Set(ids.values()), changed = new Set(), files = diff.files || [];
+          files.forEach((f) => [f.filename, f.previous_filename].forEach((p) => {
+            const top = p && p.split('/')[0];
+            if (games.has(top)) changed.add(top);
+          }));
+          if (files.length >= 300) games.forEach((g) => changed.add(g));   // GitHub stops listing files at 300
+          const newest = commits[commits.length - 1];
+          if (diff.total_commits === 1) changed.forEach((g) => { next.dates[g] = timeOf(newest); });
+          else await Promise.all([...changed].map(async (g) => {
+            const list = await getJSON(API + '/commits?per_page=1&path=' + encodeURIComponent(g));
+            if (list[0]) next.dates[g] = timeOf(list[0]);
+          }));
+          next.sha = newest.sha;
+        }
+      } catch (e) {
+        // GitHub didn't answer or said no: keep the dates we have and ask again in 10 minutes.
+        // 404 means it doesn't know the commit we started from, so start again from shared/game-dates.json.
+        if (e.status === 404) { known = null; keep(null); return; }
+        next.sha = known.sha;
+      }
+      known = next;
+      keep(known);
+      if (sortMode() === 'recent') render(true);
+    } catch (e) {
+      // shared/game-dates.json is missing: the cards stay in their normal order
+    } finally {
+      busy = false;
+    }
+  }
+
+  /* ── order ── */
+  // each card's place among the ones that aren't starred
+  function sortRanks() {
+    const mode = sortMode(), list = cards.slice();
+    if (mode === 'az') list.sort((a, b) => names.get(a).localeCompare(names.get(b), undefined, { sensitivity: 'base', numeric: true }) || home.get(a) - home.get(b));
+    else if (mode === 'recent') list.sort((a, b) => (when(b) - when(a)) || home.get(a) - home.get(b));
+    else list.sort((a, b) => home.get(a) - home.get(b));
+    return new Map(list.map((c, i) => [c, i]));
+  }
+
+  // starred cards first (newest favorite on top), then the rest in the chosen sort
   function ordered() {
-    const rank = (c) => { const i = favs.indexOf(ids.get(c)); return i < 0 ? Infinity : i; };
-    return cards.slice().sort((a, b) => {
-      const ra = rank(a), rb = rank(b);
-      return ra === rb ? home.get(a) - home.get(b) : ra < rb ? -1 : 1;
-    });
+    const rank = sortRanks(), star = (c) => { const i = favs.indexOf(ids.get(c)); return i < 0 ? Infinity : i; };
+    return cards.slice().sort((a, b) => (star(a) - star(b)) || rank.get(a) - rank.get(b));
   }
 
   // Cards are reordered with the CSS `order` property, not by moving them in the page. A card that is moved in
   // the page counts as brand new to the browser: its rise-in animation starts again and the whole grid is
   // rebuilt, which replays the start-up animation on every card and makes the page stutter.
   function render(animate) {
-    const before = animate ? new Map(cards.map((c) => [c, [c.offsetLeft, c.offsetTop]])) : null;
+    const before = animate && setting('motion') !== false ? new Map(cards.map((c) => [c, [c.offsetLeft, c.offsetTop]])) : null;
+    const rank = sortRanks();
     cards.forEach((c) => {
-      const btn = c.querySelector('.fav'), at = favs.indexOf(ids.get(c)), on = at >= 0, name = c.querySelector('.card-title').textContent;
-      c.style.order = on ? at - cards.length : home.get(c);   // starred first (newest first), the rest as before
+      const btn = c.querySelector('.fav'), at = favs.indexOf(ids.get(c)), on = at >= 0, name = names.get(c);
+      c.style.order = on ? at - cards.length : rank.get(c);   // starred first (newest first), then the chosen sort
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       btn.setAttribute('aria-label', (on ? 'Remove from favorites: ' : 'Add to favorites: ') + name);
       btn.title = on ? 'Remove from favorites' : 'Add to favorites';
@@ -985,8 +1076,18 @@
     render(true);
   });
 
+  // a different "Sort games" choice in Settings slides the cards into the new order
+  let shownSort = sortMode();
+  window.addEventListener('jx-settings', () => {
+    if (sortMode() === shownSort) return;
+    shownSort = sortMode();
+    render(true);
+    if (shownSort === 'recent') refreshDates();
+  });
+
   ordered().forEach((c) => catalog.appendChild(c));   // once, on load, before any card has animated
   render(false);
+  if (sortMode() === 'recent') refreshDates();
 })();
 </script>
 
@@ -1463,6 +1564,6 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
-<script src="../shared/changelog.js?v=2026-12-05-b"></script>
+<script src="../shared/changelog.js?v=2026-12-05-c"></script>
 </body>
 </html>

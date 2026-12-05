@@ -47,8 +47,15 @@
     theme: 'classic',
     notices: true, polls: true, sounds: true,
     snow: true, motion: true, count: true, clock: true, seconds: true, hour24: false, loading: true,
-    size: 'normal'
+    size: 'normal',
+    sort: 'default'
   };
+
+  /* how the games on the menu are ordered (archive/index.html does the sorting; favorites always stay on top)
+       default  the order the cards are written in archive/index.html
+       az       by name
+       recent   the game whose folder changed most recently on GitHub first */
+  var SORTS = [['default', 'Default'], ['az', 'A–Z'], ['recent', 'Recently updated']];
 
   var SWITCHES = [
     ['Notifications', [
@@ -76,6 +83,7 @@
   function get(name) {
     var v = saved()[name];
     if (name === 'theme') return Object.prototype.hasOwnProperty.call(THEMES, v) ? v : DEFAULTS.theme;
+    if (name === 'sort') return SORTS.some(function (s) { return s[0] === v; }) ? v : DEFAULTS.sort;
     return typeof v === typeof DEFAULTS[name] ? v : DEFAULTS[name];
   }
   function store(values) {
@@ -346,6 +354,8 @@
     '.jx-body { padding: 4px 20px 20px; }',
     '.jx-body h3 { margin: 20px 0 8px; font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }',
     '.jx-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }',
+    '.jx-choices.jx-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }',
+    '.jx-three .jx-choice { text-align: center; line-height: 1.2; }',
     '.jx-choice { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 6px 8px; font: inherit; font-size: 13px;',
     '  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; }',
     '.jx-choice[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }',
@@ -539,8 +549,13 @@
       });
     });
 
+    body.appendChild(make('h3', '', 'Sort games'));
+    var sorts = make('div', 'jx-choices jx-three');
+    SORTS.forEach(function (s) { sorts.appendChild(choice(s[1], 'sort', s[0])); });
+    body.appendChild(sorts);
+
     body.appendChild(make('h3', '', 'Game card size'));
-    var sizes = make('div', 'jx-choices');
+    var sizes = make('div', 'jx-choices jx-three');
     [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']].forEach(function (s) { sizes.appendChild(choice(s[1], 'size', s[0])); });
     body.appendChild(sizes);
 
