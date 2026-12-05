@@ -285,8 +285,7 @@
   .fav {
     position: absolute; top: 8px; right: 8px; z-index: 6;
     display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
-    color: #e8e8e8; background: rgba(15, 15, 15, .62); cursor: pointer;
-    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    color: #e8e8e8; background: rgba(15, 15, 15, .72); cursor: pointer;
     transition: transform .2s cubic-bezier(.2, .8, .2, 1), background .2s ease, color .2s ease;
     -webkit-tap-highlight-color: transparent;
   }
@@ -294,7 +293,7 @@
   .fav[aria-pressed="true"] { color: #ffd21f; }
   .fav[aria-pressed="true"] svg { fill: #ffd21f; transform: scale(1.12); }
   @media (hover: hover) {
-    .fav:hover { transform: scale(1.12); background: rgba(15, 15, 15, .85); }
+    .fav:hover { transform: scale(1.12); background: rgba(15, 15, 15, .9); }
   }
   .fav:active { transform: scale(.92); }
   .fav:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -945,18 +944,19 @@
     });
   }
 
+  // Cards are reordered with the CSS `order` property, not by moving them in the page. A card that is moved in
+  // the page counts as brand new to the browser: its rise-in animation starts again and the whole grid is
+  // rebuilt, which replays the start-up animation on every card and makes the page stutter.
   function render(animate) {
-    const active = document.activeElement;
-    const before = new Map(cards.map((c) => [c, [c.offsetLeft, c.offsetTop]]));
-    ordered().forEach((c) => catalog.appendChild(c));
+    const before = animate ? new Map(cards.map((c) => [c, [c.offsetLeft, c.offsetTop]])) : null;
     cards.forEach((c) => {
-      const btn = c.querySelector('.fav'), on = favs.includes(ids.get(c)), name = c.querySelector('.card-title').textContent;
+      const btn = c.querySelector('.fav'), at = favs.indexOf(ids.get(c)), on = at >= 0, name = c.querySelector('.card-title').textContent;
+      c.style.order = on ? at - cards.length : home.get(c);   // starred first (newest first), the rest as before
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       btn.setAttribute('aria-label', (on ? 'Remove from favorites: ' : 'Add to favorites: ') + name);
       btn.title = on ? 'Remove from favorites' : 'Add to favorites';
     });
-    if (active && active.classList && active.classList.contains('fav')) active.focus({ preventScroll: true });   // moving a node drops focus
-    if (!animate || !cards[0].animate) return;
+    if (!before || !cards[0].animate) return;
     cards.forEach((c) => {
       if (c.hidden) return;   // hidden by the search box
       const [x, y] = before.get(c), dx = x - c.offsetLeft, dy = y - c.offsetTop;
@@ -985,6 +985,7 @@
     render(true);
   });
 
+  ordered().forEach((c) => catalog.appendChild(c));   // once, on load, before any card has animated
   render(false);
 })();
 </script>
