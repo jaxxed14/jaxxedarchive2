@@ -1422,12 +1422,16 @@
   // NOTIFICATION BAR + POLL CARD
   // ===========================================================================
   var noteBar, noteText, noteClose, pollCard, pollQ, pollTime, pollX, pollOpts, pollMsg, pollFill;
+  var resultsCard, resultsQ, resultsX, resultsList, resultsMsg, resultsFill;   // the results card that pops up when a poll ends
   var dismissedMsgId = null;
-  var LINGER_MS = 3500;       // how long "Poll closed" stays up after the poll ends
+  var RESULTS_MS = 20000;     // how long the results stay up after the poll ends (the X closes them sooner)
+  var COUNT_TRIES = 4, COUNT_GAP = 2000;   // the votes are read a few times, so ones still arriving as the poll ended are counted
   var OPT_STYLE = "flex:1 1 auto;min-height:44px;padding:8px 14px;margin:0 8px 8px 0;border:1px solid #444;border-radius:999px;" +
     "color:#f1f1f1;font-size:16px;font-weight:600;overflow-wrap:anywhere;cursor:pointer;font-family:" + FONT + ";";
   var builtFor = null, pollDismissed = null, myChoice = null, voteState = "";
   var memVoter = null, memChoice = null, memDismissed = null;
+  var resultsDismissed = null, memResultsDismissed = null, resultsBuiltFor = null, resultsRows = [], resultsMine = null, resultsShown = false;
+  var countsFor = null, counts = null, countsTries = 0, countsNext = 0, countsBusy = false, countsFailed = false;
 
   // Every notification the player has closed is remembered (the last 30), so a closed one never
   // comes back: not after a reload, not after a poll takes its place and ends.
@@ -1457,6 +1461,9 @@
   // A poll the player closed stays closed after a reload too
   function getPollDismissed() { try { return Number(localStorage.getItem("sitePollDismissed")) || memPollDismissed; } catch (e) { return memPollDismissed; } }
   function setPollDismissed(id) { memPollDismissed = id; try { localStorage.setItem("sitePollDismissed", String(id)); } catch (e) {} }
+  // Same for the results card. Closing the poll doesn't close its results: they pop up when it ends.
+  function getResultsDismissed() { try { return Number(localStorage.getItem("sitePollResultsDismissed")) || memResultsDismissed; } catch (e) { return memResultsDismissed; } }
+  function setResultsDismissed(id) { memResultsDismissed = id; try { localStorage.setItem("sitePollResultsDismissed", String(id)); } catch (e) {} }
 
   function buildUi() {
     if (uiBuilt) return;
@@ -1509,8 +1516,37 @@
     pollTop.appendChild(pollQ); pollTop.appendChild(pollTime); pollTop.appendChild(pollX);
     pollCard.appendChild(pollTop); pollCard.appendChild(pollOpts); pollCard.appendChild(pollMsg); pollCard.appendChild(track);
 
+    // results card: pops up when the poll ends (even if the player closed the poll), then goes away by itself
+    resultsCard = el("div", "display:none;pointer-events:auto;padding:10px 14px 12px;box-sizing:border-box;background:#212121;color:#f1f1f1;" +
+      "border:1px solid #3d3d3d;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.35);font-family:" + FONT + ";");
+    if (siteStyle) { resultsCard.style.boxShadow = "none"; }
+    var resTop = el("div", "display:flex;align-items:flex-start;");
+    var resHead = el("div", "flex:1;min-width:0;");
+    var resLabel = el("div", "font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#a8a8a8;");
+    resLabel.textContent = "Poll results";
+    resultsQ = el("div", "margin-top:2px;font-size:16px;font-weight:600;overflow-wrap:anywhere;");
+    resHead.appendChild(resLabel); resHead.appendChild(resultsQ);
+    resultsX = el("button", "flex:none;border:0;background:transparent;color:#fff;font-size:18px;line-height:1;padding:4px 6px;margin:-4px -6px 0 4px;cursor:pointer;font-family:inherit;");
+    resultsX.type = "button";
+    resultsX.textContent = "✕";
+    resultsX.setAttribute("aria-label", "Close poll results");
+    resultsX.addEventListener("click", function () {
+      if (pollData) { resultsDismissed = pollData.id; setResultsDismissed(pollData.id); }
+      resultsCard.style.display = "none";
+      resultsShown = false;
+      renderPoll();   // the notification comes back (unless it was closed earlier)
+    });
+    resultsList = el("div", "");
+    resultsMsg = el("div", "margin-top:10px;font-size:13px;");
+    var resTrack = el("div", "height:6px;margin-top:10px;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden;");
+    resultsFill = el("div", "height:100%;width:100%;background:#f1f1f1;transition:width .25s linear;");
+    resTrack.appendChild(resultsFill);
+    resTop.appendChild(resHead); resTop.appendChild(resultsX);
+    resultsCard.appendChild(resTop); resultsCard.appendChild(resultsList); resultsCard.appendChild(resultsMsg); resultsCard.appendChild(resTrack);
+
     if (cover) root().appendChild(box); else stack.appendChild(box);
     stack.appendChild(pollCard);
+    stack.appendChild(resultsCard);
     root().appendChild(stack);
 
     renderNotice();
@@ -1538,6 +1574,7 @@
     stack.style.top = (below ? Math.ceil(bottom) + 8 : 8) + "px";
     if (!cover) noteBar.style.paddingLeft = noteBar.style.paddingRight = Math.max(52, side) + "px";
     pollCard.style.paddingLeft = pollCard.style.paddingRight = Math.max(14, side) + "px";
+    resultsCard.style.paddingLeft = resultsCard.style.paddingRight = Math.max(14, side) + "px";
   }
   window.addEventListener("resize", layoutNotice);
 
@@ -1588,29 +1625,41 @@
     renderPoll();
   }
 
-  // True while the poll card should be on screen (poll running, or just closed and still lingering).
-  // The notification bar stays hidden for exactly this long.
-  function pollShowing() {
+  // Is there a real poll that this player's Settings and the site allow to be shown at all?
+  function pollUsable() {
     var d = pollData;
     if (!d || locked || !wants("polls")) return false;
     var opts = toArr(d.options);
-    if (!(typeof d.id === "number" && d.question && opts.length >= 2 && typeof d.endsAt === "number")) return false;
-    if (d.status === "canceled" || pollDismissed === d.id || getPollDismissed() === d.id) return false;
-    var now = Date.now() + serverOffset;
-    var ended = d.status !== "open" || now >= d.endsAt;
-    return !(ended && now > d.endsAt + LINGER_MS);
+    return typeof d.id === "number" && !!d.question && opts.length >= 2 && typeof d.endsAt === "number" && d.status !== "canceled";
   }
+  function pollIsOver() { return pollData.status !== "open" || Date.now() + serverOffset >= pollData.endsAt; }
+
+  // The poll card: only while the poll is running (and the player hasn't closed it with the X).
+  function pollRunning() {
+    if (!pollUsable() || pollDismissed === pollData.id || getPollDismissed() === pollData.id) return false;
+    return !pollIsOver();
+  }
+  // The results card: pops up the moment the poll ends, even for a player who closed the poll with the X,
+  // and stays for RESULTS_MS (or until the player closes it).
+  function resultsShowing() {
+    if (!pollUsable() || resultsDismissed === pollData.id || getResultsDismissed() === pollData.id) return false;
+    return pollIsOver() && Date.now() + serverOffset <= pollData.endsAt + RESULTS_MS;
+  }
+  // True while the poll card or the results card is on screen. The notification bar stays hidden for exactly this long.
+  function pollShowing() { return pollRunning() || resultsShowing(); }
 
   var lastPollShowing = false;
   function renderPoll() {
     if (!uiBuilt) return;
-    var showing = pollShowing();
+    var running = pollRunning(), results = resultsShowing();
+    var showing = running || results;
     if (showing !== lastPollShowing) { lastPollShowing = showing; renderNotice(); }   // swap poll <-> notification
-    if (!showing) { pollCard.style.display = "none"; return; }
+    if (!results) { resultsCard.style.display = "none"; resultsShown = false; }
+    if (results) renderResults();
+    if (!running) { pollCard.style.display = "none"; return; }
 
     var d = pollData, opts = toArr(d.options);
     var now = Date.now() + serverOffset;
-    var ended = d.status !== "open" || now >= d.endsAt;
 
     // New poll: build the buttons and pick up an answer given before a page reload
     if (builtFor !== d.id) {
@@ -1630,24 +1679,113 @@
 
     var total = (Number(d.seconds) || 30) * 1000;
     var left = Math.max(0, Math.min(d.endsAt - now, total));
-    pollTime.textContent = ended ? "Closed" : Math.ceil(left / 1000) + "s";
-    pollFill.style.width = (ended ? 0 : (left / total) * 100) + "%";
+    pollTime.textContent = Math.ceil(left / 1000) + "s";
+    pollFill.style.width = ((left / total) * 100) + "%";
     Array.prototype.forEach.call(pollOpts.children, function (b, i) {
       var mine = i === myChoice;
       var look = "background:" + (mine ? "#f1f1f1" : "transparent") + ";" + (mine ? "color:#0f0f0f;" : "");
-      b.style.cssText = OPT_STYLE + look + (ended ? "opacity:.7;cursor:default;" : "");
-      b.disabled = ended;
+      b.style.cssText = OPT_STYLE + look;
+      b.disabled = false;
       var want = (mine ? "✓ " : "") + opts[i];
       if (b.textContent !== want) b.textContent = want;
     });
 
     var m = "";
-    if (ended) m = myChoice !== null ? "Poll closed. Thanks for voting!" : "Poll closed.";
-    else if (voteState === "failed") m = "Couldn't send your vote. Tap an option to try again.";
+    if (voteState === "failed") m = "Couldn't send your vote. Tap an option to try again.";
     else if (voteState === "sent") m = "Vote sent. You can change it until time runs out.";
     pollMsg.textContent = m;
     pollMsg.style.display = m ? "block" : "none";
     pollCard.style.display = "block";
+    layoutNotice();
+  }
+
+  // ---- poll results: read the votes (pollVotes/<poll id>/<device id> = option number) and tally them ----
+  function loadCounts(id, n) {
+    countsBusy = true;
+    countsTries++;
+    countsNext = Date.now() + COUNT_GAP;
+    fetch(DB_URL + "/pollVotes/" + id + ".json?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status + (r.status === 401 ? " (database rules don't allow reading the votes)" : ""));
+      return r.json();
+    }).then(function (v) {
+      if (countsFor !== id) return;
+      var c = [], i;
+      for (i = 0; i < n; i++) c.push(0);
+      if (v && typeof v === "object") {
+        Object.keys(v).forEach(function (k) {
+          var x = v[k];
+          if (typeof x === "number" && x % 1 === 0 && x >= 0 && x < n) c[x]++;
+        });
+      }
+      counts = c;
+      dbg("poll results", c.join(" / "));
+    }).catch(function (e) {
+      dbg("poll results", "failed: " + ((e && e.message) || e));
+    }).then(function () {
+      countsBusy = false;
+      if (countsFor === id && counts === null && countsTries >= COUNT_TRIES) countsFailed = true;
+    });
+  }
+
+  function renderResults() {
+    var d = pollData, opts = toArr(d.options);
+    var now = Date.now() + serverOffset;
+
+    // New poll: forget the old counts and start reading the votes (a few times, a couple of seconds apart)
+    if (countsFor !== d.id) { countsFor = d.id; counts = null; countsTries = 0; countsNext = 0; countsBusy = false; countsFailed = false; }
+    if (!countsBusy && countsTries < COUNT_TRIES && Date.now() >= countsNext) loadCounts(d.id, opts.length);
+
+    // Build one row per option (a name, a count and a bar), and mark the one this player picked
+    if (resultsBuiltFor !== d.id) {
+      resultsBuiltFor = d.id;
+      resultsMine = readChoice(d.id);
+      resultsQ.textContent = d.question;
+      resultsList.textContent = "";
+      resultsRows = opts.map(function (label, i) {
+        var row = el("div", "margin-top:10px;");
+        var head = el("div", "display:flex;align-items:baseline;justify-content:space-between;font-size:15px;font-weight:600;");
+        var nm = el("span", "min-width:0;overflow-wrap:anywhere;");
+        nm.textContent = (i === resultsMine ? "✓ " : "") + label;
+        var ct = el("span", "flex:none;margin-left:10px;font-variant-numeric:tabular-nums;");
+        var track = el("div", "height:8px;margin-top:5px;background:rgba(255,255,255,.14);border-radius:4px;overflow:hidden;");
+        var fill = el("div", "height:100%;width:0;border-radius:4px;transition:width .4s ease-out;");
+        track.appendChild(fill);
+        head.appendChild(nm); head.appendChild(ct);
+        row.appendChild(head); row.appendChild(track);
+        resultsList.appendChild(row);
+        return { ct: ct, fill: fill };
+      });
+    }
+
+    var total = 0, top = 0;
+    if (counts) counts.forEach(function (c) { total += c; if (c > top) top = c; });
+    resultsRows.forEach(function (r, i) {
+      var c = counts ? (counts[i] || 0) : 0;
+      var text = counts ? c + " (" + (total ? Math.round((c / total) * 100) : 0) + "%)" : "…";
+      if (r.ct.textContent !== text) r.ct.textContent = text;
+      r.fill.style.width = (total ? (c / total) * 100 : 0) + "%";
+      r.fill.style.background = total > 0 && c === top ? "#f1f1f1" : "rgba(241,241,241,.45)";   // the winner (or a tie) is brightest
+    });
+
+    var m;
+    if (counts === null) m = countsFailed ? "Couldn't load the results." : "Counting votes…";
+    else if (total === 0) m = "Nobody voted.";
+    else m = total + (total === 1 ? " vote" : " votes") + (resultsMine !== null ? " · Thanks for voting!" : "");
+    if (resultsMsg.textContent !== m) resultsMsg.textContent = m;
+
+    // The bar under the results runs down to show when they go away
+    var left = Math.max(0, Math.min(d.endsAt + RESULTS_MS - now, RESULTS_MS));
+    resultsFill.style.width = ((left / RESULTS_MS) * 100) + "%";
+
+    resultsCard.style.display = "block";
+    if (!resultsShown) {   // just popped up
+      resultsShown = true;
+      try {
+        if (resultsCard.animate && wants("motion")) {
+          resultsCard.animate([{ opacity: 0, transform: "translateY(-10px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" });
+        }
+      } catch (e) {}
+    }
     layoutNotice();
   }
 
