@@ -56,7 +56,7 @@
         'Duel Wordle: a Players online list in the lobby, like Duel Chess. Search for someone and tap Invite, and you can see who is already in a match',
         'Poll results: when a poll ends, the results pop up showing how many votes each option got, even if you closed the poll earlier',
         'PolyTrack: a low-poly racing game like Trackmania. Race 13 tracks, build your own in the editor, and customize your car',
-        'Auto-update: when the site gets an update while you have it open, a notice appears and the page reloads by itself so you always have the newest version'
+        'Auto-update: when the site gets an update while you have it open, a small notice appears and the page reloads by itself, then puts you back on the page you were on, so you always have the newest version'
       ],
       changed: [
         'Ink Riot: the arena and lobby now fill your screen, including phones held sideways. Accounts are protected against tampering, so accounts made before this update need to be created again',

@@ -255,6 +255,7 @@
       if (colors) html.style.setProperty(v, colors[v]); else html.style.removeProperty(v);
     });
     if (colors) html.setAttribute('data-jx-theme', id); else html.removeAttribute('data-jx-theme');
+    try { localStorage.setItem('jxThemeColors', JSON.stringify(colors ? { c: colors, f: t.font || '' } : null)); } catch (e) {}   // read by the auto-update notice on index.html
     if (colors) html.style.setProperty('--welcome-color', colors['--accent']); else html.style.removeProperty('--welcome-color');
     if (t.font) html.style.setProperty('--jx-font', t.font); else html.style.removeProperty('--jx-font');
     html.classList.toggle('jx-font', !!t.font);

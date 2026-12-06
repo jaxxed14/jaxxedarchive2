@@ -617,6 +617,27 @@
     frame.addEventListener('load', function () { try { frame.contentWindow.focus(); } catch (e) {} });
   }
 
+  /* Used by the auto-update script below: what is open right now, and a way to open it again after a reload. */
+  window.__jxShellState = {
+    frameUrl: function () { if (!frame) return null; try { return frame.contentWindow.location.href; } catch (e) { return frame.src; } },
+    open: openFrame
+  };
+  /* Right after an auto-update reload: go back to the page that was open (the menu, a game, ...) */
+  (function resume() {
+    var r = null;
+    try { r = JSON.parse(sessionStorage.getItem('jxResume')); sessionStorage.removeItem('jxResume'); } catch (e) {}
+    if (!r || typeof r.t !== 'number' || Date.now() - r.t > 60000) return;
+    if (typeof r.url === 'string') {
+      try {
+        var u = new URL(r.url, location.href);
+        if (u.origin === location.origin && u.pathname !== location.pathname) openFrame(u.href, true);
+      } catch (e) {}
+    } else if (typeof r.y === 'number') {
+      window.addEventListener('load', function () { window.scrollTo(0, r.y); });
+      window.scrollTo(0, r.y);
+    }
+  })();
+
   /* Way in without a keyboard (phones, tablets): press and hold the logo for 1 second. Letting go early,
      sliding the finger away or scrolling cancels it. A normal tap just scrolls back to the top. */
   var HOLD_MS = 1000, SLIP_PX = 12;
@@ -649,12 +670,12 @@
 })();
 </script>
 <script>
-/* Auto-update: while the site is open, check every minute whether the site changed (the update log,
-   shared/changelog.js, changes with every update players can see). If it did, show a notice on top of everything,
-   including a game's full-screen frame, and reload the page so the new version takes effect. */
+/* Auto-update: while the site is open, check every minute whether it changed (the update log, shared/changelog.js,
+   changes with every update players can see). If it did, show a small notice, reload so the new version takes
+   effect, and put the visitor back on the page they were on (see "resume" above). */
 (function () {
   'use strict';
-  var CHECK_MS = 60000, COUNTDOWN = 6;
+  var CHECK_MS = 60000, COUNTDOWN = 8;
   var base = null, busy = false, fired = false, last = 0;
 
   function fetchLog() {
@@ -664,27 +685,44 @@
     });
   }
 
-  function notice() {
-    var box = document.createElement('div');
-    box.setAttribute('popover', 'manual');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'position:fixed;inset:auto;top:16px;left:50%;transform:translateX(-50%);margin:0;width:min(92vw,420px);' +
-      'padding:16px 18px;border-radius:14px;background:#17241e;color:#fff;border:2px solid #f4c764;box-shadow:0 12px 40px rgba(0,0,0,.45);' +
-      'font:600 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;z-index:2147483647';
-    var title = document.createElement('div'), sub = document.createElement('div'), btn = document.createElement('button');
-    title.textContent = 'New update available!';
-    title.style.cssText = 'font-size:18px;color:#f4c764;margin-bottom:4px';
-    sub.style.cssText = 'font-weight:400;font-size:15px;opacity:.9';
-    btn.type = 'button'; btn.textContent = 'Reload now';
-    btn.style.cssText = 'margin-top:10px;padding:7px 16px;border:0;border-radius:8px;background:#f4c764;color:#17241e;font-weight:700;cursor:pointer';
-    box.append(title, sub, btn);
-    document.body.appendChild(box);
-    try { box.showPopover(); } catch (e) {}   // top layer: shows above the full-screen game frame
+  /* colours of the site theme the visitor picked in Settings (saved by shared/settings.js); the plain
+     black look when none; the menu page's own colours when no game/site page is open */
+  function look() {
+    var st = window.__jxShellState;
+    if (!(st && st.frameUrl())) return { bg: '#fff', surface: '#f5f6f1', line: '#dde2d8', text: '#17241e', muted: '#55645c', accent: '#1d5c43', font: '' };
+    var c = null, f = '';
+    try { var v = JSON.parse(localStorage.getItem('jxThemeColors')); if (v && v.c) { c = v.c; f = v.f || ''; } } catch (e) {}
+    c = c || {};
+    return { bg: c['--bg'] || '#0f0f0f', surface: c['--surface'] || '#1c1c1c', line: c['--line'] || '#303030',
+      text: c['--text'] || '#f1f1f1', muted: c['--muted'] || '#a0a0a0', accent: c['--accent'] || c['--text'] || '#f1f1f1', font: f };
+  }
 
-    var left = COUNTDOWN;
-    function go() { try { location.reload(); } catch (e) { location.href = location.pathname; } }
+  function stash() {   // so the page comes back as it was after the reload
+    try {
+      var st = window.__jxShellState, url = st && st.frameUrl();
+      sessionStorage.setItem('jxResume', JSON.stringify(url ? { t: Date.now(), url: url } : { t: Date.now(), y: window.scrollY }));
+    } catch (e) {}
+  }
+
+  function notice() {
+    var k = look(), box = document.createElement('div'), msg = document.createElement('span'), btn = document.createElement('button');
+    box.setAttribute('popover', 'manual');
+    box.setAttribute('role', 'status');
+    box.style.cssText = 'position:fixed;inset:auto;top:10px;left:50%;transform:translateX(-50%);margin:0;max-width:calc(100vw - 20px);' +
+      'display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:99px;background:' + k.surface + ';color:' + k.muted +
+      ';border:1px solid ' + k.line + ';box-shadow:0 4px 16px rgba(0,0,0,.25);font:400 13px/1.3 ' + (k.font || 'system-ui,-apple-system,"Segoe UI",sans-serif') +
+      ';z-index:2147483647;overflow:visible';
+    btn.type = 'button'; btn.textContent = 'Reload now';
+    btn.style.cssText = 'flex:none;padding:4px 11px;border:1px solid ' + k.line + ';border-radius:99px;background:' + k.bg + ';color:' + k.text +
+      ';font:inherit;cursor:pointer';
+    box.append(msg, btn);
+    document.body.appendChild(box);
+    try { box.showPopover(); } catch (e) {}   // top layer: shows above the full-screen frame
+
+    var left = COUNTDOWN, done = false;
+    function go() { if (done) return; done = true; stash(); try { location.reload(); } catch (e) { location.href = location.pathname; } }
     function tick() {
-      sub.textContent = 'The website is reloading to take effect in ' + left + (left === 1 ? ' second' : ' seconds') + '.';
+      msg.textContent = 'Update available. Reloading to take effect in ' + left + 's';
       if (left-- <= 0) return go();
       setTimeout(tick, 1000);
     }
