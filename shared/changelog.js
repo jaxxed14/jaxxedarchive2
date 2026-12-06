@@ -55,6 +55,7 @@
         'Ink Riot: animated stickman fighting. Invite someone who\u2019s online, or fight the Sketchbot, which learns how you play. Levels show next to names, and there are weapons, hats, colors, training, and trophy items for beating players. You pick a username once, and it is permanent unless you delete your account. Log in with a username and password (no email). Log out and change password are in the lobby',
         'Duel Wordle: a Players online list in the lobby, like Duel Chess. Search for someone and tap Invite, and you can see who is already in a match',
         'Poll results: when a poll ends, the results pop up showing how many votes each option got, even if you closed the poll earlier',
+        'PolyTrack: a low-poly racing game like Trackmania. Race 13 tracks, build your own in the editor, and customize your car',
         'Auto-update: when the site gets an update while you have it open, a notice appears and the page reloads by itself so you always have the newest version'
       ],
       changed: [
