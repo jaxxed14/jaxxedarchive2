@@ -648,5 +648,64 @@
   window.addEventListener('pageshow', function () { held = {}; });
 })();
 </script>
+<script>
+/* Auto-update: while the site is open, check every minute whether the site changed (the update log,
+   shared/changelog.js, changes with every update players can see). If it did, show a notice on top of everything,
+   including a game's full-screen frame, and reload the page so the new version takes effect. */
+(function () {
+  'use strict';
+  var CHECK_MS = 60000, COUNTDOWN = 6;
+  var base = null, busy = false, fired = false, last = 0;
+
+  function fetchLog() {
+    return fetch('shared/changelog.js?_=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.text();
+    });
+  }
+
+  function notice() {
+    var box = document.createElement('div');
+    box.setAttribute('popover', 'manual');
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;inset:auto;top:16px;left:50%;transform:translateX(-50%);margin:0;width:min(92vw,420px);' +
+      'padding:16px 18px;border-radius:14px;background:#17241e;color:#fff;border:2px solid #f4c764;box-shadow:0 12px 40px rgba(0,0,0,.45);' +
+      'font:600 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;z-index:2147483647';
+    var title = document.createElement('div'), sub = document.createElement('div'), btn = document.createElement('button');
+    title.textContent = 'New update available!';
+    title.style.cssText = 'font-size:18px;color:#f4c764;margin-bottom:4px';
+    sub.style.cssText = 'font-weight:400;font-size:15px;opacity:.9';
+    btn.type = 'button'; btn.textContent = 'Reload now';
+    btn.style.cssText = 'margin-top:10px;padding:7px 16px;border:0;border-radius:8px;background:#f4c764;color:#17241e;font-weight:700;cursor:pointer';
+    box.append(title, sub, btn);
+    document.body.appendChild(box);
+    try { box.showPopover(); } catch (e) {}   // top layer: shows above the full-screen game frame
+
+    var left = COUNTDOWN;
+    function go() { try { location.reload(); } catch (e) { location.href = location.pathname; } }
+    function tick() {
+      sub.textContent = 'The website is reloading to take effect in ' + left + (left === 1 ? ' second' : ' seconds') + '.';
+      if (left-- <= 0) return go();
+      setTimeout(tick, 1000);
+    }
+    btn.addEventListener('click', go);
+    tick();
+  }
+
+  function check() {
+    if (busy || fired || document.hidden || Date.now() - last < CHECK_MS - 1000) return;
+    busy = true; last = Date.now();
+    fetchLog().then(function (text) {
+      if (!text) return;
+      if (base === null) { base = text; return; }
+      if (text !== base) { fired = true; notice(); }
+    }).catch(function () {}).then(function () { busy = false; });
+  }
+
+  check();
+  setInterval(check, CHECK_MS);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+})();
+</script>
 </body>
 </html>
