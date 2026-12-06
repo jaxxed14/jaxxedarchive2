@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-12-03-c
+ * lock.js  -  build 2026-12-06-a
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash, the blur and disco toggles and the black lock screen.
@@ -24,7 +24,9 @@
  *     data-lock="off"     this page never gets locked, jumpscared, glitched, blinked, blurred, disco'd or flashed (every other
  *                         page does, the menu included)
  *     data-loading="off"  no loading screen on this page (the menu has one too, unless you turn it off like this)
- *     data-loading-seconds="3"  shortest time the loading screen stays up (default 3, up to 15)
+ *     data-loading-seconds="1"  shortest time the loading screen stays up (default 1, up to 15). It stays
+ *                         longer until the page, its fonts, the site's lock/notification status and the
+ *                         menu's pictures have really loaded, so this is only the floor, not a wait
  *     data-style="site"     the flat look (no shadow) for the notification and polls
  *     data-debug="1"      shows a little green status box (you can also add ?debug=1 to
  *                         the page's address) - handy to see why something isn't working
@@ -46,7 +48,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-12-03-c";
+  var BUILD = "2026-12-06-a";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -68,10 +70,11 @@
   var SOUND_MAX_AGE_MS = 45000; // ignore a sound older than this (a device that just woke up)
   var CHECK_MS = 5000;          // plain-web-request check, in case the live connection quietly drops (iPads do that)
 
-  var LOAD_MIN_S = 3;           // the loading screen stays up at least this long...
+  var LOAD_MIN_S = 1;           // the loading screen stays up at least this long (so it never just flashes)...
   var LOAD_MAX_S = 15;          // ...and never longer than this, even if the page is still loading
-  var LOAD_READ_MS = 1800;      // shortest time a sentence is on screen, so it can be read
+  var LOAD_READ_MS = 1500;      // shortest time a sentence is on screen, so it can be read
   var LOAD_WAIT_MS = 1500;      // how long to wait for the newest sentence list before using the saved copy
+  var LOAD_THUMBS_MAX = 30;     // most page pictures (the menu's game thumbnails) the loading screen downloads ahead of time
 
   var Z = 2147483647;
   var FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
@@ -203,6 +206,8 @@
   var jsBox = null, jsTimer = null, jsRun = 0, jsRaf = 0, jsEndAt = null, jsDetach = null, jsStyle = null, jsWarm = null;
   var stack = null, box = null, uiBuilt = false;
   var loadEl = null;        // the loading screen, while it's up
+  var loadSig = {};         // real work that has finished ("status", "live"): the parts below set these, the loading screen reads them
+  function loadSignal(name) { loadSig[name] = true; }
 
   var audio = new Audio();
   audio.preload = "auto";
@@ -309,9 +314,20 @@
   }
 
   // ===========================================================================
-  // LOADING SCREEN: "Loading...", a spinner and a random sentence from the admin's list
+  // LOADING SCREEN: "Loading...", a spinner, a progress bar and a random sentence from the admin's list
   // (loading/public = {id, text}, one sentence per line). The last list seen is saved on the
   // device, so a sentence still shows if the newest one can't be fetched quickly.
+  //
+  // The screen does real work: it stays up until the things below have actually loaded, then leaves
+  // (at least LOAD_MIN_S after it appeared, at most LOAD_MAX_S). The bar fills as each one finishes.
+  //   page      the page and everything it uses (the browser's "load" event)
+  //   fonts     the page's fonts, so the text doesn't jump when they arrive
+  //   status    the first answer about the site's lock, notice and poll, so a locked page is already
+  //             locked when the screen goes away (no flash of the page first)
+  //   live      the live connection (notifications and the Live traffic list)
+  //   pictures  the page's lazy-loaded pictures (the menu's game thumbnails), downloaded ahead of time
+  // A task that is blocked or very slow (a school network that blocks something) only holds the
+  // screen for its "soft" number of seconds; the page task is held back only by LOAD_MAX_S.
   // ===========================================================================
   var loadTimer = null;
 
@@ -358,9 +374,19 @@
       "border:4px solid rgba(255,255,255,.12);border-top-color:#f1f1f1;animation:snSpin .9s linear infinite;");
     var title = el("div", text + "margin-top:24px;font-size:22px;font-weight:500;line-height:1.2;");
     title.textContent = "Loading...";
-    var line = el("div", text + "margin-top:14px;max-width:560px;min-height:3em;font-size:16px;font-weight:400;line-height:1.5;" +
+    // progress bar: fills as the real loading tasks (see above) finish
+    var bar = el("div", "flex:none;width:220px;max-width:70%;height:4px;margin-top:18px;border-radius:2px;overflow:hidden;" +
+      "background:rgba(255,255,255,.12);");
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-valuenow", "0");
+    var fill = el("div", "width:0%;height:100%;border-radius:2px;background:#f1f1f1;transition:width .35s ease;");
+    bar.appendChild(fill);
+    var what = el("div", text + "margin-top:10px;min-height:1.3em;font-size:13px;font-weight:400;line-height:1.3;color:#7d7d7d;");
+    var line = el("div", text + "margin-top:16px;max-width:560px;min-height:3em;font-size:16px;font-weight:400;line-height:1.5;" +
       "color:#a0a0a0;overflow-wrap:anywhere;word-wrap:break-word;opacity:0;transition:opacity .3s ease;");
-    loadEl.appendChild(spinner); loadEl.appendChild(title); loadEl.appendChild(line);
+    loadEl.appendChild(spinner); loadEl.appendChild(title); loadEl.appendChild(bar); loadEl.appendChild(what); loadEl.appendChild(line);
     // Stop taps from reaching the page underneath
     ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu", "wheel"].forEach(function (t) {
       loadEl.addEventListener(t, stopEvent, { passive: false });
@@ -400,14 +426,88 @@
 
     var min = parseFloat(opt("loading-seconds"));
     min = (min >= 0 && min <= LOAD_MAX_S ? min : LOAD_MIN_S) * 1000;
+
+    // ---- the real work the screen waits for ----
     var pageLoaded = document.readyState === "complete";
-    window.addEventListener("load", function () { pageLoaded = true; });
+    var fontsDone = false;
+    function waitFonts() {
+      try {
+        if (!document.fonts || !document.fonts.ready) { fontsDone = true; return; }
+        document.fonts.ready.then(function () { fontsDone = true; }, function () { fontsDone = true; });
+      } catch (e) { fontsDone = true; }
+    }
+    if (pageLoaded) waitFonts();
+    window.addEventListener("load", function () { pageLoaded = true; waitFonts(); });   // fonts the page uses are known once it has loaded
+
+    // Pictures that wait to be scrolled to (loading="lazy") would only show up after the screen is gone,
+    // so download them now. They land in the browser's cache and appear instantly afterwards.
+    var picGot = 0, picTotal = 0, picScanned = false;
+    onReady(function () {
+      var urls = [];
+      try {
+        var imgs = document.querySelectorAll('img[loading="lazy"]');
+        for (var i = 0; i < imgs.length && urls.length < LOAD_THUMBS_MAX; i++) {
+          var u = imgs[i].currentSrc || imgs[i].src;
+          if (u && urls.indexOf(u) < 0) urls.push(u);
+        }
+      } catch (e) {}
+      picTotal = urls.length;
+      picScanned = true;
+      urls.forEach(function (u) {
+        var im = new Image();
+        im.onload = im.onerror = function () { im.onload = im.onerror = null; picGot++; };   // a missing picture still counts: the page hides it
+        im.src = u;
+      });
+    });
+
+    // label shown under the bar, how much it counts for, and how many seconds it may hold the screen (0 = until LOAD_MAX_S)
+    var tasks = [
+      { id: "page",     label: "Loading the page",              w: 3, soft: 0,   done: function () { return pageLoaded; } },
+      { id: "fonts",    label: "Loading fonts",                 w: 1, soft: 4,   done: function () { return fontsDone; } },
+      { id: "status",   label: "Checking the site's status",    w: 2, soft: 4,   done: function () { return !!loadSig.status; } },
+      { id: "live",     label: "Connecting",                    w: 1, soft: 2.5, done: function () { return !!loadSig.live; } },
+      { id: "pictures", label: "Getting the pictures ready",    w: 2, soft: 5,
+        done: function () { return picScanned && picGot >= picTotal; },
+        part: function () { return picScanned && picTotal ? picGot / picTotal : 0; },
+        note: function () { return picScanned && picTotal ? " (" + picGot + "/" + picTotal + ")" : ""; } }
+    ];
+    var shownFrac = 0;   // the bar only ever moves forward
+    // Checks every task. Returns {all: everything is done, text: what is still loading}.
+    function loadWork(now) {
+      var total = 0, got = 0, label = "";
+      for (var i = 0; i < tasks.length; i++) {
+        var t = tasks[i];
+        if (!t.ok) {
+          var d = false;
+          try { d = !!t.done(); } catch (e) { d = true; }
+          if (!d && t.soft && now - began >= t.soft * 1000) d = true;   // blocked or slow: stop waiting for it
+          if (d) { t.ok = true; dbg("loading: " + t.id, "done after " + (now - began) + " ms"); }
+        }
+        total += t.w;
+        if (t.ok) got += t.w;
+        else {
+          var part = 0;
+          try { part = t.part ? t.part() : 0; } catch (e) {}
+          got += t.w * Math.min(1, Math.max(0, part));
+          if (!label) label = t.label + (t.note ? t.note() : "") + "...";
+        }
+      }
+      var frac = total ? got / total : 1;
+      if (frac > shownFrac) shownFrac = frac;
+      var pct = Math.round(shownFrac * 100);
+      fill.style.width = pct + "%";
+      bar.setAttribute("aria-valuenow", String(pct));
+      what.textContent = label || "Ready";
+      return !label;
+    }
 
     loadTimer = setInterval(function () {
       if (!loadEl) return;
       if (loadEl.parentNode !== root()) root().appendChild(loadEl);   // the page removed it
-      var now = Date.now(), ready = pageLoaded && now - began >= min && (shownAt === null || now - shownAt >= LOAD_READ_MS);
+      var now = Date.now(), workDone = loadWork(now);
+      var ready = workDone && now - began >= min && (shownAt === null || now - shownAt >= LOAD_READ_MS);
       if (!ready && now - began < LOAD_MAX_S * 1000) return;
+      fill.style.width = "100%";
       // fade out, then remove
       clearInterval(loadTimer);
       var leaving = loadEl;
@@ -1578,9 +1678,9 @@
   // Two ways, so nothing is missed: a live connection (instant), and a plain web request every
   // few seconds (works even when the live connection is full or has quietly dropped).
   // ===========================================================================
-  function restGet(path, cb) {
+  function restGet(path, cb) {   // returns a promise that always resolves (also when the request fails), once cb has run
     var started = Date.now();
-    fetch(DB_URL + "/" + path + ".json?t=" + started, { cache: "no-store" }).then(function (r) {
+    return fetch(DB_URL + "/" + path + ".json?t=" + started, { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("http " + r.status + (r.status === 401 ? " (database rules don't allow reading this)" : ""));
       return r.json();
     }).then(function (v) {
@@ -1598,15 +1698,15 @@
     var t = Date.now();
     if (t - lastCheck < 1500) return;
     lastCheck = t;
-    restGet("message/public", gotMessage);
-    restGet("sound/public", gotSound);
-    restGet("poll/public", gotPoll);
+    var answers = [restGet("message/public", gotMessage), restGet("sound/public", gotSound), restGet("poll/public", gotPoll)];
+    // the loading screen waits for the first answers, so a locked site is already locked when it goes away
+    if (!loadSig.status) Promise.all(answers).then(function () { loadSignal("status"); });
   }
 
   function loadLive() {
     var imp;
     try { imp = new Function("u", "return import(u)"); }   // inside Function() so very old browsers can still read this file
-    catch (e) { dbg("live connection", "off (this page doesn't allow it): plain requests only"); return; }
+    catch (e) { dbg("live connection", "off (this page doesn't allow it): plain requests only"); loadSignal("live"); return; }
     Promise.all([imp(SDK_URL + "firebase-app.js"), imp(SDK_URL + "firebase-database.js")]).then(function (m) {
       var cfg = { databaseURL: DB_URL, projectId: PROJECT_ID }, app;
       try { app = m[0].initializeApp(cfg, "site-notice"); } catch (e) { app = m[0].getApp("site-notice"); }
@@ -1614,8 +1714,10 @@
       live = { db: d.getDatabase(app), ref: d.ref, onValue: d.onValue, set: d.set, push: d.push,
                onDisconnect: d.onDisconnect, goOffline: d.goOffline, goOnline: d.goOnline };
       startLive();
+      loadSignal("live");
     }).catch(function (e) {
       dbg("live connection", "off: " + ((e && e.message) || e) + " (plain requests only)");
+      loadSignal("live");   // not available: the loading screen stops waiting for it
     });
   }
 

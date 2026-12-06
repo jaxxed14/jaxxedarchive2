@@ -47,7 +47,7 @@
   var UPDATES = [
     {
       version: '1.4.0',
-      date: '2026-12-05',
+      date: '2026-12-06',
       added: [
         'Favorites: tap the star in the top right of a game on the menu to favorite it. Favorites slide to the top of the list and the star turns yellow. Tap it again to put the game back',
         'Sort games: in Settings, list the games A–Z or by Recently updated (the game that changed most recently comes first). Favorites stay on top',
@@ -57,7 +57,8 @@
       ],
       changed: [
         'Ink Riot: the arena and lobby now fill your screen, including phones held sideways. Accounts are protected against tampering, so accounts made before this update need to be created again',
-        'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone'
+        'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone',
+        'Loading screen: it now shows real progress (page, fonts, site status and the menu\u2019s game pictures) and goes away as soon as everything is ready, instead of always waiting 3 seconds'
       ],
       removed: []
     },
