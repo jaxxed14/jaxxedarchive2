@@ -93,6 +93,17 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 .crow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .bigname{font-size:30px;font-weight:900;color:var(--gold);word-break:break-all}
 .gain{font-size:17px;font-weight:800;color:var(--gold)}
+/* the site owner: purple aura, OWNER tag and exclusive cosmetics (decided from the account id in the script, never from the username) */
+.own{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.6px;color:#fff;background:linear-gradient(90deg,#6d28d9,#a855f7);border-radius:7px;padding:1px 7px;margin-left:6px;vertical-align:middle;white-space:nowrap;box-shadow:0 0 9px rgba(168,85,247,.75)}
+.urow.owner{background:rgba(168,85,247,.16);border:1px solid rgba(168,85,247,.55)}
+.urow.owner .un{color:#d8b4fe}
+.item.own{border-color:#a463ff;box-shadow:0 0 14px rgba(164,99,255,.35)}
+@keyframes aura{0%,100%{box-shadow:0 0 16px 2px rgba(150,80,255,.5),0 0 44px 6px rgba(120,55,230,.3),inset 0 0 22px rgba(150,80,255,.2)}50%{box-shadow:0 0 28px 5px rgba(180,110,255,.8),0 0 72px 14px rgba(120,55,230,.45),inset 0 0 36px rgba(150,80,255,.34)}}
+html.owner{--ac:#a463ff}
+html.owner body{background:radial-gradient(ellipse at 50% -8%,#3a1b66 0,rgba(20,18,28,0) 62%),var(--bg)}
+html.owner h1 b{color:#c4a0ff;text-shadow:0 0 14px rgba(168,85,247,.85)}
+html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;animation:aura 3.2s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){html.owner #s-lobby>.card:first-child,html.owner #s-locker{animation:none;box-shadow:0 0 22px 3px rgba(150,80,255,.5)}}
 </style>
 <link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
 </head>
@@ -217,6 +228,12 @@ function store(kind, key, val) {
 }
 function rid() { const a = new Uint8Array(12); crypto.getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join(''); }
 
+/* the site owner's account. The perks (purple aura, OWNER tag, owner-only cosmetics and sounds) are decided from this
+   account id, which nobody else can have. database-rules.json also refuses the owner-only cosmetics for every other account. */
+const OWNER_UID = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
+const isOwner = () => me.id === OWNER_UID;
+const ownTag = id => id === OWNER_UID ? '<span class="own">OWNER</span>' : '';
+
 /* ---------- sound (synthesized) ---------- */
 let AC = null, muted = store('l', 'inkriot_mute') === '1';
 function tone(f, d, ty, v, t0, f2) {
@@ -231,7 +248,7 @@ function tone(f, d, ty, v, t0, f2) {
     o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
   } catch (e) {}
 }
-const sfx = {
+const sfxStd = {
   swing: () => tone(380, .08, 'sine', .05, 0, 120),
   hit: () => { tone(160, .12, 'square', .13, 0, 50); },
   heavy: () => { tone(110, .22, 'sawtooth', .2, 0, 35); },
@@ -241,8 +258,23 @@ const sfx = {
   inv: () => { tone(660, .12); tone(880, .2, 'sine', .12, .12); },
   buy: () => { tone(784, .08, 'triangle', .12); tone(1175, .15, 'triangle', .12, .08); },
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .25, 'triangle', .14, i * .12)),
-  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, .3, 'sawtooth', .08, i * .15))
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, .3, 'sawtooth', .08, i * .15)),
+  ownerInv: () => { tone(784, .12, 'triangle', .12); tone(988, .12, 'triangle', .12, .1); tone(1319, .3, 'triangle', .14, .2); },   // everyone hears this when the owner invites them
+  welcome: () => {}
 };
+// the owner hears their own set: deeper thumps with a crystal ring on top, plus a chime on login
+const sfxOwn = Object.assign({}, sfxStd, {
+  swing: () => { tone(520, .09, 'sine', .05, 0, 170); tone(1040, .07, 'triangle', .02, 0, 340); },
+  hit: () => { tone(180, .12, 'square', .12, 0, 55); tone(1400, .2, 'sine', .06, .01, 700); },
+  heavy: () => { tone(120, .24, 'sawtooth', .2, 0, 38); tone(60, .32, 'sine', .2, 0, 30); tone(880, .3, 'triangle', .07, .02, 220); },
+  block: () => { tone(1200, .09, 'triangle', .07, 0, 800); tone(1800, .12, 'sine', .04, .02, 1200); },
+  jump: () => { tone(330, .12, 'triangle', .08, 0, 780); tone(660, .12, 'sine', .04, .03, 1320); },
+  bell: () => [880, 1109, 1319].forEach((f, i) => tone(f, .4, 'triangle', .1, i * .05)),
+  buy: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, .14, 'triangle', .11, i * .06)),
+  win: () => { [523, 659, 784, 1046, 1319, 1568].forEach((f, i) => tone(f, .28, 'triangle', .13, i * .1)); tone(2093, .6, 'sine', .04, .6); },
+  welcome: () => { [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, .5, 'triangle', .1, i * .1)); tone(130, 1.2, 'sine', .12); tone(1568, .7, 'sine', .05, .5); }
+});
+const sfx = new Proxy({}, { get: (_, k) => (isOwner() ? sfxOwn : sfxStd)[k] });
 
 /* ---------- items ---------- */
 // weapon timings are [wind-up, active, recovery] in seconds: l = hit, h = heavy
@@ -259,20 +291,24 @@ const COLORS = {
   blue: { name: 'Blue Ink', c: '#2257d6', price: 0 }, green: { name: 'Green Ink', c: '#188a45', price: 80 },
   purple: { name: 'Purple Ink', c: '#7b3fd1', price: 120 }, orange: { name: 'Orange Ink', c: '#e8731a', price: 120 },
   pink: { name: 'Pink Ink', c: '#e23c8e', price: 150 }, rainbow: { name: 'Rainbow Ink', c: 'rainbow', price: 900, lv: 12 },
-  gold: { name: 'Gold Ink', c: '#c89400', wins: 25 }
+  gold: { name: 'Gold Ink', c: '#c89400', wins: 25 },
+  'void': { name: 'Void Ink', c: 'void', owner: true }
 };
 const HATS = {
   none: { name: 'No hat', price: 0 }, cap: { name: 'Ball Cap', price: 100 }, tophat: { name: 'Top Hat', price: 250 },
   wizard: { name: 'Wizard Hat', price: 350, lv: 5 }, horns: { name: 'Horns', price: 400, lv: 7 }, halo: { name: 'Halo', price: 500, lv: 9 },
-  headband: { name: 'Fighter Headband', wins: 1 }, crown: { name: 'Champion Crown', wins: 10 }
+  headband: { name: 'Fighter Headband', wins: 1 }, crown: { name: 'Champion Crown', wins: 10 },
+  founder: { name: "Owner's Crown", owner: true }
 };
 const FACES = {
   dots: { name: 'Dot Eyes', price: 0 }, angry: { name: 'Angry Brows', price: 80 }, shades: { name: 'Shades', price: 200 },
-  cyclops: { name: 'Cyclops', price: 300, lv: 4 }
+  cyclops: { name: 'Cyclops', price: 300, lv: 4 },
+  voideyes: { name: 'Void Eyes', owner: true }
 };
 const TRAILS = {
   none: { name: 'No trail', price: 0 }, ink: { name: 'Ink Drips', price: 150 }, sparks: { name: 'Sparks', wins: 5 },
-  flames: { name: 'Flames', price: 700, lv: 10 }
+  flames: { name: 'Flames', price: 700, lv: 10 },
+  embers: { name: 'Void Embers', owner: true }
 };
 const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { name: 'Grit', note: '+5% health per rank' }, hustle: { name: 'Hustle', note: '+3% speed per rank' } };
 const CATS = { weapon: ['Weapons', W], color: ['Ink color', COLORS], hat: ['Hats', HATS], face: ['Faces', FACES], trail: ['Trails', TRAILS], train: ['Training', TRAIN] };
@@ -302,9 +338,14 @@ function norm(a) {
   a.habits = Object.assign({ light: 0, heavy: 0, jump: 0, block: 0, dash: 0 }, a.habits);
   return a;
 }
-const lookOf = eq => ({ weapon: W[eq.weapon] ? eq.weapon : 'fists', color: COLORS[eq.color] ? eq.color : 'black', hat: HATS[eq.hat] ? eq.hat : 'none', face: FACES[eq.face] ? eq.face : 'dots', trail: TRAILS[eq.trail] ? eq.trail : 'none' });
+// own = this look belongs to the owner's account; anyone else's owner-only items fall back to the plain ones
+const lookOf = (eq, own) => {
+  const ok = (set, id, plain) => set[id] && (!set[id].owner || own) ? id : plain;
+  return { weapon: W[eq.weapon] ? eq.weapon : 'fists', color: ok(COLORS, eq.color, 'black'), hat: ok(HATS, eq.hat, 'none'), face: ok(FACES, eq.face, 'dots'), trail: ok(TRAILS, eq.trail, 'none') };
+};
 function owns(a, cat, id) {
   const it = CATS[cat][1][id];
+  if (it.owner) return isOwner();
   if (it.wins) return a.pvp >= it.wins;
   return it.price === 0 || !!a.owned[cat + '_' + id];
 }
@@ -412,6 +453,15 @@ function enter(data) {
   const f3 = ch.on('value', onChallenges);
   unsub = [() => acc.off('value', f1), () => on.off('value', f2), () => ch.off('value', f3)];
   setOnline(); go('lobby');
+  document.documentElement.classList.toggle('owner', isOwner());
+  if (isOwner()) welcomeChime();
+}
+// browsers keep pages silent until the first tap or key press, so if there hasn't been one yet the chime waits for it
+function welcomeChime() {
+  const ua = navigator.userActivation;
+  if (!ua || ua.hasBeenActive) return sfx.welcome();
+  const once = () => { removeEventListener('pointerdown', once); removeEventListener('keydown', once); sfx.welcome(); };
+  addEventListener('pointerdown', once); addEventListener('keydown', once);
 }
 function dropListeners() { unsub.forEach(f => f()); unsub = []; }
 // clears everything about the current account from the screen
@@ -419,6 +469,7 @@ function leaveAccount() {
   dropListeners();
   stopOut(); closeMatch(true);
   A = null; me.id = ''; invList = []; seenInv = {}; usersData = {};
+  document.documentElement.classList.remove('owner');
   ['delM', 'pwM', 'endM', 'finalM'].forEach(k => show(k, false));
   $('authForm').reset(); $('nameMsg').textContent = ''; setTab(false);
   go('name');
@@ -525,7 +576,7 @@ let usersData = {};
 function renderMe() {
   if (!A) return;
   const li = levelInfo(A.xp);
-  $('hello').innerHTML = esc(A.name) + lvTag(li.lv);
+  $('hello').innerHTML = esc(A.name) + lvTag(li.lv) + ownTag(me.id);
   $('xpBar').style.width = (li.into / li.need * 100) + '%';
   $('xpTx').textContent = li.into + ' / ' + li.need + ' XP to level ' + (li.lv + 1);
   $('recTx').innerHTML = '<span class="coins">' + A.coins + ' coins</span> &middot; ' + A.wins + 'W ' + A.losses + 'L &middot; ' + A.pvp + ' players beaten';
@@ -538,14 +589,14 @@ function renderUsers() {
   $('cnt').textContent = all.length + ' other player' + (all.length === 1 ? '' : 's') + ' online';
   const l = all.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   $('ulist').innerHTML = l.length ? l.map(u =>
-    '<div class="urow"><span class="un">' + esc(u.name) + lvTag(u.lv) + '</span>' + (u.g ? '<span class="tag">In match</span>' : '') +
+    '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + '"><span class="un">' + esc(u.name) + lvTag(u.lv) + ownTag(u.id) + '</span>' + (u.g ? '<span class="tag">In match</span>' : '') +
     '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button></div>').join('')
     : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
 }
 
 /* ---------- invites (same flow as Duel Chess) ---------- */
 let out = null, invList = [], lastInv = '', seenInv = {}, accepting = false;
-const myCard = () => ({ name: A.name, lv: A.lv, look: lookOf(A.eq), train: A.train });
+const myCard = () => ({ name: A.name, lv: A.lv, look: lookOf(A.eq, isOwner()), train: A.train });
 const inviteData = () => Object.assign(myCard(), { t: TS });
 function renderPend() { show('pend', !!out); if (out) $('pendTx').textContent = 'Invite sent to ' + out.name + '. Waiting for an answer...'; }
 async function sendInvite(id) {
@@ -579,14 +630,14 @@ function stopOut() {
 function onChallenges(s) {
   const v = s.val() || {};
   invList = Object.keys(v).filter(k => v[k] && v[k].name && !v[k].match && !v[k].declined).map(k => Object.assign({ id: k }, v[k])).sort((a, b) => (a.t || 0) - (b.t || 0));
-  if (invList.some(i => !seenInv[i.id])) sfx.inv();
+  if (invList.some(i => !seenInv[i.id])) (invList.some(i => !seenInv[i.id] && i.id === OWNER_UID) ? sfx.ownerInv : sfx.inv)();
   seenInv = {}; invList.forEach(i => { seenInv[i.id] = 1; });
   renderInv();
 }
 function renderInv() {
   const ok = mode === 'lobby' || mode === 'locker' || (mode === 'match' && G && (!G.online || G.done));
   const html = ok ? invList.map(i =>
-    '<div class="inv"><div><b>' + esc(i.name) + '</b>' + lvTag(i.lv) + ' invited you to fight</div><div>' +
+    '<div class="inv"><div><b>' + esc(i.name) + '</b>' + lvTag(i.lv) + ownTag(i.id) + ' invited you to fight</div><div>' +
     '<button class="btn p sm" data-acc="' + esc(i.id) + '">Accept</button><button class="btn sm" data-dec="' + esc(i.id) + '">Decline</button></div></div>').join('') : '';
   if (html === lastInv) return; lastInv = html; $('invBox').innerHTML = html;
 }
@@ -601,7 +652,7 @@ async function acceptInv(id) {
   try {
     mid = R('matches').push().key;
     const p = {};
-    p[id] = { name: inv.name, lv: inv.lv || 1, look: lookOf(inv.look || {}), train: Object.assign({ power: 0, grit: 0, hustle: 0 }, inv.train) };
+    p[id] = { name: inv.name, lv: inv.lv || 1, look: lookOf(inv.look || {}, id === OWNER_UID), train: Object.assign({ power: 0, grit: 0, hustle: 0 }, inv.train) };
     p[me.id] = myCard();
     await withTimeout(R('matches/' + mid).set({ a: id, b: me.id, p: p, t: TS }), 12000);
     await withTimeout(R('challenges/' + me.id + '/' + id + '/match').set(mid), 12000);   // refused if the invite is gone
@@ -616,10 +667,10 @@ async function acceptInv(id) {
 
 /* ---------- fighters ---------- */
 const WW = 960, WH = 480, FLOOR = 410, GRAV = 2300, ROUND_S = 60, WINS = 2;
-function makeFighter(info, side) {
+function makeFighter(info, side, uid) {
   const t = Object.assign({ power: 0, grit: 0, hustle: 0 }, info.train);
   Object.keys(t).forEach(k => { t[k] = clamp(+t[k] || 0, 0, TRAIN_MAX); });
-  const f = { name: info.name, lv: info.lv, look: lookOf(info.look || {}), train: t, side: side, maxHp: Math.round(100 * (1 + .05 * t.grit)), dmgK: 1 + .04 * t.power, spd: 275 * (1 + .03 * t.hustle), score: 0, seq: 0, fx: [] };
+  const f = { name: info.name, lv: info.lv, look: lookOf(info.look || {}, uid === OWNER_UID), owner: uid === OWNER_UID, train: t, side: side, maxHp: Math.round(100 * (1 + .05 * t.grit)), dmgK: 1 + .04 * t.power, spd: 275 * (1 + .03 * t.hustle), score: 0, seq: 0, fx: [] };
   resetFighter(f);
   return f;
 }
@@ -754,10 +805,10 @@ function newMatch(o) {
 function startBot() {
   const s = clamp(A.skill, 0, 1);
   const pool = Object.keys(W).slice(0, 1 + Math.round(s * 5));
-  const pickK = o => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
+  const pickK = o => { const k = Object.keys(o).filter(x => !o[x].owner); return k[Math.floor(Math.random() * k.length)]; };
   const info = { name: 'Sketchbot', lv: botLevel(s), look: { weapon: pool[Math.floor(Math.random() * pool.length)], color: ['red', 'blue', 'green', 'purple', 'orange'][Math.floor(Math.random() * 5)], hat: pickK(HATS), face: pickK(FACES), trail: 'none' }, train: { power: Math.floor(s * 3), grit: Math.floor(s * 3), hustle: Math.floor(s * 2) } };
   if (COLORS[info.look.color].c === COLORS[A.eq.color].c) info.look.color = 'black';
-  const mine = makeFighter(myCard(), 0), bot = makeFighter(info, 1);
+  const mine = makeFighter(myCard(), 0, me.id), bot = makeFighter(info, 1, '');
   bot.dmgK *= .65 + s * .35; bot.spd *= .72 + s * .28;
   newMatch({ online: false, mine: mine, foe: bot, ai: { next: .5, hold: 0 }, botInp: noPress() });
   beginRound(1, now() + 2600);
@@ -767,7 +818,7 @@ async function enterMatch(mid) {
     const d = (await withTimeout(R('matches/' + mid).once('value'), 12000)).val();
     if (!d || !d.p || !A) return;
     const side = d.a === me.id ? 0 : 1, oid = side ? d.a : d.b;
-    newMatch({ online: true, mid: mid, host: side === 0, oid: oid, mine: makeFighter(d.p[me.id], side), foe: makeFighter(d.p[oid], 1 - side), seen: false, results: {}, starts: {}, sendT: 0, lastSent: '', waited: 0 });
+    newMatch({ online: true, mid: mid, host: side === 0, oid: oid, mine: makeFighter(d.p[me.id], side, me.id), foe: makeFighter(d.p[oid], 1 - side, oid), seen: false, results: {}, starts: {}, sendT: 0, lastSent: '', waited: 0 });
     const g = G, base = 'matches/' + mid;
     const listen = (path, ev, fn) => { const ref = R(base + '/' + path); const cb = ref.on(ev, s => { if (G === g) fn(s); }); g.off.push(() => ref.off(ev, cb)); };
     regPresence();
@@ -1022,7 +1073,28 @@ function targetPose(f, time) {
     default: return idle;
   }
 }
-function inkColor(look, time) { const c = COLORS[look.color].c; return c === 'rainbow' ? 'hsl(' + ((time * 140) % 360) + ',80%,45%)' : c; }
+function inkColor(look, time) {
+  const c = COLORS[look.color].c;
+  if (c === 'rainbow') return 'hsl(' + ((time * 140) % 360) + ',80%,45%)';
+  if (c === 'void') return 'hsl(' + (268 + 20 * Math.sin(time * 2)) + ',85%,' + (46 + 9 * Math.sin(time * 3.1)) + '%)';   // shifting violet
+  return c;
+}
+// the owner's purple aura: a pulsing glow with sparks drifting up around the fighter
+function drawAura(c, f, time) {
+  const x = f.x, y = f.y - 52, r = 92 * (1 + .08 * Math.sin(time * 3));
+  c.save();
+  if (f.act === 'ko') c.globalAlpha = .4;
+  const g = c.createRadialGradient(x, y, 8, x, y, r);
+  g.addColorStop(0, 'rgba(160,90,255,.42)'); g.addColorStop(.55, 'rgba(120,60,230,.2)'); g.addColorStop(1, 'rgba(120,60,230,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  for (let i = 0; i < 8; i++) {
+    const ph = (time * .45 + i / 8) % 1, a = i * 2.4 + time * .7;
+    c.globalAlpha = (f.act === 'ko' ? .4 : 1) * Math.sin(ph * Math.PI) * .75;
+    c.fillStyle = i % 2 ? '#c9a2ff' : '#9b5cff';
+    c.beginPath(); c.arc(x + Math.cos(a) * (26 + 14 * Math.sin(i + time)), y + 44 - ph * 130, 2.6 + (i % 3), 0, 7); c.fill();
+  }
+  c.restore();
+}
 function drawStick(c, f, time, dt) {
   if (f.act === 'run') f.walk += dt * 13;
   const want = targetPose(f, time);
@@ -1034,6 +1106,7 @@ function drawStick(c, f, time, dt) {
   const head = [neck[0] + Math.sin(p.lean) * 15, neck[1] - Math.cos(p.lean) * 15];
   const sh = [lerp(neck[0], hip[0], .12), lerp(neck[1], hip[1], .12)];
   c.save();
+  if (f.owner) drawAura(c, f, time);
   // shadow
   c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(f.x, FLOOR + 4, 28 * (1 - Math.min(.6, (FLOOR - f.y) / 300)), 6, 0, 0, 7); c.fill();
   c.translate(f.x, f.y); c.scale(f.face, 1);
@@ -1070,6 +1143,7 @@ function drawFace(c, face, h, col, act) {
   if (act === 'ko') { for (const ex of [x - 3, x + 6]) { c.beginPath(); c.moveTo(ex - 3, y - 3); c.lineTo(ex + 3, y + 3); c.moveTo(ex + 3, y - 3); c.lineTo(ex - 3, y + 3); c.stroke(); } }
   else if (face === 'shades') { c.fillStyle = '#111'; c.fillRect(x - 7, y - 4, 9, 7); c.fillRect(x + 4, y - 4, 9, 7); c.fillRect(x - 12, y - 4, 26, 2); }
   else if (face === 'cyclops') { c.beginPath(); c.arc(x + 2, y, 6, 0, 7); c.stroke(); eye(x + 3, 2.5); }
+  else if (face === 'voideyes') { c.shadowColor = '#b57bff'; c.shadowBlur = 8; c.fillStyle = '#b57bff'; eye(x - 2, 3.2); eye(x + 7, 3.2); c.shadowBlur = 0; c.fillStyle = '#fff'; eye(x - 2, 1.2); eye(x + 7, 1.2); }
   else { eye(x - 2, 2.2); eye(x + 7, 2.2); if (face === 'angry') { c.beginPath(); c.moveTo(x - 6, y - 8); c.lineTo(x + 1, y - 4); c.moveTo(x + 11, y - 8); c.lineTo(x + 4, y - 4); c.stroke(); } }
   c.restore();
 }
@@ -1084,6 +1158,12 @@ function drawHat(c, hat, h, col, time) {
   else if (hat === 'halo') { c.strokeStyle = '#e0a800'; c.lineWidth = 4; c.beginPath(); c.ellipse(x, y - 23 + Math.sin(time * 4) * 2, 14, 4.5, 0, 0, 7); c.stroke(); }
   else if (hat === 'headband') { c.strokeStyle = '#d9352b'; c.lineWidth = 5; const w = Math.sin(time * 9) * 3; c.beginPath(); c.moveTo(x - 13, y - 7); c.lineTo(x + 13, y - 7); c.moveTo(x - 13, y - 7); c.lineTo(x - 27, y - 4 + w); c.moveTo(x - 13, y - 7); c.lineTo(x - 24, y + 4 - w); c.stroke(); }
   else if (hat === 'crown') { poly([[-13, -10], [-14, -28], [-6, -19], [0, -30], [6, -19], [14, -28], [13, -10]], '#ffd45e'); }
+  else if (hat === 'founder') {
+    poly([[-14, -10], [-15, -31], [-7, -22], [0, -36], [7, -22], [15, -31], [14, -10]], '#6d28d9');
+    c.strokeStyle = '#ffd45e'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 14, y - 11); c.lineTo(x + 14, y - 11); c.stroke();
+    c.shadowColor = '#d8b4fe'; c.shadowBlur = 8; c.fillStyle = 'hsl(280,100%,' + (68 + 14 * Math.sin(time * 4)) + '%)';
+    c.beginPath(); c.arc(x, y - 22, 3.4, 0, 7); c.fill();
+  }
   c.restore();
 }
 function drawWeapon(c, id, h, a, col, time, act) {
@@ -1115,8 +1195,8 @@ function spark(f, kind, dmg) {
 function trail(f) {
   const t = f.look.trail;
   if (t === 'none' || (Math.abs(f.vx) < 60 && onGround(f)) || Math.random() > .5) return;
-  const c = t === 'ink' ? inkColor(f.look, performance.now() / 1000) : t === 'sparks' ? '#e0a800' : ['#ff5a1f', '#ffb000', '#d9352b'][Math.floor(Math.random() * 3)];
-  parts.push({ x: f.x - f.face * 8 + (Math.random() - .5) * 16, y: f.y - 20 - Math.random() * 50, vx: (Math.random() - .5) * 40, vy: t === 'flames' ? -70 : 20, g: t === 'ink' ? 400 : 0, life: .4, r: t === 'flames' ? 5 : 3, c: c });
+  const c = t === 'ink' ? inkColor(f.look, performance.now() / 1000) : t === 'sparks' ? '#e0a800' : t === 'embers' ? ['#9b5cff', '#c9a2ff', '#6d28d9'][Math.floor(Math.random() * 3)] : ['#ff5a1f', '#ffb000', '#d9352b'][Math.floor(Math.random() * 3)];
+  parts.push({ x: f.x - f.face * 8 + (Math.random() - .5) * 16, y: f.y - 20 - Math.random() * 50, vx: (Math.random() - .5) * 40, vy: t === 'flames' || t === 'embers' ? -70 : 20, g: t === 'ink' ? 400 : 0, life: .4, r: t === 'flames' ? 5 : t === 'embers' ? 4 : 3, c: c });
 }
 function drawParts(dt) {
   for (let i = parts.length - 1; i >= 0; i--) {
@@ -1165,11 +1245,11 @@ function badge(x, y, lv) {
 }
 function nameWithLevel(f, x, y, align, size) {
   cx.font = '900 ' + size + 'px "Trebuchet MS",sans-serif';
-  const nw = cx.measureText(f.name).width;
+  const nm = (f.owner ? '★ ' : '') + f.name, nw = cx.measureText(nm).width;
   cx.font = '900 14px "Trebuchet MS",sans-serif';
   const bw = cx.measureText('Lv ' + f.lv).width + 12, total = nw + 8 + bw;
   const left = align === 'left' ? x : align === 'right' ? x - total : x - total / 2;
-  text(f.name, left, y, size, '#17151f', 'left');
+  text(nm, left, y, size, f.owner ? '#7b3fd1' : '#17151f', 'left');
   badge(left + nw + 8, y - 16, f.lv);
 }
 function hud() {
@@ -1217,7 +1297,7 @@ function preview(canvas, eq, time) {
   const c = canvas.getContext('2d'), key = canvas.id;
   const f = pvF[key] || (pvF[key] = { x: 0, y: 0, vx: 0, vy: 0, face: 1, act: 'idle', t: 0, side: 0, walk: 0, inv: 0, pose: null });
   const dt = clamp(time - (f.at || time), 0, .05); f.at = time; f.t += dt;
-  f.look = lookOf(eq);
+  f.look = lookOf(eq, isOwner()); f.owner = isOwner();
   if (key === 'lkPv') {
     const cyc = time % 3.6, a = cyc < 2 ? 'idle' : cyc < 2.5 ? 'light' : cyc < 2.9 ? 'idle' : 'heavy';
     if (a !== f.act) { f.act = a; f.t = 0; }
@@ -1235,10 +1315,10 @@ let tab = 'weapon';
 function renderShop() {
   if (!A) return;
   const lv = lvOf(A);
-  $('lkInfo').innerHTML = '<b>' + esc(A.name) + '</b>' + lvTag(lv) + ' &middot; <span class="coins">' + A.coins + ' coins</span> &middot; players beaten: ' + A.pvp;
+  $('lkInfo').innerHTML = '<b>' + esc(A.name) + '</b>' + lvTag(lv) + ownTag(me.id) + ' &middot; <span class="coins">' + A.coins + ' coins</span> &middot; players beaten: ' + A.pvp;
   $('tabs').innerHTML = Object.keys(CATS).map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + CATS[k][0] + '</button>').join('');
   const items = CATS[tab][1];
-  $('shop').innerHTML = Object.keys(items).map(id => {
+  $('shop').innerHTML = Object.keys(items).filter(id => !items[id].owner || isOwner()).map(id => {
     const it = items[id];
     if (tab === 'train') {
       const r = A.train[id], max = r >= TRAIN_MAX, cost = trainCost(r);
@@ -1246,14 +1326,14 @@ function renderShop() {
         '<button class="btn sm p" data-train="' + id + '"' + (max || A.coins < cost ? ' disabled' : '') + '>' + (max ? 'Maxed' : 'Upgrade: ' + cost + ' coins') + '</button></div>';
     }
     const have = owns(A, tab, id), eq = A.eq[tab] === id;
-    let label, off = false, note = it.note || '';
+    let label, off = false, note = it.note || (it.owner ? 'Owner exclusive' : '');
     if (tab === 'weapon') note += ' · ' + it.dmg[0] + '/' + it.dmg[1] + ' dmg';
     if (eq) { label = 'Equipped'; off = true; }
     else if (have) label = 'Equip';
     else if (it.wins) { label = 'Beat ' + it.wins + ' player' + (it.wins > 1 ? 's' : '') + ' (' + A.pvp + '/' + it.wins + ')'; off = true; note = 'Trophy item'; }
     else if (lv < (it.lv || 1)) { label = 'Reach level ' + it.lv; off = true; note = note || it.price + ' coins'; }
     else { label = 'Buy: ' + it.price + ' coins'; off = A.coins < it.price; }
-    return '<div class="item' + (eq ? ' eq' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b>' + (note ? '<span class="small muted">' + note + '</span>' : '') +
+    return '<div class="item' + (eq ? ' eq' : '') + (it.owner ? ' own' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b>' + (note ? '<span class="small muted">' + note + '</span>' : '') +
       '<button class="btn sm' + (have && !eq ? '' : ' p') + '" data-item="' + id + '"' + (off ? ' disabled' : '') + '>' + label + '</button></div>';
   }).join('');
 }

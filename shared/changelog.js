@@ -53,6 +53,7 @@
         'Sort games: in Settings, list the games A–Z or by Recently updated (the game that changed most recently comes first). Favorites stay on top',
         'Space Invaders: shoot your way through waves of aliens, hide behind shields that chip away, and shoot the mystery ship for bonus points. You get 5 lives and up to 3 bullets in the air, and holding fire keeps shooting',
         'Ink Riot: animated stickman fighting. Invite someone who\u2019s online, or fight the Sketchbot, which learns how you play. Levels show next to names, and there are weapons, hats, colors, training, and trophy items for beating players. You pick a username once, and it is permanent unless you delete your account. Log in with a username and password (no email). Log out and change password are in the lobby',
+        'Ink Riot: the site owner glows purple, wears an OWNER tag and has a few cosmetics nobody else can get',
         'Duel Wordle: a Players online list in the lobby, like Duel Chess. Search for someone and tap Invite, and you can see who is already in a match',
         'Poll results: when a poll ends, the results pop up showing how many votes each option got, even if you closed the poll earlier',
         'PolyTrack: a low-poly racing game like Trackmania. Race 13 tracks, build your own in the editor, and customize your car',
