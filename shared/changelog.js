@@ -61,6 +61,7 @@
         'Auto-update: when the site gets an update while you have it open, a small notice appears and the page reloads by itself, then puts you back on the page you were on, so you always have the newest version'
       ],
       changed: [
+        'Auto-update: after the page reloads, the page you were on now comes back as the newest version, so new games show up in the menu right away instead of needing a manual refresh',
         'Ink Riot: the arena and lobby now fill your screen, including phones held sideways. Accounts are protected against tampering, so accounts made before this update need to be created again',
         'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone',
         'Loading screen: it now shows real progress (page, fonts, site status and the menu\u2019s game pictures) and goes away as soon as everything is ready, instead of always waiting 3 seconds'

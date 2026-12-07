@@ -630,7 +630,12 @@
     if (typeof r.url === 'string') {
       try {
         var u = new URL(r.url, location.href);
-        if (u.origin === location.origin && u.pathname !== location.pathname) openFrame(u.href, true);
+        if (u.origin === location.origin && u.pathname !== location.pathname) {
+          /* A new ?v= every time. With the same address the browser reuses the copy it saved of that page, which is
+             the old menu without the new games, so the update would only show after a manual refresh. */
+          u.searchParams.set('v', Date.now());
+          openFrame(u.href, true);
+        }
       } catch (e) {}
     } else if (typeof r.y === 'number') {
       window.addEventListener('load', function () { window.scrollTo(0, r.y); });
