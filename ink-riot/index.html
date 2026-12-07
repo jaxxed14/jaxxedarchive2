@@ -102,6 +102,9 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 html.owner{--ac:#a463ff}
 html.owner body{background:radial-gradient(ellipse at 50% -8%,#3a1b66 0,rgba(20,18,28,0) 62%),var(--bg)}
 html.owner h1 b{color:#c4a0ff;text-shadow:0 0 14px rgba(168,85,247,.85)}
+html.owner #cv{box-shadow:0 0 0 2px #a463ff,0 0 28px 2px rgba(164,99,255,.55)}
+html.owner .modal .card{border-color:#a463ff;box-shadow:0 0 30px rgba(164,99,255,.55)}
+html.owner #pad button{border-color:rgba(164,99,255,.6)}
 html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;animation:aura 3.2s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){html.owner #s-lobby>.card:first-child,html.owner #s-locker{animation:none;box-shadow:0 0 22px 3px rgba(150,80,255,.5)}}
 </style>
@@ -1227,8 +1230,30 @@ function fit() {
   view.s = s; view.w = pw / s; view.h = ph / s;
   view.x = (view.w - WW) / 2; view.y = view.h - WH;
 }
-function paper() {
+// The owner's arena: still light, so dark inks stay easy to see, but violet instead of notebook paper
+// (soft lavender gradient, orbs drifting up, a faint grid and a glowing floor line).
+function voidArena(time, l, t, rt) {
+  const g = cx.createLinearGradient(0, t, 0, WH + 20);
+  g.addColorStop(0, '#f3ecff'); g.addColorStop(1, '#d4c1f6');
+  cx.fillStyle = g; cx.fillRect(l, t, rt - l, WH + 40 - t);
+  for (let i = 0; i < 14; i++) {
+    const ph = (time * .05 + i * .137) % 1, x = l + ((i * 211 + 90) % (rt - l)) + Math.sin(time * .6 + i) * 18, y = WH - ph * (WH - t + 40), r = 12 + (i % 4) * 8;
+    const og = cx.createRadialGradient(x, y, 0, x, y, r);
+    og.addColorStop(0, 'rgba(168,85,247,.3)'); og.addColorStop(1, 'rgba(168,85,247,0)');
+    cx.fillStyle = og; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
+  }
+  cx.strokeStyle = 'rgba(124,58,237,.14)'; cx.lineWidth = 1.5; cx.beginPath();
+  for (let y = WH - 4; y > t; y -= 32) { cx.moveTo(l, y); cx.lineTo(rt, y); }
+  for (let x = Math.floor(l / 64) * 64; x <= rt; x += 64) { cx.moveTo(x, t); cx.lineTo(x, WH + 20); }
+  cx.stroke();
+  cx.save(); cx.shadowColor = '#a855f7'; cx.shadowBlur = 14 + 4 * Math.sin(time * 3);
+  cx.strokeStyle = '#4c1d95'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(l, FLOOR + 5);
+  for (let x = Math.floor(l / 60) * 60; x <= rt + 60; x += 60) cx.lineTo(x, FLOOR + 5 + (Math.abs(x / 60) % 2 ? 1.6 : -1));
+  cx.stroke(); cx.restore();
+}
+function paper(time) {
   const l = -view.x - 20, t = -view.y - 20, rt = WW + view.x + 20;
+  if (isOwner()) return voidArena(time, l, t, rt);
   cx.fillStyle = '#f6f0df'; cx.fillRect(l, t, rt - l, WH + 40 - t);
   cx.strokeStyle = '#c7d6e8'; cx.lineWidth = 1.5; cx.beginPath();
   for (let y = WH - 4; y > t; y -= 32) { cx.moveTo(l, y); cx.lineTo(rt, y); }
@@ -1240,7 +1265,7 @@ function paper() {
 }
 function text(s, x, y, size, color, align) {
   cx.font = '900 ' + size + 'px "Trebuchet MS",sans-serif'; cx.textAlign = align || 'center'; cx.lineJoin = 'round';
-  cx.lineWidth = Math.max(3, size / 7); cx.strokeStyle = '#f6f0df'; cx.strokeText(s, x, y);
+  cx.lineWidth = Math.max(3, size / 7); cx.strokeStyle = isOwner() ? '#f3ecff' : '#f6f0df'; cx.strokeText(s, x, y);
   cx.fillStyle = color || '#17151f'; cx.fillText(s, x, y);
 }
 function badge(x, y, lv) {
@@ -1256,18 +1281,34 @@ function nameWithLevel(f, x, y, align, size) {
   cx.font = '900 14px "Trebuchet MS",sans-serif';
   const bw = cx.measureText('Lv ' + f.lv).width + 12, total = nw + 8 + bw;
   const left = align === 'left' ? x : align === 'right' ? x - total : x - total / 2;
-  text(nm, left, y, size, f.owner ? '#7b3fd1' : '#17151f', 'left');
+  text(nm, left, y, size, f.owner ? '#6d28d9' : '#17151f', 'left');
   badge(left + nw + 8, y - 16, f.lv);
 }
-function hud() {
+// the owner's fighter gets a violet health bar everywhere (opponents see it too): a gradient with a light sweeping
+// across, a glowing frame, purple round markers, and it turns pulsing hot pink when health is low
+function hud(time) {
   const g = G, L = g.mine.side === 0 ? g.mine : g.foe, Rf = L === g.mine ? g.foe : g.mine;
   [L, Rf].forEach((f, i) => {
-    const x = i ? WW - 20 - 360 : 20, k = clamp(f.hp / f.maxHp, 0, 1);
+    const x = i ? WW - 20 - 360 : 20, k = clamp(f.hp / f.maxHp, 0, 1), fx = i ? x + 360 * (1 - k) : x, fw = 360 * k;
     nameWithLevel(f, i ? WW - 20 : 20, 28, i ? 'right' : 'left', 20);
-    cx.fillStyle = '#fff'; cx.fillRect(x, 38, 360, 18);
-    cx.fillStyle = k > .5 ? '#2f9e55' : k > .25 ? '#e8a21a' : '#d9352b'; cx.fillRect(i ? x + 360 * (1 - k) : x, 38, 360 * k, 18);
-    cx.strokeStyle = '#17151f'; cx.lineWidth = 3; cx.strokeRect(x, 38, 360, 18);
-    for (let r = 0; r < WINS; r++) { cx.beginPath(); cx.arc(i ? WW - 28 - r * 22 : 28 + r * 22, 70, 7, 0, 7); cx.fillStyle = r < f.score ? '#d9352b' : '#fff'; cx.fill(); cx.stroke(); }
+    cx.fillStyle = f.owner ? '#efe6ff' : '#fff'; cx.fillRect(x, 38, 360, 18);
+    if (f.owner && fw > 0) {
+      if (k > .25) {
+        const gr = cx.createLinearGradient(fx, 0, fx + fw, 0);
+        gr.addColorStop(0, '#6d28d9'); gr.addColorStop(.55, '#a855f7'); gr.addColorStop(1, '#e879f9');
+        cx.fillStyle = gr;
+      } else cx.fillStyle = 'hsl(330,85%,' + (46 + 12 * Math.sin(time * 10)) + '%)';
+      cx.fillRect(fx, 38, fw, 18);
+      cx.save(); cx.beginPath(); cx.rect(fx, 38, fw, 18); cx.clip();
+      cx.fillStyle = 'rgba(255,255,255,.3)'; cx.fillRect(x + ((time * 170) % 520) - 80, 38, 24, 18);
+      cx.restore();
+    } else if (!f.owner) { cx.fillStyle = k > .5 ? '#2f9e55' : k > .25 ? '#e8a21a' : '#d9352b'; cx.fillRect(fx, 38, fw, 18); }
+    cx.save();
+    if (f.owner) { cx.shadowColor = '#a855f7'; cx.shadowBlur = 12; }
+    cx.strokeStyle = f.owner ? '#4c1d95' : '#17151f'; cx.lineWidth = 3; cx.strokeRect(x, 38, 360, 18);
+    cx.restore();
+    cx.strokeStyle = '#17151f'; cx.lineWidth = 3;
+    for (let r = 0; r < WINS; r++) { cx.beginPath(); cx.arc(i ? WW - 28 - r * 22 : 28 + r * 22, 70, 7, 0, 7); cx.fillStyle = r < f.score ? (f.owner ? '#a855f7' : '#d9352b') : '#fff'; cx.fill(); cx.stroke(); }
   });
   text(Math.ceil(g.left) + '', WW / 2, 56, 34);
   text('ROUND ' + g.round, WW / 2, 76, 13);
@@ -1278,24 +1319,25 @@ function render(time, dt) {
   cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, view.y * view.s);
   cx.save();
   if (shake > .3) { cx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= Math.pow(.002, dt); }
-  paper();
+  paper(time);
   [g.foe, g.mine].forEach(f => {
     trail(f); drawStick(cx, f, time, dt);
     // stack the two name tags when the fighters are close
     const lift = f === g.foe && Math.abs(g.foe.x - g.mine.x) < 150 && Math.abs(g.foe.y - g.mine.y) < 40 ? 48 : 0;
     if (f.act !== 'ko') nameWithLevel(f, clamp(f.x, 80, WW - 80), f.y - 138 - lift, 'center', 15);
   });
-  if (g.phase !== 'done') { text('▼', g.mine.x, g.mine.y - 164, 14, '#d9352b'); }
+  const hot = isOwner() ? '#7c3aed' : '#d9352b';          // the owner's banners and marker are violet instead of red
+  if (g.phase !== 'done') { text('▼', g.mine.x, g.mine.y - 164, 14, hot); }
   drawParts(dt);
   cx.restore();
   cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, 0);      // the health bars stay at the top of the screen
-  hud();
+  hud(time);
   cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, view.y * view.s);
   let b = g.banner;
   if (g.phase === 'wait') b = 'Waiting for opponent…';
   else if (g.phase === 'count') { const s = Math.ceil((g.at - now()) / 1000); b = s > 3 ? 'ROUND ' + g.round : s + ''; }
   else if (g.phase === 'fight' && g.pt < .7) b = 'FIGHT!';
-  if (b) text(b, WW / 2, 190, b.length > 14 ? 36 : 64, '#d9352b');
+  if (b) text(b, WW / 2, 190, b.length > 14 ? 36 : 64, hot);
 }
 // standing preview used by the lobby and the locker
 const pvF = {};
