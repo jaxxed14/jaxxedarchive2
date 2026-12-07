@@ -413,15 +413,17 @@ var Core = (function(){
     return null;
   }
 
+  function jxB(k){return window.jxBoost?window.jxBoost(k):1}   // admin boost multiplier (1 = none), see shared/lock.js
+
   function accrue(s, dt){
-    var div=dividendRate(s), au=autoIncome(s);
+    var div=dividendRate(s)*jxB('money'), au=autoIncome(s)*jxB('money');
     s.cash += (div+au)*dt;
     s.stats.divIncome += div*dt;
     s.stats.autoIncome += au*dt;
     s.t += dt;
   }
 
-  function tap(s){ var v=tapValue(s); s.cash+=v; s.stats.taps++; s.stats.tapIncome+=v; return v; }
+  function tap(s){ var v=tapValue(s)*jxB('money'); s.cash+=v; s.stats.taps++; s.stats.tapIncome+=v; return v; }
 
   function maxBuy(s,id){ var st=s.stocks[id]; if(!st||!st.unlocked) return 0; return Math.max(0, Math.floor((s.cash+1e-9)/st.price)); }
 
@@ -436,6 +438,7 @@ var Core = (function(){
     var st=s.stocks[id]; if(!st||!st.unlocked||st.shares<1) return 0;
     qty=Math.floor(qty); if(qty>st.shares) qty=st.shares; if(qty<1) return 0;
     var basis=st.cost*(qty/st.shares), proceeds=qty*st.price, profit=proceeds-basis;
+    if(profit>0){ var extra=profit*(jxB('money')-1); proceeds+=extra; profit+=extra; }   // a boost multiplies the profit, not what you paid
     st.cost-=basis; st.shares-=qty; if(st.shares===0) st.cost=0;
     s.cash+=proceeds; s.stats.trades++;
     if(profit>s.stats.bestTrade) s.stats.bestTrade=profit;
@@ -974,7 +977,7 @@ init();
 })();
 </script>
 
-<script src="../shared/lock.js" data-name="Stocks"></script>
+<script src="../shared/lock.js" data-name="Stocks" data-boost="money"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

@@ -208,7 +208,7 @@ function ui(){
   $('livesV').textContent=lives>0?'▲'.repeat(lives):'–';
 }
 function addScore(n){
-  score+=n;
+  score+=n*(window.jxBoost?window.jxBoost('score'):1);
   if(score>=nextLife&&lives<7){lives++;nextLife+=1000;sfx.life()}
   if(score>best){best=score;try{localStorage.setItem('spaceInvadersBest',best)}catch(e){}}
   ui();
@@ -488,6 +488,6 @@ b.addEventListener('click',function(){
 });
 })();
 </script>
-<script src="../shared/lock.js" data-name="Space Invaders"></script>
+<script src="../shared/lock.js" data-name="Space Invaders" data-boost="score"></script>
 </body>
 </html>

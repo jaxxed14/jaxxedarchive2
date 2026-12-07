@@ -138,7 +138,7 @@ function lock(quiet){
   for(let r=ROWS-1;r>=0;r--){
     if(grid[r].every(v=>v)){grid.splice(r,1);grid.unshift(Array(COLS).fill(null));n++;r++}
   }
-  if(n){score+=[0,100,300,500,800][n]*level;lines+=n;const nl=Math.floor(lines/10)+1;sfx.clear(n);shake(4+n*3);if(nl>level)sfx.level();level=nl}else if(!quiet)sfx.lock();
+  if(n){score+=[0,100,300,500,800][n]*level*jxB('score');lines+=n;const nl=Math.floor(lines/10)+1;sfx.clear(n);shake(4+n*3);if(nl>level)sfx.level();level=nl}else if(!quiet)sfx.lock();
   canHold=true;ui();
   spawn(nextType());
 }
@@ -147,12 +147,13 @@ function bump(){if(grounded()&&resets<15){lockT=0;resets++}}
 function move(dx){
   if(!collide(cur.m,cur.x+dx,cur.y)){cur.x+=dx;bump();sfx.move()}
 }
+function jxB(k){return window.jxBoost?window.jxBoost(k):1}   // admin boost multiplier (1 = none), see shared/lock.js
 function soft(){
-  if(!grounded()){cur.y++;score++;dropT=0;ui();sfx.soft()}
+  if(!grounded()){cur.y++;score+=jxB('score');dropT=0;ui();sfx.soft()}
 }
 function hard(){
   let d=0;while(!grounded()){cur.y++;d++}
-  score+=d*2;sfx.hard();shake(Math.min(10,3+d*.4));lock(true);
+  score+=d*2*jxB('score');sfx.hard();shake(Math.min(10,3+d*.4));lock(true);
 }
 function rotate(dir){
   const nm=rot(cur.m,dir);
@@ -344,4 +345,4 @@ b.addEventListener('click',function(){
 });
 })();
 </script>
-<script src="../shared/lock.js" data-name="Tetris"></script>
+<script src="../shared/lock.js" data-name="Tetris" data-boost="score"></script>

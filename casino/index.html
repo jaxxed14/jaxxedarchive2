@@ -315,6 +315,8 @@ var SECRETS = [
     apply:function(){ state.balance+=5000000000; return '+'+fmt(5000000000); } }
 ];
 
+function jxB(k){return window.jxBoost?window.jxBoost(k):1}   // admin boost multiplier (1 = none), see shared/lock.js
+
 /* ---------- storage ----------
    The whole state is saved as JSON in localStorage under one key.
    Every save is read back and compared to confirm it was really written. */
@@ -762,9 +764,10 @@ function animateReels(m,final,done){
 function finishSlot(m,bet,free,ev,rerolled){
   var payout=0;
   if(ev.mult>0) payout=Math.floor(bet*ev.mult*(1+state.upg.payout*PAYOUT_STEP));
-  var doubled=payout>0 && Math.random()<CRIT_P[state.upg.crit];
+  payout*=jxB('money');
+  var doubled=payout>0 && Math.random()<CRIT_P[state.upg.crit]*jxB('luck');
   if(doubled){ payout*=2; state.stats.doubles++; }
-  var pot=Math.random()<GOLD_P[state.upg.gold]?Math.floor(bet*GOLD_MULT):0;
+  var pot=Math.random()<GOLD_P[state.upg.gold]*jxB('luck')?Math.floor(bet*GOLD_MULT)*jxB('money'):0;
   if(pot){ state.balance+=pot; state.stats.won+=pot; state.stats.pots++; toast('🌈 Pot of Gold! +'+fmt(pot),'good'); confetti(24); }
   state.balance+=payout; state.stats.won+=payout;
   if(payout>state.stats.biggest) state.stats.biggest=payout;
@@ -980,6 +983,7 @@ function finishRoulette(n,bets,total,respun){
     if(betWins(k,n)) payout+=bets[k]*(k.charAt(0)==='n'?36:PAYMULT[k]);
     else if(n===0 && shield>0){ var r=Math.floor(bets[k]*shield); payout+=r; refunded+=r; }
   }
+  payout*=jxB('money');
   state.balance+=payout; state.stats.won+=payout;
   if(payout>state.stats.biggest) state.stats.biggest=payout;
   state.rhist.unshift(n); if(state.rhist.length>12) state.rhist.length=12;
@@ -1206,7 +1210,7 @@ document.addEventListener('webkitfullscreenchange',updateFsBtn);
 
 /* passive income */
 setInterval(function(){
-  var inc=incomePerSec();
+  var inc=incomePerSec()*jxB('money');
   if(inc>0){ state.balance+=inc; refreshBalance(); if(curTab==='stats') renderStats(); save(); }
 },1000);
 
@@ -1224,7 +1228,7 @@ document.addEventListener('visibilitychange',function(){
 </body>
 </html>
 
-<script src="../shared/lock.js" data-name="Casino"></script>
+<script src="../shared/lock.js" data-name="Casino" data-boost="money,luck"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

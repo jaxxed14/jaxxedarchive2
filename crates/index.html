@@ -580,7 +580,7 @@ function allGold(){                        // true once a code that makes every 
 }
 function levelLuck(){ return 1 + LEVEL_LUCK*(S.level-1); }   // luck you gain from leveling up
 function weights(){                        // normal tiers only; gold is rolled separately
-  return RARITIES.slice(0, GOLD).map(function(r,i){ return r.weight * (i>=2 ? (1 + 0.1*S.up.luck) * codeLuck() * levelLuck() : 1); });
+  return RARITIES.slice(0, GOLD).map(function(r,i){ return r.weight * (i>=2 ? (1 + 0.1*S.up.luck) * codeLuck() * levelLuck() * jxB('luck') : 1); });
 }
 function rollRarity(){
   var w = weights(), tot = w.reduce(function(a,b){return a+b;},0), x = Math.random()*tot;
@@ -588,7 +588,7 @@ function rollRarity(){
   return 0;
 }
 function makeItem(crate, real){   // real = a drop that will actually be collected (not spinner filler)
-  if((real && allGold()) || Math.random() < GOLD_CHANCE){         // a GOLD item!
+  if((real && allGold()) || Math.random() < GOLD_CHANCE * jxB('luck')){         // a GOLD item!
     var gd = pick(crate.gold);
     var mythic = crate.cost * RARITIES[GOLD-1].mult;                      // what a plain Mythic drop is worth (before bonuses)
     var gx = allGold() ? GOLD_MAX_X : GOLD_MIN_X + Math.random()*(GOLD_MAX_X-GOLD_MIN_X);   // the all-gold code always pays the maximum
@@ -662,6 +662,8 @@ function toast(msg){
   clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove("show"); }, 2800);
 }
 
+function jxB(k){return window.jxBoost?window.jxBoost(k):1}   // admin boost multiplier (1 = none), see shared/lock.js
+
 /* ---------- levels ---------- */
 function addXP(v){
   if(S.level >= MAX_LEVEL) return;
@@ -678,10 +680,10 @@ function addXP(v){
 
 /* ---------- accounting for any opened item ---------- */
 function collect(item){
-  S.money += item.value; S.opened++; S.counts[item.r]++;
+  S.money += item.value * jxB('money'); S.opened++; S.counts[item.r]++;
   if(item.holo) S.holos++;
   if(!S.best || item.value > S.best.value) S.best = {emoji:item.emoji, name:item.name, value:item.value, r:item.r};
-  addXP(item.value);
+  addXP(item.value * jxB('xp'));
 }
 
 /* ---------- recent drops ---------- */
@@ -854,7 +856,7 @@ function floatText(txt, x, y){
   setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 850);
 }
 function doClick(e){
-  var v = clickValue();
+  var v = clickValue() * jxB('money');
   S.money += v; S.clicks++; S.clickMoney += v;
   sfx("click");
   var x, y;
@@ -1362,7 +1364,7 @@ try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persis
 </body>
 </html>
 
-<script src="../shared/lock.js" data-name="Crates"></script>
+<script src="../shared/lock.js" data-name="Crates" data-boost="money,xp,luck"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

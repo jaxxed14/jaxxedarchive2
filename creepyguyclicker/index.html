@@ -199,7 +199,8 @@ setMute();act($('mute'),()=>{s.muted=!s.muted;setMute();save();if(!s.muted){init
 const guy=$('guy');
 guy.onpointerdown=e=>{e.preventDefault();hit(e.clientX,e.clientY)};
 guy.onkeydown=e=>{if(e.key==='Enter'){const r=guy.getBoundingClientRect();hit(r.left+r.width/2,r.top+r.height/2)}};
-function hit(x,y){const v=cv();s.c+=v;s.tot+=v;s.clicks++;pop('+'+fmt(v,1),x,y);burst(x,y);sfx.click();guy.animate([{transform:'scale(1)'},{transform:'scale(.92,1.05)',offset:.4},{transform:'scale(1)'}],{duration:180});$('count').animate([{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:120})}
+function jxB(k){return window.jxBoost?window.jxBoost(k):1}   // admin boost multiplier (1 = none), see shared/lock.js
+function hit(x,y){const v=cv()*jxB('money');s.c+=v;s.tot+=v;s.clicks++;pop('+'+fmt(v,1),x,y);burst(x,y);sfx.click();guy.animate([{transform:'scale(1)'},{transform:'scale(.92,1.05)',offset:.4},{transform:'scale(1)'}],{duration:180});$('count').animate([{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:120})}
 
 // shop
 const rows=B.map((b,i)=>{const e=document.createElement('div');e.className='row off';e.setAttribute('role','button');e.tabIndex=0;
@@ -257,7 +258,7 @@ act($('reset'),()=>{if(confirm('Erase all progress?'))wipe()});
 function eyes(){
   const e=document.createElement('div');e.className='eyes';e.textContent='🥒';
   e.style.left=10+Math.random()*80+'vw';e.style.top=15+Math.random()*65+'vh';
-  e.onpointerdown=()=>{const g=cps()*20+13,r=e.getBoundingClientRect();s.c+=g;s.tot+=g;pop('+'+fmt(g)+' crunches! Lucky pickle!',r.left,r.top);burst(r.left+20,r.top+20,14);sfx.eyes();e.remove()};
+  e.onpointerdown=()=>{const g=(cps()*20+13)*jxB('money'),r=e.getBoundingClientRect();s.c+=g;s.tot+=g;pop('+'+fmt(g)+' crunches! Lucky pickle!',r.left,r.top);burst(r.left+20,r.top+20,14);sfx.eyes();e.remove()};
   document.body.append(e);sfx.spawn();setTimeout(()=>e.remove(),12000);setTimeout(eyes,90000+Math.random()*60000);
 }
 setTimeout(eyes,60000+Math.random()*30000);
@@ -266,7 +267,7 @@ setTimeout(eyes,60000+Math.random()*30000);
 let last=Date.now();
 setInterval(()=>{
   const now=Date.now(),dt=Math.min(5,(now-last)/1000);last=now;
-  const g=cps()*dt;s.c+=g;s.tot+=g;s.t+=dt;
+  const g=cps()*dt*jxB('money');s.c+=g;s.tot+=g;s.t+=dt;
   if(!s.won&&s.tot>=GOAL)finish(false);
   ui();
 },100);
@@ -284,7 +285,7 @@ save(); // once at startup, which also migrates an old save to the new key
 </body>
 </html>
 
-<script src="../shared/lock.js" data-name="Creepy Guy Clicker"></script>
+<script src="../shared/lock.js" data-name="Creepy Guy Clicker" data-boost="money"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-12-06-a
+ * lock.js  -  build 2026-12-07-a
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash, the blur and disco toggles and the black lock screen.
@@ -48,7 +48,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-12-06-a";
+  var BUILD = "2026-12-07-a";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -1816,6 +1816,48 @@
   // Two ways, so nothing is missed: a live connection (instant), and a plain web request every
   // few seconds (works even when the live connection is full or has quietly dropped).
   // ===========================================================================
+  // ===========================================================================
+  // ADMIN ABUSE BOOSTS: boost/public = {id, text}, text = "money,xp|3|<end time in ms>".
+  // A page says which boosts do something in it with data-boost="money,xp" on its script tag, and
+  // asks window.jxBoost("money") for the multiplier (1 when there is none). Those pages and the menu
+  // show a badge with the time left; other pages show nothing.
+  // ===========================================================================
+  var BOOST_NAMES = { money: "Money", xp: "XP", luck: "Luck", score: "Score" };
+  var boost = null, boostEl = null, boostTimer = null;
+  function boostLeft() { return boost ? boost.end - (Date.now() + serverOffset) : 0; }
+  window.jxBoost = function (kind) {
+    return boostLeft() > 0 && boost.kinds.indexOf(kind) >= 0 ? boost.mult : 1;
+  };
+  function gotBoost(v) {
+    var p = String((v && v.text) || "").split("|");
+    var mult = Number(p[1]), end = Number(p[2]);
+    boost = mult > 1 && mult <= 10 && end > 0 ? { kinds: p[0].split(","), mult: mult, end: end } : null;
+    onReady(drawBoost);
+  }
+  function drawBoost() {
+    var mine = opt("boost").split(","), left = boostLeft();
+    var names = left > 0 ? boost.kinds.filter(function (k) {
+      return BOOST_NAMES.hasOwnProperty(k) && (isMenu() || mine.indexOf(k) >= 0);
+    }).map(function (k) { return BOOST_NAMES[k]; }) : [];
+    if (!names.length) {
+      if (boostEl && boostEl.parentNode) boostEl.parentNode.removeChild(boostEl);
+      if (boostTimer) { clearInterval(boostTimer); boostTimer = null; }
+      return;
+    }
+    if (!boostEl) {
+      boostEl = document.createElement("div");
+      boostEl.setAttribute("role", "status");
+      boostEl.style.cssText = "position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:2147483000;" +
+        "pointer-events:none;white-space:nowrap;padding:6px 14px;border-radius:999px;color:#fff;" +
+        "font:700 13px/1.4 system-ui,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.7);" +
+        "background:linear-gradient(90deg,#e11d48,#d97706,#16a34a,#2563eb,#9333ea)";
+    }
+    var secs = Math.ceil(left / 1000), s = secs % 60;
+    boostEl.textContent = "\u26A1 " + boost.mult + "x " + names.join(" + ") + " \u00B7 " + Math.floor(secs / 60) + ":" + (s < 10 ? "0" : "") + s;
+    if (boostEl.parentNode !== root()) root().appendChild(boostEl);
+    if (!boostTimer) boostTimer = setInterval(drawBoost, 500);
+  }
+
   function restGet(path, cb) {   // returns a promise that always resolves (also when the request fails), once cb has run
     var started = Date.now();
     return fetch(DB_URL + "/" + path + ".json?t=" + started, { cache: "no-store" }).then(function (r) {
@@ -1837,6 +1879,7 @@
     if (t - lastCheck < 1500) return;
     lastCheck = t;
     var answers = [restGet("message/public", gotMessage), restGet("sound/public", gotSound), restGet("poll/public", gotPoll)];
+    restGet("boost/public", gotBoost);
     // the loading screen waits for the first answers, so a locked site is already locked when it goes away
     if (!loadSig.status) Promise.all(answers).then(function () { loadSignal("status"); });
   }
@@ -1869,6 +1912,7 @@
     watch("message/public", gotMessage);
     watch("poll/public", gotPoll);
     watch("sound/public", gotSound);
+    watch("boost/public", gotBoost);
     onReady(startPresence);
   }
 

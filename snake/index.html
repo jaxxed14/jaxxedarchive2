@@ -474,7 +474,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) pau
 /* ---------- grid step ---------- */
 function eat(i){
   var f=foods.splice(i,1)[0];
-  score++; beep(520,900,.12,'triangle',.08);
+  score+=window.jxBoost?window.jxBoost('score'):1; beep(520,900,.12,'triangle',.08);
   burst(f.x,f.y);
   var key=modeKey();
   if(score>(bests[key]||0)){ bests[key]=score; saveBests(); }
@@ -984,4 +984,4 @@ b.addEventListener('click',function(){
 });
 })();
 </script>
-<script src="../shared/lock.js" data-name="Snake"></script>
+<script src="../shared/lock.js" data-name="Snake" data-boost="score"></script>

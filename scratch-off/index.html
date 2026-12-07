@@ -337,6 +337,7 @@ const views=new Map(); // ticket id -> its card on the table
 let zTop=10,readyAt=0;
 const unfinished=()=>s.tks.filter(k=>!k.done);
 const tableFull=()=>unfinished().length>=MAX_CARDS;
+function jxB(k){return window.jxBoost?window.jxBoost(k):1}   // admin boost multiplier (1 = none), see shared/lock.js
 function buyTicket(){
   const t=s.sel,p=price(t);
   if(s.c<p||tableFull())return;
@@ -346,7 +347,7 @@ function buyTicket(){
   // If this purchase leaves you unable to buy even the cheapest ticket, it always wins. Nothing on screen says so.
   const lastCoins=s.c<price(0);
   const spot=findSpot();
-  const tk={id:s.nid++,t,cells:makeCells(lastCoins),rev:new Array(N).fill(0),gold:Math.random()<.03*lv('gold'),face:TIERS[t].cost,done:false,won:0,x:spot.x,y:spot.y,a:Math.round((Math.random()*8-4)*10)/10};
+  const tk={id:s.nid++,t,cells:makeCells(lastCoins),rev:new Array(N).fill(0),gold:Math.random()<.03*lv('gold')+.05*(jxB('luck')-1),face:TIERS[t].cost,done:false,won:0,x:spot.x,y:spot.y,a:Math.round((Math.random()*8-4)*10)/10};
   s.tks.push(tk);readyAt=0;
   const v=mountTicket(tk);
   v.el.animate([{translate:'0 -60px',scale:'1.12',opacity:0},{translate:'0 0',scale:'1',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.9,.3,1.2)'});
@@ -542,7 +543,7 @@ function revealCell(v,i){
 }
 function finishTicket(v){
   const tk=v.tk;
-  tk.won=evalTicket(tk);tk.done=true;v.down=false;
+  tk.won=evalTicket(tk)*jxB('money');tk.done=true;v.down=false;
   s.c+=tk.won;s.earned+=tk.won;s.done++;if(tk.won>s.best)s.best=tk.won;
   readyAt=Date.now();
   // uncover whatever is still covered, one square after another, so the whole card shows
@@ -699,7 +700,7 @@ save(); // once at startup
 </body>
 </html>
 
-<script src="../shared/lock.js" data-name="Scratch-Off"></script>
+<script src="../shared/lock.js" data-name="Scratch-Off" data-boost="money,luck"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}
