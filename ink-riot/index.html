@@ -1076,7 +1076,7 @@ function targetPose(f, time) {
 function inkColor(look, time) {
   const c = COLORS[look.color].c;
   if (c === 'rainbow') return 'hsl(' + ((time * 140) % 360) + ',80%,45%)';
-  if (c === 'void') return 'hsl(' + (268 + 20 * Math.sin(time * 2)) + ',85%,' + (46 + 9 * Math.sin(time * 3.1)) + '%)';   // shifting violet
+  if (c === 'void') return 'hsl(262,70%,' + (15 + 3 * Math.sin(time * 2)) + '%)';   // near-black indigo; drawStick adds the glow
   return c;
 }
 // the owner's purple aura: a pulsing glow with sparks drifting up around the fighter
@@ -1101,6 +1101,9 @@ function drawStick(c, f, time, dt) {
   const quick = f.act === 'light' || f.act === 'heavy' ? 38 : 20;
   f.pose = f.pose ? mix(f.pose, want, Math.min(1, dt * quick)) : want;
   const p = f.pose, col = inkColor(f.look, time);
+  // Void Ink: a dark body with a pulsing neon glow (violet drifting toward magenta) around every stroke
+  const voidInk = COLORS[f.look.color].c === 'void';
+  const glow = on => { if (!voidInk) return; c.shadowColor = 'hsla(' + (275 + 25 * Math.sin(time * 2)) + ',100%,62%,.95)'; c.shadowBlur = on ? 19 + 6 * Math.sin(time * 3) : 0; };
   const end = (o, a, len) => [o[0] + Math.sin(a) * len, o[1] + Math.cos(a) * len];
   const hip = [0, -46 + p.hip], neck = [Math.sin(p.lean) * 38, hip[1] - Math.cos(p.lean) * 38];
   const head = [neck[0] + Math.sin(p.lean) * 15, neck[1] - Math.cos(p.lean) * 15];
@@ -1113,14 +1116,17 @@ function drawStick(c, f, time, dt) {
   if (f.act === 'ko') { const k = Math.min(1, f.t * 2.6); c.translate(0, -6 * k); c.rotate(-k * Math.PI / 2); }
   if (f.inv > 0 && f.act !== 'dash') c.globalAlpha = .55 + .45 * Math.sin(time * 40);
   c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round';
+  glow(true);
   const limb = (o, a, l) => { const m = end(o, a[0], l), e = end(m, a[1], l); c.beginPath(); c.moveTo(o[0], o[1]); c.lineTo(m[0], m[1]); c.lineTo(e[0], e[1]); c.stroke(); return e; };
   c.save(); c.globalAlpha *= .62; limb(sh, p.a2, 22); limb(hip, p.l2, 24); c.restore();
   c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(neck[0], neck[1]); c.stroke();
   limb(hip, p.l1, 24);
   c.fillStyle = '#f6f0df'; c.beginPath(); c.arc(head[0], head[1], 14, 0, 7); c.fill(); c.stroke();
+  glow(false);
   drawFace(c, f.look.face, head, col, f.act);
   drawHat(c, f.look.hat, head, col, time);
   c.strokeStyle = col; c.lineWidth = 7;
+  glow(true);
   const hand = limb(sh, p.a1, 22);
   // swing streak
   if ((f.act === 'light' || f.act === 'heavy') && f.look.weapon !== 'fists') {
@@ -1132,8 +1138,9 @@ function drawStick(c, f, time, dt) {
       c.stroke(); c.restore();
     }
   }
+  glow(false);
   drawWeapon(c, f.look.weapon, hand, p.wa, col, time, f.act);
-  if (f.look.weapon === 'fists') { c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
+  if (f.look.weapon === 'fists') { glow(true); c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
   c.restore();
 }
 function drawFace(c, face, h, col, act) {
