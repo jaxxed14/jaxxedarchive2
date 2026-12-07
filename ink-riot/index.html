@@ -97,7 +97,7 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 .own{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.6px;color:#fff;background:linear-gradient(90deg,#6d28d9,#a855f7);border-radius:7px;padding:1px 7px;margin-left:6px;vertical-align:middle;white-space:nowrap;box-shadow:0 0 9px rgba(168,85,247,.75)}
 .urow.owner{background:rgba(168,85,247,.16);border:1px solid rgba(168,85,247,.55)}
 .urow.owner .un{color:#d8b4fe}
-.item.own{border-color:#a463ff;box-shadow:0 0 14px rgba(164,99,255,.35)}
+.item.ownitem{border-color:#a463ff;box-shadow:0 0 14px rgba(164,99,255,.35)}
 @keyframes aura{0%,100%{box-shadow:0 0 16px 2px rgba(150,80,255,.5),0 0 44px 6px rgba(120,55,230,.3),inset 0 0 22px rgba(150,80,255,.2)}50%{box-shadow:0 0 28px 5px rgba(180,110,255,.8),0 0 72px 14px rgba(120,55,230,.45),inset 0 0 36px rgba(150,80,255,.34)}}
 html.owner{--ac:#a463ff}
 html.owner body{background:radial-gradient(ellipse at 50% -8%,#3a1b66 0,rgba(20,18,28,0) 62%),var(--bg)}
@@ -1333,7 +1333,7 @@ function renderShop() {
     else if (it.wins) { label = 'Beat ' + it.wins + ' player' + (it.wins > 1 ? 's' : '') + ' (' + A.pvp + '/' + it.wins + ')'; off = true; note = 'Trophy item'; }
     else if (lv < (it.lv || 1)) { label = 'Reach level ' + it.lv; off = true; note = note || it.price + ' coins'; }
     else { label = 'Buy: ' + it.price + ' coins'; off = A.coins < it.price; }
-    return '<div class="item' + (eq ? ' eq' : '') + (it.owner ? ' own' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b>' + (note ? '<span class="small muted">' + note + '</span>' : '') +
+    return '<div class="item' + (eq ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b>' + (note ? '<span class="small muted">' + note + '</span>' : '') +
       '<button class="btn sm' + (have && !eq ? '' : ' p') + '" data-item="' + id + '"' + (off ? ' disabled' : '') + '>' + label + '</button></div>';
   }).join('');
 }
