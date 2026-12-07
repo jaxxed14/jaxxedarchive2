@@ -47,7 +47,7 @@
   var UPDATES = [
     {
       version: '1.4.0',
-      date: '2026-12-06',
+      date: '2026-12-07',
       added: [
         'Favorites: tap the star in the top right of a game on the menu to favorite it. Favorites slide to the top of the list and the star turns yellow. Tap it again to put the game back',
         'Sort games: in Settings, list the games A–Z or by Recently updated (the game that changed most recently comes first). Favorites stay on top',
@@ -57,6 +57,7 @@
         'Duel Wordle: a Players online list in the lobby, like Duel Chess. Search for someone and tap Invite, and you can see who is already in a match',
         'Poll results: when a poll ends, the results pop up showing how many votes each option got, even if you closed the poll earlier',
         'PolyTrack: a low-poly racing game like Trackmania. Race 13 tracks, build your own in the editor, and customize your car',
+        'Drive Mad: a physics driving game. Race over hills, ramps and gaps without flipping your car and make it to the finish line. Use the arrow keys or W A S D, or the touch controls on a phone',
         'Auto-update: when the site gets an update while you have it open, a small notice appears and the page reloads by itself, then puts you back on the page you were on, so you always have the newest version'
       ],
       changed: [
