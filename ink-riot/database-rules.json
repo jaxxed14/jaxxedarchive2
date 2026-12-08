@@ -82,6 +82,31 @@
           }
         }
       },
+      "board": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid",
+          ".validate": "newData.hasChildren(['name','lv','xp','beaten','played'])",
+          "name": {
+            ".validate": "newData.val()==root.child('inkriot/accounts/'+$uid).child('name').val()"
+          },
+          "lv": {
+            ".validate": "newData.val()==root.child('inkriot/accounts/'+$uid).child('lv').val()"
+          },
+          "xp": {
+            ".validate": "newData.val()==root.child('inkriot/accounts/'+$uid).child('xp').val()"
+          },
+          "beaten": {
+            ".validate": "newData.val()==root.child('inkriot/accounts/'+$uid).child('pvp').val()"
+          },
+          "played": {
+            ".validate": "newData.val()==root.child('inkriot/accounts/'+$uid).child('wins').val()+root.child('inkriot/accounts/'+$uid).child('losses').val()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
       "online": {
         ".read": "auth != null",
         "$uid": {

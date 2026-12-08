@@ -12,6 +12,7 @@
     1) Authentication > Sign-in method > enable "Email/Password"
     2) Realtime Database > Rules > add the "inkriot" block from database-rules.json, then Publish
     accounts/{uid}           saved account (only its owner can read or change it)
+    board/{uid}              the leaderboard: name and numbers copied from the account (any player can read it)
     online/{uid}             who is on right now
     challenges/{to}/{from}   invites (same flow as Duel Chess)
     matches/{id}             live match, only the two players can read it
@@ -93,6 +94,12 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 .crow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .bigname{font-size:30px;font-weight:900;color:var(--gold);word-break:break-all}
 .gain{font-size:17px;font-weight:800;color:var(--gold)}
+#boardM .card{max-width:460px}
+#boardList{display:flex;flex-direction:column;gap:6px;text-align:left;max-height:50dvh;overflow:auto}
+#boardList .urow{flex:none}
+#boardList .rank{width:34px;flex:none;color:var(--mu);font-weight:800}
+#boardList .urow.mine{border:1px solid var(--gold)}
+#boardList .val{font-weight:800;color:var(--gold);white-space:nowrap}
 /* the site owner: purple aura, OWNER tag and exclusive cosmetics (decided from the account id in the script, never from the username) */
 .own{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.6px;color:#fff;background:linear-gradient(90deg,#6d28d9,#a855f7);border-radius:7px;padding:1px 7px;margin-left:6px;vertical-align:middle;white-space:nowrap;box-shadow:0 0 9px rgba(168,85,247,.75)}
 .urow.owner{background:rgba(168,85,247,.16);border:1px solid rgba(168,85,247,.55)}
@@ -147,6 +154,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
       <button id="botGo" class="btn p big">Fight the Sketchbot</button>
       <p class="muted small" id="botTx"></p>
       <button id="lockerB" class="btn big">Locker &amp; Shop</button>
+      <button id="boardB" class="btn big">Leaderboard</button>
       <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b></p>
       <div class="links"><button id="outB" class="btn link">Log out</button><button id="pwB" class="btn link">Change password</button><button id="delB" class="btn link">Delete account</button></div>
     </div>
@@ -199,6 +207,13 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
   <input type="password" id="pwNew" maxlength="64" autocomplete="new-password" placeholder="New password (6+ characters)">
   <div id="pwMsg" class="msg"></div>
   <div class="crow"><button class="btn" id="pwNo">Cancel</button><button class="btn p" id="pwYes">Change it</button></div>
+</div></div>
+<div id="boardM" class="modal hidden"><div class="card">
+  <h2>Leaderboard</h2>
+  <div class="seg" id="boardTabs"><button class="btn sm on" data-b="lv">Levels</button><button class="btn sm" data-b="beaten">Players beaten</button><button class="btn sm" data-b="played">Matches played</button></div>
+  <div id="boardList"></div>
+  <p class="muted small" id="boardNote"></p>
+  <div class="crow"><button class="btn" id="boardX">Close</button></div>
 </div></div>
 <div id="endM" class="modal hidden"><div class="card">
   <h2 id="endT"></h2><p id="endS" class="muted"></p><div id="endG"></div>
@@ -374,6 +389,7 @@ function onAccount() {
   if (mode === 'lobby') renderMe();
   if (mode === 'locker') renderShop();
   setOnline();
+  postScore();
 }
 function setOnline() {
   if (!A) return;
@@ -388,6 +404,7 @@ function go(m) {
   mode = m;
   ['load', 'name', 'lobby', 'locker', 'match'].forEach(k => show('s-' + k, k === m));
   document.body.classList.toggle('playing', m === 'match');
+  if (m !== 'lobby') show('boardM', false);
   if (m === 'lobby') { renderMe(); renderUsers(); renderPend(); }
   if (m === 'locker') renderShop();
   renderInv();
@@ -455,7 +472,7 @@ function enter(data) {
   const f2 = on.on('value', s => { usersData = s.val() || {}; renderUsers(); });
   const f3 = ch.on('value', onChallenges);
   unsub = [() => acc.off('value', f1), () => on.off('value', f2), () => ch.off('value', f3)];
-  setOnline(); go('lobby');
+  setOnline(); postScore(); go('lobby');
   document.documentElement.classList.toggle('owner', isOwner());
   if (isOwner()) welcomeChime();
 }
@@ -473,7 +490,8 @@ function leaveAccount() {
   stopOut(); closeMatch(true);
   A = null; me.id = ''; invList = []; seenInv = {}; usersData = {};
   document.documentElement.classList.remove('owner');
-  ['delM', 'pwM', 'endM', 'finalM'].forEach(k => show(k, false));
+  boardSent = ''; boardData = null;
+  ['delM', 'pwM', 'endM', 'finalM', 'boardM'].forEach(k => show(k, false));
   $('authForm').reset(); $('nameMsg').textContent = ''; setTab(false);
   go('name');
 }
@@ -552,6 +570,8 @@ async function deleteAccount() {
     await withTimeout(recheck($('delInput').value), 15000);
     stopOut(); closeMatch(true); dropListeners();
     await R('online/' + me.id).remove(); await R('challenges/' + me.id).remove();
+    await R('board/' + me.id).remove().catch(() => {});     // off the leaderboard too
+    boardSent = '';
     await withTimeout(R('accounts/' + me.id).remove(), 12000);
     await withTimeout(AUTH.currentUser.delete(), 12000);
     flash('Account deleted.');
@@ -595,6 +615,42 @@ function renderUsers() {
     '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + '"><span class="un">' + esc(u.name) + lvTag(u.lv) + ownTag(u.id) + '</span>' + (u.g ? '<span class="tag">In match</span>' : '') +
     '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button></div>').join('')
     : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
+}
+
+/* ---------- leaderboard ----------
+   Accounts are private, so each player copies their own name and numbers to board/{uid}.
+   The database rules only accept numbers that match the account. */
+let boardData = null, boardTab = 'lv', boardSent = '';
+function postScore() {
+  if (!A) return;
+  const row = { name: A.name, lv: A.lv, xp: A.xp, beaten: A.pvp, played: A.wins + A.losses };
+  const sig = me.id + JSON.stringify(row);
+  if (sig === boardSent) return;
+  boardSent = sig;
+  R('board/' + me.id).set(row).catch(() => { boardSent = ''; });
+}
+async function openBoard() {
+  boardData = null;
+  show('boardM'); renderBoard();
+  try {
+    boardData = (await withTimeout(R('board').once('value'), 12000)).val() || {};
+    renderBoard();
+  } catch (e) {
+    $('boardList').innerHTML = '';
+    $('boardNote').textContent = /permission_denied/i.test(String((e && e.message) || e)) ? "The leaderboard isn't switched on yet. The site owner needs to publish the new database rules." : friendly(e);
+  }
+}
+function renderBoard() {
+  document.querySelectorAll('#boardTabs button').forEach(b => b.classList.toggle('on', b.dataset.b === boardTab));
+  $('boardNote').textContent = { lv: 'Highest level first. XP breaks ties.', beaten: 'Fights won against real players.', played: 'Wins and losses, bot fights included.' }[boardTab];
+  if (!boardData || !A) { $('boardList').innerHTML = '<p class="muted">Loading&hellip;</p>'; return; }
+  const key = boardTab;
+  const all = Object.keys(boardData).map(id => Object.assign({ id: id }, boardData[id])).filter(u => u.name)
+    .sort((a, b) => (b[key] || 0) - (a[key] || 0) || (b.xp || 0) - (a.xp || 0) || a.name.localeCompare(b.name));
+  const row = (u, i) => '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + (u.id === me.id ? ' mine' : '') + '"><span class="rank">#' + (i + 1) + '</span><span class="un">' + esc(u.name) + ownTag(u.id) +
+    '</span><span class="val">' + (key === 'lv' ? 'Level ' + (+u.lv || 1) : (+u[key] || 0).toLocaleString()) + '</span></div>';
+  const mineAt = all.findIndex(u => u.id === me.id);
+  $('boardList').innerHTML = (all.slice(0, 25).map(row).join('') + (mineAt >= 25 ? row(all[mineAt], mineAt) : '')) || '<p class="muted">Nobody is on the board yet.</p>';
 }
 
 /* ---------- invites (same flow as Duel Chess) ---------- */
@@ -1477,6 +1533,9 @@ $('delB').addEventListener('click', () => { $('delName').textContent = A.name; $
 $('delInput').addEventListener('input', () => { $('delYes').disabled = !$('delInput').value; });
 $('delNo').addEventListener('click', () => show('delM', false));
 $('delYes').addEventListener('click', deleteAccount);
+$('boardB').addEventListener('click', openBoard);
+$('boardX').addEventListener('click', () => show('boardM', false));
+$('boardTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { boardTab = b.dataset.b; if (boardData) renderBoard(); else document.querySelectorAll('#boardTabs button').forEach(x => x.classList.toggle('on', x === b)); } });
 $('search').addEventListener('input', renderUsers);
 $('ulist').addEventListener('click', e => { const b = e.target.closest('[data-inv]'); if (b && !b.disabled) sendInvite(b.dataset.inv); });
 $('pendX').addEventListener('click', stopOut);
