@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-12-07-d
+ * lock.js  -  build 2026-12-07-e
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash, the blur and disco toggles and the black lock screen.
@@ -48,7 +48,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-12-07-d";
+  var BUILD = "2026-12-07-e";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -2035,8 +2035,9 @@
   // The id is part of the saved entry's name (visits/<page>/-v<id>-<start>), which lets the admin
   // panel say how many different people visited. The entry's value is the server's time. The admin
   // panel adds them up for the last 1 to 24 hours; anything older than 24 hours is deleted from
-  // there. It also adds 1 to visitTotals/<page> for the All time view. Uses a plain web request, so
-  // it works even when the live connection is blocked.
+  // there. It also adds 1 to visitTotals/<page> for the All time view, and once per visit saves
+  // visitors/<id>, which is how All time counts people. Uses plain web requests, so it works even
+  // when the live connection is blocked.
   // ===========================================================================
   var VISIT_GAP_MS = 30 * 60 * 1000;   // away this long = the next page opened is a new visit
   var VISIT_BEAT_MS = 30000;           // how often an open, visible page notes "still here"
@@ -2061,8 +2062,18 @@
     v.seen = now;
     var counted = Object.prototype.hasOwnProperty.call(v.seenPages, name);
     v.seenPages[name] = 1;
+    var listed = v.listed;
+    v.listed = 1;
     visitMemory = v;
     try { localStorage.setItem(VISIT_STORE, JSON.stringify(v)); } catch (e) {}
+    // this browser's place in the All time people count (writing it again just refreshes it)
+    if (!listed) {
+      try {
+        fetch(DB_URL + "/visitors/" + id + ".json", { method: "PUT", body: JSON.stringify({ ".sv": "timestamp" }), keepalive: true })
+          .then(function (r) { dbg("visitor", r.ok ? "saved" : "failed: http " + r.status); })
+          .catch(function (e) { dbg("visitor", "failed: " + ((e && e.message) || e)); });
+      } catch (e) {}
+    }
     if (counted) return;
     var entry = "-v" + id + "-" + Number(v.start).toString(36);
     try {

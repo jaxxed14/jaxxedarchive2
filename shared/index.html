@@ -864,7 +864,7 @@
           </div>
           <details class="more">
             <summary>How these numbers work</summary>
-            <div>"People" is the number of different browsers. A visit is one person opening one page: refreshing or switching between pages doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per page that only grows (until you clear it), and it started counting when this feature was added. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
+            <div>"People" is the number of different browsers. A visit is one person opening one page: refreshing or switching between pages doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per page that only grows (until you clear it), and it started counting when this feature was added. All time people are counted from December 7, 2026: earlier people can't be recovered, apart from those still in the last 24 hours when it was set up. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
           </details>
         </div>
       </section>
@@ -1451,8 +1451,12 @@
     v.seen = now;
     const counted = Object.prototype.hasOwnProperty.call(v.seenPages, PAGE_NAME);
     v.seenPages[PAGE_NAME] = 1;
+    const listed = v.listed;
+    v.listed = 1;
     visitMemory = v;
     try { localStorage.setItem("siteVisit", JSON.stringify(v)); } catch (e) {}
+    // this browser's place in the All time people count (same as lock.js)
+    if (!listed) set(ref(db, "visitors/" + id), serverTimestamp()).catch((e) => dbg("visitor", "failed: " + ((e && (e.code || e.message)) || e)));
     if (counted) return;
     const entry = "-v" + id + "-" + Number(v.start).toString(36);
     set(ref(db, "visits/" + PAGE_NAME + "/" + entry), serverTimestamp()).then(
@@ -3067,6 +3071,25 @@
     let totalsData = null;    // { pageName: number } from visitTotals (null until it arrives)
     let totalsError = false;
     let stopTotals = null;    // stops watching visitTotals
+    let peopleData = null;    // Set of visitor ids from "visitors" (null until it arrives)
+    let peopleError = false;
+    let stopPeople = null;
+    const backfilled = new Set();
+    const VISITORS_HELP = "Add the \"visitors\" rules to your Firebase database rules to count people.";
+
+    // Anyone in the saved visits (the last 24 hours) who isn't on the people list yet gets added,
+    // so people from just before this was set up are counted too
+    function backfillPeople() {
+      if (role !== "admin" || !visitData || !peopleData) return;
+      const add = {};
+      for (const name of Object.keys(visitData)) {
+        for (const v of visitData[name]) {
+          const who = /^-v([a-z0-9]{12})-/.exec(v.id);
+          if (who && !peopleData.has(who[1]) && !backfilled.has(who[1])) { backfilled.add(who[1]); add[who[1]] = serverTimestamp(); }
+        }
+      }
+      if (Object.keys(add).length) update(ref(db, "visitors"), add).catch((e) => dbg("visitors backfill", "failed: " + ((e && (e.code || e.message)) || e)));
+    }
 
     try {
       const saved = Number(localStorage.getItem("adminVisitHours"));
@@ -3076,6 +3099,7 @@
 
     function renderVisits() {
       renderClear();   // keeps the Clear button's label and count up to date
+      backfillPeople();
       const list = $("visitsList"), total = $("visitsTotal"), label = $("visitsLabel");
       $("visitsSlider").value = String(visitHours);
       $("visitsSlider").classList.toggle("dim", visitAll);
@@ -3130,10 +3154,12 @@
         sum += n;
       }
       const parts = [];
+      if (visitAll && peopleData && peopleData.size) parts.push(peopleData.size.toLocaleString() + (peopleData.size === 1 ? " person" : " people"));
       // "+" means there are also older visits in this range that can't be matched to a person
       if (people.size) parts.push(people.size.toLocaleString() + (unknown ? "+" : "") + (people.size === 1 && !unknown ? " person" : " people"));
       if (sum) parts.push(sum.toLocaleString() + (sum === 1 ? " visit" : " visits"));
       total.textContent = parts.length ? "· " + parts.join(" · ") : "";
+      if (visitAll && peopleError) total.textContent += (parts.length ? " · " : "· ") + VISITORS_HELP;
       if (!rows.length && !menuCount) { note(visitAll ? "No all-time visits counted yet." : "No visits in this time frame."); return; }
       rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
       list.textContent = "";
@@ -3205,6 +3231,24 @@
       totalsData = null;
       totalsError = false;
       renderVisits();
+      peopleData = null;
+      peopleError = false;
+      backfilled.clear();
+      stopPeople = onValue(
+        ref(db, "visitors"),
+        (snap) => {
+          const ids = new Set();
+          snap.forEach((g) => { ids.add(g.key); });
+          peopleData = ids;
+          peopleError = false;
+          renderVisits();
+        },
+        (err) => {
+          console.error(err);
+          peopleError = true;
+          renderVisits();
+        }
+      );
       // All-time totals: one small number per page, so this costs almost nothing to download
       stopTotals = onValue(
         ref(db, "visitTotals"),
@@ -3259,6 +3303,7 @@
     }
 
     function stopVisitsWatch() {
+      if (stopPeople) { stopPeople(); stopPeople = null; }
       if (stopVisits) { stopVisits(); stopVisits = null; }
       if (stopTotals) { stopTotals(); stopTotals = null; }
       if (visitTick) { clearInterval(visitTick); visitTick = null; }
@@ -3378,6 +3423,10 @@
           await withTimeout(set(ref(db, "visits"), null), 15000);
           await stampClear();
           await withTimeout(set(ref(db, "visitTotals"), null), 15000);
+          if (!peopleError) {
+            await stampClear();
+            await withTimeout(set(ref(db, "visitors"), null), 15000);
+          }
         } else {
           // every deleted visit was also added to its page's all-time total, so take those off too.
           // The totals go first: it is the step the rules are strictest about, so if the rules aren't
