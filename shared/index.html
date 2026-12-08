@@ -108,7 +108,8 @@
   html.siteStyle #pollBar { background: rgba(255,255,255,.14); }
   html.siteStyle #pollBarFill { background: #f1f1f1; }
 
-  #abuseKinds, #abuseMults { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  #abuseTimes.hidden { display: none; }
+  #abuseKinds, #abuseMults, #abuseMode, #abuseTimes { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 
   /* ---------- Admin page (?mode=admin) ----------
      No button. The page opens on the code box; once the code is accepted, the panels
@@ -765,6 +766,16 @@
             <button type="button" class="chip on" data-v="3" aria-pressed="true">3x</button>
             <button type="button" class="chip" data-v="5" aria-pressed="false">5x</button>
             <button type="button" class="chip" data-v="10" aria-pressed="false">10x</button>
+          </div>
+          <div id="abuseMode" role="group" aria-label="Toggle or timer">
+            <button type="button" class="chip on" data-v="toggle" aria-pressed="true">&#128257; Toggle</button>
+            <button type="button" class="chip" data-v="timer" aria-pressed="false">&#9201;&#65039; Timer</button>
+          </div>
+          <div id="abuseTimes" class="hidden" role="group" aria-label="Timer length">
+            <button type="button" class="chip" data-v="1" aria-pressed="false">1 min</button>
+            <button type="button" class="chip on" data-v="5" aria-pressed="true">5 min</button>
+            <button type="button" class="chip" data-v="15" aria-pressed="false">15 min</button>
+            <button type="button" class="chip" data-v="60" aria-pressed="false">1 hour</button>
           </div>
           <div class="row">
             <button id="abuseBtn" class="btn primary" type="button" aria-pressed="false">Turn on admin abuse</button>
@@ -2512,24 +2523,32 @@
       }
     });
 
-    // ----- admin abuse: boost/public = {id, text}, text = "money,xp|3|<start time in ms>|on" ("" = off).
-    // A switch: it stays on until it's turned off. lock.js on every page reads it. Same shape as the loading
+    // ----- admin abuse: boost/public = {id, text} ("" = off). Toggle: text = "money,xp|3|<start in ms>|on".
+    // Timer: "money,xp|3|<start>|timer|<end in ms>". lock.js on every page reads it. Same shape as the loading
     // sentences, so its database rules are a copy of the "loading" rules with the name changed. -----
     const BOOST_DENIED = "Rejected. Add the \"boost\" rules to your Firebase database rules (a copy of the \"loading\" rules with the name changed) and publish them.";
     let stopBoost = null, stopBoostOffset = null, boostTick = null, boostOffset = 0;
-    let boostStart = 0, boostWhat = "";   // boostStart is 0 while it's off
+    let boostStart = 0, boostEnd = 0, boostWhat = "";   // boostStart is 0 while it's off, boostEnd is 0 without a timer
+
+    function boostTime(secs) {
+      secs = Math.max(0, secs);
+      const h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60;
+      return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(secs % 60).padStart(2, "0");
+    }
 
     function updateBoostUi() {
+      const now = Date.now() + boostOffset;
+      if (boostEnd && now >= boostEnd) boostStart = boostEnd = 0;   // the timer ran out
+      $("abuseTimes").classList.toggle("hidden", picked("abuseMode")[0] !== "timer");
       const on = boostStart > 0;
       const btn = $("abuseBtn");
       btn.textContent = on ? "Turn off admin abuse" : "Turn on admin abuse";
       btn.classList.toggle("primary", !on);
       btn.classList.toggle("danger", on);
       btn.setAttribute("aria-pressed", String(on));
-      const secs = Math.max(0, Math.floor((Date.now() + boostOffset - boostStart) / 1000));
-      const h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60;
-      const time = (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(secs % 60).padStart(2, "0");
-      $("abuseState").textContent = on ? "· ON · " + boostWhat + " · " + time + " elapsed" : "· off";
+      let time = boostTime(Math.floor((now - boostStart) / 1000)) + " elapsed";
+      if (boostEnd) time += " · " + boostTime(Math.ceil((boostEnd - now) / 1000)) + " left";
+      $("abuseState").textContent = on ? "· ON · " + boostWhat + " · " + time : "· off";
     }
 
     // lights up the given choices in one row
@@ -2549,9 +2568,14 @@
         ref(db, "boost/public"),
         (snap) => {
           const p = String((snap.val() && snap.val().text) || "").split("|");
-          boostStart = p[3] === "on" ? Number(p[2]) || 0 : 0;
+          boostEnd = p[3] === "timer" ? Number(p[4]) || 0 : 0;
+          boostStart = p[3] === "on" || boostEnd > Date.now() + boostOffset ? Number(p[2]) || 0 : 0;
+          if (!boostStart) boostEnd = 0;
           boostWhat = boostStart ? p[1] + "x " + p[0].split(",").join(", ") : "";
-          if (boostStart) { pick("abuseKinds", p[0].split(",")); pick("abuseMults", [p[1]]); }
+          if (boostStart) {
+            pick("abuseKinds", p[0].split(",")); pick("abuseMults", [p[1]]);
+            pick("abuseMode", [boostEnd ? "timer" : "toggle"]);
+          }
           updateBoostUi();
         },
         (err) => {
@@ -2566,33 +2590,38 @@
       if (stopBoost) { stopBoost(); stopBoost = null; }
       if (stopBoostOffset) { stopBoostOffset(); stopBoostOffset = null; }
       clearInterval(boostTick);
-      boostStart = 0;
+      boostStart = boostEnd = 0;
     }
 
-    // sends the picked choices; "start" is when it was switched on, so changing a choice keeps the clock going
-    function sendBoost(start, okText) {
+    // sends the picked choices; "start" is when it was switched on, so changing a choice keeps the clock going.
+    // "end" is when a timer runs out, or 0 for toggle.
+    const newEnd = () => picked("abuseMode")[0] === "timer"
+      ? Date.now() + boostOffset + Number(picked("abuseTimes")[0]) * 60000 : 0;
+    function sendBoost(start, end, okText) {
       const kinds = picked("abuseKinds");
       if (!kinds.length) { setStatus("Pick at least one thing to boost.", "err"); return; }
-      publish("boost", { id: Date.now(), text: kinds.join(",") + "|" + picked("abuseMults")[0] + "|" + Math.round(start) + "|on" },
+      publish("boost", { id: Date.now(), text: kinds.join(",") + "|" + picked("abuseMults")[0] + "|" + Math.round(start) + (end ? "|timer|" + Math.round(end) : "|on") },
         okText, BOOST_DENIED);
     }
 
-    // the two rows of choices: any number of boosts, one multiplier. While it's on, a tap changes it right away.
-    ["abuseKinds", "abuseMults"].forEach((id) => {
+    // the rows of choices: any number of boosts, one multiplier, toggle or timer, and the timer length. While it's on, a tap changes it right away.
+    ["abuseKinds", "abuseMults", "abuseMode", "abuseTimes"].forEach((id) => {
       $(id).addEventListener("click", (e) => {
         const b = e.target.closest(".chip");
         if (!b || role !== "admin") return;
         const v = b.dataset.v, now = picked(id);
-        const next = id === "abuseMults" ? [v] : now.includes(v) ? now.filter((x) => x !== v) : now.concat(v);
+        const next = id !== "abuseKinds" ? [v] : now.includes(v) ? now.filter((x) => x !== v) : now.concat(v);
         if (boostStart && !next.length) { setStatus("Keep at least one boost on, or turn admin abuse off.", "err"); return; }
         pick(id, next);
-        if (boostStart) sendBoost(boostStart, "Admin abuse updated.");
+        // picking a timer or a length starts that countdown from now; other changes leave it alone
+        if (boostStart) sendBoost(boostStart, id === "abuseMode" || id === "abuseTimes" ? newEnd() : boostEnd, "Admin abuse updated.");
+        else updateBoostUi();
       });
     });
     $("abuseBtn").addEventListener("click", () => {
       if (role !== "admin") return;
       if (boostStart) publish("boost", { id: Date.now(), text: "" }, "Admin abuse turned off.", BOOST_DENIED);
-      else sendBoost(Date.now() + boostOffset, "Admin abuse turned on!");
+      else sendBoost(Date.now() + boostOffset, newEnd(), "Admin abuse turned on!");
     });
 
     // ----- polls: live results, end early, cancel, clear -----

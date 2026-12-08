@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-12-07-b
+ * lock.js  -  build 2026-12-07-c
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash, the blur and disco toggles and the black lock screen.
@@ -48,7 +48,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-12-07-b";
+  var BUILD = "2026-12-07-c";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -1817,26 +1817,32 @@
   // few seconds (works even when the live connection is full or has quietly dropped).
   // ===========================================================================
   // ===========================================================================
-  // ADMIN ABUSE BOOSTS: boost/public = {id, text}, text = "money,xp|3|<start time in ms>|on".
-  // It stays on until the admin turns it off.
+  // ADMIN ABUSE BOOSTS: boost/public = {id, text}. text = "money,xp|3|<start in ms>|on" stays
+  // on until the admin turns it off; "money,xp|3|<start>|timer|<end in ms>" also ends by itself.
   // A page says which boosts do something in it with data-boost="money,xp" on its script tag, and
   // asks window.jxBoost("money") for the multiplier (1 when there is none). Those pages and the menu
-  // show a badge with the time it has been on; other pages show nothing.
+  // show a badge with the time (elapsed, or left on a timer; the menu shows both); other pages show nothing.
   // ===========================================================================
   var BOOST_NAMES = { money: "Money", xp: "XP", luck: "Luck", score: "Score" };
   var boost = null, boostEl = null, boostTimer = null;
+  function boostOn() { return !!boost && (!boost.end || Date.now() + serverOffset < boost.end); }
   window.jxBoost = function (kind) {
-    return boost && boost.kinds.indexOf(kind) >= 0 ? boost.mult : 1;
+    return boostOn() && boost.kinds.indexOf(kind) >= 0 ? boost.mult : 1;
   };
   function gotBoost(v) {
     var p = String((v && v.text) || "").split("|");
-    var mult = Number(p[1]), start = Number(p[2]);
-    boost = p[3] === "on" && mult > 1 && mult <= 10 && start > 0 ? { kinds: p[0].split(","), mult: mult, start: start } : null;
+    var mult = Number(p[1]), start = Number(p[2]), end = p[3] === "timer" ? Number(p[4]) : 0;
+    boost = (p[3] === "on" || end > 0) && mult > 1 && mult <= 10 && start > 0 ? { kinds: p[0].split(","), mult: mult, start: start, end: end } : null;
     onReady(drawBoost);
+  }
+  function boostTime(secs) {
+    secs = Math.max(0, secs);
+    var h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60, s = secs % 60;
+    return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s;
   }
   function drawBoost() {
     var mine = opt("boost").split(",");
-    var names = boost ? boost.kinds.filter(function (k) {
+    var names = boostOn() ? boost.kinds.filter(function (k) {
       return BOOST_NAMES.hasOwnProperty(k) && (isMenu() || mine.indexOf(k) >= 0);
     }).map(function (k) { return BOOST_NAMES[k]; }) : [];
     if (!names.length) {
@@ -1852,9 +1858,13 @@
         "font:700 13px/1.4 system-ui,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.7);" +
         "background:linear-gradient(90deg,#e11d48,#d97706,#16a34a,#2563eb,#9333ea)";
     }
-    var secs = Math.max(0, Math.floor((Date.now() + serverOffset - boost.start) / 1000));
-    var h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60, s = secs % 60;
-    boostEl.textContent = "\u26A1 " + boost.mult + "x " + names.join(" + ") + " \u00B7 " + (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s;
+    var now = Date.now() + serverOffset;
+    var time = boostTime(Math.floor((now - boost.start) / 1000));
+    if (boost.end) {
+      var left = boostTime(Math.ceil((boost.end - now) / 1000)) + " left";
+      time = isMenu() ? time + " elapsed \u00B7 " + left : left;
+    }
+    boostEl.textContent = "\u26A1 " + boost.mult + "x " + names.join(" + ") + " \u00B7 " + time;
     if (boostEl.parentNode !== root()) root().appendChild(boostEl);
     if (!boostTimer) boostTimer = setInterval(drawBoost, 500);
   }
