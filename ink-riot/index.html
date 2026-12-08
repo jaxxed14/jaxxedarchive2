@@ -767,7 +767,21 @@ function botThink(b, p, dt) {
   const k = G.ai, inp = G.botInp, s = clamp(A.skill, 0, 1), h = habitShare(merged(A.habits, G.habits));
   k.next -= dt; k.hold -= dt; k.cool -= dt;
   if (k.hold <= 0) inp.block = false;
+  // admin abuse "Horrid bot": slow soft swings, no blocking or dodging, and a lot of wandering about
+  const horrid = jxB('bot') > 1;
+  b.wind = horrid ? 3 : k.wind; b.dmgK = horrid ? k.dmgK * .3 : k.dmgK;
+  if (horrid) { G.horrid = true; inp.block = false; }
   if (k.next > 0) return;
+  if (horrid) {
+    k.next = .5 + Math.random() * .7;
+    inp.left = inp.right = false;
+    const r = Math.random();
+    if (r < .25) inp[p.x > b.x ? 'right' : 'left'] = true;
+    else if (r < .45) inp[p.x > b.x ? 'left' : 'right'] = true;
+    else if (r < .6) inp.jump = .15;
+    else if (r < .7) inp.light = .2;
+    return;
+  }
   k.next = lerp(.5, .09, s) * (.7 + Math.random() * .6);       // how fast it reacts
   inp.left = inp.right = false;
   const reach = W[b.look.weapon].reach, d = Math.abs(p.x - b.x), toward = p.x > b.x ? 'right' : 'left', away = p.x > b.x ? 'left' : 'right';
@@ -818,7 +832,7 @@ function startBot() {
   const mine = makeFighter(myCard(), 0, me.id), bot = makeFighter(info, 1, '');
   bot.dmgK *= lerp(.55, 1, s); bot.spd *= lerp(.7, 1, s); bot.wind = lerp(1.9, 1, s);
   bot.maxHp = bot.hp = Math.round(bot.maxHp * lerp(.85, 1, s));
-  newMatch({ online: false, mine: mine, foe: bot, ai: { next: .6, hold: 0, cool: .6 }, botInp: noPress() });
+  newMatch({ online: false, mine: mine, foe: bot, ai: { next: .6, hold: 0, cool: .6, wind: bot.wind, dmgK: bot.dmgK }, botInp: noPress() });
   beginRound(1, now() + 2600);
 }
 async function enterMatch(mid) {
@@ -946,7 +960,7 @@ async function reward(g, won, fought) {
       a.xp += xp; a.coins += coins;
       a.coins = Math.min(c0 + 300, a.coins + (lvOf(a) - l0) * 50);   // level-up bonus
       if (won) { a.wins++; if (g.online) a.pvp++; } else if (won === false) a.losses++;
-      if (!g.online) {
+      if (!g.online && !g.horrid) {   // a horrid-bot fight says nothing about how good you are
         if (won !== null) a.skill = Math.round(clamp(a.skill + (won ? 1 : -1) * (.04 + Math.abs(margin) * .02), 0, 1) * 1000) / 1000;
         for (const k in a.habits) a.habits[k] = Math.round((a.habits[k] * .7 + g.habits[k]) * 10) / 10;
       }
@@ -1477,7 +1491,7 @@ $('sfxB').addEventListener('click', () => { muted = !muted; store('l', 'inkriot_
 boot();
 })();
 </script>
-<script src="../shared/lock.js" data-name="Ink Riot" data-boost="money,xp"></script>
+<script src="../shared/lock.js" data-name="Ink Riot" data-boost="money,xp,bot"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

@@ -681,6 +681,7 @@
       <div id="tabs" role="tablist" aria-label="Admin sections">
         <button type="button" class="tab" role="tab" id="tab-message" data-tab="message" aria-controls="pane-message" aria-selected="true">Message</button>
         <button type="button" class="tab" role="tab" id="tab-effects" data-tab="effects" aria-controls="pane-effects" aria-selected="false">Effects<span id="effectsDot" class="dot hidden" title="Pages are locked"></span></button>
+        <button type="button" class="tab" role="tab" id="tab-abuse" data-tab="abuse" aria-controls="pane-abuse" aria-selected="false">Abuse<span id="abuseDot" class="dot hidden" title="Admin abuse is on"></span></button>
         <button type="button" class="tab" role="tab" id="tab-sounds" data-tab="sounds" aria-controls="pane-sounds" aria-selected="false">Sounds</button>
         <button type="button" class="tab" role="tab" id="tab-traffic" data-tab="traffic" aria-controls="pane-traffic" aria-selected="false">Traffic</button>
         <button type="button" class="tab" role="tab" id="tab-site" data-tab="site" aria-controls="pane-site" aria-selected="false">Site</button>
@@ -754,12 +755,39 @@
         </div>
 
         <div class="block">
+          <h2>Screen effects</h2>
+          <div id="fxGrid">
+            <button id="lockBtn" class="fx" type="button"><span class="fxIcon" id="lockIcon">&#128274;</span><span class="fxText"><b id="lockLabel">Lock all pages</b><small>Black screen on every page</small></span></button>
+            <button id="jumpscareBtn" class="fx" type="button"><span class="fxIcon">&#128561;</span><span class="fxText"><b>Jumpscare everyone</b><small>Loud picture and sound</small></span></button>
+            <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>The screen flickers</small></span></button>
+            <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink everyone</b><small>The screen shuts like an eye</small></span></button>
+            <button id="blurBtn" class="fx" type="button"><span class="fxIcon">&#127787;&#65039;</span><span class="fxText"><b id="blurLabel">Blur all pages</b><small id="blurSub">Fades to blurry over 1 second</small></span></button>
+            <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b id="discoLabel">Disco all pages</b><small id="discoSub">Strobing party colors until you stop it</small></span></button>
+          </div>
+          <div id="lockState"></div>
+        </div>
+
+        <div class="block" id="flashSection">
+          <h2>Flash a picture <span id="flashCount"></span></h2>
+          <input id="flashSearch" type="search" placeholder="Search pictures..." aria-label="Search pictures"
+                 autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <div id="flashList"></div>
+          <div id="flashNote" role="status"></div>
+          <div class="hint">Tap a picture to flash it on everyone's screen. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
+            <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button></div>
+        </div>
+      </section>
+
+      <!-- ABUSE: boosts for the games, and the horrid bot -->
+      <section class="tabPane" id="pane-abuse" role="tabpanel" aria-labelledby="tab-abuse" hidden>
+        <div class="block">
           <h2>Admin abuse <span id="abuseState"></span></h2>
           <div id="abuseKinds" role="group" aria-label="What to boost">
             <button type="button" class="chip on" data-v="money" aria-pressed="true">&#128176; Money</button>
             <button type="button" class="chip" data-v="xp" aria-pressed="false">&#11088; XP</button>
             <button type="button" class="chip" data-v="luck" aria-pressed="false">&#127808; Luck</button>
             <button type="button" class="chip" data-v="score" aria-pressed="false">&#127919; Score</button>
+            <button type="button" class="chip" data-v="bot" aria-pressed="false">&#129313; Horrid bot</button>
           </div>
           <div id="abuseMults" role="group" aria-label="How much">
             <button type="button" class="chip" data-v="2" aria-pressed="false">2x</button>
@@ -781,30 +809,8 @@
             <button id="abuseBtn" class="btn primary" type="button" aria-pressed="false">Turn on admin abuse</button>
           </div>
           <div class="hint"><b>Money:</b> Casino, Crates, Stocks, Scratch-Off, Creepy Guy Clicker, Ink Riot. <b>XP:</b> Crates, Ink Riot.
-            <b>Luck:</b> Casino, Crates, Scratch-Off. <b>Score:</b> Snake, Tetris, Space Invaders, Suika. Ink Riot tops out at 220 XP and 300 coins a fight.</div>
-        </div>
-
-        <div class="block">
-          <h2>Screen effects</h2>
-          <div id="fxGrid">
-            <button id="lockBtn" class="fx" type="button"><span class="fxIcon" id="lockIcon">&#128274;</span><span class="fxText"><b id="lockLabel">Lock all pages</b><small>Black screen on every page</small></span></button>
-            <button id="jumpscareBtn" class="fx" type="button"><span class="fxIcon">&#128561;</span><span class="fxText"><b>Jumpscare everyone</b><small>Loud picture and sound</small></span></button>
-            <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>The screen flickers</small></span></button>
-            <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink everyone</b><small>The screen shuts like an eye</small></span></button>
-            <button id="blurBtn" class="fx" type="button"><span class="fxIcon">&#127787;&#65039;</span><span class="fxText"><b id="blurLabel">Blur all pages</b><small id="blurSub">Fades to blurry over 1 second</small></span></button>
-            <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b id="discoLabel">Disco all pages</b><small id="discoSub">Strobing party colors until you stop it</small></span></button>
-          </div>
-          <div id="lockState"></div>
-        </div>
-
-        <div class="block" id="flashSection">
-          <h2>Flash a picture <span id="flashCount"></span></h2>
-          <input id="flashSearch" type="search" placeholder="Search pictures..." aria-label="Search pictures"
-                 autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-          <div id="flashList"></div>
-          <div id="flashNote" role="status"></div>
-          <div class="hint">Tap a picture to flash it on everyone's screen. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
-            <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button></div>
+            <b>Luck:</b> Casino, Crates, Scratch-Off. <b>Score:</b> Snake, Tetris, Space Invaders, Suika. Ink Riot tops out at 220 XP and 300 coins a fight.
+            <b>Horrid bot:</b> the Ink Riot Sketchbot plays terribly, and those fights don't change anyone's bot difficulty. The 2x to 10x choice doesn't affect it.</div>
         </div>
       </section>
 
@@ -2541,6 +2547,7 @@
       if (boostEnd && now >= boostEnd) boostStart = boostEnd = 0;   // the timer ran out
       $("abuseTimes").classList.toggle("hidden", picked("abuseMode")[0] !== "timer");
       const on = boostStart > 0;
+      $("abuseDot").classList.toggle("hidden", !on);
       const btn = $("abuseBtn");
       btn.textContent = on ? "Turn off admin abuse" : "Turn on admin abuse";
       btn.classList.toggle("primary", !on);
@@ -2571,7 +2578,8 @@
           boostEnd = p[3] === "timer" ? Number(p[4]) || 0 : 0;
           boostStart = p[3] === "on" || boostEnd > Date.now() + boostOffset ? Number(p[2]) || 0 : 0;
           if (!boostStart) boostEnd = 0;
-          boostWhat = boostStart ? p[1] + "x " + p[0].split(",").join(", ") : "";
+          const kinds = p[0].split(","), boosts = kinds.filter((k) => k !== "bot");
+          boostWhat = !boostStart ? "" : [boosts.length ? p[1] + "x " + boosts.join(", ") : "", kinds.includes("bot") ? "horrid bot" : ""].filter(Boolean).join(" + ");
           if (boostStart) {
             pick("abuseKinds", p[0].split(",")); pick("abuseMults", [p[1]]);
             pick("abuseMode", [boostEnd ? "timer" : "toggle"]);
@@ -2591,6 +2599,7 @@
       if (stopBoostOffset) { stopBoostOffset(); stopBoostOffset = null; }
       clearInterval(boostTick);
       boostStart = boostEnd = 0;
+      $("abuseDot").classList.add("hidden");
     }
 
     // sends the picked choices; "start" is when it was switched on, so changing a choice keeps the clock going.

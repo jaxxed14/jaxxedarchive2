@@ -1,5 +1,5 @@
 /*
- * lock.js  -  build 2026-12-07-c
+ * lock.js  -  build 2026-12-07-d
  *
  * ONE script that does everything on a page: the loading screen, the purple notification bar, polls, the
  * sounds, the jumpscare (with its fade-out), the silent screen glitch, the blink, the image flash, the blur and disco toggles and the black lock screen.
@@ -48,7 +48,7 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
-  var BUILD = "2026-12-07-c";
+  var BUILD = "2026-12-07-d";
 
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
@@ -1823,7 +1823,7 @@
   // asks window.jxBoost("money") for the multiplier (1 when there is none). Those pages and the menu
   // show a badge with the time (elapsed, or left on a timer; the menu shows both); other pages show nothing.
   // ===========================================================================
-  var BOOST_NAMES = { money: "Money", xp: "XP", luck: "Luck", score: "Score" };
+  var BOOST_NAMES = { money: "Money", xp: "XP", luck: "Luck", score: "Score", bot: "Horrid bot" };
   var boost = null, boostEl = null, boostTimer = null;
   function boostOn() { return !!boost && (!boost.end || Date.now() + serverOffset < boost.end); }
   window.jxBoost = function (kind) {
@@ -1844,7 +1844,7 @@
     var mine = opt("boost").split(",");
     var names = boostOn() ? boost.kinds.filter(function (k) {
       return BOOST_NAMES.hasOwnProperty(k) && (isMenu() || mine.indexOf(k) >= 0);
-    }).map(function (k) { return BOOST_NAMES[k]; }) : [];
+    }) : [];
     if (!names.length) {
       if (boostEl && boostEl.parentNode) boostEl.parentNode.removeChild(boostEl);
       if (boostTimer) { clearInterval(boostTimer); boostTimer = null; }
@@ -1864,7 +1864,11 @@
       var left = boostTime(Math.ceil((boost.end - now) / 1000)) + " left";
       time = isMenu() ? time + " elapsed \u00B7 " + left : left;
     }
-    boostEl.textContent = "\u26A1 " + boost.mult + "x " + names.join(" + ") + " \u00B7 " + time;
+    // "3x Money + XP + Horrid bot": the number belongs to the boosts, not to the bot
+    var label = names.filter(function (k) { return k !== "bot"; }).map(function (k) { return BOOST_NAMES[k]; });
+    if (label.length) label[0] = boost.mult + "x " + label[0];
+    if (names.indexOf("bot") >= 0) label.push(BOOST_NAMES.bot);
+    boostEl.textContent = "\u26A1 " + label.join(" + ") + " \u00B7 " + time;
     if (boostEl.parentNode !== root()) root().appendChild(boostEl);
     if (!boostTimer) boostTimer = setInterval(drawBoost, 500);
   }
