@@ -17,8 +17,12 @@
 </head>
 <body>
 <iframe
-  src="../shared/?mode=admin"
+  id="panel"
   title="Admin"
   allow="autoplay; clipboard-read; clipboard-write; fullscreen"></iframe>
+<script>
+  // A new address every time, so the browser can't show a saved copy of the panel from before an update
+  document.getElementById('panel').src = '../shared/?mode=admin&v=' + Date.now();
+</script>
 </body>
 </html>
