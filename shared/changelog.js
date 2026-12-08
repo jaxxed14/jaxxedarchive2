@@ -62,7 +62,7 @@
       ],
       changed: [
         'Auto-update: after the page reloads, the page you were on now comes back as the newest version, so new games show up in the menu right away instead of needing a manual refresh',
-        'Ink Riot: the arena and lobby now fill your screen, including phones held sideways. Accounts are protected against tampering, so accounts made before this update need to be created again',
+        'Ink Riot: the arena and lobby now fill your screen, including phones held sideways. Accounts are protected against tampering, so accounts made before this update need to be created again. The Sketchbot is much easier (slower, weaker, and you can see its swings coming) and fights against it give a lot more XP and coins, even when you lose',
         'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone',
         'Loading screen: it now shows real progress (page, fonts, site status and the menu\u2019s game pictures) and goes away as soon as everything is ready, instead of always waiting 3 seconds'
       ],

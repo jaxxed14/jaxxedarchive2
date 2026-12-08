@@ -681,7 +681,10 @@ function resetFighter(f) {
   Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null });
 }
 function setAct(f, a, dur) { f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
-const phases = (f, a) => W[f.look.weapon][a === 'heavy' ? 'h' : 'l'];
+const phases = (f, a) => {
+  const p = W[f.look.weapon][a === 'heavy' ? 'h' : 'l'];
+  return f.wind ? [p[0] * f.wind, p[1], p[2]] : p;      // wind: a slower wind-up (the bot has one)
+};
 const busyAct = f => (f.act === 'light' || f.act === 'heavy' || f.act === 'dash' || f.act === 'hurt') && f.t < f.dur;
 const onGround = f => f.y >= FLOOR - .5;
 
@@ -761,30 +764,27 @@ function habitText(h) {
 }
 function botThink(b, p, dt) {
   const k = G.ai, inp = G.botInp, s = clamp(A.skill, 0, 1), h = habitShare(merged(A.habits, G.habits));
-  k.next -= dt; k.hold -= dt;
+  k.next -= dt; k.hold -= dt; k.cool -= dt;
   if (k.hold <= 0) inp.block = false;
   if (k.next > 0) return;
-  k.next = lerp(.34, .09, s) * (.7 + Math.random() * .6);
+  k.next = lerp(.6, .28, s) * (.7 + Math.random() * .6);       // how fast it reacts
   inp.left = inp.right = false;
   const reach = W[b.look.weapon].reach, d = Math.abs(p.x - b.x), toward = p.x > b.x ? 'right' : 'left', away = p.x > b.x ? 'left' : 'right';
   const threat = (p.act === 'light' || p.act === 'heavy') && p.t < p.dur * .6 && d < W[p.look.weapon].reach + 40;
-  const r = Math.random();
-  if (threat && r < .12 + s * .62 + (p.act === 'light' ? h.light * .3 : h.heavy * .3) * s) {
-    if (p.act === 'heavy') { if (Math.random() < .55) { inp[away] = true; inp.dash = .15; } else if (d < reach) inp.light = .15; else inp.jump = .15; }
-    else { inp.block = true; k.hold = .22 + Math.random() * .2; }
+  if (threat && Math.random() < .02 + s * .22 + (p.act === 'light' ? h.light : h.heavy) * .12 * s) {
+    if (p.act === 'heavy') { inp[away] = true; if (Math.random() < .4) inp.dash = .15; }
+    else { inp.block = true; k.hold = .2 + Math.random() * .15; }
     return;
   }
-  if (h.jump > .25 && !onGround(p) && p.vy > 0 && d < reach + 30 && Math.random() < s) { inp.light = .2; return; }
-  if (p.act === 'hurt' && d < reach + 10) { inp[Math.random() < .3 ? 'heavy' : 'light'] = .2; return; }
+  // after a swing it takes a breather before the next one
+  const swing = kind => { inp[kind] = .2; k.cool = lerp(1.5, .6, s) * (.8 + Math.random() * .4); };
   if (d > reach + 6) {
     inp[toward] = true;
-    if (d > 230 && Math.random() < s * .25) inp.dash = .15;
-    if (Math.random() < .03 + s * .05) inp.jump = .15;
-  } else if (Math.random() < .3 + s * .55) {
-    const heavyP = p.act === 'block' ? .35 + s * .6 : .16 + h.block * .6 * s;
-    if (Math.random() < heavyP) inp.heavy = .2; else inp.light = .2;
-  } else if (Math.random() < .35) inp[away] = true;
-  else if (Math.random() < .3 + h.light * s) { inp.block = true; k.hold = .3; }
+    if (d > 230 && Math.random() < s * .1) inp.dash = .15;
+    if (Math.random() < .02 + s * .03) inp.jump = .15;
+  } else if (k.cool <= 0 && Math.random() < .3 + s * .4) {
+    swing(Math.random() < (p.act === 'block' ? .2 + s * .4 : .1 + h.block * .3 * s) ? 'heavy' : 'light');
+  } else if (Math.random() < .3) inp[away] = true;
 }
 const merged = (a, b) => ({ light: a.light + b.light, heavy: a.heavy + b.heavy, jump: a.jump + b.jump, block: a.block + b.block, dash: a.dash + b.dash });
 
@@ -807,13 +807,14 @@ function newMatch(o) {
 }
 function startBot() {
   const s = clamp(A.skill, 0, 1);
-  const pool = Object.keys(W).slice(0, 1 + Math.round(s * 5));
+  const pool = Object.keys(W).slice(0, 1 + Math.round(s * 3));
   const pickK = o => { const k = Object.keys(o).filter(x => !o[x].owner); return k[Math.floor(Math.random() * k.length)]; };
-  const info = { name: 'Sketchbot', lv: botLevel(s), look: { weapon: pool[Math.floor(Math.random() * pool.length)], color: ['red', 'blue', 'green', 'purple', 'orange'][Math.floor(Math.random() * 5)], hat: pickK(HATS), face: pickK(FACES), trail: 'none' }, train: { power: Math.floor(s * 3), grit: Math.floor(s * 3), hustle: Math.floor(s * 2) } };
+  const info = { name: 'Sketchbot', lv: botLevel(s), look: { weapon: pool[Math.floor(Math.random() * pool.length)], color: ['red', 'blue', 'green', 'purple', 'orange'][Math.floor(Math.random() * 5)], hat: pickK(HATS), face: pickK(FACES), trail: 'none' }, train: { power: 0, grit: 0, hustle: 0 } };
   if (COLORS[info.look.color].c === COLORS[A.eq.color].c) info.look.color = 'black';
   const mine = makeFighter(myCard(), 0, me.id), bot = makeFighter(info, 1, '');
-  bot.dmgK *= .65 + s * .35; bot.spd *= .72 + s * .28;
-  newMatch({ online: false, mine: mine, foe: bot, ai: { next: .5, hold: 0 }, botInp: noPress() });
+  bot.dmgK *= .4 + s * .35; bot.spd *= .6 + s * .25; bot.wind = lerp(2.4, 1.5, s);
+  bot.maxHp = bot.hp = Math.round(bot.maxHp * (.7 + s * .25));
+  newMatch({ online: false, mine: mine, foe: bot, ai: { next: .8, hold: 0, cool: 1 }, botInp: noPress() });
   beginRound(1, now() + 2600);
 }
 async function enterMatch(mid) {
@@ -930,8 +931,8 @@ async function reward(g, won, fought) {
   const before = norm(JSON.parse(JSON.stringify(A)));
   let xp, coins;
   if (g.online) { const bonus = Math.max(0, Math.min(10, g.foe.lv - g.mine.lv)); xp = won ? 120 + bonus * 10 : 35; coins = won ? 90 + bonus * 8 : 20; }
-  else { const s = before.skill; xp = Math.round(won ? 40 + s * 50 : 12); coins = Math.round(won ? 25 + s * 35 : 6); }
-  if (won === null) { xp = 25; coins = 10; }
+  else { const s = before.skill; xp = Math.round(won ? 90 + s * 50 : 45); coins = Math.round(won ? 70 + s * 40 : 35); }
+  if (won === null) { xp = 50; coins = 40; }
   // admin boost, kept within the most the database rules accept for one fight (+220 XP, +300 coins)
   xp = Math.min(220, xp * jxB('xp')); coins = Math.min(300, coins * jxB('money'));
   const margin = g.mine.score - g.foe.score;
@@ -942,7 +943,7 @@ async function reward(g, won, fought) {
       a.coins = Math.min(c0 + 300, a.coins + (lvOf(a) - l0) * 50);   // level-up bonus
       if (won) { a.wins++; if (g.online) a.pvp++; } else if (won === false) a.losses++;
       if (!g.online) {
-        if (won !== null) a.skill = Math.round(clamp(a.skill + (won ? .06 + Math.max(0, margin) * .02 : -.07), 0, 1) * 1000) / 1000;
+        if (won !== null) a.skill = Math.round(clamp(a.skill + (won ? .03 + Math.max(0, margin) * .01 : -.15), 0, 1) * 1000) / 1000;
         for (const k in a.habits) a.habits[k] = Math.round((a.habits[k] * .7 + g.habits[k]) * 10) / 10;
       }
     }), 12000);
