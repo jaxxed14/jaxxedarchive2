@@ -396,7 +396,7 @@ const ABIL = {
   blink: { name: 'Blink', price: 400, note: 'Press E to teleport to the other side of your opponent, or away from them if they have their back to the wall. You dodge hits for a moment. Reloads in ' + BLINK_CD + 's. Crystal on your hip' },
   crossbow: { name: 'Crossbow', price: 500, note: 'Press E to shoot a bolt across the arena (10 dmg, reloads in ' + CROSS_CD + 's). Jump over it or block it. Slung on your back' },
   clone: { name: 'Shadow Clone', special: true, price: 0, note: 'Press E to call a shadow of yourself that keeps fighting the other player until it is beaten. It only has ' + CLONE_HP + ' health. Reloads in ' + CLONE_CD + 's' },
-  ban: { name: 'Ban Hammer', owner: true, note: 'Owner only. One hit and the other player is thrown out of the match, back to the menu' }
+  ban: { name: 'Ban Hammer', owner: true, note: 'Owner only. One hit and the other player gets a loud glitch and is thrown to the site\'s main page' }
 };
 const isAb = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(ABIL, id);
 const abOk = (id, f) => isAb(id) && (!ABIL[id].owner || f.owner) && (id !== 'clone' || canClone(f.uid)) ? id : 'none';
@@ -1006,9 +1006,15 @@ function stepBolts(g, dt, fighting) {
 // only honored when the player who sent it really is the owner's account (a match is one on one, so that is exactly your
 // opponent). Leaving removes your presence, so the owner's side ends the match as a win for them.
 function bannedByOwner(g) {
-  if (G !== g) return;
-  closeMatch();
-  flash('You got hit by the Ban Hammer and were sent back to the menu.');
+  if (G !== g || g.banned) return;
+  g.banned = true;
+  // no message: the screen shakes, a loud glitchy blast plays, and it is cut off as the whole site's main page loads
+  try { R('matches/' + g.mid + '/presence/' + me.id).remove(); } catch (e) {}
+  document.body.style.pointerEvents = 'none';
+  setInterval(() => { shake = 34; }, 30);
+  tone(900, 1.6, 'square', .5, 0); tone(1350, 1.6, 'sawtooth', .35, 0); tone(110, 1.6, 'sawtooth', .5, 0, 40);
+  for (let i = 0; i < 12; i++) tone(180 + Math.random() * 1400, .07, i % 2 ? 'square' : 'sawtooth', .45, i * .05);
+  setTimeout(() => { location.replace('../archive/'); }, 650);
 }
 
 // the fighter being hit decides what the hit does
@@ -2024,7 +2030,7 @@ function renderShop() {
   $('tabs').innerHTML = Object.keys(CATS).map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + CATS[k][0] + '</button>').join('');
   if (tab === 'ability') {
     
-    $('shop').innerHTML = Object.keys(ABIL).filter(id => !ABIL[id].special && (!ABIL[id].owner || isOwner())).map(id => {
+    $('shop').innerHTML = Object.keys(ABIL).filter(id => !ABIL[id].special && !ABIL[id].owner).map(id => {
       const it = ABIL[id], on = false;
       const btn = haveAb(id)
         ? '<button class="btn sm" disabled>Owned</button>'
@@ -2034,7 +2040,7 @@ function renderShop() {
     return;
   }
   const items = CATS[tab][1];
-  $('shop').innerHTML = Object.keys(items).filter(id => !items[id].owner || isOwner()).map(id => {
+  $('shop').innerHTML = Object.keys(items).filter(id => !items[id].owner).map(id => {
     const it = items[id];
     if (tab === 'train') {
       const r = A.train[id], max = r >= TRAIN_MAX, cost = trainCost(r);
