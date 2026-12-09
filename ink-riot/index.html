@@ -7,10 +7,10 @@
 <!--
   INK RIOT - online stick-figure fighting.
   ACCOUNTS use Firebase Authentication (username + password, no real email).
-  Data lives under inkriot/ and is protected by the rules in database-rules.json (next to this file).
+  Data lives under inkriot/ and is protected by the Realtime Database rules in the Firebase console (they are not kept in this repo).
   SETUP, once, in the Firebase console:
     1) Authentication > Sign-in method > enable "Email/Password"
-    2) Realtime Database > Rules > add the "inkriot" block from database-rules.json, then Publish
+    2) Realtime Database > Rules > make sure the rules cover the "inkriot" block (prices, training cap and ownership are checked there), then Publish
     accounts/{uid}           saved account (only its owner can read or change it)
     board/{uid}              the leaderboard: name and numbers copied from the account (any player can read it)
     online/{uid}             who is on right now
@@ -247,7 +247,7 @@ function store(kind, key, val) {
 function rid() { const a = new Uint8Array(12); crypto.getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join(''); }
 
 /* the site owner's account. The perks (purple aura, OWNER tag, owner-only cosmetics and sounds) are decided from this
-   account id, which nobody else can have. database-rules.json also refuses the owner-only cosmetics for every other account. */
+   account id, which nobody else can have. the Firebase rules also refuse the owner-only cosmetics for every other account. */
 const OWNER_UID = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
 const isOwner = () => me.id === OWNER_UID;
 const ownTag = id => id === OWNER_UID ? '<span class="own">OWNER</span>' : '';
@@ -342,7 +342,7 @@ const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [
 const SHIELD_TIME = 3, SHIELD_CD = 9, BLINK_CD = 6, BLINK_GAP = 70, BLINK_BACK = 280;
 // price = coins in the Locker (bought once, kept forever). Each one solves a different problem: Healing for running out of
 // health, Ink Shield for getting beaten up, Blink for being cornered, Crossbow for fighting from far away.
-// If you change a price, change it in database-rules.json too (the owned/ability_... lines), or the purchase is refused.
+// If you change a price, change it in the Firebase rules too (the owned/ability_... lines), or the purchase is refused.
 const ABIL = {
   none: { name: 'No ability', price: 0, note: 'Just your weapon' },
   heal: { name: 'Healing', price: 250, note: 'Press E to bandage up: about a quarter of your health comes back while you stand still, and a hit interrupts it. ' + HEAL_USES + ' per round. Medkit on your hip' },
@@ -894,6 +894,7 @@ function stepBolts(g, dt, fighting) {
     if (b.life > 0 && t.act !== 'ko' && Math.abs(b.x - t.x) < 24 && b.y > t.y - 112 && b.y < t.y + 6) {
       bolts.splice(i, 1);
       if (b.mine && !hit) hit = { dmg: Math.round(10 * g.mine.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };
+      else if (!b.mine && !g.online && !g.hitMe) g.hitMe = { dmg: Math.round(10 * g.foe.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };     // the Sketchbot's bolt
       continue;
     }
     if (b.life <= 0 || b.x < -40 || b.x > WW + 40) bolts.splice(i, 1);
@@ -969,6 +970,15 @@ function botThink(b, p, dt) {
   }
   k.next = lerp(.5, .09, s) * (.7 + Math.random() * .6);       // how fast it reacts
   inp.left = inp.right = false;
+  // its ability: heal when hurt and you are not close, shield when you swing at it, blink out of a corner, shoot from far away
+  if (b.ab !== 'none' && b.abCd <= 0 && Math.random() < .3 + s * .5) {
+    const d0 = Math.abs(p.x - b.x), swing = (p.act === 'light' || p.act === 'heavy') && d0 < W[p.look.weapon].reach + 90;
+    const use = b.ab === 'heal' ? b.hp < b.maxHp * .5 && b.healLeft > 0 && d0 > 150 && onGround(b)
+      : b.ab === 'shield' ? swing || (d0 < 100 && Math.random() < .15)
+      : b.ab === 'blink' ? (b.x < 100 || b.x > WW - 100) && d0 < 150
+      : d0 > 260;
+    if (use) { inp.ability = .15; return; }
+  }
   const reach = W[b.look.weapon].reach, d = Math.abs(p.x - b.x), toward = p.x > b.x ? 'right' : 'left', away = p.x > b.x ? 'left' : 'right';
   const threat = (p.act === 'light' || p.act === 'heavy') && p.t < p.dur * .6 && d < W[p.look.weapon].reach + 40;
   if (threat && Math.random() < .05 + s * .6 + (p.act === 'light' ? h.light : h.heavy) * .25 * s) {
@@ -1006,7 +1016,7 @@ function newMatch(o) {
   const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN' }[G.mine.ab];
   show('abBtn', !!abt); if (abt) $('abBtn').textContent = abt;
   show('endM', false);
-  $('botNote').textContent = G.online ? '' : 'Sketchbot: ' + habitText(A.habits);
+  $('botNote').textContent = G.online ? '' : 'Sketchbot' + (G.foe.ab !== 'none' ? ' (' + ABIL[G.foe.ab].name + ')' : '') + ': ' + habitText(A.habits);
   $('leaveB').textContent = 'Leave';
   go('match');
   setOnline();
@@ -1020,6 +1030,7 @@ function startBot() {
   const mine = makeFighter(myCard(), 0, me.id), bot = makeFighter(info, 1, '');
   bot.dmgK *= lerp(.55, 1, s); bot.spd *= lerp(.7, 1, s); bot.wind = lerp(1.9, 1, s);
   bot.maxHp = bot.hp = Math.round(bot.maxHp * lerp(.85, 1, s));
+  if (Math.random() < .3 + s * .6) bot.ab = ['heal', 'shield', 'blink', 'crossbow'][Math.floor(Math.random() * 4)];       // Sketchbot carries an ability too
   newMatch({ online: false, mine: mine, foe: bot, ai: { next: .6, hold: 0, cool: .6, wind: bot.wind, dmgK: bot.dmgK }, botInp: noPress() });
   beginRound(1, now() + 2600);
 }
@@ -1072,7 +1083,7 @@ async function enterMatch(mid) {
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
 function beginRound(n, at) {
   G.round = n; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = '';
-  resetFighter(G.mine); resetFighter(G.foe); G.foe.netN = -1; G.mine.seq = 0; G.banWait = false;
+  resetFighter(G.mine); resetFighter(G.foe); G.foe.netN = -1; G.mine.seq = 0; G.banWait = false; G.hitMe = null;
   presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; bolts = [];
   if (G.botInp) G.botInp = noPress();
 }
@@ -1247,6 +1258,7 @@ function update(dt) {
       const bh = checkAttack(f, m);
       for (const h of hits) { if (h.ban) g.banWait = h; else takeHit(f, h); }
       if (bh) takeHit(m, bh);
+      if (g.hitMe) { takeHit(m, g.hitMe); g.hitMe = null; }
       if (f.hp <= 0) roundResult(me.id); else if (m.hp <= 0) roundResult('bot');
     }
     // Ban Hammer: once the swing has finished, the player it hit is knocked out
