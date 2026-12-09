@@ -296,7 +296,7 @@ const OWNER_UID = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
 const SHADOW_UIDS = ['uTPxF4eKwOPyh5yzDZEbdDs1W2A2', 'MB9zWezmy1ZCrDey1xMoPAhY1c73', 'TV4U8fWqS9P2C12vhUyIjcAyjdt1', 'aiGVlhyzvgNeIQr3V0uRf0IOp6n1'];
 const canClone = uid => uid === OWNER_UID || SHADOW_UIDS.includes(uid);
 const isOwner = () => me.id === OWNER_UID;
-const MOD_UIDS = [OWNER_UID, 'MB9zWezmy1ZCrDey1xMoPAhY1c73', 'uTPxF4eKwOPyh5yzDZEbdDs1W2A2', 'TV4U8fWqS9P2C12vhUyIjcAyjdt1'];
+const MOD_UIDS = ['MB9zWezmy1ZCrDey1xMoPAhY1c73', 'uTPxF4eKwOPyh5yzDZEbdDs1W2A2', 'TV4U8fWqS9P2C12vhUyIjcAyjdt1'];
 const ownTag = id => (id === OWNER_UID ? '<span class="own">OWNER</span>' : '') + (MOD_UIDS.includes(id) ? '<span class="own mod">MOD</span>' : '');
 
 /* ---------- sound (synthesized) ---------- */
@@ -1928,15 +1928,10 @@ function nameWithLevel(f, x, y, align, size) {
   cx.font = '900 ' + size + 'px "Trebuchet MS",sans-serif';
   const nm = (f.owner ? '★ ' : '') + f.name, nw = cx.measureText(nm).width;
   cx.font = '900 14px "Trebuchet MS",sans-serif';
-  const bw = cx.measureText('Lv ' + f.lv).width + 12, mw = MOD_UIDS.includes(f.uid) ? 47 : 0, total = nw + 8 + bw + mw;
+  const bw = cx.measureText('Lv ' + f.lv).width + 12, total = nw + 8 + bw;
   const left = align === 'left' ? x : align === 'right' ? x - total : x - total / 2;
   text(nm, left, y, size, f.owner ? '#6d28d9' : '#17151f', 'left');
   badge(left + nw + 8, y - 16, f.lv);
-  if (mw) {
-    const mx = left + nw + 8 + bw + 5;
-    cx.fillStyle = '#0284c7'; cx.fillRect(mx, y - 16, 42, 20);
-    cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText('MOD', mx + 21, y - 1);
-  }
 }
 // the owner's fighter gets a violet health bar everywhere (opponents see it too): a gradient with a light sweeping
 // across, a glowing frame, purple round markers, and it turns pulsing hot pink when health is low
