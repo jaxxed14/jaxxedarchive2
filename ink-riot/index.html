@@ -75,8 +75,23 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 #stage{position:relative;flex:1;min-height:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:14px;background:var(--paper);touch-action:none}
 #foot{display:flex;align-items:center;justify-content:center;gap:6px 14px;flex-wrap:wrap}
-/* between rounds: 10 seconds to swap weapon and ability */
-#pick{position:absolute;left:50%;top:17%;transform:translateX(-50%);width:min(520px,calc(100% - 16px));max-height:calc(83% - 8px);overflow:auto;background:rgba(29,26,40,.95);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;z-index:5;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+/* loadout menu. Before the first round it fills the arena; between rounds a small prompt gives you 3 seconds to open it */
+#pick{position:absolute;z-index:5;background:rgba(29,26,40,.96);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+#pick.mini{left:50%;top:17%;transform:translateX(-50%);width:min(440px,calc(100% - 16px));padding:10px 12px;gap:8px}
+#pick.full{inset:6px;padding:clamp(12px,3vw,28px);gap:clamp(8px,2vh,18px);overflow:auto}
+#pick.mini #pkFull,#pick.mini #pkGo{display:none}
+#pick.full #pkMini{display:none}
+#pkMini{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+#pkBar{height:8px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden}#pkBar i{display:block;height:100%;width:100%;background:var(--gold)}
+#pkFull{display:flex;flex-direction:column;gap:clamp(8px,2vh,16px);flex:1;min-height:0}
+#pick.full .pkHead{font-size:clamp(18px,3.4vw,30px)}
+#pick.full #pkTime{font-size:clamp(22px,4vw,34px)}
+#pick.full .pkLbl{font-size:clamp(12px,1.8vw,15px)}
+#pick.full .pkRow{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:clamp(6px,1.4vw,12px)}
+#pick.full .pkRow .btn{padding:clamp(10px,2.2vh,20px) 10px;font-size:clamp(14px,2.1vw,19px);display:flex;flex-direction:column;align-items:center;gap:2px}
+#pick.full .pkRow .btn small{font-size:.7em;font-weight:600;opacity:.8}
+#pick.full .pkFoot{margin-top:auto}
+#pick.full #pkGo{padding:clamp(10px,2vh,16px) clamp(24px,5vw,56px);font-size:clamp(16px,2.4vw,22px)}
 #pick .pkHead{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
 #pkTime{font-size:22px;font-weight:900;color:var(--gold);min-width:36px;text-align:right}
 #pick .pkLbl{font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--mu);text-transform:uppercase;margin-bottom:-3px}
@@ -162,9 +177,9 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
         <div class="small muted" id="xpTx"></div><div class="small" id="recTx"></div></div></div>
       <button id="botGo" class="btn p big">Fight the Sketchbot</button>
       <p class="muted small" id="botTx"></p>
-      <button id="lockerB" class="btn big">Locker &amp; Shop</button>
+      <button id="lockerB" class="btn big">Shop</button>
       <button id="boardB" class="btn big">Leaderboard</button>
-      <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b> &middot; Ability <b>E</b> (buy one in the Locker)</p>
+      <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b> &middot; Ability <b>E</b> (buy one in the Shop)</p>
       <div class="links"><button id="outB" class="btn link">Log out</button><button id="pwB" class="btn link">Change password</button><button id="delB" class="btn link">Delete account</button></div>
     </div>
     <div class="card">
@@ -179,7 +194,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
   <section id="s-locker" class="card hidden">
     <div id="lockTop"><canvas id="lkPv" width="400" height="380"></canvas>
       <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:8px">
-        <h2>Locker &amp; Shop</h2><div id="lkInfo"></div>
+        <h2>Shop</h2><div id="lkInfo"></div>
         <p class="muted small">Win fights to earn coins and XP. Beating real players pays the most and unlocks trophy items.</p>
         <button class="btn" id="lkBack">Back to lobby</button></div></div>
     <div class="tabs" id="tabs"></div>
@@ -188,10 +203,17 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
 
   <section id="s-match" class="hidden">
     <div id="stage"><canvas id="cv" width="960" height="480"></canvas>
-      <div id="pick" class="hidden">
-        <div class="pkHead"><b id="pkTitle">Change your loadout</b><span id="pkTime">10</span></div>
-        <div class="pkLbl">Weapon</div><div class="pkRow" id="pkW"></div>
-        <div class="pkLbl">Ability</div><div class="pkRow" id="pkA"></div>
+      <div id="pick" class="hidden mini">
+        <div class="pkHead"><b id="pkTitle">Pick your loadout</b><span id="pkTime">3</span></div>
+        <div id="pkMini">
+          <div class="small muted" id="pkKeep"></div>
+          <div id="pkBar"><i></i></div>
+          <button class="btn p" id="pkChange">Change loadout (Q)</button>
+        </div>
+        <div id="pkFull">
+          <div class="pkLbl">Weapon</div><div class="pkRow" id="pkW"></div>
+          <div class="pkLbl">Ability</div><div class="pkRow" id="pkA"></div>
+        </div>
         <div class="pkFoot"><span class="muted small" id="pkFoe"></span><button class="btn p" id="pkGo">Ready</button></div>
       </div>
     </div>
@@ -199,7 +221,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
       <div><button data-k="left">&#9664;</button><button data-k="right">&#9654;</button><button data-k="block">BLOCK</button></div>
       <div style="justify-content:flex-end"><button data-k="jump">JUMP</button><button data-k="ability" id="abBtn" class="hidden">ABILITY</button><button data-k="dash">DASH</button><button data-k="light">HIT</button><button data-k="heavy">HEAVY</button></div>
     </div>
-    <div id="foot"><div id="botNote"></div><div class="small muted" id="keys">A/D move &middot; W jump &middot; S block &middot; J hit &middot; K heavy &middot; L dash &middot; E ability</div>
+    <div id="foot"><div id="botNote"></div><div class="small muted" id="keys">A/D move &middot; W jump &middot; S block &middot; J hit &middot; K heavy &middot; L dash &middot; E ability &middot; Q change loadout (between rounds)</div>
     <button class="btn sm" id="leaveB">Leave</button></div>
   </section>
 </div>
@@ -351,12 +373,12 @@ const TRAILS = {
 };
 const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { name: 'Grit', note: '+5% health per rank' }, hustle: { name: 'Hustle', note: '+3% speed per rank' } };
 /* ---------- abilities ---------- */
-// An ability is picked in the Locker (remembered on this device, per account) and used with E. Each one shows on your fighter
+// An ability is bought in the Shop and picked in the loadout menu (remembered on this device, per account) and used with E. Each one shows on your fighter
 // so everybody can see it: the Crossbow is slung on your back, the Healing medkit hangs at your hip, the owner's Ban Hammer is
 // strapped across the back. A small meter under the health bar shows the reload.
 const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [.28, .12, .35], BAN_REACH = 130, BAN_CD = 1.4;
 const SHIELD_TIME = 3, SHIELD_CD = 9, BLINK_CD = 6, BLINK_GAP = 70, BLINK_BACK = 280;
-// price = coins in the Locker (bought once, kept forever). Each one solves a different problem: Healing for running out of
+// price = coins in the Shop (bought once, kept forever). Each one solves a different problem: Healing for running out of
 // health, Ink Shield for getting beaten up, Blink for being cornered, Crossbow for fighting from far away.
 // If you change a price, change it in the Firebase rules too (the owned/ability_... lines), or the purchase is refused.
 const ABIL = {
@@ -651,7 +673,7 @@ function renderMe() {
   $('hello').innerHTML = esc(A.name) + lvTag(li.lv) + ownTag(me.id);
   $('xpBar').style.width = (li.into / li.need * 100) + '%';
   $('xpTx').textContent = li.into + ' / ' + li.need + ' XP to level ' + (li.lv + 1);
-  $('recTx').innerHTML = '<span class="coins">' + A.coins + ' coins</span> &middot; ' + A.wins + 'W ' + A.losses + 'L &middot; ' + A.pvp + ' players beaten<br>Ability: <b>' + ABIL[myAbility()].name + '</b>' + (myAbility() === 'none' ? ' (get one in the Locker)' : '');
+  $('recTx').innerHTML = '<span class="coins">' + A.coins + ' coins</span> &middot; ' + A.wins + 'W ' + A.losses + 'L &middot; ' + A.pvp + ' players beaten<br>Ability: <b>' + ABIL[myAbility()].name + '</b>' + (myAbility() === 'none' ? ' (get one in the Shop)' : '');
   $('botTx').textContent = 'It learns how you fight and adjusts. Right now it is level ' + botLevel(A.skill) + '. ' + habitText(A.habits);
 }
 function renderUsers() {
@@ -775,8 +797,9 @@ async function acceptInv(id) {
 
 /* ---------- fighters ---------- */
 // best 3 out of 5: first to WINS round wins, at most MAX_ROUNDS rounds (draws count toward the 5).
-// Between rounds there are PICK_S seconds to swap weapon and ability; if both players hit Ready sooner, the next round starts.
-const WW = 960, WH = 480, FLOOR = 410, GRAV = 2300, ROUND_S = 60, WINS = 3, MAX_ROUNDS = 5, PICK_S = 10;
+// Before round 1 you pick a loadout (START_S seconds, or hit Ready). Between rounds you get QUICK_S seconds to press Q / the button to
+// open the menu (then MENU_S seconds to choose); if you do nothing you keep the loadout you had.
+const WW = 960, WH = 480, FLOOR = 410, GRAV = 2300, ROUND_S = 60, WINS = 3, MAX_ROUNDS = 5, QUICK_S = 3, MENU_S = 15, START_S = 30;
 function makeFighter(info, side, uid) {
   const t = Object.assign({ power: 0, grit: 0, hustle: 0 }, info.train);
   Object.keys(t).forEach(k => { t[k] = clamp(+t[k] || 0, 0, TRAIN_MAX); });
@@ -1047,7 +1070,7 @@ function startBot() {
   bot.maxHp = bot.hp = Math.round(bot.maxHp * lerp(.85, 1, s));
   if (Math.random() < .3 + s * .6) bot.ab = ['heal', 'shield', 'blink', 'crossbow'][Math.floor(Math.random() * 4)];       // Sketchbot carries an ability too
   newMatch({ online: false, mine: mine, foe: bot, ai: { next: .6, hold: 0, cool: .6, wind: bot.wind, dmgK: bot.dmgK }, botInp: noPress() });
-  beginRound(1, now() + 2600);
+  openPick(G, 1, true);          // pick a loadout first, then the round starts
 }
 async function enterMatch(mid) {
   try {
@@ -1060,7 +1083,7 @@ async function enterMatch(mid) {
     regPresence();
     listen('presence', 'value', s => {
       const v = s.val() || {};
-      if (v[oid]) { g.seen = true; if (g.host && !g.starts[1]) startRound(g, 1); }
+      if (v[oid]) { g.seen = true; if (g.phase === 'wait' && !g.starts[1]) openPick(g, 1, true); }
       else if (g.seen && !g.done && !decided(g)) finish(true, g.banHit ? g.foe.name + ' was banned with the Ban Hammer' : 'Opponent left the match');
     });
     listen('start', 'value', s => { g.starts = s.val() || {}; maybeStart(); });
@@ -1115,61 +1138,79 @@ function maybeFight(g) {
 }
 const decided = g => g.phase === 'over' && (g.mine.score >= WINS || g.foe.score >= WINS || g.round >= MAX_ROUNDS);
 function maybeStart() {
-  const n = G.phase === 'wait' ? 1 : G.round + 1;
+  const n = G.phase === 'pick' ? G.pickN : G.phase === 'wait' ? 1 : G.round + 1;
   if (G.done || !G.starts[n]) return;
   if (G.phase === 'wait' || G.phase === 'over' || G.phase === 'pick') { beginRound(n, G.starts[n] + 3000); sendState(true); }
 }
 
-/* ---------- loadout break between rounds ---------- */
-// After each round (unless the match is over) both players get PICK_S seconds to swap weapon and ability. Only things you
-// own show up. Picking shows on your fighter right away; Ready locks it in, and when both are ready the next round starts.
-// Online, each pick goes to matches/<id>/loadout/<round>/<uid> so the other player sees your new weapon, and either player
-// may write start/<round> (first write wins) when both are ready or the time is up.
+/* ---------- loadout menu ---------- */
+// Before round 1 both players get the full menu (START_S seconds, or press Ready). After every later round there is a QUICK_S
+// second prompt: press Q (or the button) to open the menu and swap weapon and ability, otherwise you keep what you had.
+// Only things you own show up. Online, each pick goes to matches/<id>/loadout/<round>/<uid> so the other player sees your
+// weapon, and either player may write start/<round> (first write wins) once both are ready.
 const pickWeapons = () => Object.keys(W).filter(id => owns(A, 'weapon', id));
 const pickAbils = () => Object.keys(ABIL).filter(id => haveAb(id));
-function openPick(g) {
-  g.phase = 'pick'; g.banner = ''; g.left = ROUND_S; g.pickEnd = Date.now() + PICK_S * 1000; g.pickTry = 0;
+function openPick(g, n, full) {
+  const t = Date.now();
+  g.phase = 'pick'; g.banner = ''; g.left = ROUND_S; g.pickN = n; g.pickTry = 0; g.pickStart = t; g.pickOpen = !!full;
+  g.pickTot = full ? START_S : QUICK_S;
+  g.pickEnd = t + g.pickTot * 1000;
+  g.hardEnd = t + (full ? START_S : QUICK_S + MENU_S) * 1000 + 3000;        // never wait longer than this for the other player
   g.pick = { w: g.mine.look.weapon, ab: g.mine.ab, ok: false };
   resetFighter(g.mine); resetFighter(g.foe); bolts = [];
   renderPick(g); show('pick', true);
   if (g.online) sendState(true);
 }
+function openMenu(g) {
+  if (!g || g.phase !== 'pick' || g.pickOpen || g.pick.ok) return;
+  g.pickOpen = true; g.pickTot = MENU_S; g.pickEnd = Date.now() + MENU_S * 1000;
+  sfx.swing(); renderPick(g);
+}
 function renderPick(g) {
-  const p = g.pick, lock = p.ok;
-  $('pkTitle').textContent = 'Round ' + (g.round + 1) + ': change your loadout';
-  $('pkW').innerHTML = pickWeapons().map(id => '<button class="btn' + (p.w === id ? ' on' : '') + '" data-pw="' + id + '"' + (lock ? ' disabled' : '') + '>' + W[id].name + '</button>').join('');
-  $('pkA').innerHTML = pickAbils().map(id => '<button class="btn' + (p.ab === id ? ' on' : '') + '" data-pa="' + id + '"' + (lock ? ' disabled' : '') + '>' + ABIL[id].name + '</button>').join('');
+  const p = g.pick, lock = p.ok, open = g.pickOpen;
+  $('pick').classList.toggle('full', open); $('pick').classList.toggle('mini', !open);
+  $('pkTitle').textContent = g.pickN === 1 ? 'Pick your loadout' : open ? 'Round ' + g.pickN + ': change your loadout' : 'Round ' + g.pickN + ' is coming';
+  $('pkKeep').innerHTML = 'Keeping <b>' + W[p.w].name + '</b> + <b>' + ABIL[p.ab].name + '</b>';
+  $('pkChange').disabled = lock;
+  if (open) {
+    $('pkW').innerHTML = pickWeapons().map(id => '<button class="btn' + (p.w === id ? ' on' : '') + '" data-pw="' + id + '"' + (lock ? ' disabled' : '') + '>' + W[id].name + '<small>' + W[id].dmg[0] + '/' + W[id].dmg[1] + ' dmg &middot; ' + W[id].note + '</small></button>').join('');
+    $('pkA').innerHTML = pickAbils().map(id => '<button class="btn' + (p.ab === id ? ' on' : '') + '" data-pa="' + id + '"' + (lock ? ' disabled' : '') + '>' + ABIL[id].name + '</button>').join('');
+  }
   $('pkGo').textContent = lock ? 'Ready ✓' : 'Ready';
   $('pkGo').disabled = lock;
   pickTick(g);
 }
 function foeReady(g) {
   if (!g.online) return true;          // the Sketchbot is always ready
-  const l = (g.loads[g.round + 1] || {})[g.oid];
+  const l = (g.loads[g.pickN] || {})[g.oid];
   return !!(l && l.ok);
 }
 function pickTick(g) {
-  $('pkTime').textContent = Math.max(0, Math.ceil((g.pickEnd - Date.now()) / 1000));
+  const left = Math.max(0, (g.pickEnd - Date.now()) / 1000);
+  $('pkTime').textContent = g.pick.ok ? '✓' : Math.ceil(left);
+  $('pkBar').firstElementChild.style.width = (g.pick.ok ? 0 : 100 * left / g.pickTot) + '%';
   $('pkFoe').textContent = !g.online ? 'Sketchbot is ready' : foeReady(g) ? 'Opponent is ready' : 'Opponent is choosing…';
 }
 function sendPick(g) {
   if (!g.online) return;
-  R('matches/' + g.mid + '/loadout/' + (g.round + 1) + '/' + me.id).set({ w: g.pick.w, ab: g.pick.ab, ok: g.pick.ok }).catch(() => {});
+  R('matches/' + g.mid + '/loadout/' + g.pickN + '/' + me.id).set({ w: g.pick.w, ab: g.pick.ab, ok: g.pick.ok }).catch(() => {});
 }
-// start the next round once both are ready, or when the time runs out
+// start the round once both are ready. When your own time runs out you are ready with whatever you have picked.
 function checkPick(g) {
   if (!g || g !== G || g.done || g.phase !== 'pick') return;
+  const t = Date.now();
+  if (!g.pick.ok && t >= g.pickEnd) { g.pick.ok = true; sendPick(g); renderPick(g); }
   pickTick(g);
-  if (!((g.pick.ok && foeReady(g)) || Date.now() >= g.pickEnd)) return;
-  if (!g.online) { beginRound(g.round + 1, now() + 3000); return; }
-  if (Date.now() - g.pickTry < 1500) return;            // the start is on its way (try again if it got lost)
-  g.pickTry = Date.now();
-  startRound(g, g.round + 1);
+  if (!((g.pick.ok && foeReady(g)) || t >= g.hardEnd)) return;
+  if (!g.online) { beginRound(g.pickN, now() + 3000); return; }
+  if (t - g.pickTry < 1500) return;            // the start is on its way (try again if it got lost)
+  g.pickTry = t;
+  startRound(g, g.pickN);
 }
 // the other player's picks: their weapon shows as soon as they choose it
 function foeLoadout(g) {
   if (!g || !g.online) return;
-  const n = g.phase === 'pick' ? g.round + 1 : g.phase === 'count' ? g.round : 0;
+  const n = g.phase === 'pick' ? g.pickN : g.phase === 'count' ? g.round : 0;
   const l = n && (g.loads[n] || {})[g.oid];
   if (!l) return;
   if (W[l.w]) g.foe.look.weapon = l.w;
@@ -1178,6 +1219,8 @@ function foeLoadout(g) {
 $('pick').addEventListener('click', e => {
   const b = e.target.closest('button'), g = G;
   if (!b || b.disabled || !g || g.phase !== 'pick' || g.pick.ok) return;
+  if (b.id === 'pkChange') { b.blur(); openMenu(g); return; }
+  if (!g.pickOpen) return;
   if (b.dataset.pw && pickWeapons().includes(b.dataset.pw)) { g.pick.w = g.mine.look.weapon = b.dataset.pw; sfx.swing(); }
   else if (b.dataset.pa && pickAbils().includes(b.dataset.pa)) { g.pick.ab = g.mine.ab = b.dataset.pa; sfx.swing(); }
   else if (b.id === 'pkGo') { g.pick.ok = true; sfx.buy(); }
@@ -1219,7 +1262,7 @@ function onResults() {
   setTimeout(() => {
     if (G !== g || g.done) return;
     if (over) return finish(a === b ? null : a > b, a === b ? 'Even match' : a + ' - ' + b + ' in rounds');
-    if (g.phase === 'over' && g.round === rn) openPick(g);       // 10 seconds to change weapon and ability
+    if (g.phase === 'over' && g.round === rn) openPick(g, rn + 1, false);       // 3 seconds to press Q and change weapon / ability
   }, 2400);
 }
 // won: true / false / null (draw)
@@ -1454,9 +1497,9 @@ function drawAura(c, f, time) {
 function floatPose(f, p, time) {
   if (f.act !== 'idle' && f.act !== 'run' && f.act !== 'win') return p;
   const idle = f.act === 'idle' ? p : targetPose(Object.assign({}, f, { act: 'idle' }), time), sway = Math.sin(time * 2.2) * .06;
-  if (f.act === 'idle') return Object.assign({}, p, { l1: [.24 + sway, .34], l2: [-.06 - sway, .14] });            // legs hanging loose
-  if (f.act === 'run') return Object.assign({}, idle, { lean: .2, hip: 0, l1: [-.22, -.02], l2: [-.42, -.24] });     // a glide, legs trailing
-  return P(0, 0, [.5, -1.5], [-.35, 1.5], [1.4, -1.35], [-1.4, 1.35], idle.wa);                                       // win: arms and legs crossed
+  if (f.act === 'idle') return Object.assign({}, p, { l1: [.16 + sway, .02 + sway], l2: [-.1 - sway, -.34 - sway] });       // legs hanging loose, knees bending the natural way
+  if (f.act === 'run') return Object.assign({}, idle, { lean: .2, hip: 0, l1: [-.2, -.5], l2: [-.42, -.85] });     // a glide, legs trailing with soft knees
+  return P(0, 0, [.5, -1.5], [-.35, 1.5], [1.4, -1.35], [1.05, -1.6], idle.wa);                                       // win: arms crossed, legs folded under
 }
 function levHeight(f, time, dt) {
   const tgt = f.act === 'ko' ? 0 : f.act === 'win' ? 34 + 6 * Math.sin(time * 1.6) : onGround(f) ? 15 + 5 * Math.sin(time * 2.2) : 6;
@@ -1983,7 +2026,10 @@ function press(k, down) {
 }
 addEventListener('keydown', e => {
   const k = KEYS[e.code];
-  if (mode === 'match' && G && G.phase === 'pick' && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); $('pkGo').click(); return; }      // Enter = Ready
+  if (mode === 'match' && G && G.phase === 'pick') {
+    if (e.code === 'KeyQ' && !e.repeat) { e.preventDefault(); openMenu(G); return; }          // Q = open the loadout menu
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && G.pickOpen) { e.preventDefault(); $('pkGo').click(); return; }      // Enter = Ready
+  }
   if (mode !== 'match' || !k || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
