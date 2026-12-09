@@ -970,9 +970,9 @@ function stepClone(g, dt) {
   cloneThink(c, foe, dt);
   stepFighter(cf, foe, c.inp, dt);
   const h = checkAttack(cf, foe);
-  if (!h || !c.mine) return;
-  if (g.online) { spark(foe, 'swish'); R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {}); }
-  else { takeHit(foe, h); if (foe.hp <= 0) roundResult(me.id); }
+  if (!h) return;
+  if (!g.online) { takeHit(foe, h); if (foe.hp <= 0) roundResult(me.id); }
+  else if (!c.mine) { takeHit(g.mine, h); sendState(true); if (g.mine.hp <= 0) roundResult(g.oid); }          // their clone swung at me: my screen decides if it reached
 }
 // the Ban Hammer swing. It goes through blocks and dashes: if it connects, the other player is thrown out of the match.
 function checkBan(f, foe) {
@@ -994,8 +994,8 @@ function stepBolts(g, dt, fighting) {
     const t = b.mine ? g.foe : g.mine;
     if (b.life > 0 && t.act !== 'ko' && Math.abs(b.x - t.x) < 24 && b.y > t.y - 112 && b.y < t.y + 6) {
       bolts.splice(i, 1);
-      if (b.mine && !hit) hit = { dmg: Math.round(10 * g.mine.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };
-      else if (!b.mine && !g.online && !g.hitMe) g.hitMe = { dmg: Math.round(10 * g.foe.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };     // the Sketchbot's bolt
+      if (b.mine) { if (!g.online && !hit) hit = { dmg: Math.round(10 * g.mine.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 }; }          // online, the one who is shot decides
+      else if (!g.hitMe) g.hitMe = { dmg: Math.round(10 * g.foe.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };     // the Sketchbot's bolt
       continue;
     }
     if (b.life <= 0 || b.x < -40 || b.x > WW + 40) bolts.splice(i, 1);
@@ -1172,11 +1172,8 @@ async function enterMatch(mid) {
       maybeFight(g);          // a background tab stops animating, so catch up here
       if (!h || h.r !== g.round || g.phase !== 'fight') return;
       if (h.ban) { if (g.oid === OWNER_UID) bannedByOwner(g); return; }
-      if (h.bolt === 2) { if (g.clone && g.clone.mine && g.clone.f.act !== 'ko') takeHit(g.clone.f, h); return; }          // a hit on my clone
-      if (document.hidden) g.mine.inv = 0;
-      takeHit(g.mine, h);
-      sendState(true);
-      if (g.mine.hp <= 0) roundResult(g.oid);
+      if (h.bolt === 2) { if (g.clone && g.clone.mine && g.clone.f.act !== 'ko') takeHit(g.clone.f, h); }          // a hit on my clone
+      // anything else is ignored: my own screen decides whether I got hit
     });
   } catch (e) { flash(friendly(e)); }
 }
@@ -1450,13 +1447,16 @@ function update(dt) {
       takeHit(cl, hc);
       R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, hc, { bolt: 2 })).catch(() => {});
     }
-    const hits = [hc ? null : checkAttack(m, f), checkBan(m, f), stepBolts(g, dt, true)].filter(Boolean);
+    const hits = [g.online ? null : checkAttack(m, f), checkBan(m, f), stepBolts(g, dt, true)].filter(Boolean);
     if (g.online) {
-      hits.forEach(h => {
-        if (h.ban) { g.banWait = h; return; }          // the kill lands after the whole swing has played
-        spark(f, 'swish');
-        R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {});
-      });
+      hits.forEach(h => { if (h.ban) g.banWait = h; });          // the Ban Hammer still lands from the owner's side
+      // Hits on me are decided on MY screen, from where I really am and where their swing looks to be right now. An attacker
+      // only announces "I swung" (their animation); so a swing that looks too far away on my screen can't hurt me.
+      const cl3 = g.clone && g.clone.mine && g.clone.f.act !== 'ko' ? g.clone.f : null;
+      const atClone = cl3 && Math.abs(cl3.x - f.x) < Math.abs(m.x - f.x);          // their swing is aimed at my clone (it is closer)
+      const fh = atClone ? null : checkAttack(f, m);
+      if (fh) { takeHit(m, fh); sendState(true); if (m.hp <= 0) roundResult(g.oid); }
+      if (g.hitMe) { takeHit(m, g.hitMe); g.hitMe = null; sendState(true); if (m.hp <= 0) roundResult(g.oid); }
     } else {
       const cl2 = g.clone && g.clone.mine && g.clone.f.act !== 'ko' ? g.clone.f : null;
       let bh = null;
