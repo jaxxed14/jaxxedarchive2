@@ -75,6 +75,15 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 #stage{position:relative;flex:1;min-height:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:14px;background:var(--paper);touch-action:none}
 #foot{display:flex;align-items:center;justify-content:center;gap:6px 14px;flex-wrap:wrap}
+/* between rounds: 10 seconds to swap weapon and ability */
+#pick{position:absolute;left:50%;top:17%;transform:translateX(-50%);width:min(520px,calc(100% - 16px));max-height:calc(83% - 8px);overflow:auto;background:rgba(29,26,40,.95);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;z-index:5;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+#pick .pkHead{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+#pkTime{font-size:22px;font-weight:900;color:var(--gold);min-width:36px;text-align:right}
+#pick .pkLbl{font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--mu);text-transform:uppercase;margin-bottom:-3px}
+#pick .pkRow{display:flex;gap:6px;flex-wrap:wrap}
+#pick .pkRow .btn{padding:7px 10px;font-size:13px}
+#pick .pkRow .btn.on{background:var(--ac);color:#1d0806}
+#pick .pkFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 #botNote{font-size:13px;color:var(--mu);text-align:center}
 #pad{display:none;width:100%;justify-content:space-between;gap:10px;user-select:none;-webkit-user-select:none;touch-action:none}
 #pad div{display:flex;gap:8px;flex-wrap:wrap}
@@ -178,7 +187,14 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
   </section>
 
   <section id="s-match" class="hidden">
-    <div id="stage"><canvas id="cv" width="960" height="480"></canvas></div>
+    <div id="stage"><canvas id="cv" width="960" height="480"></canvas>
+      <div id="pick" class="hidden">
+        <div class="pkHead"><b id="pkTitle">Change your loadout</b><span id="pkTime">10</span></div>
+        <div class="pkLbl">Weapon</div><div class="pkRow" id="pkW"></div>
+        <div class="pkLbl">Ability</div><div class="pkRow" id="pkA"></div>
+        <div class="pkFoot"><span class="muted small" id="pkFoe"></span><button class="btn p" id="pkGo">Ready</button></div>
+      </div>
+    </div>
     <div id="pad">
       <div><button data-k="left">&#9664;</button><button data-k="right">&#9654;</button><button data-k="block">BLOCK</button></div>
       <div style="justify-content:flex-end"><button data-k="jump">JUMP</button><button data-k="ability" id="abBtn" class="hidden">ABILITY</button><button data-k="dash">DASH</button><button data-k="light">HIT</button><button data-k="heavy">HEAVY</button></div>
@@ -758,7 +774,9 @@ async function acceptInv(id) {
 }
 
 /* ---------- fighters ---------- */
-const WW = 960, WH = 480, FLOOR = 410, GRAV = 2300, ROUND_S = 60, WINS = 2;
+// best 3 out of 5: first to WINS round wins, at most MAX_ROUNDS rounds (draws count toward the 5).
+// Between rounds there are PICK_S seconds to swap weapon and ability; if both players hit Ready sooner, the next round starts.
+const WW = 960, WH = 480, FLOOR = 410, GRAV = 2300, ROUND_S = 60, WINS = 3, MAX_ROUNDS = 5, PICK_S = 10;
 function makeFighter(info, side, uid) {
   const t = Object.assign({ power: 0, grit: 0, hustle: 0 }, info.train);
   Object.keys(t).forEach(k => { t[k] = clamp(+t[k] || 0, 0, TRAIN_MAX); });
@@ -1013,9 +1031,8 @@ function newMatch(o) {
   G = Object.assign({ key: ++gk, round: 1, phase: 'wait', pt: 0, left: ROUND_S, done: false, banner: '', habits: { light: 0, heavy: 0, jump: 0, block: 0, dash: 0 }, off: [] }, o);
   parts = []; bolts = []; clearInput();
   G.mine.ab = myAbility();
-  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN' }[G.mine.ab];
-  show('abBtn', !!abt); if (abt) $('abBtn').textContent = abt;
-  show('endM', false);
+  setAbBtn();
+  show('endM', false); show('pick', false);
   $('botNote').textContent = G.online ? '' : 'Sketchbot' + (G.foe.ab !== 'none' ? ' (' + ABIL[G.foe.ab].name + ')' : '') + ': ' + habitText(A.habits);
   $('leaveB').textContent = 'Leave';
   go('match');
@@ -1039,7 +1056,7 @@ async function enterMatch(mid) {
     const d = (await withTimeout(R('matches/' + mid).once('value'), 12000)).val();
     if (!d || !d.p || !A) return;
     const side = d.a === me.id ? 0 : 1, oid = side ? d.a : d.b;
-    newMatch({ online: true, mid: mid, host: side === 0, oid: oid, mine: makeFighter(d.p[me.id], side, me.id), foe: makeFighter(d.p[oid], 1 - side, oid), seen: false, results: {}, starts: {}, sendT: 0, lastSent: '', waited: 0 });
+    newMatch({ online: true, mid: mid, host: side === 0, oid: oid, mine: makeFighter(d.p[me.id], side, me.id), foe: makeFighter(d.p[oid], 1 - side, oid), seen: false, results: {}, starts: {}, loads: {}, sendT: 0, lastSent: '', waited: 0 });
     const g = G, base = 'matches/' + mid;
     const listen = (path, ev, fn) => { const ref = R(base + '/' + path); const cb = ref.on(ev, s => { if (G === g) fn(s); }); g.off.push(() => ref.off(ev, cb)); };
     regPresence();
@@ -1050,11 +1067,12 @@ async function enterMatch(mid) {
     });
     listen('start', 'value', s => { g.starts = s.val() || {}; maybeStart(); });
     listen('rounds', 'value', s => { g.results = s.val() || {}; onResults(); });
+    listen('loadout', 'value', s => { g.loads = s.val() || {}; foeLoadout(g); checkPick(g); });
     listen('state/' + oid, 'value', s => {
       const v = s.val(); if (!v || v.r !== g.round) return;
       const f = g.foe;
       if (v.n !== f.netN) { f.netN = v.n; f.act = v.a; f.t = 0; f.hitDone = false; f.dur = (v.a === 'light' || v.a === 'heavy') ? phases(f, v.a).reduce((x, y) => x + y) : v.a === 'dash' ? .2 : v.a === 'hurt' ? .3 : v.a === 'heal' ? HEAL_TIME : v.a === 'ban' ? BAN_PH[0] + BAN_PH[1] + BAN_PH[2] : 0; if (v.a === 'light' || v.a === 'heavy') sfx.swing(); }
-      if (v.hp < f.hp) { spark(f, v.a === 'block' ? 'block' : 'hit', Math.round(f.hp - v.hp)); if (v.a === 'block') sfx.block(); else sfx.hit(); }
+      if (v.hp < f.hp && g.phase === 'fight') { spark(f, v.a === 'block' ? 'block' : 'hit', Math.round(f.hp - v.hp)); if (v.a === 'block') sfx.block(); else sfx.hit(); }
       f.hp = v.hp; f.face = v.f;
       f.ab = abOk(v.ab, f); if (v.hl >= 0 && v.hl <= HEAL_USES) f.healLeft = v.hl;
       const sh = v.sh | 0;        // a new shot: draw their bolt (the damage comes as a hit from them)
@@ -1081,8 +1099,15 @@ async function enterMatch(mid) {
   } catch (e) { flash(friendly(e)); }
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
+function setAbBtn() {
+  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN' }[G.mine.ab];
+  show('abBtn', !!abt); if (abt) $('abBtn').textContent = abt;
+}
 function beginRound(n, at) {
   G.round = n; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = '';
+  show('pick', false);
+  if (G.pick) { G.mine.look.weapon = G.pick.w; G.mine.ab = G.pick.ab; G.pick = null; setAbBtn(); }      // the loadout picked between rounds
+  foeLoadout(G);
   resetFighter(G.mine); resetFighter(G.foe); G.foe.netN = -1; G.mine.seq = 0; G.banWait = false; G.hitMe = null;
   presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; bolts = [];
   if (G.botInp) G.botInp = noPress();
@@ -1090,12 +1115,78 @@ function beginRound(n, at) {
 function maybeFight(g) {
   if (g.phase === 'count' && now() >= g.at) { g.phase = 'fight'; g.endAt = g.at + ROUND_S * 1000; g.pt = 0; sfx.bell(); }
 }
-const decided = g => g.phase === 'over' && (g.mine.score >= WINS || g.foe.score >= WINS || g.round >= 5);
+const decided = g => g.phase === 'over' && (g.mine.score >= WINS || g.foe.score >= WINS || g.round >= MAX_ROUNDS);
 function maybeStart() {
   const n = G.phase === 'wait' ? 1 : G.round + 1;
   if (G.done || !G.starts[n]) return;
-  if (G.phase === 'wait' || G.phase === 'over') { beginRound(n, G.starts[n] + 3000); sendState(true); }
+  if (G.phase === 'wait' || G.phase === 'over' || G.phase === 'pick') { beginRound(n, G.starts[n] + 3000); sendState(true); }
 }
+
+/* ---------- loadout break between rounds ---------- */
+// After each round (unless the match is over) both players get PICK_S seconds to swap weapon and ability. Only things you
+// own show up. Picking shows on your fighter right away; Ready locks it in, and when both are ready the next round starts.
+// Online, each pick goes to matches/<id>/loadout/<round>/<uid> so the other player sees your new weapon, and either player
+// may write start/<round> (first write wins) when both are ready or the time is up.
+const pickWeapons = () => Object.keys(W).filter(id => owns(A, 'weapon', id));
+const pickAbils = () => Object.keys(ABIL).filter(id => haveAb(id));
+function openPick(g) {
+  g.phase = 'pick'; g.banner = ''; g.left = ROUND_S; g.pickEnd = Date.now() + PICK_S * 1000; g.pickTry = 0;
+  g.pick = { w: g.mine.look.weapon, ab: g.mine.ab, ok: false };
+  resetFighter(g.mine); resetFighter(g.foe); bolts = [];
+  renderPick(g); show('pick', true);
+  if (g.online) sendState(true);
+}
+function renderPick(g) {
+  const p = g.pick, lock = p.ok;
+  $('pkTitle').textContent = 'Round ' + (g.round + 1) + ': change your loadout';
+  $('pkW').innerHTML = pickWeapons().map(id => '<button class="btn' + (p.w === id ? ' on' : '') + '" data-pw="' + id + '"' + (lock ? ' disabled' : '') + '>' + W[id].name + '</button>').join('');
+  $('pkA').innerHTML = pickAbils().map(id => '<button class="btn' + (p.ab === id ? ' on' : '') + '" data-pa="' + id + '"' + (lock ? ' disabled' : '') + '>' + ABIL[id].name + '</button>').join('');
+  $('pkGo').textContent = lock ? 'Ready ✓' : 'Ready';
+  $('pkGo').disabled = lock;
+  pickTick(g);
+}
+function foeReady(g) {
+  if (!g.online) return true;          // the Sketchbot is always ready
+  const l = (g.loads[g.round + 1] || {})[g.oid];
+  return !!(l && l.ok);
+}
+function pickTick(g) {
+  $('pkTime').textContent = Math.max(0, Math.ceil((g.pickEnd - Date.now()) / 1000));
+  $('pkFoe').textContent = !g.online ? 'Sketchbot is ready' : foeReady(g) ? 'Opponent is ready' : 'Opponent is choosing…';
+}
+function sendPick(g) {
+  if (!g.online) return;
+  R('matches/' + g.mid + '/loadout/' + (g.round + 1) + '/' + me.id).set({ w: g.pick.w, ab: g.pick.ab, ok: g.pick.ok }).catch(() => {});
+}
+// start the next round once both are ready, or when the time runs out
+function checkPick(g) {
+  if (!g || g !== G || g.done || g.phase !== 'pick') return;
+  pickTick(g);
+  if (!((g.pick.ok && foeReady(g)) || Date.now() >= g.pickEnd)) return;
+  if (!g.online) { beginRound(g.round + 1, now() + 3000); return; }
+  if (Date.now() - g.pickTry < 1500) return;            // the start is on its way (try again if it got lost)
+  g.pickTry = Date.now();
+  startRound(g, g.round + 1);
+}
+// the other player's picks: their weapon shows as soon as they choose it
+function foeLoadout(g) {
+  if (!g || !g.online) return;
+  const n = g.phase === 'pick' ? g.round + 1 : g.phase === 'count' ? g.round : 0;
+  const l = n && (g.loads[n] || {})[g.oid];
+  if (!l) return;
+  if (W[l.w]) g.foe.look.weapon = l.w;
+  g.foe.ab = abOk(l.ab, g.foe);
+}
+$('pick').addEventListener('click', e => {
+  const b = e.target.closest('button'), g = G;
+  if (!b || b.disabled || !g || g.phase !== 'pick' || g.pick.ok) return;
+  if (b.dataset.pw && pickWeapons().includes(b.dataset.pw)) { g.pick.w = g.mine.look.weapon = b.dataset.pw; sfx.swing(); }
+  else if (b.dataset.pa && pickAbils().includes(b.dataset.pa)) { g.pick.ab = g.mine.ab = b.dataset.pa; sfx.swing(); }
+  else if (b.id === 'pkGo') { g.pick.ok = true; sfx.buy(); }
+  else return;
+  b.blur();
+  sendPick(g); renderPick(g); checkPick(g);
+});
 function sendState(force) {
   if (!G || !G.online) return;
   const f = G.mine;
@@ -1126,18 +1217,17 @@ function onResults() {
   if (winner) { setAct(winner, 'win'); if (loser.hp <= 0 && loser.act !== 'ko') setAct(loser, 'ko'); }
   sfx.bell();
   if (G.online) sendState(true);
-  const g = G, rn = g.round, over = a >= WINS || b >= WINS || rn >= 5;
+  const g = G, rn = g.round, over = a >= WINS || b >= WINS || rn >= MAX_ROUNDS;
   setTimeout(() => {
     if (G !== g || g.done) return;
     if (over) return finish(a === b ? null : a > b, a === b ? 'Even match' : a + ' - ' + b + ' in rounds');
-    if (!g.online) beginRound(rn + 1, now() + 2000);
-    else if (g.host) startRound(g, rn + 1);
+    if (g.phase === 'over' && g.round === rn) openPick(g);       // 10 seconds to change weapon and ability
   }, 2400);
 }
 // won: true / false / null (draw)
 async function finish(won, why) {
   const g = G; if (!g || g.done) return;
-  g.done = true; g.phase = 'done';
+  g.done = true; g.phase = 'done'; show('pick', false);
   g.banner = won === null ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT';
   if (won) { setAct(g.mine, 'win'); sfx.win(); } else if (won === false) { setAct(g.foe, 'win'); sfx.lose(); }
   $('leaveB').textContent = 'Back to lobby';
@@ -1192,7 +1282,7 @@ function closeMatch(keepScreen) {
       R(base + '/presence/' + me.id).remove().then(() => R(base + '/presence').once('value')).then(s => { if (!s.exists()) return R(base).remove(); }).catch(() => {});
     }
   }
-  clearInput(); show('endM', false);
+  clearInput(); show('endM', false); show('pick', false);
   if (A) setOnline();
   if (!keepScreen) go('lobby');
 }
@@ -1227,6 +1317,8 @@ function update(dt) {
   g.pt += dt;
   if (g.phase === 'wait') { g.waited += dt; if (g.waited > 20 && !g.done) { flash('Your opponent never joined.'); closeMatch(); } return; }
   maybeFight(g);
+  if (g.phase === 'pick') checkPick(g);
+  if (G !== g) return;
   const fighting = g.phase === 'fight';
   const inp = fighting ? Object.assign(presses, held) : noPress();
   stepFighter(m, f, inp, dt);
@@ -1653,7 +1745,7 @@ function hud(time) {
   [L, Rf].forEach((f, i) => {
     const x = i ? WW - 20 - 360 : 20, k = clamp(f.hp / f.maxHp, 0, 1), fx = i ? x + 360 * (1 - k) : x, fw = 360 * k;
     nameWithLevel(f, i ? WW - 20 : 20, 28, i ? 'right' : 'left', 20);
-    abilityChip(f, i ? WW - 70 - 134 : 70, 61, f === g.mine);
+    abilityChip(f, i ? WW - 26 - WINS * 22 - 134 : 26 + WINS * 22, 61, f === g.mine);       // just past the round markers
     cx.fillStyle = f.owner ? '#efe6ff' : '#fff'; cx.fillRect(x, 38, 360, 18);
     if (f.owner && fw > 0) {
       if (k > .25) {
@@ -1823,6 +1915,7 @@ function press(k, down) {
 }
 addEventListener('keydown', e => {
   const k = KEYS[e.code];
+  if (mode === 'match' && G && G.phase === 'pick' && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); $('pkGo').click(); return; }      // Enter = Ready
   if (mode !== 'match' || !k || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
