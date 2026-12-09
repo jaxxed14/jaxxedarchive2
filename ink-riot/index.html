@@ -1448,9 +1448,68 @@ function drawAura(c, f, time) {
   }
   c.restore();
 }
+/* ---------- the owner's levitation (looks only: the hitbox, reach and physics are exactly the same as everyone's) ---------- */
+// The owner never quite touches the ground: a slow hover with legs dangling, gliding instead of running, glowing ripples on
+// the floor, runes orbiting the waist, purple afterimages when moving fast, and a cross-legged, arms-crossed float on a win.
+function floatPose(f, p, time) {
+  if (f.act !== 'idle' && f.act !== 'run' && f.act !== 'win') return p;
+  const idle = f.act === 'idle' ? p : targetPose(Object.assign({}, f, { act: 'idle' }), time), sway = Math.sin(time * 2.2) * .06;
+  if (f.act === 'idle') return Object.assign({}, p, { l1: [.24 + sway, .34], l2: [-.06 - sway, .14] });            // legs hanging loose
+  if (f.act === 'run') return Object.assign({}, idle, { lean: .2, hip: 0, l1: [-.22, -.02], l2: [-.42, -.24] });     // a glide, legs trailing
+  return P(0, 0, [.5, -1.5], [-.35, 1.5], [1.4, -1.35], [-1.4, 1.35], idle.wa);                                       // win: arms and legs crossed
+}
+function levHeight(f, time, dt) {
+  const tgt = f.act === 'ko' ? 0 : f.act === 'win' ? 34 + 6 * Math.sin(time * 1.6) : onGround(f) ? 15 + 5 * Math.sin(time * 2.2) : 6;
+  f.levH = f.levH === undefined ? tgt : lerp(f.levH, tgt, Math.min(1, dt * 6));
+  return f.levH;
+}
+function levFloor(c, f, time) {        // glowing ripples on the floor under the hover
+  if (f.act === 'ko') return;
+  c.save(); c.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const ph = (time * .7 + i / 3) % 1;
+    c.strokeStyle = 'rgba(168,85,247,' + ((1 - ph) * .6).toFixed(3) + ')';
+    c.beginPath(); c.ellipse(f.x, FLOOR + 3, 14 + 36 * ph, 3 + 5 * ph, 0, 0, 7); c.stroke();
+  }
+  const g = c.createRadialGradient(f.x, FLOOR + 3, 2, f.x, FLOOR + 3, 34);
+  g.addColorStop(0, 'rgba(190,130,255,.45)'); g.addColorStop(1, 'rgba(190,130,255,0)');
+  c.fillStyle = g; c.beginPath(); c.ellipse(f.x, FLOOR + 3, 34, 8, 0, 0, 7); c.fill();
+  c.restore();
+}
+function levRunes(c, f, time, back) {        // five little diamonds orbiting the waist; the far half is drawn behind the body
+  c.save(); c.shadowColor = '#a855f7'; c.shadowBlur = 10; c.fillStyle = '#c084fc';
+  for (let i = 0; i < 5; i++) {
+    const a = time * 2.4 + i * 1.2566, s = Math.sin(a);
+    if ((s < 0) !== back) continue;
+    c.globalAlpha = (f.act === 'ko' ? .3 : .9) * (back ? .55 : 1);
+    const x = Math.cos(a) * 38, y = -52 + s * 9, r = back ? 3 : 4.5;
+    c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * .7, y); c.lineTo(x, y + r); c.lineTo(x - r * .7, y); c.fill();
+  }
+  c.restore();
+}
+function levGhosts(c, f, p, lev, dt) {        // afterimages: faint purple copies left behind when moving fast
+  const gs = f.ghosts || (f.ghosts = []);
+  f.ghT = (f.ghT || 0) - dt;
+  if ((Math.abs(f.vx) > 160 || f.act === 'dash') && f.act !== 'ko' && f.ghT <= 0) { f.ghT = .035; gs.push({ x: f.x, y: f.y - lev, face: f.face, p: p, life: .28 }); }
+  const end = (o, a, len) => [o[0] + Math.sin(a) * len, o[1] + Math.cos(a) * len];
+  for (let i = gs.length - 1; i >= 0; i--) {
+    const g = gs[i]; g.life -= dt;
+    if (g.life <= 0) { gs.splice(i, 1); continue; }
+    const q = g.p, hip = [0, -46 + q.hip], neck = [Math.sin(q.lean) * 38, hip[1] - Math.cos(q.lean) * 38];
+    const head = [neck[0] + Math.sin(q.lean) * 15, neck[1] - Math.cos(q.lean) * 15], sh = [lerp(neck[0], hip[0], .12), lerp(neck[1], hip[1], .12)];
+    const limb = (o, a, l) => { const m = end(o, a[0], l), e = end(m, a[1], l); c.moveTo(o[0], o[1]); c.lineTo(m[0], m[1]); c.lineTo(e[0], e[1]); };
+    c.save(); c.translate(g.x, g.y); c.scale(g.face, 1);
+    c.globalAlpha = g.life / .28 * .35; c.strokeStyle = '#a855f7'; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(neck[0], neck[1]);
+    limb(hip, q.l1, 24); limb(hip, q.l2, 24); limb(sh, q.a1, 22); limb(sh, q.a2, 22); c.stroke();
+    c.beginPath(); c.arc(head[0], head[1], 14, 0, 7); c.stroke();
+    c.restore();
+  }
+}
 function drawStick(c, f, time, dt) {
   if (f.act === 'run') f.walk += dt * 13;
-  const want = targetPose(f, time);
+  let want = targetPose(f, time);
+  if (f.owner) want = floatPose(f, want, time);
   const quick = f.act === 'light' || f.act === 'heavy' || f.act === 'ban' ? 38 : 20;
   f.pose = f.pose ? mix(f.pose, want, Math.min(1, dt * quick)) : want;
   let p = f.pose;
@@ -1463,11 +1522,18 @@ function drawStick(c, f, time, dt) {
   const hip = [0, -46 + p.hip], neck = [Math.sin(p.lean) * 38, hip[1] - Math.cos(p.lean) * 38];
   const head = [neck[0] + Math.sin(p.lean) * 15, neck[1] - Math.cos(p.lean) * 15];
   const sh = [lerp(neck[0], hip[0], .12), lerp(neck[1], hip[1], .12)];
+  const lev = f.owner ? levHeight(f, time, dt) : 0;
+  if (f.owner) {        // a round won: "+1000 AURA" floats up (only in the arena, not the menu previews)
+    if (f.act === 'win' && !f.wasWin && c === cx) parts.push({ x: f.x, y: f.y - 180 - lev, vx: 0, vy: -45, g: 0, life: 1.6, text: '+1000 AURA', c: '#a855f7' });
+    f.wasWin = f.act === 'win';
+  }
   c.save();
-  if (f.owner) drawAura(c, f, time);
+  if (f.owner) { levGhosts(c, f, p, lev, dt); c.save(); c.translate(0, -lev); drawAura(c, f, time); c.restore(); }
   // shadow
-  c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(f.x, FLOOR + 4, 28 * (1 - Math.min(.6, (FLOOR - f.y) / 300)), 6, 0, 0, 7); c.fill();
-  c.translate(f.x, f.y); c.scale(f.face, 1);
+  c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(f.x, FLOOR + 4, 28 * (1 - Math.min(.6, (FLOOR - f.y + lev) / 300)), 6, 0, 0, 7); c.fill();
+  if (f.owner) levFloor(c, f, time);
+  c.translate(f.x, f.y - lev); c.scale(f.face, 1);
+  if (f.owner) levRunes(c, f, time, true);
   if (f.act === 'ko') { const k = Math.min(1, f.t * 2.6); c.translate(0, -6 * k); c.rotate(-k * Math.PI / 2); }
   if (f.inv > 0 && f.act !== 'dash') c.globalAlpha = .55 + .45 * Math.sin(time * 40);
   if (f.act === 'heal') {        // Healing: a soft green glow around the fighter while they bandage up
@@ -1517,6 +1583,8 @@ function drawStick(c, f, time, dt) {
     drawWeapon(c, f.look.weapon, hand, p.wa, col, time, f.act);
     if (f.look.weapon === 'fists') { glow(true); c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
   }
+  glow(false);
+  if (f.owner) levRunes(c, f, time, false);
   c.restore();
 }
 // ability indicators: what you carry shows on your fighter, so everyone can see which ability you picked
@@ -1779,7 +1847,7 @@ function render(time, dt) {
     trail(f); drawStick(cx, f, time, dt);
     // stack the two name tags when the fighters are close
     const lift = f === g.foe && Math.abs(g.foe.x - g.mine.x) < 150 && Math.abs(g.foe.y - g.mine.y) < 40 ? 48 : 0;
-    if (f.act !== 'ko') nameWithLevel(f, clamp(f.x, 80, WW - 80), f.y - 138 - lift, 'center', 15);
+    if (f.act !== 'ko') nameWithLevel(f, clamp(f.x, 80, WW - 80), f.y - 138 - lift - (f.levH || 0), 'center', 15);
   });
   bolts.forEach(b => {
     cx.save(); cx.translate(b.x, b.y); cx.scale(b.dir, 1); cx.lineCap = 'round';
@@ -1791,7 +1859,7 @@ function render(time, dt) {
   });
   [g.foe, g.mine].forEach(f => { if (f.act === 'heal' && f.t < f.dur + .2 && Math.random() < dt * 16) parts.push({ x: f.x + (Math.random() - .5) * 56, y: f.y - 24 - Math.random() * 70, vx: 0, vy: -70, g: 0, life: .7, text: '+', c: '#2f9e55' }); });
   const hot = isOwner() ? '#7c3aed' : '#d9352b';          // the owner's banners and marker are violet instead of red
-  if (g.phase !== 'done') { text('▼', g.mine.x, g.mine.y - 164, 14, hot); }
+  if (g.phase !== 'done') { text('▼', g.mine.x, g.mine.y - 164 - (g.mine.levH || 0), 14, hot); }
   drawParts(dt);
   cx.restore();
   cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, 0);      // the health bars stay at the top of the screen
@@ -1817,7 +1885,7 @@ function preview(canvas, eq, time) {
     if (a !== f.act) { f.act = a; f.t = 0; }
   }
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
-  const small = key === 'mePv', k = small ? 1.7 : 2.1;
+  const small = key === 'mePv', k = (small ? 1.7 : 2.1) * (f.owner ? .88 : 1);      // a bit smaller for the owner so the hover fits
   c.setTransform(k, 0, 0, k, canvas.width * (small ? .45 : .36), canvas.height - 18 - FLOOR * k);
   f.x = 0; f.y = FLOOR;
   drawStick(c, f, time, dt);
