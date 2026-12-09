@@ -900,17 +900,15 @@ function stepBolts(g, dt, fighting) {
   }
   return hit;
 }
-// the owner's Ban Hammer hit you: the match closes and you land back on the menu. It is only honored when the player who
-// sent it really is the owner's account (a match is one on one, so that is exactly your opponent).
-function bannedByOwner(g) {
-  if (G !== g) return;
-  closeMatch();
-  flash('You got hit by the Ban Hammer and were sent back to the menu.');
-}
-function bannedBot(g) {
-  if (G !== g) return;
-  closeMatch();
-  flash('Sketchbot got banned. Nothing was saved from that fight.');
+// the owner's Ban Hammer finished its swing and the hit reached you: you are knocked out and lose the round. It is only
+// honored when the player who sent it really is the owner's account (a match is one on one, so that is exactly your opponent).
+function killedByBan(g) {
+  if (G !== g || g.phase !== 'fight') return;
+  const f = g.mine; if (f.act === 'ko') return;
+  f.hp = 0; setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1);
+  shake = 20; spark(f, 'heavy'); sfx.heavy();
+  sendState(true);
+  roundResult(g.oid);
 }
 
 // the fighter being hit decides what the hit does
@@ -1037,7 +1035,7 @@ async function enterMatch(mid) {
     listen('presence', 'value', s => {
       const v = s.val() || {};
       if (v[oid]) { g.seen = true; if (g.host && !g.starts[1]) startRound(g, 1); }
-      else if (g.seen && !g.done && !decided(g)) finish(true, g.banHit ? g.foe.name + ' was banned with the Ban Hammer' : 'Opponent left the match');
+      else if (g.seen && !g.done && !decided(g)) finish(true, 'Opponent left the match');
     });
     listen('start', 'value', s => { g.starts = s.val() || {}; maybeStart(); });
     listen('rounds', 'value', s => { g.results = s.val() || {}; onResults(); });
@@ -1063,7 +1061,7 @@ async function enterMatch(mid) {
       const h = s.val(); s.ref.remove().catch(() => {});
       maybeFight(g);          // a background tab stops animating, so catch up here
       if (!h || h.r !== g.round || g.phase !== 'fight') return;
-      if (h.ban) { if (g.oid === OWNER_UID) bannedByOwner(g); return; }
+      if (h.ban) { if (g.oid === OWNER_UID) killedByBan(g); return; }
       if (document.hidden) g.mine.inv = 0;
       takeHit(g.mine, h);
       sendState(true);
@@ -1074,7 +1072,7 @@ async function enterMatch(mid) {
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
 function beginRound(n, at) {
   G.round = n; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = '';
-  resetFighter(G.mine); resetFighter(G.foe); G.foe.netN = -1; G.mine.seq = 0;
+  resetFighter(G.mine); resetFighter(G.foe); G.foe.netN = -1; G.mine.seq = 0; G.banWait = false;
   presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; bolts = [];
   if (G.botInp) G.botInp = noPress();
 }
@@ -1241,15 +1239,24 @@ function update(dt) {
     const hits = [checkAttack(m, f), checkBan(m, f), stepBolts(g, dt, true)].filter(Boolean);
     if (g.online) {
       hits.forEach(h => {
-        spark(f, h.ban ? 'heavy' : 'swish');
-        if (h.ban) { g.banHit = true; g.banner = 'BANNED'; shake = 20; }
+        if (h.ban) { g.banWait = h; return; }          // the kill lands after the whole swing has played
+        spark(f, 'swish');
         R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {});
       });
     } else {
       const bh = checkAttack(f, m);
-      for (const h of hits) { if (h.ban) return bannedBot(g); takeHit(f, h); }
+      for (const h of hits) { if (h.ban) g.banWait = h; else takeHit(f, h); }
       if (bh) takeHit(m, bh);
       if (f.hp <= 0) roundResult(me.id); else if (m.hp <= 0) roundResult('bot');
+    }
+    // Ban Hammer: once the swing has finished, the player it hit is knocked out
+    if (g.banWait && !(m.act === 'ban' && m.t < m.dur)) {
+      const h = g.banWait; g.banWait = false;
+      if (g.phase === 'fight' && f.act !== 'ko') {
+        spark(f, 'heavy'); shake = 20; sfx.heavy();
+        if (g.online) R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {});
+        else { f.hp = 0; setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1); roundResult(me.id); }
+      }
     }
     g.left = Math.max(0, (g.endAt - now()) / 1000);
     // time up: whoever has less health reports the loss. If they don't, the winner may claim it a bit later.
