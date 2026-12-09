@@ -54,6 +54,7 @@
         'Space Invaders: shoot your way through waves of aliens, hide behind shields that chip away, and shoot the mystery ship for bonus points. You get 5 lives and up to 3 bullets in the air, and holding fire keeps shooting',
         'Ink Riot: animated stickman fighting. Invite someone who\u2019s online, or fight the Sketchbot, which learns how you play. Levels show next to names, and there are weapons, hats, colors, training, and trophy items for beating players. You pick a username once, and it is permanent unless you delete your account. Log in with a username and password (no email). Log out and change password are in the lobby. A leaderboard ranks players by level, players beaten and matches played. Abilities: pick the Crossbow (shoot a bolt across the arena) or Healing (bandage up mid-fight) in the Locker and press E in a fight. You can see it on your fighter, the crossbow on your back and the medkit on your hip, and a small meter under the health bar shows when it is ready',
         'Ink Riot: the site owner glows purple, wears an OWNER tag and has a few cosmetics nobody else can get',
+        'Ink Riot: two new abilities. Ink Shield soaks up the next hit completely, and Blink teleports you to the other side of your opponent so you can get out of a corner',
         'Duel Wordle: a Players online list in the lobby, like Duel Chess. Search for someone and tap Invite, and you can see who is already in a match',
         'Poll results: when a poll ends, the results pop up showing how many votes each option got, even if you closed the poll earlier',
         'PolyTrack: a low-poly racing game like Trackmania. Race 13 tracks, build your own in the editor, and customize your car',
@@ -63,6 +64,7 @@
       changed: [
         'Auto-update: after the page reloads, the page you were on now comes back as the newest version, so new games show up in the menu right away instead of needing a manual refresh',
         'Ink Riot: the arena and lobby now fill your screen, including phones held sideways. Accounts are protected against tampering, so accounts made before this update need to be created again. The Sketchbot now matches your skill, getting harder when you win and easier when you lose, and fights against it give a lot more XP and coins, even when you lose',
+        'Ink Riot: abilities now cost coins in the Locker (Healing 250, Ink Shield 350, Blink 400, Crossbow 500), and you keep them once you buy them. Training now goes up to rank 10 instead of 5',
         'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone',
         'Loading screen: it now shows real progress (page, fonts, site status and the menu\u2019s game pictures) and goes away as soon as everything is ready, instead of always waiting 3 seconds'
       ],
