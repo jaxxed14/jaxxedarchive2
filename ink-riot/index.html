@@ -76,22 +76,26 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:14px;background:var(--paper);touch-action:none}
 #foot{display:flex;align-items:center;justify-content:center;gap:6px 14px;flex-wrap:wrap}
 /* loadout menu. Before the first round it fills the arena; between rounds a small prompt gives you 3 seconds to open it */
-#pick{position:absolute;z-index:5;background:rgba(29,26,40,.96);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.45)}
-#pick.mini{left:50%;top:17%;transform:translateX(-50%);width:min(440px,calc(100% - 16px));padding:10px 12px;gap:8px}
-#pick.full{inset:6px;padding:clamp(12px,3vw,28px);gap:clamp(8px,2vh,18px);overflow:auto}
+#pick{position:absolute;z-index:5}
+#pkCard{display:flex;flex-direction:column;background:rgba(29,26,40,.97);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+#pick.mini{left:50%;top:17%;transform:translateX(-50%);width:min(440px,calc(100% - 16px))}
+#pick.mini #pkCard{padding:10px 12px;gap:8px}
+#pick.full{inset:0;border-radius:14px;background:rgba(6,5,12,.74);display:flex;align-items:center;justify-content:center;padding:12px}
+#pick.full #pkCard{width:min(700px,100%);max-height:100%;overflow:auto;background:#050507;border:2px solid #2a2833;border-radius:18px 14px 20px 12px;padding:clamp(16px,3.4vw,34px);gap:clamp(12px,2.6vh,26px)}
 #pick.mini #pkFull,#pick.mini #pkGo{display:none}
 #pick.full #pkMini{display:none}
 #pkMini{display:flex;flex-direction:column;gap:8px;align-items:stretch}
 #pkBar{height:8px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden}#pkBar i{display:block;height:100%;width:100%;background:var(--gold)}
-#pkFull{display:flex;flex-direction:column;gap:clamp(8px,2vh,16px);flex:1;min-height:0}
-#pick.full .pkHead{font-size:clamp(18px,3.4vw,30px)}
-#pick.full #pkTime{font-size:clamp(22px,4vw,34px)}
-#pick.full .pkLbl{font-size:clamp(12px,1.8vw,15px)}
-#pick.full .pkRow{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:clamp(6px,1.4vw,12px)}
-#pick.full .pkRow .btn{padding:clamp(10px,2.2vh,20px) 10px;font-size:clamp(14px,2.1vw,19px);display:flex;flex-direction:column;align-items:center;gap:2px}
-#pick.full .pkRow .btn small{font-size:.7em;font-weight:600;opacity:.8}
-#pick.full .pkFoot{margin-top:auto}
-#pick.full #pkGo{padding:clamp(10px,2vh,16px) clamp(24px,5vw,56px);font-size:clamp(16px,2.4vw,22px)}
+#pkFull{display:flex;flex-direction:column;gap:clamp(8px,2vh,16px)}
+#pick.full .pkHead{font-size:clamp(16px,2.4vw,22px);color:var(--mu)}
+#pick.full #pkTime{font-size:clamp(18px,2.8vw,26px)}
+#pick.full .pkLbl{font-size:clamp(11px,1.6vw,13px);margin-bottom:0}
+#pick.full .pkRow{display:flex;flex-wrap:wrap;gap:clamp(8px,1.8vw,16px)}
+#pick.full .pkRow .btn{background:#fff;color:#111;border:0;border-radius:999px;padding:clamp(10px,2.2vh,18px) clamp(18px,3vw,34px);font-size:clamp(14px,2.1vw,20px);font-weight:800}
+#pick.full .pkRow .btn.on{background:var(--ac);color:#1d0806}
+#pick.full .pkRow .btn:disabled{opacity:.55}
+#pick.full .pkFoot{justify-content:space-between;flex-direction:row;gap:10px}
+#pick.full #pkGo{padding:clamp(10px,2vh,16px) clamp(32px,6vw,64px);font-size:clamp(16px,2.4vw,22px)}
 #pick .pkHead{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
 #pkTime{font-size:22px;font-weight:900;color:var(--gold);min-width:36px;text-align:right}
 #pick .pkLbl{font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--mu);text-transform:uppercase;margin-bottom:-3px}
@@ -195,7 +199,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
     <div id="lockTop"><canvas id="lkPv" width="400" height="380"></canvas>
       <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:8px">
         <h2>Shop</h2><div id="lkInfo"></div>
-        <p class="muted small">Win fights to earn coins and XP. Beating real players pays the most and unlocks trophy items.</p>
+        <p class="muted small">Win fights to earn coins and XP. Beating real players pays the most and unlocks trophy items. Weapons and abilities you buy here are picked in the loadout menu before each match.</p>
         <button class="btn" id="lkBack">Back to lobby</button></div></div>
     <div class="tabs" id="tabs"></div>
     <div id="shop"></div>
@@ -203,7 +207,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
 
   <section id="s-match" class="hidden">
     <div id="stage"><canvas id="cv" width="960" height="480"></canvas>
-      <div id="pick" class="hidden mini">
+      <div id="pick" class="hidden mini"><div id="pkCard">
         <div class="pkHead"><b id="pkTitle">Pick your loadout</b><span id="pkTime">3</span></div>
         <div id="pkMini">
           <div class="small muted" id="pkKeep"></div>
@@ -215,7 +219,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
           <div class="pkLbl">Ability</div><div class="pkRow" id="pkA"></div>
         </div>
         <div class="pkFoot"><span class="muted small" id="pkFoe"></span><button class="btn p" id="pkGo">Ready</button></div>
-      </div>
+      </div></div>
     </div>
     <div id="pad">
       <div><button data-k="left">&#9664;</button><button data-k="right">&#9654;</button><button data-k="block">BLOCK</button></div>
@@ -287,6 +291,9 @@ function rid() { const a = new Uint8Array(12); crypto.getRandomValues(a); return
 /* the site owner's account. The perks (purple aura, OWNER tag, owner-only cosmetics and sounds) are decided from this
    account id, which nobody else can have. the Firebase rules also refuse the owner-only cosmetics for every other account. */
 const OWNER_UID = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
+// accounts that get the Shadow Clone ability (plus the owner). It can't be bought.
+const SHADOW_UIDS = ['uTPxF4eKwOPyh5yzDZEbdDs1W2A2', 'MB9zWezmy1ZCrDey1xMoPAhY1c73', 'TV4U8fWqS9P2C12vhUyIjcAyjdt1', 'aiGVlhyzvgNeIQr3V0uRf0IOp6n1'];
+const canClone = uid => uid === OWNER_UID || SHADOW_UIDS.includes(uid);
 const isOwner = () => me.id === OWNER_UID;
 const ownTag = id => id === OWNER_UID ? '<span class="own">OWNER</span>' : '';
 
@@ -377,6 +384,7 @@ const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { n
 // so everybody can see it: the Crossbow is slung on your back, the Healing medkit hangs at your hip, the owner's Ban Hammer is
 // strapped across the back. A small meter under the health bar shows the reload.
 const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [.28, .12, .35], BAN_REACH = 130, BAN_CD = 1.4;
+const CLONE_CD = 16, CLONE_TIME = 6, CLONE_DMG = .7;
 const SHIELD_TIME = 3, SHIELD_CD = 9, BLINK_CD = 6, BLINK_GAP = 70, BLINK_BACK = 280;
 // price = coins in the Shop (bought once, kept forever). Each one solves a different problem: Healing for running out of
 // health, Ink Shield for getting beaten up, Blink for being cornered, Crossbow for fighting from far away.
@@ -387,12 +395,13 @@ const ABIL = {
   shield: { name: 'Ink Shield', price: 350, note: 'Press E for an ink bubble that soaks up the next hit completely, even a heavy hit or a bolt. It pops by itself after ' + SHIELD_TIME + 's, and reloads in ' + SHIELD_CD + 's. Round shield on your back' },
   blink: { name: 'Blink', price: 400, note: 'Press E to teleport to the other side of your opponent, or away from them if they have their back to the wall. You dodge hits for a moment. Reloads in ' + BLINK_CD + 's. Crystal on your hip' },
   crossbow: { name: 'Crossbow', price: 500, note: 'Press E to shoot a bolt across the arena (10 dmg, reloads in ' + CROSS_CD + 's). Jump over it or block it. Slung on your back' },
+  clone: { name: 'Shadow Clone', special: true, price: 0, note: 'Press E to call a shadow of yourself that fights the other player for ' + CLONE_TIME + ' seconds. Reloads in ' + CLONE_CD + 's' },
   ban: { name: 'Ban Hammer', owner: true, note: 'Owner only. One hit and the other player is thrown out of the match, back to the menu' }
 };
 const isAb = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(ABIL, id);
-const abOk = (id, f) => isAb(id) && (!ABIL[id].owner || f.owner) ? id : 'none';
+const abOk = (id, f) => isAb(id) && (!ABIL[id].owner || f.owner) && (id !== 'clone' || canClone(f.uid)) ? id : 'none';
 const abKey = () => 'inkriot_ab_' + me.id;
-const haveAb = id => ABIL[id].owner ? isOwner() : !!A && owns(A, 'ability', id);       // abilities have to be bought first
+const haveAb = id => id === 'clone' ? !!me && canClone(me.id) : ABIL[id].owner ? isOwner() : !!A && owns(A, 'ability', id);       // abilities have to be bought first
 function myAbility() { const v = store('l', abKey()); return isAb(v) && haveAb(v) ? v : 'none'; }
 function setAbility(id) {
   if (!isAb(id) || !haveAb(id)) return;
@@ -726,7 +735,11 @@ function renderBoard() {
 
 /* ---------- invites (same flow as Duel Chess) ---------- */
 let out = null, invList = [], lastInv = '', seenInv = {}, accepting = false;
-const myCard = () => ({ name: A.name, lv: A.lv, look: lookOf(A.eq, isOwner()), train: A.train });
+const wpKey = () => 'inkriot_wp_' + me.id;
+// the weapon you last used in a match (weapons are picked in the loadout menu, not equipped in the shop)
+function myWeapon() { const v = store('l', wpKey()); return W[v] && owns(A, 'weapon', v) ? v : owns(A, 'weapon', A.eq.weapon) ? A.eq.weapon : 'fists'; }
+const curEq = () => Object.assign({}, A.eq, { weapon: myWeapon() });
+const myCard = () => ({ name: A.name, lv: A.lv, look: Object.assign(lookOf(A.eq, isOwner()), { weapon: myWeapon() }), train: A.train });
 const inviteData = () => Object.assign(myCard(), { t: TS });
 function renderPend() { show('pend', !!out); if (out) $('pendTx').textContent = 'Invite sent to ' + out.name + '. Waiting for an answer...'; }
 async function sendInvite(id) {
@@ -803,7 +816,7 @@ const WW = 960, WH = 480, FLOOR = 410, GRAV = 2300, ROUND_S = 60, WINS = 3, MAX_
 function makeFighter(info, side, uid) {
   const t = Object.assign({ power: 0, grit: 0, hustle: 0 }, info.train);
   Object.keys(t).forEach(k => { t[k] = clamp(+t[k] || 0, 0, TRAIN_MAX); });
-  const f = { name: info.name, lv: info.lv, look: lookOf(info.look || {}, uid === OWNER_UID), owner: uid === OWNER_UID, train: t, side: side, maxHp: Math.round(100 * (1 + .05 * t.grit)), dmgK: 1 + .04 * t.power, spd: 275 * (1 + .03 * t.hustle), score: 0, seq: 0, fx: [], shot: 0, blinks: 0, ab: 'none' };
+  const f = { name: info.name, lv: info.lv, look: lookOf(info.look || {}, uid === OWNER_UID), owner: uid === OWNER_UID, uid: uid, train: t, side: side, maxHp: Math.round(100 * (1 + .05 * t.grit)), dmgK: 1 + .04 * t.power, spd: 275 * (1 + .03 * t.hustle), score: 0, seq: 0, fx: [], shot: 0, blinks: 0, ab: 'none' };
   resetFighter(f);
   return f;
 }
@@ -902,17 +915,58 @@ function useAbility(f, foe) {
     sfx.blink();
     return true;
   }
+  if (f.ab === 'clone' && f === G.mine && canClone(f.uid)) {
+    if (f.abCd > 0 || G.clone) return false;
+    f.abCd = CLONE_CD; f.blinks++;          // the counter tells the other player's screen to show the clone too
+    spawnClone(G, f, true);
+    return true;
+  }
   if (f.ab === 'ban' && f.owner) {
     if (f.abCd > 0) return false;
     f.abCd = BAN_CD;
     setAct(f, 'ban', BAN_PH[0] + BAN_PH[1] + BAN_PH[2]);
-    sfx.ban();
+    f.banSnd = false;
     return true;
   }
   return false;
 }
 function blinkFx(x, y) {
   for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, v = 60 + Math.random() * 180; parts.push({ x: x, y: y - 20 - Math.random() * 70, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, g: 0, life: .35 + Math.random() * .2, r: 2 + Math.random() * 3, c: i % 2 ? '#14b8a6' : '#7dd3c8' }); }
+}
+// Shadow Clone: a dark copy of the caster that fights the caster's opponent for CLONE_TIME seconds. The caster's device decides
+// its hits (they arrive like any other hit); the other screen runs the same clone just to show it. Nobody can hit the clone.
+function spawnClone(g, caster, mine) {
+  const cf = makeFighter({ name: 'Shadow', lv: caster.lv, look: Object.assign({}, caster.look, { color: 'black', trail: 'none' }), train: caster.train }, caster.side, '');
+  cf.shadow = true; cf.dmgK = caster.dmgK * CLONE_DMG; cf.spd = caster.spd * 1.08; cf.wind = 1.25;
+  cf.x = clamp(caster.x - caster.face * 70, 34, WW - 34); cf.y = caster.y; cf.face = caster.face;
+  g.clone = { f: cf, mine: mine, left: CLONE_TIME, inp: noPress(), next: .2, cool: .4, hold: 0 };
+  blinkFx(cf.x, cf.y); sfx.blink();
+}
+function cloneThink(c, foe, dt) {
+  const b = c.f, inp = c.inp;
+  c.next -= dt; c.cool -= dt; c.hold -= dt;
+  if (c.hold <= 0) inp.block = false;
+  if (c.next > 0) return;
+  c.next = .12 + Math.random() * .1;
+  inp.left = inp.right = false;
+  const reach = W[b.look.weapon].reach, d = Math.abs(foe.x - b.x), toward = foe.x > b.x ? 'right' : 'left';
+  const threat = (foe.act === 'light' || foe.act === 'heavy') && foe.t < foe.dur * .6 && d < W[foe.look.weapon].reach + 40;
+  if (threat && Math.random() < .35) { inp.block = true; c.hold = .25; return; }
+  if (d > reach + 6) { inp[toward] = true; if (d > 240 && Math.random() < .2) inp.dash = .15; }
+  else if (c.cool <= 0) { inp[Math.random() < .25 ? 'heavy' : 'light'] = .2; c.cool = .45 + Math.random() * .35; }
+  else if (Math.random() < .25) inp[toward === 'right' ? 'left' : 'right'] = true;
+}
+function stepClone(g, dt) {
+  const c = g.clone; if (!c) return;
+  const foe = c.mine ? g.foe : g.mine, cf = c.f;
+  c.left -= dt;
+  if (c.left <= 0 || foe.act === 'ko') { blinkFx(cf.x, cf.y); g.clone = null; return; }
+  cloneThink(c, foe, dt);
+  stepFighter(cf, foe, c.inp, dt);
+  const h = checkAttack(cf, foe);
+  if (!h || !c.mine) return;
+  if (g.online) { spark(foe, 'swish'); R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {}); }
+  else { takeHit(foe, h); if (foe.hp <= 0) roundResult(me.id); }
 }
 // the Ban Hammer swing. It goes through blocks and dashes: if it connects, the other player is thrown out of the match.
 function checkBan(f, foe) {
@@ -1104,7 +1158,7 @@ async function enterMatch(mid) {
       f.shield = sd;
       const bk = v.bk | 0;            // a new Blink: puff of ink where they were, then snap to where they landed
       if (f.netBk === undefined) f.netBk = bk;
-      else if (bk > f.netBk) { f.netBk = bk; f.abCd = BLINK_CD; blinkFx(f.x, f.y); f.x = clamp(v.x, 34, WW - 34); blinkFx(f.x, f.y); sfx.blink(); }
+      else if (bk > f.netBk) { f.netBk = bk; if (f.ab === 'clone') { f.abCd = CLONE_CD; if (g.phase === 'fight') spawnClone(g, f, false); } else { f.abCd = BLINK_CD; blinkFx(f.x, f.y); f.x = clamp(v.x, 34, WW - 34); blinkFx(f.x, f.y); sfx.blink(); } }
       f.net = { x: v.x, y: v.y, vx: v.vx, vy: v.vy, age: 0 };
     });
     listen('hits/' + me.id, 'child_added', s => {
@@ -1121,11 +1175,11 @@ async function enterMatch(mid) {
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
 function setAbBtn() {
-  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN' }[G.mine.ab];
+  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN', clone: 'CLONE' }[G.mine.ab];
   show('abBtn', !!abt); if (abt) $('abBtn').textContent = abt;
 }
 function beginRound(n, at) {
-  G.round = n; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = '';
+  G.round = n; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = ''; G.clone = null;
   show('pick', false);
   if (G.pick) { G.mine.look.weapon = G.pick.w; G.mine.ab = G.pick.ab; G.pick = null; setAbBtn(); }      // the loadout picked between rounds
   foeLoadout(G);
@@ -1173,7 +1227,7 @@ function renderPick(g) {
   $('pkKeep').innerHTML = 'Keeping <b>' + W[p.w].name + '</b> + <b>' + ABIL[p.ab].name + '</b>';
   $('pkChange').disabled = lock;
   if (open) {
-    $('pkW').innerHTML = pickWeapons().map(id => '<button class="btn' + (p.w === id ? ' on' : '') + '" data-pw="' + id + '"' + (lock ? ' disabled' : '') + '>' + W[id].name + '<small>' + W[id].dmg[0] + '/' + W[id].dmg[1] + ' dmg &middot; ' + W[id].note + '</small></button>').join('');
+    $('pkW').innerHTML = pickWeapons().map(id => '<button class="btn' + (p.w === id ? ' on' : '') + '" data-pw="' + id + '" title="' + W[id].dmg[0] + '/' + W[id].dmg[1] + ' dmg. ' + W[id].note + '"' + (lock ? ' disabled' : '') + '>' + W[id].name + '</button>').join('');
     $('pkA').innerHTML = pickAbils().map(id => '<button class="btn' + (p.ab === id ? ' on' : '') + '" data-pa="' + id + '"' + (lock ? ' disabled' : '') + '>' + ABIL[id].name + '</button>').join('');
   }
   $('pkGo').textContent = lock ? 'Ready ✓' : 'Ready';
@@ -1192,6 +1246,7 @@ function pickTick(g) {
   $('pkFoe').textContent = !g.online ? 'Sketchbot is ready' : foeReady(g) ? 'Opponent is ready' : 'Opponent is choosing…';
 }
 function sendPick(g) {
+  if (g.pick.ok) { store('l', wpKey(), g.pick.w); setAbility(g.pick.ab); }          // next match starts with this loadout
   if (!g.online) return;
   R('matches/' + g.mid + '/loadout/' + g.pickN + '/' + me.id).set({ w: g.pick.w, ab: g.pick.ab, ok: g.pick.ok }).catch(() => {});
 }
@@ -1346,8 +1401,8 @@ let last = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
   const dt = Math.min(.033, (ts - last) / 1000 || 0); last = ts;
-  if (mode === 'lobby' && A) preview($('mePv'), A.eq, ts / 1000);
-  if (mode === 'locker' && A) preview($('lkPv'), pvEq || A.eq, ts / 1000);
+  if (mode === 'lobby' && A) preview($('mePv'), curEq(), ts / 1000);
+  if (mode === 'locker' && A) preview($('lkPv'), pvEq || curEq(), ts / 1000);
   if (mode !== 'match' || !G) return;
   update(dt);
   if (!G) return;          // the match closed during this step (a banned bot, an opponent who never came)
@@ -1379,6 +1434,7 @@ function update(dt) {
     stepFighter(f, m, fighting ? g.botInp : noPress(), dt);
   }
   if (!fighting && bolts.length) bolts.length = 0;
+  if (!fighting) g.clone = null;
   if (fighting) {
     const hits = [checkAttack(m, f), checkBan(m, f), stepBolts(g, dt, true)].filter(Boolean);
     if (g.online) {
@@ -1394,9 +1450,9 @@ function update(dt) {
       if (g.hitMe) { takeHit(m, g.hitMe); g.hitMe = null; }
       if (f.hp <= 0) roundResult(me.id); else if (m.hp <= 0) roundResult('bot');
     }
-    // Ban Hammer: once the swing has finished, a player it hit is thrown out of the match (back to their menu), and the
+    // Ban Hammer: the moment the slam connects, the player it hit is thrown out of the match (back to their menu), and the
     // Sketchbot is knocked out and loses the round
-    if (g.banWait && !(m.act === 'ban' && m.t < m.dur)) {
+    if (g.banWait) {
       const h = g.banWait; g.banWait = false;
       if (g.phase === 'fight' && f.act !== 'ko') {
         spark(f, 'heavy'); shake = 20; sfx.heavy();
@@ -1405,6 +1461,8 @@ function update(dt) {
         else roundResult(me.id);
       }
     }
+    stepClone(g, dt);
+    if (m.act === 'ban' && !m.banSnd && m.t >= BAN_PH[0]) { m.banSnd = true; sfx.ban(); }       // the slam sound lands with the hit
     g.left = Math.max(0, (g.endAt - now()) / 1000);
     // time up: whoever has less health reports the loss. If they don't, the winner may claim it a bit later.
     if (g.phase === 'fight' && g.left <= 0 && !(Date.now() - g.claimT < 1000)) {
@@ -1703,9 +1761,10 @@ function abilityChip(f, x, y, isMe) {
   else if (f.ab === 'ban') k = clamp(1 - f.abCd / BAN_CD, 0, 1);
   else if (f.ab === 'shield') { k = clamp(1 - f.abCd / SHIELD_CD, 0, 1); if (f.shield > 0) label += ' ON'; }
   else if (f.ab === 'blink') k = clamp(1 - f.abCd / BLINK_CD, 0, 1);
+  else if (f.ab === 'clone') k = clamp(1 - f.abCd / CLONE_CD, 0, 1);
   cx.save();
   cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(x, y, w, h);
-  cx.fillStyle = { ban: '#a855f7', heal: '#2f9e55', shield: '#3b8fe0', blink: '#14b8a6' }[f.ab] || '#e8a21a'; cx.fillRect(x, y, w * k, h);
+  cx.fillStyle = { ban: '#a855f7', clone: '#6d28d9', heal: '#2f9e55', shield: '#3b8fe0', blink: '#14b8a6' }[f.ab] || '#e8a21a'; cx.fillRect(x, y, w * k, h);
   cx.strokeStyle = '#17151f'; cx.lineWidth = 2.5; cx.strokeRect(x, y, w, h);
   cx.font = '900 12px "Trebuchet MS",sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#17151f';
   cx.fillText((isMe ? '[E] ' : '') + label, x + w / 2, y + 13);
@@ -1816,9 +1875,11 @@ function voidArena(time, l, t, rt) {
   for (let x = Math.floor(l / 60) * 60; x <= rt + 60; x += 60) cx.lineTo(x, FLOOR + 5 + (Math.abs(x / 60) % 2 ? 1.6 : -1));
   cx.stroke(); cx.restore();
 }
+// the owner's void arena shows for everyone in a match the owner is in, not just on the owner's own screen
+const voidMatch = () => isOwner() || !!(G && (G.mine.owner || G.foe.owner));
 function paper(time) {
   const l = -view.x - 20, t = -view.y - 20, rt = WW + view.x + 20;
-  if (isOwner()) return voidArena(time, l, t, rt);
+  if (voidMatch()) return voidArena(time, l, t, rt);
   cx.fillStyle = '#f6f0df'; cx.fillRect(l, t, rt - l, WH + 40 - t);
   cx.strokeStyle = '#c7d6e8'; cx.lineWidth = 1.5; cx.beginPath();
   for (let y = WH - 4; y > t; y -= 32) { cx.moveTo(l, y); cx.lineTo(rt, y); }
@@ -1830,7 +1891,7 @@ function paper(time) {
 }
 function text(s, x, y, size, color, align) {
   cx.font = '900 ' + size + 'px "Trebuchet MS",sans-serif'; cx.textAlign = align || 'center'; cx.lineJoin = 'round';
-  cx.lineWidth = Math.max(3, size / 7); cx.strokeStyle = isOwner() ? '#f3ecff' : '#f6f0df'; cx.strokeText(s, x, y);
+  cx.lineWidth = Math.max(3, size / 7); cx.strokeStyle = voidMatch() ? '#f3ecff' : '#f6f0df'; cx.strokeText(s, x, y);
   cx.fillStyle = color || '#17151f'; cx.fillText(s, x, y);
 }
 function badge(x, y, lv) {
@@ -1886,6 +1947,7 @@ function render(time, dt) {
   cx.save();
   if (shake > .3) { cx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= Math.pow(.002, dt); }
   paper(time);
+  if (g.clone) { const cf = g.clone.f; cx.save(); cx.globalAlpha = .6 * Math.min(1, g.clone.left / .8); cx.shadowColor = 'rgba(124,58,237,.95)'; cx.shadowBlur = 16; drawStick(cx, cf, time, dt); cx.restore(); }
   [g.foe, g.mine].forEach(f => {
     trail(f); drawStick(cx, f, time, dt);
     // stack the two name tags when the fighters are close
@@ -1943,11 +2005,11 @@ function renderShop() {
   $('lkInfo').innerHTML = '<b>' + esc(A.name) + '</b>' + lvTag(lv) + ownTag(me.id) + ' &middot; <span class="coins">' + A.coins + ' coins</span> &middot; players beaten: ' + A.pvp;
   $('tabs').innerHTML = Object.keys(CATS).map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + CATS[k][0] + '</button>').join('');
   if (tab === 'ability') {
-    const cur = myAbility();
-    $('shop').innerHTML = Object.keys(ABIL).filter(id => !ABIL[id].owner || isOwner()).map(id => {
-      const it = ABIL[id], on = cur === id;
+    
+    $('shop').innerHTML = Object.keys(ABIL).filter(id => !ABIL[id].special && (!ABIL[id].owner || isOwner())).map(id => {
+      const it = ABIL[id], on = false;
       const btn = haveAb(id)
-        ? '<button class="btn sm' + (on ? ' p' : '') + '" data-abil="' + id + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Equipped' : 'Equip') + '</button>'
+        ? '<button class="btn sm" disabled>Owned</button>'
         : '<button class="btn sm p" data-abuy="' + id + '"' + (A.coins < it.price ? ' disabled' : '') + '>Buy: ' + it.price + ' coins</button>';
       return '<div class="item' + (on ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b><span class="small muted">' + it.note + '</span>' + btn + '</div>';
     }).join('');
@@ -1961,10 +2023,11 @@ function renderShop() {
       return '<div class="item"><b>' + it.name + ' ' + '●'.repeat(r) + '○'.repeat(TRAIN_MAX - r) + '</b><span class="small muted">' + it.note + '</span>' +
         '<button class="btn sm p" data-train="' + id + '"' + (max || A.coins < cost ? ' disabled' : '') + '>' + (max ? 'Maxed' : 'Upgrade: ' + cost + ' coins') + '</button></div>';
     }
-    const have = owns(A, tab, id), eq = A.eq[tab] === id;
+    const have = owns(A, tab, id); let eq = A.eq[tab] === id;
     let label, off = false, note = it.note || (it.owner ? 'Owner exclusive' : '');
     if (tab === 'weapon') note += ' · ' + it.dmg[0] + '/' + it.dmg[1] + ' dmg';
-    if (eq) { label = 'Equipped'; off = true; }
+    if (tab === 'weapon' && have) { label = 'Owned'; off = true; eq = false; }          // weapons are picked in the loadout menu
+    else if (eq) { label = 'Equipped'; off = true; }
     else if (have) label = 'Equip';
     else if (it.wins) { label = 'Beat ' + it.wins + ' player' + (it.wins > 1 ? 's' : '') + ' (' + A.pvp + '/' + it.wins + ')'; off = true; note = 'Trophy item'; }
     else if (lv < (it.lv || 1)) { label = 'Reach level ' + it.lv; off = true; note = note || it.price + ' coins'; }
@@ -1983,15 +2046,14 @@ async function buyAbility(id) {
       if (owns(a, 'ability', id) || a.coins < it.price) return false;
       a.coins -= it.price; a.owned['ability_' + id] = true; bought = true;
     }), 12000);
-    if (bought) { sfx.buy(); setAbility(id); }          // a new ability is equipped right away
+    if (bought) sfx.buy();          // it shows up in your loadout menu
   } catch (err) { flash(friendly(err)); }
   finally { busy = false; }
 }
 async function shopClick(e) {
-  const t = e.target.closest('[data-train]'), i = e.target.closest('[data-item]'), card = e.target.closest('[data-pv]'), ab = e.target.closest('[data-abil]'), buy = e.target.closest('[data-abuy]');
+  const t = e.target.closest('[data-train]'), i = e.target.closest('[data-item]'), card = e.target.closest('[data-pv]'), buy = e.target.closest('[data-abuy]');
   if (card && tab === 'ability') pvAb = card.dataset.pv;
-  else if (card && tab !== 'train') pvEq = Object.assign({}, A.eq, { [tab]: card.dataset.pv });
-  if (ab) { if (!ab.disabled) { setAbility(ab.dataset.abil); sfx.buy(); } return; }
+  else if (card && tab !== 'train') pvEq = Object.assign({}, curEq(), { [tab]: card.dataset.pv });
   if (buy) { if (!buy.disabled) buyAbility(buy.dataset.abuy); return; }
   if (busy || (!t && !i)) return;
   const cat = tab; let bought = false;
@@ -2010,7 +2072,7 @@ async function shopClick(e) {
           if (it.wins || lvOf(a) < (it.lv || 1) || a.coins < it.price) return false;
           a.coins -= it.price; a.owned[cat + '_' + id] = true; bought = true;
         }
-        a.eq[cat] = id;
+        if (cat !== 'weapon') a.eq[cat] = id;          // only cosmetics get equipped; weapons go in the loadout menu
       }
     }), 12000);
     if (bought) sfx.buy();
