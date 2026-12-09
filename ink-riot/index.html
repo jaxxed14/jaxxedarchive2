@@ -130,6 +130,7 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 #boardList .val{font-weight:800;color:var(--gold);white-space:nowrap}
 /* the site owner: purple aura, OWNER tag and exclusive cosmetics (decided from the account id in the script, never from the username) */
 .own{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.6px;color:#fff;background:linear-gradient(90deg,#6d28d9,#a855f7);border-radius:7px;padding:1px 7px;margin-left:6px;vertical-align:middle;white-space:nowrap;box-shadow:0 0 9px rgba(168,85,247,.75)}
+.own.mod{background:linear-gradient(90deg,#0369a1,#0ea5e9);box-shadow:0 0 9px rgba(14,165,233,.75)}
 .urow.owner{background:rgba(168,85,247,.16);border:1px solid rgba(168,85,247,.55)}
 .urow.owner .un{color:#d8b4fe}
 .item.ownitem{border-color:#a463ff;box-shadow:0 0 14px rgba(164,99,255,.35)}
@@ -295,7 +296,8 @@ const OWNER_UID = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
 const SHADOW_UIDS = ['uTPxF4eKwOPyh5yzDZEbdDs1W2A2', 'MB9zWezmy1ZCrDey1xMoPAhY1c73', 'TV4U8fWqS9P2C12vhUyIjcAyjdt1', 'aiGVlhyzvgNeIQr3V0uRf0IOp6n1'];
 const canClone = uid => uid === OWNER_UID || SHADOW_UIDS.includes(uid);
 const isOwner = () => me.id === OWNER_UID;
-const ownTag = id => id === OWNER_UID ? '<span class="own">OWNER</span>' : '';
+const MOD_UIDS = [OWNER_UID, 'MB9zWezmy1ZCrDey1xMoPAhY1c73', 'uTPxF4eKwOPyh5yzDZEbdDs1W2A2', 'TV4U8fWqS9P2C12vhUyIjcAyjdt1'];
+const ownTag = id => (id === OWNER_UID ? '<span class="own">OWNER</span>' : '') + (MOD_UIDS.includes(id) ? '<span class="own mod">MOD</span>' : '');
 
 /* ---------- sound (synthesized) ---------- */
 let AC = null, muted = store('l', 'inkriot_mute') === '1';
@@ -994,8 +996,8 @@ function stepBolts(g, dt, fighting) {
     const t = b.mine ? g.foe : g.mine;
     if (b.life > 0 && t.act !== 'ko' && Math.abs(b.x - t.x) < 24 && b.y > t.y - 112 && b.y < t.y + 6) {
       bolts.splice(i, 1);
-      if (b.mine) { if (!g.online && !hit) hit = { dmg: Math.round(10 * g.mine.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 }; }          // online, the one who is shot decides
-      else if (!g.hitMe) g.hitMe = { dmg: Math.round(10 * g.foe.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };     // the Sketchbot's bolt
+      if (b.mine) { if (!hit) hit = { dmg: Math.round(10 * g.mine.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 }; }
+      else if (!g.online && !g.hitMe) g.hitMe = { dmg: Math.round(10 * g.foe.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };
       continue;
     }
     if (b.life <= 0 || b.x < -40 || b.x > WW + 40) bolts.splice(i, 1);
@@ -1178,8 +1180,9 @@ async function enterMatch(mid) {
       maybeFight(g);          // a background tab stops animating, so catch up here
       if (!h || h.r !== g.round || g.phase !== 'fight') return;
       if (h.ban) { if (g.oid === OWNER_UID) bannedByOwner(g); return; }
-      if (h.bolt === 2) { if (g.clone && g.clone.mine && g.clone.f.act !== 'ko') takeHit(g.clone.f, h); }          // a hit on my clone
-      // anything else is ignored: my own screen decides whether I got hit
+      if (h.bolt === 2) { if (g.clone && g.clone.mine && g.clone.f.act !== 'ko') takeHit(g.clone.f, h); return; }
+      h.dmg = clamp(+h.dmg || 0, 0, 33);
+      takeHit(g.mine, h); sendState(true); if (g.mine.hp <= 0) roundResult(g.oid);
     });
   } catch (e) { flash(friendly(e)); }
 }
@@ -1453,16 +1456,13 @@ function update(dt) {
       takeHit(cl, hc);
       R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, hc, { bolt: 2 })).catch(() => {});
     }
-    const hits = [g.online ? null : checkAttack(m, f), checkBan(m, f), stepBolts(g, dt, true)].filter(Boolean);
+    const hits = [checkAttack(m, f), checkBan(m, f), stepBolts(g, dt, true)].filter(Boolean);
     if (g.online) {
-      hits.forEach(h => { if (h.ban) g.banWait = h; });          // the Ban Hammer still lands from the owner's side
-      // Hits on me are decided on MY screen, from where I really am and where their swing looks to be right now. An attacker
-      // only announces "I swung" (their animation); so a swing that looks too far away on my screen can't hurt me.
-      const cl3 = g.clone && g.clone.mine && g.clone.f.act !== 'ko' ? g.clone.f : null;
-      const atClone = cl3 && Math.abs(cl3.x - f.x) < Math.abs(m.x - f.x);          // their swing is aimed at my clone (it is closer)
-      const fh = atClone ? null : checkAttack(f, m);
-      if (fh) { takeHit(m, fh); sendState(true); if (m.hp <= 0) roundResult(g.oid); }
-      if (g.hitMe) { takeHit(m, g.hitMe); g.hitMe = null; sendState(true); if (m.hp <= 0) roundResult(g.oid); }
+      // the attacker decides: if it connects on your screen, it counts
+      hits.forEach(h => {
+        if (h.ban) g.banWait = h;
+        else R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {});
+      });
     } else {
       const cl2 = g.clone && g.clone.mine && g.clone.f.act !== 'ko' ? g.clone.f : null;
       let bh = null;
@@ -1928,10 +1928,15 @@ function nameWithLevel(f, x, y, align, size) {
   cx.font = '900 ' + size + 'px "Trebuchet MS",sans-serif';
   const nm = (f.owner ? '★ ' : '') + f.name, nw = cx.measureText(nm).width;
   cx.font = '900 14px "Trebuchet MS",sans-serif';
-  const bw = cx.measureText('Lv ' + f.lv).width + 12, total = nw + 8 + bw;
+  const bw = cx.measureText('Lv ' + f.lv).width + 12, mw = MOD_UIDS.includes(f.uid) ? 47 : 0, total = nw + 8 + bw + mw;
   const left = align === 'left' ? x : align === 'right' ? x - total : x - total / 2;
   text(nm, left, y, size, f.owner ? '#6d28d9' : '#17151f', 'left');
   badge(left + nw + 8, y - 16, f.lv);
+  if (mw) {
+    const mx = left + nw + 8 + bw + 5;
+    cx.fillStyle = '#0284c7'; cx.fillRect(mx, y - 16, 42, 20);
+    cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText('MOD', mx + 21, y - 1);
+  }
 }
 // the owner's fighter gets a violet health bar everywhere (opponents see it too): a gradient with a light sweeping
 // across, a glowing frame, purple round markers, and it turns pulsing hot pink when health is low
