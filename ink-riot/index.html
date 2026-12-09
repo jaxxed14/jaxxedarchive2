@@ -155,7 +155,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
       <p class="muted small" id="botTx"></p>
       <button id="lockerB" class="btn big">Locker &amp; Shop</button>
       <button id="boardB" class="btn big">Leaderboard</button>
-      <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b></p>
+      <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b> &middot; Ability <b>E</b> (pick one in the Locker)</p>
       <div class="links"><button id="outB" class="btn link">Log out</button><button id="pwB" class="btn link">Change password</button><button id="delB" class="btn link">Delete account</button></div>
     </div>
     <div class="card">
@@ -181,9 +181,9 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
     <div id="stage"><canvas id="cv" width="960" height="480"></canvas></div>
     <div id="pad">
       <div><button data-k="left">&#9664;</button><button data-k="right">&#9654;</button><button data-k="block">BLOCK</button></div>
-      <div style="justify-content:flex-end"><button data-k="jump">JUMP</button><button data-k="dash">DASH</button><button data-k="light">HIT</button><button data-k="heavy">HEAVY</button></div>
+      <div style="justify-content:flex-end"><button data-k="jump">JUMP</button><button data-k="ability" id="abBtn" class="hidden">ABILITY</button><button data-k="dash">DASH</button><button data-k="light">HIT</button><button data-k="heavy">HEAVY</button></div>
     </div>
-    <div id="foot"><div id="botNote"></div><div class="small muted" id="keys">A/D move &middot; W jump &middot; S block &middot; J hit &middot; K heavy &middot; L dash</div>
+    <div id="foot"><div id="botNote"></div><div class="small muted" id="keys">A/D move &middot; W jump &middot; S block &middot; J hit &middot; K heavy &middot; L dash &middot; E ability</div>
     <button class="btn sm" id="leaveB">Leave</button></div>
   </section>
 </div>
@@ -278,6 +278,9 @@ const sfxStd = {
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .25, 'triangle', .14, i * .12)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, .3, 'sawtooth', .08, i * .15)),
   ownerInv: () => { tone(784, .12, 'triangle', .12); tone(988, .12, 'triangle', .12, .1); tone(1319, .3, 'triangle', .14, .2); },   // everyone hears this when the owner invites them
+  shoot: () => { tone(220, .05, 'square', .09, 0, 90); tone(1100, .12, 'triangle', .06, .02, 300); },
+  heal: () => [523, 659, 784].forEach((f, i) => tone(f, .22, 'sine', .09, i * .09)),
+  ban: () => { tone(90, .6, 'sawtooth', .22, 0, 40); tone(55, .8, 'sine', .25, 0, 30); tone(660, .35, 'square', .06, .05, 200); },
   welcome: () => {}
 };
 // the owner hears their own set: deeper thumps with a crystal ring on top, plus a chime on login
@@ -329,7 +332,28 @@ const TRAILS = {
   embers: { name: 'Void Embers', owner: true }
 };
 const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { name: 'Grit', note: '+5% health per rank' }, hustle: { name: 'Hustle', note: '+3% speed per rank' } };
-const CATS = { weapon: ['Weapons', W], color: ['Ink color', COLORS], hat: ['Hats', HATS], face: ['Faces', FACES], trail: ['Trails', TRAILS], train: ['Training', TRAIN] };
+/* ---------- abilities ---------- */
+// An ability is picked in the Locker (remembered on this device, per account) and used with E. Each one shows on your fighter
+// so everybody can see it: the Crossbow is slung on your back, the Healing medkit hangs at your hip, the owner's Ban Hammer is
+// strapped across the back. A small meter under the health bar shows the reload.
+const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [.28, .12, .35], BAN_REACH = 130, BAN_CD = 1.4;
+const ABIL = {
+  none: { name: 'No ability', note: 'Just your weapon' },
+  crossbow: { name: 'Crossbow', note: 'Press E to shoot a bolt across the arena (10 dmg, reloads in ' + CROSS_CD + 's). Jump over it or block it. Slung on your back' },
+  heal: { name: 'Healing', note: 'Press E to bandage up: about a quarter of your health comes back while you stand still, and a hit interrupts it. ' + HEAL_USES + ' per round. Medkit on your hip' },
+  ban: { name: 'Ban Hammer', owner: true, note: 'Owner only. One hit and the other player is thrown out of the match, back to the menu' }
+};
+const isAb = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(ABIL, id);
+const abOk = (id, f) => isAb(id) && (!ABIL[id].owner || f.owner) ? id : 'none';
+const abKey = () => 'inkriot_ab_' + me.id;
+function myAbility() { const v = store('l', abKey()); return isAb(v) && (!ABIL[v].owner || isOwner()) ? v : 'none'; }
+function setAbility(id) {
+  if (!isAb(id) || (ABIL[id].owner && !isOwner())) return;
+  store('l', abKey(), id);
+  if (mode === 'locker') renderShop();
+  if (mode === 'lobby') renderMe();
+}
+const CATS = { weapon: ['Weapons', W], color: ['Ink color', COLORS], hat: ['Hats', HATS], face: ['Faces', FACES], trail: ['Trails', TRAILS], train: ['Training', TRAIN], ability: ['Abilities', ABIL] };
 const TRAIN_MAX = 5, trainCost = r => 150 * (r + 1);
 
 /* ---------- levels ---------- */
@@ -602,7 +626,7 @@ function renderMe() {
   $('hello').innerHTML = esc(A.name) + lvTag(li.lv) + ownTag(me.id);
   $('xpBar').style.width = (li.into / li.need * 100) + '%';
   $('xpTx').textContent = li.into + ' / ' + li.need + ' XP to level ' + (li.lv + 1);
-  $('recTx').innerHTML = '<span class="coins">' + A.coins + ' coins</span> &middot; ' + A.wins + 'W ' + A.losses + 'L &middot; ' + A.pvp + ' players beaten';
+  $('recTx').innerHTML = '<span class="coins">' + A.coins + ' coins</span> &middot; ' + A.wins + 'W ' + A.losses + 'L &middot; ' + A.pvp + ' players beaten<br>Ability: <b>' + ABIL[myAbility()].name + '</b>' + (myAbility() === 'none' ? ' (pick one in the Locker)' : '');
   $('botTx').textContent = 'It learns how you fight and adjusts. Right now it is level ' + botLevel(A.skill) + '. ' + habitText(A.habits);
 }
 function renderUsers() {
@@ -729,25 +753,26 @@ const WW = 960, WH = 480, FLOOR = 410, GRAV = 2300, ROUND_S = 60, WINS = 2;
 function makeFighter(info, side, uid) {
   const t = Object.assign({ power: 0, grit: 0, hustle: 0 }, info.train);
   Object.keys(t).forEach(k => { t[k] = clamp(+t[k] || 0, 0, TRAIN_MAX); });
-  const f = { name: info.name, lv: info.lv, look: lookOf(info.look || {}, uid === OWNER_UID), owner: uid === OWNER_UID, train: t, side: side, maxHp: Math.round(100 * (1 + .05 * t.grit)), dmgK: 1 + .04 * t.power, spd: 275 * (1 + .03 * t.hustle), score: 0, seq: 0, fx: [] };
+  const f = { name: info.name, lv: info.lv, look: lookOf(info.look || {}, uid === OWNER_UID), owner: uid === OWNER_UID, train: t, side: side, maxHp: Math.round(100 * (1 + .05 * t.grit)), dmgK: 1 + .04 * t.power, spd: 275 * (1 + .03 * t.hustle), score: 0, seq: 0, fx: [], shot: 0, ab: 'none' };
   resetFighter(f);
   return f;
 }
 function resetFighter(f) {
-  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null });
+  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, healLeft: HEAL_USES, healRate: 0 });
 }
 function setAct(f, a, dur) { f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
 const phases = (f, a) => {
   const p = W[f.look.weapon][a === 'heavy' ? 'h' : 'l'];
   return f.wind ? [p[0] * f.wind, p[1], p[2]] : p;      // wind: a slower wind-up (the bot has one)
 };
-const busyAct = f => (f.act === 'light' || f.act === 'heavy' || f.act === 'dash' || f.act === 'hurt') && f.t < f.dur;
+const busyAct = f => (f.act === 'light' || f.act === 'heavy' || f.act === 'dash' || f.act === 'hurt' || f.act === 'heal' || f.act === 'ban') && f.t < f.dur;
 const onGround = f => f.y >= FLOOR - .5;
 
 // one step of a fighter that this device controls (you, or the bot)
 function stepFighter(f, foe, inp, dt) {
-  f.t += dt; f.dashCd -= dt; f.inv -= dt; f.comboT -= dt;
+  f.t += dt; f.dashCd -= dt; f.inv -= dt; f.comboT -= dt; f.abCd -= dt; f.shotT -= dt;
   if (f.comboT <= 0) f.combo = 0;
+  if (f.act === 'heal' && f.t < f.dur) f.hp = Math.min(f.maxHp, f.hp + f.healRate * dt);       // Healing: health trickles back while you stand still
   if (f.act === 'ko' || f.act === 'win') { f.vx *= .9; }
   else if (!busyAct(f)) {
     f.face = foe.x >= f.x ? 1 : -1;
@@ -757,6 +782,8 @@ function stepFighter(f, foe, inp, dt) {
     } else if (inp.light > 0 || inp.heavy > 0) {
       const a = inp.heavy > 0 ? 'heavy' : 'light', p = phases(f, a);
       inp.light = inp.heavy = 0; setAct(f, a, p[0] + p[1] + p[2]); sfx.swing();
+    } else if (inp.ability > 0 && useAbility(f, foe)) {
+      inp.ability = 0;
     } else if (inp.jump > 0 && g) {
       inp.jump = 0; f.vy = -760; f.y -= 1; setAct(f, 'jump'); sfx.jump();
     } else if (inp.block && g) {
@@ -777,7 +804,7 @@ function stepFighter(f, foe, inp, dt) {
   // don't stand inside each other
   const dx = f.x - foe.x;
   if (f.act !== 'dash' && f.act !== 'ko' && foe.act !== 'ko' && Math.abs(dx) < 34 && Math.abs(f.y - foe.y) < 60) f.x = clamp(f.x + (dx >= 0 ? 1 : -1) * (34 - Math.abs(dx)) * .5, 34, WW - 34);
-  for (const k of ['light', 'heavy', 'jump', 'dash']) if (inp[k] > 0) inp[k] -= dt;
+  for (const k of ['light', 'heavy', 'jump', 'dash', 'ability']) if (inp[k] > 0) inp[k] -= dt;
 }
 // did this fighter's attack just reach the other one?
 function checkAttack(f, foe) {
@@ -790,6 +817,72 @@ function checkAttack(f, foe) {
   const h = f.act === 'heavy';
   return { dmg: Math.round(w.dmg[h ? 1 : 0] * f.dmgK * 10) / 10, heavy: h, dir: f.face, kb: w.kb };
 }
+// E: use the ability you picked. Returns true when something started.
+function useAbility(f, foe) {
+  if (f.ab === 'crossbow') {
+    if (f.abCd > 0) return false;
+    f.abCd = CROSS_CD; f.shotT = .4; f.shot++;
+    bolts.push({ x: f.x + f.face * 34, y: f.y - 66, dir: f.face, mine: f === G.mine, life: 1.3 });
+    for (let i = 0; i < 5; i++) parts.push({ x: f.x + f.face * 40, y: f.y - 62, vx: f.face * (120 + Math.random() * 120), vy: (Math.random() - .5) * 80, g: 0, life: .18, r: 2.5, c: '#e8a21a' });
+    sfx.shoot();
+    return true;
+  }
+  if (f.ab === 'heal') {
+    if (f.healLeft <= 0 || f.hp >= f.maxHp - .5 || !onGround(f) || f.abCd > 0) return false;
+    f.healLeft--; f.abCd = HEAL_TIME + 1.5; f.healRate = f.maxHp * HEAL_PCT / HEAL_TIME;
+    setAct(f, 'heal', HEAL_TIME); f.vx = 0;
+    sfx.heal();
+    return true;
+  }
+  if (f.ab === 'ban' && f.owner) {
+    if (f.abCd > 0) return false;
+    f.abCd = BAN_CD;
+    setAct(f, 'ban', BAN_PH[0] + BAN_PH[1] + BAN_PH[2]);
+    sfx.ban();
+    return true;
+  }
+  return false;
+}
+// the Ban Hammer swing. It goes through blocks and dashes: if it connects, the other player is thrown out of the match.
+function checkBan(f, foe) {
+  if (f.act !== 'ban' || f.hitDone || foe.act === 'ko') return null;
+  if (f.t < BAN_PH[0] || f.t > BAN_PH[0] + BAN_PH[1]) return null;
+  const d = (foe.x - f.x) * f.face;
+  if (d < -22 || d > BAN_REACH || Math.abs(f.y - foe.y) > 110) return null;
+  f.hitDone = true;
+  return { dmg: 1, heavy: true, dir: f.face, kb: 1, ban: 1 };
+}
+// crossbow bolts in flight. A bolt of mine that reaches the other fighter becomes a hit; a bolt the other player fired is
+// only drawn here (its damage arrives as a hit from them, the same way sword hits do).
+function stepBolts(g, dt, fighting) {
+  if (!fighting) { bolts.length = 0; return null; }
+  let hit = null;
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i];
+    b.life -= dt; b.x += b.dir * 980 * dt;
+    const t = b.mine ? g.foe : g.mine;
+    if (b.life > 0 && t.act !== 'ko' && Math.abs(b.x - t.x) < 24 && b.y > t.y - 112 && b.y < t.y + 6) {
+      bolts.splice(i, 1);
+      if (b.mine && !hit) hit = { dmg: Math.round(10 * g.mine.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };
+      continue;
+    }
+    if (b.life <= 0 || b.x < -40 || b.x > WW + 40) bolts.splice(i, 1);
+  }
+  return hit;
+}
+// the owner's Ban Hammer hit you: the match closes and you land back on the menu. It is only honored when the player who
+// sent it really is the owner's account (a match is one on one, so that is exactly your opponent).
+function bannedByOwner(g) {
+  if (G !== g) return;
+  closeMatch();
+  flash('You got hit by the Ban Hammer and were sent back to the menu.');
+}
+function bannedBot(g) {
+  if (G !== g) return;
+  closeMatch();
+  flash('Sketchbot got banned. Nothing was saved from that fight.');
+}
+
 // the fighter being hit decides what the hit does
 function takeHit(f, h) {
   if (f.act === 'ko' || f.inv > 0) return 'miss';
@@ -863,16 +956,19 @@ function botThink(b, p, dt) {
 const merged = (a, b) => ({ light: a.light + b.light, heavy: a.heavy + b.heavy, jump: a.jump + b.jump, block: a.block + b.block, dash: a.dash + b.dash });
 
 /* ---------- matches ---------- */
-let G = null, gk = 0, shake = 0, parts = [];
-const held = { left: false, right: false, block: false }, presses = { light: 0, heavy: 0, jump: 0, dash: 0 };
-const noPress = () => ({ left: false, right: false, block: false, light: 0, heavy: 0, jump: 0, dash: 0 });
+let G = null, gk = 0, shake = 0, parts = [], bolts = [];
+const held = { left: false, right: false, block: false }, presses = { light: 0, heavy: 0, jump: 0, dash: 0, ability: 0 };
+const noPress = () => ({ left: false, right: false, block: false, light: 0, heavy: 0, jump: 0, dash: 0, ability: 0 });
 const now = () => Date.now() + serverOffset;
-function clearInput() { held.left = held.right = held.block = false; presses.light = presses.heavy = presses.jump = presses.dash = 0; document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on')); }
+function clearInput() { held.left = held.right = held.block = false; presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on')); }
 
 function newMatch(o) {
   closeMatch(true);
   G = Object.assign({ key: ++gk, round: 1, phase: 'wait', pt: 0, left: ROUND_S, done: false, banner: '', habits: { light: 0, heavy: 0, jump: 0, block: 0, dash: 0 }, off: [] }, o);
-  parts = []; clearInput();
+  parts = []; bolts = []; clearInput();
+  G.mine.ab = myAbility();
+  const abt = { crossbow: 'SHOOT', heal: 'HEAL', ban: 'BAN' }[G.mine.ab];
+  show('abBtn', !!abt); if (abt) $('abBtn').textContent = abt;
   show('endM', false);
   $('botNote').textContent = G.online ? '' : 'Sketchbot: ' + habitText(A.habits);
   $('leaveB').textContent = 'Leave';
@@ -903,22 +999,27 @@ async function enterMatch(mid) {
     listen('presence', 'value', s => {
       const v = s.val() || {};
       if (v[oid]) { g.seen = true; if (g.host && !g.starts[1]) startRound(g, 1); }
-      else if (g.seen && !g.done && !decided(g)) finish(true, 'Opponent left the match');
+      else if (g.seen && !g.done && !decided(g)) finish(true, g.banHit ? g.foe.name + ' was banned with the Ban Hammer' : 'Opponent left the match');
     });
     listen('start', 'value', s => { g.starts = s.val() || {}; maybeStart(); });
     listen('rounds', 'value', s => { g.results = s.val() || {}; onResults(); });
     listen('state/' + oid, 'value', s => {
       const v = s.val(); if (!v || v.r !== g.round) return;
       const f = g.foe;
-      if (v.n !== f.netN) { f.netN = v.n; f.act = v.a; f.t = 0; f.hitDone = false; f.dur = (v.a === 'light' || v.a === 'heavy') ? phases(f, v.a).reduce((x, y) => x + y) : v.a === 'dash' ? .2 : v.a === 'hurt' ? .3 : 0; if (v.a === 'light' || v.a === 'heavy') sfx.swing(); }
+      if (v.n !== f.netN) { f.netN = v.n; f.act = v.a; f.t = 0; f.hitDone = false; f.dur = (v.a === 'light' || v.a === 'heavy') ? phases(f, v.a).reduce((x, y) => x + y) : v.a === 'dash' ? .2 : v.a === 'hurt' ? .3 : v.a === 'heal' ? HEAL_TIME : v.a === 'ban' ? BAN_PH[0] + BAN_PH[1] + BAN_PH[2] : 0; if (v.a === 'light' || v.a === 'heavy') sfx.swing(); }
       if (v.hp < f.hp) { spark(f, v.a === 'block' ? 'block' : 'hit', Math.round(f.hp - v.hp)); if (v.a === 'block') sfx.block(); else sfx.hit(); }
       f.hp = v.hp; f.face = v.f;
+      f.ab = abOk(v.ab, f); if (v.hl >= 0 && v.hl <= HEAL_USES) f.healLeft = v.hl;
+      const sh = v.sh | 0;        // a new shot: draw their bolt (the damage comes as a hit from them)
+      if (f.netSh === undefined) f.netSh = sh;
+      else if (sh > f.netSh) { f.netSh = sh; f.abCd = CROSS_CD; f.shotT = .4; bolts.push({ x: f.x + f.face * 34, y: f.y - 66, dir: f.face, mine: false, life: 1.3 }); sfx.shoot(); }
       f.net = { x: v.x, y: v.y, vx: v.vx, vy: v.vy, age: 0 };
     });
     listen('hits/' + me.id, 'child_added', s => {
       const h = s.val(); s.ref.remove().catch(() => {});
       maybeFight(g);          // a background tab stops animating, so catch up here
       if (!h || h.r !== g.round || g.phase !== 'fight') return;
+      if (h.ban) { if (g.oid === OWNER_UID) bannedByOwner(g); return; }
       if (document.hidden) g.mine.inv = 0;
       takeHit(g.mine, h);
       sendState(true);
@@ -930,7 +1031,7 @@ function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id);
 function beginRound(n, at) {
   G.round = n; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = '';
   resetFighter(G.mine); resetFighter(G.foe); G.foe.netN = -1; G.mine.seq = 0;
-  presses.light = presses.heavy = presses.jump = presses.dash = 0;
+  presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; bolts = [];
   if (G.botInp) G.botInp = noPress();
 }
 function maybeFight(g) {
@@ -945,7 +1046,7 @@ function maybeStart() {
 function sendState(force) {
   if (!G || !G.online) return;
   const f = G.mine;
-  const v = { r: G.round, x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), f: f.face, a: f.act, n: f.seq, hp: Math.round(f.hp * 10) / 10 };
+  const v = { r: G.round, x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), f: f.face, a: f.act, n: f.seq, hp: Math.round(f.hp * 10) / 10, ab: f.ab, sh: f.shot, hl: f.healLeft };
   const str = JSON.stringify(v);
   if (!force && str === G.lastSent) return;
   G.lastSent = str;
@@ -1065,6 +1166,7 @@ function frame(ts) {
   if (mode === 'locker' && A) preview($('lkPv'), pvEq || A.eq, ts / 1000);
   if (mode !== 'match' || !G) return;
   update(dt);
+  if (!G) return;          // the match closed during this step (a banned bot, an opponent who never came)
   render(ts / 1000, dt);
 }
 function update(dt) {
@@ -1077,7 +1179,7 @@ function update(dt) {
   stepFighter(m, f, inp, dt);
   if (g.online) {
     // the other fighter: glide toward what they last sent
-    f.t += dt;
+    f.t += dt; f.abCd -= dt; f.shotT -= dt;
     const n = f.net;
     if (n) {
       n.age += dt;
@@ -1090,13 +1192,18 @@ function update(dt) {
     if (fighting) botThink(f, m, dt);
     stepFighter(f, m, fighting ? g.botInp : noPress(), dt);
   }
+  if (!fighting && bolts.length) bolts.length = 0;
   if (fighting) {
-    const h = checkAttack(m, f);
+    const hits = [checkAttack(m, f), checkBan(m, f), stepBolts(g, dt, true)].filter(Boolean);
     if (g.online) {
-      if (h) { spark(f, 'swish'); R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {}); }
+      hits.forEach(h => {
+        spark(f, h.ban ? 'heavy' : 'swish');
+        if (h.ban) { g.banHit = true; g.banner = 'BANNED'; shake = 20; }
+        R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {});
+      });
     } else {
       const bh = checkAttack(f, m);
-      if (h) takeHit(f, h);
+      for (const h of hits) { if (h.ban) return bannedBot(g); takeHit(f, h); }
       if (bh) takeHit(m, bh);
       if (f.hp <= 0) roundResult(me.id); else if (m.hp <= 0) roundResult('bot');
     }
@@ -1151,6 +1258,13 @@ function targetPose(f, time) {
       if (f.t < ph[0] + ph[1]) return strike;
       return mix(strike, idle, clamp((f.t - ph[0] - ph[1]) / ph[2], 0, 1));
     }
+    case 'heal': { const b = Math.sin(time * 14) * .06; return P(.2, 9, [1.0 + b, 2.3], [.8 - b, 2.1], [.6, .15], [-.5, -.3], 2.5); }
+    case 'ban': {
+      const wind = P(-.28, 0, [2.8, 3.7], [2.4, 3.3], [.2, 0], [-.4, -.2], 4.3), strike = P(.5, 9, [1.2, .85], [.9, .7], [1.0, .05], [-.8, -.65], .75);
+      if (f.t < BAN_PH[0]) return mix(idle, wind, Math.min(1, f.t / (BAN_PH[0] * .7)));
+      if (f.t < BAN_PH[0] + BAN_PH[1]) return strike;
+      return mix(strike, idle, clamp((f.t - BAN_PH[0] - BAN_PH[1]) / BAN_PH[2], 0, 1));
+    }
     default: return idle;
   }
 }
@@ -1179,9 +1293,11 @@ function drawAura(c, f, time) {
 function drawStick(c, f, time, dt) {
   if (f.act === 'run') f.walk += dt * 13;
   const want = targetPose(f, time);
-  const quick = f.act === 'light' || f.act === 'heavy' ? 38 : 20;
+  const quick = f.act === 'light' || f.act === 'heavy' || f.act === 'ban' ? 38 : 20;
   f.pose = f.pose ? mix(f.pose, want, Math.min(1, dt * quick)) : want;
-  const p = f.pose, col = inkColor(f.look, time);
+  let p = f.pose;
+  const col = inkColor(f.look, time), aiming = f.shotT > 0 && f.ab === 'crossbow';
+  if (aiming) p = Object.assign({}, p, { a1: [1.5, 1.57], a2: [1.35, 1.5], lean: .14 });      // arms out holding the crossbow just after a shot
   // Void Ink: a dark body with a pulsing neon glow (violet drifting toward magenta) around every stroke
   const voidInk = COLORS[f.look.color].c === 'void';
   const glow = on => { if (!voidInk) return; c.shadowColor = 'hsla(' + (275 + 25 * Math.sin(time * 2)) + ',100%,62%,.95)'; c.shadowBlur = on ? 19 + 6 * Math.sin(time * 3) : 0; };
@@ -1196,10 +1312,16 @@ function drawStick(c, f, time, dt) {
   c.translate(f.x, f.y); c.scale(f.face, 1);
   if (f.act === 'ko') { const k = Math.min(1, f.t * 2.6); c.translate(0, -6 * k); c.rotate(-k * Math.PI / 2); }
   if (f.inv > 0 && f.act !== 'dash') c.globalAlpha = .55 + .45 * Math.sin(time * 40);
+  if (f.act === 'heal') {        // Healing: a soft green glow around the fighter while they bandage up
+    const r = 42 + 4 * Math.sin(time * 12), gr = c.createRadialGradient(0, -52, 6, 0, -52, r);
+    gr.addColorStop(0, 'rgba(80,220,120,.38)'); gr.addColorStop(1, 'rgba(80,220,120,0)');
+    c.fillStyle = gr; c.beginPath(); c.arc(0, -52, r, 0, 7); c.fill();
+  }
   c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round';
   glow(true);
   const limb = (o, a, l) => { const m = end(o, a[0], l), e = end(m, a[1], l); c.beginPath(); c.moveTo(o[0], o[1]); c.lineTo(m[0], m[1]); c.lineTo(e[0], e[1]); c.stroke(); return e; };
   c.save(); c.globalAlpha *= .62; limb(sh, p.a2, 22); limb(hip, p.l2, 24); c.restore();
+  drawGear(c, f, hip, neck, time, aiming);
   c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(neck[0], neck[1]); c.stroke();
   limb(hip, p.l1, 24);
   c.fillStyle = '#f6f0df'; c.beginPath(); c.arc(head[0], head[1], 14, 0, 7); c.fill(); c.stroke();
@@ -1219,10 +1341,82 @@ function drawStick(c, f, time, dt) {
       c.stroke(); c.restore();
     }
   }
+  if (f.act === 'ban' && f.t >= BAN_PH[0] && f.t < BAN_PH[0] + BAN_PH[1] + .08) { c.save(); c.globalAlpha *= .45; c.strokeStyle = '#a855f7'; c.lineWidth = 16; c.beginPath(); c.arc(sh[0], sh[1], 100, -1.5, .5); c.stroke(); c.restore(); }
   glow(false);
-  drawWeapon(c, f.look.weapon, hand, p.wa, col, time, f.act);
-  if (f.look.weapon === 'fists') { glow(true); c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
+  if (f.act === 'ban') drawBanHammer(c, hand, p.wa, time);
+  else if (aiming) drawAimCrossbow(c, hand, f.shotT);
+  else {
+    drawWeapon(c, f.look.weapon, hand, p.wa, col, time, f.act);
+    if (f.look.weapon === 'fists') { glow(true); c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
+  }
   c.restore();
+}
+// ability indicators: what you carry shows on your fighter, so everyone can see which ability you picked
+function drawGear(c, f, hip, neck, time, aiming) {
+  const ab = f.ab;
+  if (!ab || ab === 'none') return;
+  const mid = [lerp(hip[0], neck[0], .5), lerp(hip[1], neck[1], .5)], ready = !(f.abCd > 0);
+  c.save(); c.shadowBlur = 0; c.lineCap = c.lineJoin = 'round';
+  if (ab === 'crossbow' && !aiming) {
+    // slung over the shoulder: a strap across the chest and the crossbow on the back, with the bolt loaded once it has reloaded
+    c.strokeStyle = '#7a4a21'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(neck[0] + 2, neck[1] + 4); c.lineTo(hip[0] - 4, hip[1] - 3); c.stroke();
+    c.translate(mid[0] - 9, mid[1] - 2); c.rotate(-.5);
+    c.strokeStyle = '#7a4a21'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, -22); c.lineTo(0, 24); c.stroke();
+    c.strokeStyle = '#4a4f5b'; c.lineWidth = 4; c.beginPath(); c.moveTo(-17, -9); c.quadraticCurveTo(0, -30, 17, -9); c.stroke();
+    c.strokeStyle = '#d9d2bd'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-17, -9); c.lineTo(0, ready ? -3 : -9); c.lineTo(17, -9); c.stroke();
+    if (ready) { c.strokeStyle = '#17151f'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(0, -3); c.lineTo(0, -34); c.stroke(); c.fillStyle = '#17151f'; c.beginPath(); c.moveTo(0, -40); c.lineTo(-3.5, -33); c.lineTo(3.5, -33); c.fill(); }
+  } else if (ab === 'heal') {
+    // a medkit hanging at the hip
+    c.translate(hip[0] - 12, hip[1] + 4);
+    c.strokeStyle = '#17151f'; c.lineWidth = 2; c.fillStyle = '#f6f0df'; c.beginPath(); c.rect(-8, -7, 16, 14); c.fill(); c.stroke();
+    c.strokeStyle = '#2f9e55'; c.lineWidth = 3.2; c.beginPath(); c.moveTo(0, -4); c.lineTo(0, 4); c.moveTo(-4, 0); c.lineTo(4, 0); c.stroke();
+    c.strokeStyle = '#17151f'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-3, -7); c.lineTo(-3, -10); c.lineTo(3, -10); c.lineTo(3, -7); c.stroke();
+  } else if (ab === 'ban' && f.act !== 'ban') {
+    // the owner's glowing Ban Hammer across the back, with a red "no" sign on the head
+    c.translate(mid[0] - 10, mid[1] - 6); c.rotate(-.55);
+    c.strokeStyle = '#7a4a21'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, -4); c.lineTo(0, 40); c.stroke();
+    c.shadowColor = '#a855f7'; c.shadowBlur = 9 + 4 * Math.sin(time * 3);
+    c.fillStyle = '#2a2535'; c.strokeStyle = '#ffd45e'; c.lineWidth = 2.5; c.beginPath(); c.rect(-19, -26, 38, 22); c.fill(); c.stroke();
+    c.shadowBlur = 0; c.strokeStyle = '#ff4d4d'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, -15, 7, 0, 7); c.moveTo(-5, -10); c.lineTo(5, -20); c.stroke();
+  }
+  c.restore();
+}
+function drawBanHammer(c, h, a, time) {
+  const dir = [Math.sin(a), Math.cos(a)], at = d => [h[0] + dir[0] * d, h[1] + dir[1] * d], n = [-dir[1], dir[0]];
+  c.save(); c.lineCap = 'round';
+  const p0 = at(-8), p1 = at(60);
+  c.strokeStyle = '#7a4a21'; c.lineWidth = 6; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+  const hc = at(66), e1 = [hc[0] - n[0] * 26, hc[1] - n[1] * 26], e2 = [hc[0] + n[0] * 26, hc[1] + n[1] * 26];
+  c.lineCap = 'butt'; c.shadowColor = '#a855f7'; c.shadowBlur = 14 + 4 * Math.sin(time * 6);
+  c.strokeStyle = '#ffd45e'; c.lineWidth = 36; c.beginPath(); c.moveTo(e1[0], e1[1]); c.lineTo(e2[0], e2[1]); c.stroke();
+  c.shadowBlur = 0; c.strokeStyle = '#2a2535'; c.lineWidth = 29; c.beginPath(); c.moveTo(e1[0], e1[1]); c.lineTo(e2[0], e2[1]); c.stroke();
+  c.strokeStyle = '#ff4d4d'; c.lineWidth = 3; c.beginPath(); c.arc(hc[0], hc[1], 8, 0, 7); c.moveTo(hc[0] - 6, hc[1] + 6); c.lineTo(hc[0] + 6, hc[1] - 6); c.stroke();
+  c.restore();
+}
+function drawAimCrossbow(c, h, shotT) {
+  c.save(); c.translate(h[0], h[1] - 2); c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = '#7a4a21'; c.lineWidth = 5; c.beginPath(); c.moveTo(-18, 2); c.lineTo(22, 0); c.stroke();
+  c.strokeStyle = '#4a4f5b'; c.lineWidth = 4; c.beginPath(); c.moveTo(14, -15); c.quadraticCurveTo(30, 0, 14, 15); c.stroke();
+  c.strokeStyle = '#d9d2bd'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(14, -15); c.lineTo(14, 15); c.stroke();
+  if (shotT > .3) { c.fillStyle = 'rgba(255,212,94,.9)'; c.beginPath(); c.arc(36, 0, 9, 0, 7); c.fill(); }
+  c.restore();
+}
+// the small meter under a fighter's health bar: which ability they have and whether it is ready
+function abilityChip(f, x, y, isMe) {
+  const a = ABIL[f.ab];
+  if (!a || f.ab === 'none') return;
+  const w = 134, h = 18;
+  let k = 1, label = a.name.toUpperCase();
+  if (f.ab === 'crossbow') k = clamp(1 - f.abCd / CROSS_CD, 0, 1);
+  else if (f.ab === 'heal') { k = f.healLeft > 0 ? clamp(1 - f.abCd / (HEAL_TIME + 1.5), 0, 1) : 0; label += ' ' + '●'.repeat(Math.max(0, f.healLeft)) + '○'.repeat(Math.max(0, HEAL_USES - f.healLeft)); }
+  else if (f.ab === 'ban') k = clamp(1 - f.abCd / BAN_CD, 0, 1);
+  cx.save();
+  cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(x, y, w, h);
+  cx.fillStyle = f.ab === 'ban' ? '#a855f7' : f.ab === 'heal' ? '#2f9e55' : '#e8a21a'; cx.fillRect(x, y, w * k, h);
+  cx.strokeStyle = '#17151f'; cx.lineWidth = 2.5; cx.strokeRect(x, y, w, h);
+  cx.font = '900 12px "Trebuchet MS",sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#17151f';
+  cx.fillText((isMe ? '[E] ' : '') + label, x + w / 2, y + 13);
+  cx.restore();
 }
 function drawFace(c, face, h, col, act) {
   c.save(); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2.4;
@@ -1369,6 +1563,7 @@ function hud(time) {
   [L, Rf].forEach((f, i) => {
     const x = i ? WW - 20 - 360 : 20, k = clamp(f.hp / f.maxHp, 0, 1), fx = i ? x + 360 * (1 - k) : x, fw = 360 * k;
     nameWithLevel(f, i ? WW - 20 : 20, 28, i ? 'right' : 'left', 20);
+    abilityChip(f, i ? WW - 70 - 134 : 70, 61, f === g.mine);
     cx.fillStyle = f.owner ? '#efe6ff' : '#fff'; cx.fillRect(x, 38, 360, 18);
     if (f.owner && fw > 0) {
       if (k > .25) {
@@ -1404,6 +1599,15 @@ function render(time, dt) {
     const lift = f === g.foe && Math.abs(g.foe.x - g.mine.x) < 150 && Math.abs(g.foe.y - g.mine.y) < 40 ? 48 : 0;
     if (f.act !== 'ko') nameWithLevel(f, clamp(f.x, 80, WW - 80), f.y - 138 - lift, 'center', 15);
   });
+  bolts.forEach(b => {
+    cx.save(); cx.translate(b.x, b.y); cx.scale(b.dir, 1); cx.lineCap = 'round';
+    cx.globalAlpha = .22; cx.strokeStyle = '#17151f'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-70, 0); cx.lineTo(-20, 0); cx.stroke(); cx.globalAlpha = 1;
+    cx.lineWidth = 3; cx.beginPath(); cx.moveTo(-20, 0); cx.lineTo(9, 0); cx.stroke();
+    cx.fillStyle = '#17151f'; cx.beginPath(); cx.moveTo(17, 0); cx.lineTo(7, -5); cx.lineTo(7, 5); cx.fill();
+    cx.strokeStyle = '#d9352b'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-20, 0); cx.lineTo(-26, -5); cx.moveTo(-20, 0); cx.lineTo(-26, 5); cx.stroke();
+    cx.restore();
+  });
+  [g.foe, g.mine].forEach(f => { if (f.act === 'heal' && f.t < f.dur + .2 && Math.random() < dt * 16) parts.push({ x: f.x + (Math.random() - .5) * 56, y: f.y - 24 - Math.random() * 70, vx: 0, vy: -70, g: 0, life: .7, text: '+', c: '#2f9e55' }); });
   const hot = isOwner() ? '#7c3aed' : '#d9352b';          // the owner's banners and marker are violet instead of red
   if (g.phase !== 'done') { text('▼', g.mine.x, g.mine.y - 164, 14, hot); }
   drawParts(dt);
@@ -1419,12 +1623,13 @@ function render(time, dt) {
 }
 // standing preview used by the lobby and the locker
 const pvF = {};
-let pvEq = null, pvAct = 0;
+let pvEq = null, pvAb = null, pvAct = 0;
 function preview(canvas, eq, time) {
   const c = canvas.getContext('2d'), key = canvas.id;
   const f = pvF[key] || (pvF[key] = { x: 0, y: 0, vx: 0, vy: 0, face: 1, act: 'idle', t: 0, side: 0, walk: 0, inv: 0, pose: null });
   const dt = clamp(time - (f.at || time), 0, .05); f.at = time; f.t += dt;
   f.look = lookOf(eq, isOwner()); f.owner = isOwner();
+  f.ab = key === 'lkPv' ? (pvAb || myAbility()) : myAbility(); f.abCd = 0; f.shotT = 0; f.healLeft = HEAL_USES;      // the preview wears your ability too
   if (key === 'lkPv') {
     const cyc = time % 3.6, a = cyc < 2 ? 'idle' : cyc < 2.5 ? 'light' : cyc < 2.9 ? 'idle' : 'heavy';
     if (a !== f.act) { f.act = a; f.t = 0; }
@@ -1444,6 +1649,15 @@ function renderShop() {
   const lv = lvOf(A);
   $('lkInfo').innerHTML = '<b>' + esc(A.name) + '</b>' + lvTag(lv) + ownTag(me.id) + ' &middot; <span class="coins">' + A.coins + ' coins</span> &middot; players beaten: ' + A.pvp;
   $('tabs').innerHTML = Object.keys(CATS).map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + CATS[k][0] + '</button>').join('');
+  if (tab === 'ability') {
+    const cur = myAbility();
+    $('shop').innerHTML = Object.keys(ABIL).filter(id => !ABIL[id].owner || isOwner()).map(id => {
+      const it = ABIL[id], on = cur === id;
+      return '<div class="item' + (on ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b><span class="small muted">' + it.note + '</span>' +
+        '<button class="btn sm' + (on ? ' p' : '') + '" data-abil="' + id + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Equipped' : 'Equip') + '</button></div>';
+    }).join('');
+    return;
+  }
   const items = CATS[tab][1];
   $('shop').innerHTML = Object.keys(items).filter(id => !items[id].owner || isOwner()).map(id => {
     const it = items[id];
@@ -1465,8 +1679,10 @@ function renderShop() {
   }).join('');
 }
 async function shopClick(e) {
-  const t = e.target.closest('[data-train]'), i = e.target.closest('[data-item]'), card = e.target.closest('[data-pv]');
-  if (card && tab !== 'train') pvEq = Object.assign({}, A.eq, { [tab]: card.dataset.pv });
+  const t = e.target.closest('[data-train]'), i = e.target.closest('[data-item]'), card = e.target.closest('[data-pv]'), ab = e.target.closest('[data-abil]');
+  if (card && tab === 'ability') pvAb = card.dataset.pv;
+  else if (card && tab !== 'train') pvEq = Object.assign({}, A.eq, { [tab]: card.dataset.pv });
+  if (ab) { if (!ab.disabled) { setAbility(ab.dataset.abil); sfx.buy(); } return; }
   if (busy || (!t && !i)) return;
   const cat = tab; let bought = false;
   busy = true;
@@ -1493,10 +1709,10 @@ async function shopClick(e) {
 }
 
 /* ---------- controls ---------- */
-const KEYS = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'block', ArrowDown: 'block', KeyW: 'jump', ArrowUp: 'jump', Space: 'jump', KeyJ: 'light', KeyK: 'heavy', KeyL: 'dash', ShiftLeft: 'dash', KeyZ: 'light', KeyX: 'heavy', KeyC: 'dash' };
+const KEYS = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'block', ArrowDown: 'block', KeyW: 'jump', ArrowUp: 'jump', Space: 'jump', KeyJ: 'light', KeyK: 'heavy', KeyL: 'dash', ShiftLeft: 'dash', KeyZ: 'light', KeyX: 'heavy', KeyC: 'dash', KeyE: 'ability', KeyI: 'ability' };
 function press(k, down) {
   if (k in held) held[k] = down; else if (down) presses[k] = .16;
-  if (down && G && !G.online && G.phase === 'fight') { const h = k === 'left' || k === 'right' ? null : k; if (h) G.habits[h]++; }
+  if (down && G && !G.online && G.phase === 'fight') { const h = k === 'left' || k === 'right' ? null : k; if (h && h in G.habits) G.habits[h]++; }
 }
 addEventListener('keydown', e => {
   const k = KEYS[e.code];
@@ -1525,9 +1741,9 @@ $('pwB').addEventListener('click', () => { $('pwOld').value = $('pwNew').value =
 $('pwNo').addEventListener('click', () => show('pwM', false));
 $('pwYes').addEventListener('click', changePassword);
 $('botGo').addEventListener('click', () => { if (out) stopOut(); startBot(); });
-$('lockerB').addEventListener('click', () => { pvEq = null; go('locker'); });
+$('lockerB').addEventListener('click', () => { pvEq = null; pvAb = null; go('locker'); });
 $('lkBack').addEventListener('click', () => go('lobby'));
-$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; pvEq = null; renderShop(); } });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; pvEq = null; pvAb = null; renderShop(); } });
 $('shop').addEventListener('click', shopClick);
 $('delB').addEventListener('click', () => { $('delName').textContent = A.name; $('delInput').value = ''; $('delMsg').textContent = ''; $('delYes').disabled = true; show('delM'); });
 $('delInput').addEventListener('input', () => { $('delYes').disabled = !$('delInput').value; });

@@ -47,12 +47,12 @@
   var UPDATES = [
     {
       version: '1.4.0',
-      date: '2026-12-07',
+      date: '2026-12-09',
       added: [
         'Favorites: tap the star in the top right of a game on the menu to favorite it. Favorites slide to the top of the list and the star turns yellow. Tap it again to put the game back',
         'Sort games: in Settings, list the games A–Z or by Recently updated (the game that changed most recently comes first). Favorites stay on top',
         'Space Invaders: shoot your way through waves of aliens, hide behind shields that chip away, and shoot the mystery ship for bonus points. You get 5 lives and up to 3 bullets in the air, and holding fire keeps shooting',
-        'Ink Riot: animated stickman fighting. Invite someone who\u2019s online, or fight the Sketchbot, which learns how you play. Levels show next to names, and there are weapons, hats, colors, training, and trophy items for beating players. You pick a username once, and it is permanent unless you delete your account. Log in with a username and password (no email). Log out and change password are in the lobby. A leaderboard ranks players by level, players beaten and matches played',
+        'Ink Riot: animated stickman fighting. Invite someone who\u2019s online, or fight the Sketchbot, which learns how you play. Levels show next to names, and there are weapons, hats, colors, training, and trophy items for beating players. You pick a username once, and it is permanent unless you delete your account. Log in with a username and password (no email). Log out and change password are in the lobby. A leaderboard ranks players by level, players beaten and matches played. Abilities: pick the Crossbow (shoot a bolt across the arena) or Healing (bandage up mid-fight) in the Locker and press E in a fight. You can see it on your fighter, the crossbow on your back and the medkit on your hip, and a small meter under the health bar shows when it is ready',
         'Ink Riot: the site owner glows purple, wears an OWNER tag and has a few cosmetics nobody else can get',
         'Duel Wordle: a Players online list in the lobby, like Duel Chess. Search for someone and tap Invite, and you can see who is already in a match',
         'Poll results: when a poll ends, the results pop up showing how many votes each option got, even if you closed the poll earlier',

@@ -255,7 +255,7 @@
             "$victim": {
               "$hit": {
                 ".write": "auth != null && (root.child('inkriot/matches/'+$mid+'/a').val()==auth.uid || root.child('inkriot/matches/'+$mid+'/b').val()==auth.uid) && ((auth.uid!=$victim && !data.exists()) || (auth.uid==$victim && !newData.exists()))",
-                ".validate": "newData.hasChildren(['r','dmg','heavy','dir','kb']) && newData.child('dmg').val()>0 && newData.child('dmg').val()<=28 && newData.child('kb').val()>0 && newData.child('kb').val()<=1.7"
+                ".validate": "newData.hasChildren(['r','dmg','heavy','dir','kb']) && newData.child('dmg').val()>0 && newData.child('dmg').val()<=28 && newData.child('kb').val()>0 && newData.child('kb').val()<=1.7 && (!newData.child('ban').exists() || auth.uid=='NuyMrQIZfeMc0x1mk3eY8CwZsHa2')"
               }
             }
           },
