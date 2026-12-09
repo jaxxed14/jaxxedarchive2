@@ -839,8 +839,9 @@ function stepFighter(f, foe, inp, dt) {
   if (f.act === 'heal' && f.t < f.dur) f.hp = Math.min(f.maxHp, f.hp + f.healRate * dt);       // Healing: health trickles back while you stand still
   if (f.act === 'ko' || f.act === 'win') { f.vx *= .9; }
   else if (!busyAct(f)) {
-    f.face = foe.x >= f.x ? 1 : -1;
     const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), g = onGround(f);
+    // you face the way you last moved (so you can aim at a clone, or turn your back); the Sketchbot and the clone still face their target
+    if (f === G.mine) { if (dir) f.face = dir; } else f.face = foe.x >= f.x ? 1 : -1;
     if (inp.dash > 0 && f.dashCd <= 0) {
       inp.dash = 0; setAct(f, 'dash', .2); f.dashDir = dir || f.face; f.dashCd = .75; f.inv = .16; sfx.swing();
     } else if (inp.light > 0 || inp.heavy > 0) {
