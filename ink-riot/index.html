@@ -367,7 +367,7 @@ const COLORS = {
   black: { name: 'Black Ink', c: '#17151f', price: 0 }, red: { name: 'Red Ink', c: '#d9352b', price: 0 },
   blue: { name: 'Blue Ink', c: '#2257d6', price: 0 }, green: { name: 'Green Ink', c: '#188a45', price: 80 },
   purple: { name: 'Purple Ink', c: '#7b3fd1', price: 120 }, orange: { name: 'Orange Ink', c: '#e8731a', price: 120 },
-  pink: { name: 'Pink Ink', c: '#e23c8e', price: 150 }, rainbow: { name: 'Rainbow Ink', c: 'rainbow', price: 900, lv: 12 },
+  pink: { name: 'Pink Ink', c: '#ffc1cc', price: 150 }, rainbow: { name: 'Rainbow Ink', c: 'rainbow', price: 900, lv: 12 },
   gold: { name: 'Gold Ink', c: '#c89400', wins: 25 },
   'void': { name: 'Void Ink', c: 'void', owner: true }
 };
@@ -2132,7 +2132,7 @@ function drawPlat(p, v) {
   cx.save(); cx.lineJoin = 'round'; cx.lineWidth = 3; cx.strokeStyle = ink;
   cx.fillStyle = 'rgba(0,0,0,.1)'; cx.fillRect(x + 5, y + 6, w, th);
   if (v) { cx.shadowColor = '#a855f7'; cx.shadowBlur = 12; }
-  cx.fillStyle = v ? '#efe4ff' : p.k === 'ruler' ? '#f0cf6a' : p.k === 'card' ? '#fffdf6' : p.k === 'book' ? '#f3ead2' : p.k === 'eraser' ? '#ffc1cc' : p.c;
+  cx.fillStyle = v ? '#efe4ff' : p.k === 'ruler' ? '#f0cf6a' : p.k === 'card' ? '#fffdf6' : p.k === 'book' ? '#f3ead2' : p.k === 'eraser' ? '#f08aa8' : p.c;
   cx.fillRect(x, y, w, th); cx.strokeRect(x, y, w, th); cx.shadowBlur = 0;
   cx.strokeStyle = v ? 'rgba(76,29,149,.7)' : 'rgba(23,21,31,.75)'; cx.lineWidth = 2; cx.beginPath();
   if (p.k === 'ruler') for (let i = 6; i < w; i += 10) { cx.moveTo(x + i, y); cx.lineTo(x + i, y + (i % 50 === 6 ? 11 : 6)); }
