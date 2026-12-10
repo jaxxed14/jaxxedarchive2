@@ -2260,11 +2260,24 @@ function preview(canvas, eq, time) {
 
 /* ---------- locker + shop ---------- */
 let tab = 'weapon';
+// abilities that can't be bought (Shadow Clone, the owner's Ban Hammer) get their own "Special" tab, but only for accounts that have one
+const specialIds = () => Object.keys(ABIL).filter(id => (ABIL[id].special || ABIL[id].owner) && haveAb(id));
+const shopTabs = () => Object.keys(CATS).concat(specialIds().length ? ['special'] : []);
 function renderShop() {
   if (!A) return;
+  if (tab === 'special' && !specialIds().length) tab = 'weapon';
   const lv = lvOf(A);
   $('lkInfo').innerHTML = '<b>' + esc(A.name) + '</b>' + lvTag(lv) + ownTag(me.id) + ' &middot; <span class="coins">' + A.coins + ' coins</span> &middot; players beaten: ' + A.pvp;
-  $('tabs').innerHTML = Object.keys(CATS).map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + CATS[k][0] + '</button>').join('');
+  $('tabs').innerHTML = shopTabs().map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + (k === 'special' ? 'Special' : CATS[k][0]) + '</button>').join('');
+  if (tab === 'special') {
+    const cur = myAbility();
+    $('shop').innerHTML = specialIds().map(id => {
+      const it = ABIL[id], on = cur === id;
+      return '<div class="item' + (on ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b><span class="small muted">' + it.note + '</span>' +
+        '<button class="btn sm' + (on ? '' : ' p') + '" data-aeq="' + id + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Equipped' : 'Equip') + '</button></div>';
+    }).join('');
+    return;
+  }
   if (tab === 'ability') {
     
     $('shop').innerHTML = Object.keys(ABIL).filter(id => !ABIL[id].special && !ABIL[id].owner).map(id => {
@@ -2313,8 +2326,10 @@ async function buyAbility(id) {
 }
 async function shopClick(e) {
   const t = e.target.closest('[data-train]'), i = e.target.closest('[data-item]'), card = e.target.closest('[data-pv]'), buy = e.target.closest('[data-abuy]');
-  if (card && tab === 'ability') pvAb = card.dataset.pv;
+  if (card && (tab === 'ability' || tab === 'special')) pvAb = card.dataset.pv;
   else if (card && tab !== 'train') pvEq = Object.assign({}, curEq(), { [tab]: card.dataset.pv });
+  const aeq = e.target.closest('[data-aeq]');
+  if (aeq) { if (!aeq.disabled) setAbility(aeq.dataset.aeq); return; }
   if (buy) { if (!buy.disabled) buyAbility(buy.dataset.abuy); return; }
   if (busy || (!t && !i)) return;
   const cat = tab; let bought = false;
