@@ -70,6 +70,11 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 #shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
 .item{border:2px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
 .item.eq{border-color:var(--gold)}.item b{font-size:14px}.item .btn{margin-top:auto}
+/* the special items sit under their own heading at the bottom of each Locker tab */
+.shopsec{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;margin-top:10px;padding-top:10px;border-top:2px dashed var(--line)}
+.shopsec b{font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.tag{align-self:flex-start;font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:#e8a21a;color:#17151f}
+.tag.own{background:#a855f7;color:#fff}
 /* match: the arena takes all the space that's left */
 #s-match{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;position:relative}
 #stage{position:relative;flex:1;min-height:0}
@@ -2358,46 +2363,38 @@ function preview(canvas, eq, time) {
 
 /* ---------- locker + shop ---------- */
 let tab = 'weapon';
-// abilities that can't be bought (Shadow Clone, the owner's Ban Hammer) get their own "Special" tab, but only for accounts that have one
+// Special items aren't sold. They sit at the bottom of their own tab under a "Special" heading:
+// trophy items (beat real players), sorted by how many wins they take, then the owner's exclusive ones (owner only).
+// Abilities that can't be bought (Shadow Clone, the owner's Ban Hammer) are at the bottom of Abilities, for accounts that have one.
 const specialIds = () => Object.keys(ABIL).filter(id => (ABIL[id].special || ABIL[id].owner) && haveAb(id));
-// special cosmetics: trophy items (earned by beating players) for everyone, plus the owner's exclusive ones for the owner
-const specialCos = () => ['color', 'hat', 'face', 'trail'].flatMap(cat => Object.keys(CATS[cat][1]).filter(id => { const it = CATS[cat][1][id]; return it.wins || (it.owner && isOwner()); }).map(id => [cat, id]));
-const shopTabs = () => Object.keys(CATS).concat(specialIds().length || specialCos().length ? ['special'] : []);
+const specialCos = cat => Object.keys(CATS[cat][1]).filter(id => { const it = CATS[cat][1][id]; return it.wins || (it.owner && isOwner()); })
+  .sort((a, b) => (CATS[cat][1][a].owner ? 1e9 : CATS[cat][1][a].wins) - (CATS[cat][1][b].owner ? 1e9 : CATS[cat][1][b].wins));
+const secHead = (sub) => '<div class="shopsec"><b>Special</b><span class="small muted">' + sub + '</span></div>';
 function renderShop() {
   if (!A) return;
-  if (tab === 'special' && !specialIds().length && !specialCos().length) tab = 'weapon';
+  if (!CATS[tab]) tab = 'weapon';
   const lv = lvOf(A);
   $('lkInfo').innerHTML = '<b>' + esc(A.name) + '</b>' + lvTag(lv) + ownTag(me.id) + ' &middot; <span class="coins">' + A.coins + ' coins</span> &middot; players beaten: ' + A.pvp;
-  $('tabs').innerHTML = shopTabs().map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + (k === 'special' ? 'Special' : CATS[k][0]) + '</button>').join('');
-  if (tab === 'special') {
-    const cur = myAbility();
-    $('shop').innerHTML = specialIds().map(id => {
-      const it = ABIL[id], on = cur === id;
-      return '<div class="item' + (on ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b><span class="small muted">' + it.note + '</span>' +
-        '<button class="btn sm' + (on ? '' : ' p') + '" data-aeq="' + id + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Equipped' : 'Equip') + '</button></div>';
-    }).join('') + specialCos().map(([cat, id]) => {
-      const it = CATS[cat][1][id], have = owns(A, cat, id), eq = A.eq[cat] === id;
-      const kind = { color: 'Ink', hat: 'Hat', face: 'Face', trail: 'Trail' }[cat];
-      const note = kind + ' · ' + (it.owner ? 'Owner exclusive' : have ? 'Trophy item' : 'Beat ' + it.wins + ' player' + (it.wins > 1 ? 's' : '') + ' (' + A.pvp + '/' + it.wins + ')');
-      const label = eq ? 'Equipped' : have ? 'Equip' : 'Locked';
-      return '<div class="item' + (eq ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '" data-cat="' + cat + '"><b>' + it.name + '</b><span class="small muted">' + note + '</span>' +
-        '<button class="btn sm' + (have && !eq ? '' : ' p') + '" data-item="' + id + '" data-cat="' + cat + '"' + (eq || !have ? ' disabled' : '') + '>' + label + '</button></div>';
-    }).join('');
-    return;
-  }
+  $('tabs').innerHTML = Object.keys(CATS).map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + CATS[k][0] + '</button>').join('');
   if (tab === 'ability') {
-    
+    const sp = specialIds();
     $('shop').innerHTML = Object.keys(ABIL).filter(id => !ABIL[id].special && !ABIL[id].owner).map(id => {
-      const it = ABIL[id], on = false;
+      const it = ABIL[id];
       const btn = haveAb(id)
         ? '<button class="btn sm" disabled>Owned</button>'
         : '<button class="btn sm p" data-abuy="' + id + '"' + (A.coins < it.price ? ' disabled' : '') + '>Buy: ' + it.price + ' coins</button>';
-      return '<div class="item' + (on ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b><span class="small muted">' + it.note + '</span>' + btn + '</div>';
-    }).join('');
+      return '<div class="item" data-pv="' + id + '"><b>' + it.name + '</b><span class="small muted">' + it.note + '</span>' + btn + '</div>';
+    }).join('') + (sp.length ? secHead('Not sold in the shop. Pick them in your loadout like any other ability') + sp.map(id => {
+      const it = ABIL[id];
+      return '<div class="item' + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '"><span class="tag' + (it.owner ? ' own' : '') + '">' + (it.owner ? 'Owner exclusive' : 'Special') + '</span><b>' + it.name + '</b><span class="small muted">' + it.note + '</span>' +
+        '<button class="btn sm" disabled>Unlocked</button></div>';
+    }).join('') : '');
     return;
   }
   const items = CATS[tab][1];
-  $('shop').innerHTML = Object.keys(items).filter(id => !items[id].owner && !items[id].wins).map(id => {      // trophy and owner items live in the Special tab
+  const sp = ['color', 'hat', 'face', 'trail'].includes(tab) ? specialCos(tab) : [];
+  $('shop').innerHTML = Object.keys(items).filter(id => !items[id].owner && !items[id].wins).concat(sp.length ? ['#sec'] : [], sp).map(id => {
+    if (id === '#sec') return secHead('Trophies you earn by beating real players' + (isOwner() ? ', and your owner exclusives' : ''));
     const it = items[id];
     if (tab === 'train') {
       const r = A.train[id], max = r >= TRAIN_MAX, cost = trainCost(r);
@@ -2405,15 +2402,17 @@ function renderShop() {
         '<button class="btn sm p" data-train="' + id + '"' + (max || A.coins < cost ? ' disabled' : '') + '>' + (max ? 'Maxed' : 'Upgrade: ' + cost + ' coins') + '</button></div>';
     }
     const have = owns(A, tab, id); let eq = A.eq[tab] === id;
-    let label, off = false, note = it.note || (it.owner ? 'Owner exclusive' : '');
+    let label, off = false, note = it.note || (it.owner ? 'Only your account can wear this' : '');
     if (tab === 'weapon') note += ' · ' + it.dmg[0] + '/' + it.dmg[1] + ' dmg';
+    if (it.wins) note = 'Beat ' + it.wins + ' real player' + (it.wins > 1 ? 's' : '') + ' to unlock';
     if (tab === 'weapon' && have) { label = 'Owned'; off = true; eq = false; }          // weapons are picked in the loadout menu
     else if (eq) { label = 'Equipped'; off = true; }
     else if (have) label = 'Equip';
-    else if (it.wins) { label = 'Beat ' + it.wins + ' player' + (it.wins > 1 ? 's' : '') + ' (' + A.pvp + '/' + it.wins + ')'; off = true; note = 'Trophy item'; }
+    else if (it.wins) { label = 'Beat ' + it.wins + ' player' + (it.wins > 1 ? 's' : '') + ' (' + A.pvp + '/' + it.wins + ')'; off = true; }
     else if (lv < (it.lv || 1)) { label = 'Reach level ' + it.lv; off = true; note = note || it.price + ' coins'; }
     else { label = 'Buy: ' + it.price + ' coins'; off = A.coins < it.price; }
-    return '<div class="item' + (eq ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b>' + (note ? '<span class="small muted">' + note + '</span>' : '') +
+    const tag = it.owner ? '<span class="tag own">Owner exclusive</span>' : it.wins ? '<span class="tag">Trophy</span>' : '';
+    return '<div class="item' + (eq ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '">' + tag + '<b>' + it.name + '</b>' + (note ? '<span class="small muted">' + note + '</span>' : '') +
       '<button class="btn sm' + (have && !eq ? '' : ' p') + '" data-item="' + id + '"' + (off ? ' disabled' : '') + '>' + label + '</button></div>';
   }).join('');
 }
@@ -2434,7 +2433,7 @@ async function buyAbility(id) {
 async function shopClick(e) {
   const t = e.target.closest('[data-train]'), i = e.target.closest('[data-item]'), card = e.target.closest('[data-pv]'), buy = e.target.closest('[data-abuy]');
   if (card && card.dataset.cat) pvEq = Object.assign({}, curEq(), { [card.dataset.cat]: card.dataset.pv });
-  else if (card && (tab === 'ability' || tab === 'special')) pvAb = card.dataset.pv;
+  else if (card && tab === 'ability') pvAb = card.dataset.pv;
   else if (card && tab !== 'train') pvEq = Object.assign({}, curEq(), { [tab]: card.dataset.pv });
   const aeq = e.target.closest('[data-aeq]');
   if (aeq) { if (!aeq.disabled) setAbility(aeq.dataset.aeq); return; }
