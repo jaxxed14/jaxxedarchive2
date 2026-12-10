@@ -395,7 +395,7 @@ const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { n
 const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [.28, .12, .35], BAN_REACH = 130, BAN_CD = 1.4;
 const CLONE_CD = 12, CLONE_HP = 30, CLONE_DMG = .7;
 const BLACK_CD = 10, BLACK_TIME = 1.6;
-let blind = 0;            // seconds of black left on THIS screen (set when the other player uses Blackout)
+let blind = 0, cloneAuto = false;            // seconds of black left on THIS screen (set when the other player uses Blackout)
 const SHIELD_TIME = 3, SHIELD_CD = 9, BLINK_CD = 6, BLINK_GAP = 70, BLINK_BACK = 280;
 // price = coins in the Shop (bought once, kept forever). Each one solves a different problem: Healing for running out of
 // health, Ink Shield for getting beaten up, Blink for being cornered, Crossbow for fighting from far away.
@@ -406,7 +406,7 @@ const ABIL = {
   shield: { name: 'Ink Shield', price: 350, note: 'Press E for an ink bubble that soaks up the next hit completely, even a heavy hit or a bolt. It pops by itself after ' + SHIELD_TIME + 's, and reloads in ' + SHIELD_CD + 's. Round shield on your back' },
   blink: { name: 'Blink', price: 400, note: 'Press E to teleport to the other side of your opponent, or away from them if they have their back to the wall. You dodge hits for a moment. Reloads in ' + BLINK_CD + 's. Crystal on your hip' },
   crossbow: { name: 'Crossbow', price: 500, note: 'Press E to shoot a bolt across the arena (10 dmg, reloads in ' + CROSS_CD + 's). Jump over it or block it. Slung on your back' },
-  clone: { name: 'Shadow Clone', special: true, price: 0, note: 'Press E to call a shadow of yourself that keeps fighting the other player until it is beaten. It only has ' + CLONE_HP + ' health. One use per game. If the other player has it too, the two shadows fight each other' },
+  clone: { name: 'Shadow Clone', special: true, price: 0, note: 'Starts by itself at the beginning of the round (no button). A shadow of yourself that keeps fighting the other player until it is beaten. It only has ' + CLONE_HP + ' health. One use per game: you must pick a different ability the next round. If the other player has it too, the two shadows fight each other' },
   blackout: { name: 'Blackout', price: 450, note: 'Press E to turn the other player\'s screen black for about ' + BLACK_TIME + ' seconds. Reloads in ' + BLACK_CD + 's' },
   ban: { name: 'Ban Hammer', owner: true, note: 'Owner only. One hit and the other player gets a loud glitch and is thrown to the site\'s main page' }
 };
@@ -955,7 +955,7 @@ function useAbility(f, foe) {
     return true;
   }
   if (f.ab === 'clone' && f === G.mine && canClone(f.uid)) {
-    if (f.abCd > 0 || G.clone || f.cloneUsed) return false;
+    if (!cloneAuto || f.abCd > 0 || G.clone || f.cloneUsed) return false;       // no button: it only ever starts itself
     f.cloneUsed = true; f.abCd = CLONE_CD; f.blinks++;          // the counter tells the other player's screen to show the clone too
     spawnClone(G, f, true);
     return true;
@@ -988,6 +988,7 @@ function spawnClone(g, caster, mine) {
   cf.x = clamp(caster.x - caster.face * 70, 34, WW - 34); cf.y = caster.y; cf.face = caster.face;
   g[mine ? 'clone' : 'eclone'] = { f: cf, mine: mine, ko: 0, inp: noPress(), next: .2, cool: .4, hold: 0 };
   blinkFx(cf.x, cf.y); sfx.blink();
+  parts.push({ x: cf.x, y: cf.y - 150, vx: 0, vy: -40, g: 0, life: 1.5, text: 'SHADOW CLONE', c: '#6d28d9' });
 }
 function cloneThink(c, foe, dt) {
   const b = c.f, inp = c.inp;
@@ -1250,11 +1251,11 @@ async function enterMatch(mid) {
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
 function setAbBtn() {
-  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN', clone: 'CLONE', blackout: 'DARK' }[G.mine.ab];
+  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN', blackout: 'DARK' }[G.mine.ab];
   show('abBtn', !!abt); if (abt) $('abBtn').textContent = abt;
 }
 function beginRound(n, at) {
-  G.round = n; G.map = mapFor(G, n); blind = 0; G.botBlind = 0; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = ''; G.clone = G.eclone = null;
+  G.round = n; G.map = mapFor(G, n); blind = 0; G.botBlind = 0; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = ''; G.clone = G.eclone = null; G.autoClone = false;
   show('pick', false);
   if (G.pick) { G.mine.look.weapon = G.pick.w; G.mine.ab = G.pick.ab; G.pick = null; setAbBtn(); }      // the loadout picked between rounds
   foeLoadout(G);
@@ -1278,14 +1279,16 @@ function maybeStart() {
 // Only things you own show up. Online, each pick goes to matches/<id>/loadout/<round>/<uid> so the other player sees your
 // weapon, and either player may write start/<round> (first write wins) once both are ready.
 const pickWeapons = () => Object.keys(W).filter(id => owns(A, 'weapon', id));
-const pickAbils = () => Object.keys(ABIL).filter(id => haveAb(id));
+const pickAbils = () => Object.keys(ABIL).filter(id => haveAb(id) && !(id === 'clone' && G && G.mine.cloneUsed));
 function openPick(g, n, full) {
-  const t = Date.now();
+  const t = Date.now(), forced = n > 1 && g.mine.cloneUsed && g.mine.ab === 'clone';
+  if (forced) full = true;
   g.phase = 'pick'; g.banner = ''; g.map = mapFor(g, n); g.left = ROUND_S; g.pickN = n; g.pickTry = 0; g.pickStart = t; g.pickOpen = !!full;
   g.pickTot = full ? START_S : QUICK_S;
   g.pickEnd = t + g.pickTot * 1000;
   g.hardEnd = t + (full ? START_S : QUICK_S + MENU_S) * 1000 + 3000;        // never wait longer than this for the other player
-  g.pick = { w: g.mine.look.weapon, ab: g.mine.ab, ok: false };
+  g.pick = { w: g.mine.look.weapon, ab: forced ? 'none' : g.mine.ab, ok: false, forced: forced };
+  if (forced) { g.pickTot = MENU_S; g.pickEnd = t + MENU_S * 1000; g.hardEnd = t + MENU_S * 1000 + 3000; }
   resetFighter(g.mine); resetFighter(g.foe); bolts = [];
   renderPick(g); show('pick', true);
   if (g.online) sendState(true);
@@ -1298,12 +1301,12 @@ function openMenu(g) {
 function renderPick(g) {
   const p = g.pick, lock = p.ok, open = g.pickOpen;
   $('pick').classList.toggle('full', open); $('pick').classList.toggle('mini', !open);
-  $('pkTitle').textContent = g.pickN === 1 ? 'Pick your loadout' : open ? 'Round ' + g.pickN + ': change your loadout' : 'Round ' + g.pickN + ' is coming';
-  $('pkKeep').innerHTML = 'Keeping <b>' + W[p.w].name + '</b> + <b>' + ABIL[p.ab].name + '</b>';
+  $('pkTitle').textContent = p.forced ? 'Shadow Clone is used up: pick a different ability' : g.pickN === 1 ? 'Pick your loadout' : open ? 'Round ' + g.pickN + ': change your loadout' : 'Round ' + g.pickN + ' is coming';
+  $('pkKeep').innerHTML = 'Keeping <b>' + W[p.w].name + '</b> + <b>' + ABIL[p.ab].name + '</b>' + (p.ab === 'clone' ? ' <b>(starts by itself at the beginning of the round, one time only)</b>' : '');
   $('pkChange').disabled = lock;
   if (open) {
     $('pkW').innerHTML = pickWeapons().map(id => '<button class="btn' + (p.w === id ? ' on' : '') + '" data-pw="' + id + '" title="' + W[id].dmg[0] + '/' + W[id].dmg[1] + ' dmg. ' + W[id].note + '"' + (lock ? ' disabled' : '') + '>' + W[id].name + '</button>').join('');
-    $('pkA').innerHTML = pickAbils().map(id => '<button class="btn' + (p.ab === id ? ' on' : '') + '" data-pa="' + id + '"' + (lock ? ' disabled' : '') + '>' + ABIL[id].name + '</button>').join('');
+    $('pkA').innerHTML = pickAbils().map(id => '<button class="btn' + (p.ab === id ? ' on' : '') + '" data-pa="' + id + '"' + (lock ? ' disabled' : '') + '>' + ABIL[id].name + (id === 'clone' ? ' (auto, 1 use)' : '') + '</button>').join('');
   }
   $('pkGo').textContent = lock ? 'Ready ✓' : 'Ready';
   $('pkGo').disabled = lock;
@@ -1321,7 +1324,7 @@ function pickTick(g) {
   $('pkFoe').textContent = !g.online ? 'Sketchbot is ready' : foeReady(g) ? 'Opponent is ready' : 'Opponent is choosing…';
 }
 function sendPick(g) {
-  if (g.pick.ok) { store('l', wpKey(), g.pick.w); setAbility(g.pick.ab); }          // next match starts with this loadout
+  if (g.pick.ok) { store('l', wpKey(), g.pick.w); if (!(g.pick.forced && g.pick.ab === 'none')) setAbility(g.pick.ab); }          // next match starts with this loadout
   if (!g.online) return;
   R('matches/' + g.mid + '/loadout/' + g.pickN + '/' + me.id).set({ w: g.pick.w, ab: g.pick.ab, ok: g.pick.ok }).catch(() => {});
 }
@@ -1626,6 +1629,8 @@ function update(dt) {
   if (g.phase === 'pick') checkPick(g);
   if (G !== g) return;
   const fighting = g.phase === 'fight';
+  // an equipped Shadow Clone starts itself a moment after FIGHT! (so the other screen is fighting too and sees it)
+  if (fighting && g.pt > .4 && !g.autoClone) { g.autoClone = true; if (g.mine.ab === 'clone' && !g.mine.cloneUsed) { cloneAuto = true; useAbility(g.mine, g.foe); cloneAuto = false; sendState(true); } }
   const inp = fighting ? Object.assign(presses, held) : noPress();
   stepFighter(m, f, inp, dt);
   if (g.online) {
@@ -1983,14 +1988,14 @@ function abilityChip(f, x, y, isMe) {
   else if (f.ab === 'ban') k = clamp(1 - f.abCd / BAN_CD, 0, 1);
   else if (f.ab === 'shield') { k = clamp(1 - f.abCd / SHIELD_CD, 0, 1); if (f.shield > 0) label += ' ON'; }
   else if (f.ab === 'blink') k = clamp(1 - f.abCd / BLINK_CD, 0, 1);
-  else if (f.ab === 'clone') { k = f.cloneUsed ? 0 : 1; if (f.cloneUsed) label = 'CLONE USED'; }
+  else if (f.ab === 'clone') { k = f.cloneUsed ? 0 : 1; label = f.cloneUsed ? 'CLONE USED' : 'CLONE: AUTO'; }
   else if (f.ab === 'blackout') k = clamp(1 - f.abCd / BLACK_CD, 0, 1);
   cx.save();
   cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(x, y, w, h);
   cx.fillStyle = { ban: '#a855f7', clone: '#6d28d9', blackout: '#3b3550', heal: '#2f9e55', shield: '#3b8fe0', blink: '#14b8a6' }[f.ab] || '#e8a21a'; cx.fillRect(x, y, w * k, h);
   cx.strokeStyle = '#17151f'; cx.lineWidth = 2.5; cx.strokeRect(x, y, w, h);
   cx.font = '900 12px "Trebuchet MS",sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#17151f';
-  cx.fillText((isMe ? '[E] ' : '') + label, x + w / 2, y + 13);
+  cx.fillText((isMe && f.ab !== 'clone' ? '[E] ' : '') + label, x + w / 2, y + 13);
   cx.restore();
 }
 function drawFace(c, face, h, col, act) {
