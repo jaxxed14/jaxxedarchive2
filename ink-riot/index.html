@@ -364,7 +364,10 @@ const sfx = new Proxy({}, { get: (_, k) => (isOwner() ? sfxOwn : sfxStd)[k] });
 const W = {
   fists:    { name: 'Fists', price: 0, lv: 1, reach: 48, dmg: [6, 13], l: [.07, .08, .13], h: [.26, .10, .28], kb: 1, note: 'Quick and balanced' },
   bat:      { name: 'Baseball Bat', price: 200, lv: 2, reach: 70, dmg: [7, 16], l: [.11, .08, .17], h: [.32, .10, .32], kb: 1.35, note: 'Big knockback' },
-  nunchucks:{ name: 'Nunchucks', price: 350, lv: 4, reach: 62, dmg: [5, 12], l: [.05, .08, .09], h: [.20, .12, .22], kb: .8, note: 'Fastest weapon' },
+  nunchucks:{ name: 'Nunchucks', price: 350, lv: 4, reach: 62, dmg: [5, 12], l: [.05, .08, .09], h: [.20, .12, .22], kb: .8, note: 'Very fast' },
+  // Twin Daggers: the fastest weapon. Each hit takes a bit less than Nunchucks, but they come about a third faster, so the damage
+  // over time is about the same; the price is a short reach and little knockback, so you have to stay right on top of them
+  daggers:  { name: 'Twin Daggers', price: 450, lv: 5, reach: 52, dmg: [4, 9], l: [.035, .06, .065], h: [.15, .09, .16], kb: .65, note: 'Fastest weapon, short reach' },
   katana:   { name: 'Katana', price: 600, lv: 6, reach: 86, dmg: [7, 16], l: [.10, .08, .17], h: [.30, .10, .32], kb: 1, note: 'Long and sharp' },
   spear:    { name: 'Spear', price: 750, lv: 8, reach: 112, dmg: [7, 14], l: [.13, .08, .21], h: [.36, .10, .38], kb: 1, note: 'Longest reach, slower' },
   hammer:   { name: 'Mega Hammer', price: 1000, lv: 10, reach: 76, dmg: [11, 23], l: [.18, .09, .25], h: [.46, .12, .44], kb: 1.7, note: 'Slow. Hurts a lot' }
@@ -1220,7 +1223,7 @@ function newMatch(o) {
 }
 function startBot() {
   const s = clamp(A.skill, 0, 1);
-  const pool = Object.keys(W).slice(0, 1 + Math.round(s * 5));
+  const pool = Object.keys(W).slice(0, 1 + Math.round(s * 6));
   const pickK = o => { const k = Object.keys(o).filter(x => !o[x].owner); return k[Math.floor(Math.random() * k.length)]; };
   const info = { name: 'Sketchbot', lv: botLevel(s), look: { weapon: pool[Math.floor(Math.random() * pool.length)], color: ['red', 'blue', 'green', 'purple', 'orange'][Math.floor(Math.random() * 5)], hat: pickK(HATS), face: pickK(FACES), trail: 'none' }, train: { power: Math.floor(s * 3), grit: Math.floor(s * 3), hustle: Math.floor(s * 2) } };
   if (COLORS[info.look.color].c === COLORS[A.eq.color].c) info.look.color = 'black';
@@ -1507,7 +1510,7 @@ function leaveMatch() {
 // points: 0 head, 1 neck, 2 hip, 3-4 front arm, 5-6 front leg, 7-8 back arm, 9-10 back leg
 const BONES = [[0,1,15],[1,2,38],[1,3,22],[3,4,22],[2,5,24],[5,6,24],[1,7,22],[7,8,22],[2,9,24],[9,10,24]];
 const LIMITS = [[0,2,46],[1,4,14],[1,8,14],[2,6,20],[2,10,20]];   // minimum distances, so the body can't fold flat
-const WSPAN = { bat: [-6,50], katana: [-10,66], spear: [-34,94], hammer: [-8,50], nunchucks: [-4,20] };
+const WSPAN = { bat: [-6,50], katana: [-10,66], spear: [-34,94], hammer: [-8,50], nunchucks: [-4,20], daggers: [-3,30] };
 const RSTEP = 1 / 120;
 function makeRag(f, time) {
   const p = f.pose || targetPose(Object.assign({}, f, { act: 'idle' }), time), lev = f.levH || 0;
@@ -1931,7 +1934,9 @@ function drawStick(c, f, time, dt) {
   c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round';
   glow(true);
   const limb = (o, a, l) => { const m = end(o, a[0], l), e = end(m, a[1], l); c.beginPath(); c.moveTo(o[0], o[1]); c.lineTo(m[0], m[1]); c.lineTo(e[0], e[1]); c.stroke(); return e; };
-  c.save(); c.globalAlpha *= .62; limb(sh, p.a2, 22); limb(hip, p.l2, 24); c.restore();
+  c.save(); c.globalAlpha *= .62; const bh = limb(sh, p.a2, 22); limb(hip, p.l2, 24);
+  if (f.look.weapon === 'daggers' && f.act !== 'ban') drawWeapon(c, 'daggers', bh, p.a2[1], col, time, f.act);       // the second dagger, in the back hand
+  c.restore();
   drawGear(c, f, hip, neck, time, aiming);
   c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(neck[0], neck[1]); c.stroke();
   limb(hip, p.l1, 24);
@@ -2099,6 +2104,13 @@ function drawWeapon(c, id, h, a, col, time, act) {
   else if (id === 'katana') { line(-10, 8, 6, '#17151f'); line(10, 12, 15, '#c89400'); line(13, 66, 4.5, '#7d8798'); line(15, 62, 1.5, '#fff'); }
   else if (id === 'spear') { line(-34, 74, 4.5, '#8a5a2b'); const t = at(94), l = at(72), n = [-dir[1] * 8, dir[0] * 8]; c.fillStyle = '#7d8798'; c.beginPath(); c.moveTo(t[0], t[1]); c.lineTo(l[0] + n[0], l[1] + n[1]); c.lineTo(l[0] - n[0], l[1] - n[1]); c.fill(); }
   else if (id === 'hammer') { line(-8, 46, 6, '#7a4a21'); const p = at(50), n = [-dir[1] * 19, dir[0] * 19]; c.strokeStyle = '#555b68'; c.lineWidth = 22; c.lineCap = 'butt'; c.beginPath(); c.moveTo(p[0] - n[0], p[1] - n[1]); c.lineTo(p[0] + n[0], p[1] + n[1]); c.stroke(); }
+  else if (id === 'daggers') {
+    // a short blade: dark grip, gold guard, steel blade with a bright edge
+    line(-3, 7, 5, '#3b2a1a'); line(7, 9, 12, '#c89400');
+    const b0 = at(9), tp = at(30), n = [-dir[1] * 3.2, dir[0] * 3.2];
+    c.fillStyle = '#9aa3b2'; c.beginPath(); c.moveTo(b0[0] + n[0], b0[1] + n[1]); c.lineTo(tp[0], tp[1]); c.lineTo(b0[0] - n[0], b0[1] - n[1]); c.closePath(); c.fill();
+    line(10, 26, 1.2, '#fff');
+  }
   else if (id === 'nunchucks') {
     line(-4, 20, 6, '#7a4a21');
     const tip = at(20), swing = (act === 'light' || act === 'heavy') ? a - .5 : .25 + Math.sin(time * 6) * .35;
