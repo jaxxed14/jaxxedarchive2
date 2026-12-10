@@ -2194,10 +2194,37 @@ function hud(time) {
   text(Math.ceil(g.left) + '', WW / 2, 56, 34);
   text('ROUND ' + g.round, WW / 2, 76, 13);
 }
+// Camera (a bit like Super Smash Bros): frames both fighters, zooms in as they get close, pulls back out as they
+// spread apart, and punches in on a knockout. It never shows past the edges of the arena, and z = 1 is the full arena.
+const cam = { x: WW / 2, y: WH / 2, z: 1, ko: 0 };
+const CAM_MAX = 1.45;
+function camStep(g, dt) {
+  const full = { x: WW / 2, y: WH - view.h / 2, z: 1 };
+  let tx = full.x, ty = full.y, tz = 1, k = 3.2;
+  const fs = [g.mine, g.foe].map(f => { const h = f.rag && f.rag.p[0]; return h ? { x: h.x, y: h.y + 60, f } : { x: f.x, y: f.y, f }; });
+  if (g.phase === 'fight' || g.phase === 'done') {
+    const l = Math.min(fs[0].x, fs[1].x) - 140, r = Math.max(fs[0].x, fs[1].x) + 140;
+    const top = Math.min(fs[0].y, fs[1].y) - 200, bot = Math.max(fs[0].y, fs[1].y) + 50;
+    tz = clamp(Math.min(view.w / (r - l), view.h / (bot - top)), 1, CAM_MAX);
+    tx = (l + r) / 2; ty = (top + bot) / 2;
+    // knockout: swing in on whoever got knocked out for a moment
+    const down = fs.find(o => o.f.act === 'ko');
+    if (down && g.phase === 'fight') { cam.ko = Math.min(1.2, cam.ko + dt); } else cam.ko = Math.max(0, cam.ko - dt * 2);
+    if (down && cam.ko > 0) { const p = Math.min(1, cam.ko * 3) * (cam.ko < 1 ? 1 : 0); tx = lerp(tx, down.x, .5 * p); ty = lerp(ty, down.y - 60, .5 * p); tz = Math.min(CAM_MAX + .25, tz + .3 * p); k = 6; }
+  } else { cam.ko = 0; k = 2.2; }
+  const e = 1 - Math.exp(-k * dt);
+  cam.z = lerp(cam.z, tz, e); cam.x = lerp(cam.x, tx, e); cam.y = lerp(cam.y, ty, e);
+  // keep the view inside the arena
+  const hw = view.w / 2 / cam.z, hh = view.h / 2 / cam.z;
+  cam.x = clamp(cam.x, -view.x + hw, WW + view.x - hw);
+  cam.y = clamp(cam.y, -view.y + hh, WH - hh);
+}
 function render(time, dt) {
   const g = G;
   fit();
-  cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, view.y * view.s);
+  camStep(g, dt);
+  const cz = view.s * cam.z;      // Smash-style camera: follows both fighters, zooms in when they're close
+  cx.setTransform(cz, 0, 0, cz, view.s * view.w / 2 - cz * cam.x, view.s * view.h / 2 - cz * cam.y);
   cx.save();
   if (shake > .3) { cx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= Math.pow(.002, dt); }
   paper(time);

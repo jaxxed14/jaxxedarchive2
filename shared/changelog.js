@@ -64,7 +64,7 @@
       ],
       changed: [
         'Auto-update: after the page reloads, the page you were on now comes back as the newest version, so new games show up in the menu right away instead of needing a manual refresh',
-        'Ink Riot: the arena and lobby now fill your screen, including phones held sideways. Accounts are protected against tampering, so accounts made before this update need to be created again. The Sketchbot now matches your skill, getting harder when you win and easier when you lose, and fights against it give a lot more XP and coins, even when you lose',
+        'Ink Riot: the arena and lobby now fill your screen, including phones held sideways. Accounts are protected against tampering, so accounts made before this update need to be created again. The Sketchbot now matches your skill, getting harder when you win and easier when you lose, and fights against it give a lot more XP and coins, even when you lose. The camera now moves like in Smash Bros: it follows both fighters, zooms in when you\u2019re close, pulls back out as you spread apart, and swings in on a knockout',
         'Ink Riot: abilities now cost coins in the Locker (Healing 250, Ink Shield 350, Blink 400, Crossbow 500), and you keep them once you buy them. Training now goes up to rank 10 instead of 5',
         'Ink Riot: matches are now best 3 out of 5 rounds. Between rounds you get 10 seconds to switch your weapon and ability, and the next round starts early once both players hit Ready',
         'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone',
