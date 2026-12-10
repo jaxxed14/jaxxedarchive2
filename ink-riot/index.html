@@ -335,6 +335,7 @@ const sfxStd = {
   heal: () => [523, 659, 784].forEach((f, i) => tone(f, .22, 'sine', .09, i * .09)),
   shield: () => { tone(880, .18, 'sine', .1, 0, 1320); tone(1320, .22, 'triangle', .06, .05, 660); },
   blink: () => { tone(1400, .16, 'sine', .08, 0, 300); tone(300, .18, 'triangle', .08, .08, 1100); },
+  blackout: () => { tone(520, .5, 'sawtooth', .12, 0, 50); tone(70, .6, 'sine', .15, 0, 40); },
   ban: () => { tone(90, .6, 'sawtooth', .22, 0, 40); tone(55, .8, 'sine', .25, 0, 30); tone(660, .35, 'square', .06, .05, 200); },
   welcome: () => {}
 };
@@ -393,6 +394,9 @@ const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { n
 // strapped across the back. A small meter under the health bar shows the reload.
 const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [.28, .12, .35], BAN_REACH = 130, BAN_CD = 1.4;
 const CLONE_CD = 12, CLONE_HP = 30, CLONE_DMG = .7;
+const BLACK_CD = 10, BLACK_TIME = 1.6;
+let blind = 0;            // seconds of black left on THIS screen (set when the other player uses Blackout)
+const canBlackout = uid => canClone(uid);       // same accounts as Shadow Clone. For everyone: () => true
 const SHIELD_TIME = 3, SHIELD_CD = 9, BLINK_CD = 6, BLINK_GAP = 70, BLINK_BACK = 280;
 // price = coins in the Shop (bought once, kept forever). Each one solves a different problem: Healing for running out of
 // health, Ink Shield for getting beaten up, Blink for being cornered, Crossbow for fighting from far away.
@@ -404,12 +408,13 @@ const ABIL = {
   blink: { name: 'Blink', price: 400, note: 'Press E to teleport to the other side of your opponent, or away from them if they have their back to the wall. You dodge hits for a moment. Reloads in ' + BLINK_CD + 's. Crystal on your hip' },
   crossbow: { name: 'Crossbow', price: 500, note: 'Press E to shoot a bolt across the arena (10 dmg, reloads in ' + CROSS_CD + 's). Jump over it or block it. Slung on your back' },
   clone: { name: 'Shadow Clone', special: true, price: 0, note: 'Press E to call a shadow of yourself that keeps fighting the other player until it is beaten. It only has ' + CLONE_HP + ' health. Reloads in ' + CLONE_CD + 's' },
+  blackout: { name: 'Blackout', special: true, price: 0, note: 'Press E to turn the other player\'s screen black for about ' + BLACK_TIME + ' seconds. Reloads in ' + BLACK_CD + 's' },
   ban: { name: 'Ban Hammer', owner: true, note: 'Owner only. One hit and the other player gets a loud glitch and is thrown to the site\'s main page' }
 };
 const isAb = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(ABIL, id);
-const abOk = (id, f) => isAb(id) && (!ABIL[id].owner || f.owner) && (id !== 'clone' || canClone(f.uid)) ? id : 'none';
+const abOk = (id, f) => isAb(id) && (!ABIL[id].owner || f.owner) && (id !== 'clone' || canClone(f.uid)) && (id !== 'blackout' || canBlackout(f.uid)) ? id : 'none';
 const abKey = () => 'inkriot_ab_' + me.id;
-const haveAb = id => id === 'clone' ? !!me && canClone(me.id) : ABIL[id].owner ? isOwner() : !!A && owns(A, 'ability', id);       // abilities have to be bought first
+const haveAb = id => id === 'clone' ? !!me && canClone(me.id) : id === 'blackout' ? !!me && canBlackout(me.id) : ABIL[id].owner ? isOwner() : !!A && owns(A, 'ability', id);       // abilities have to be bought first
 function myAbility() { const v = store('l', abKey()); return isAb(v) && haveAb(v) ? v : 'none'; }
 function setAbility(id) {
   if (!isAb(id) || !haveAb(id)) return;
@@ -821,6 +826,31 @@ async function acceptInv(id) {
 // Before round 1 you pick a loadout (START_S seconds, or hit Ready). Between rounds you get QUICK_S seconds to press Q / the button to
 // open the menu (then MENU_S seconds to choose); if you do nothing you keep the loadout you had.
 const WW = 960, WH = 480, FLOOR = 410, GRAV = 2300, ROUND_S = 60, WINS = 3, MAX_ROUNDS = 5, QUICK_S = 3, MENU_S = 15, START_S = 30;
+/* ---------- notebook maps ---------- */
+// Every round has a map, and the maps come in a shuffled order that is seeded by the match id, so both players always see the same one
+// (the bot match uses a random seed). Platforms are one-way slabs: jump up through them, land on top, walk off the edge to drop.
+// A jump reaches about 125px up, so every platform can be climbed. The owner's purple look still applies to every map.
+const NOP = [];
+const MAPS = [
+  { name: 'Blank Page', paper: 'lined', plats: [] },
+  { name: 'Sticky Notes', paper: 'grid', plats: [{ k: 'sticky', x: 90, y: 318, w: 180, c: '#ffe36e' }, { k: 'sticky', x: 690, y: 318, w: 180, c: '#ff9ec7' }, { k: 'sticky', x: 390, y: 235, w: 180, c: '#8fe0a8' }] },
+  { name: 'Ruler Bridge', paper: 'dots', plats: [{ k: 'ruler', x: 230, y: 318, w: 500 }] },
+  { name: 'Index Cards', paper: 'lined', plats: [{ k: 'card', x: 50, y: 330, w: 190 }, { k: 'card', x: 385, y: 250, w: 190 }, { k: 'card', x: 720, y: 330, w: 190 }] },
+  { name: 'Tape Hills', paper: 'grid', plats: [{ k: 'tape', x: 40, y: 335, w: 160, c: '#f4a259' }, { k: 'tape', x: 230, y: 270, w: 160, c: '#5bc0be' }, { k: 'tape', x: 570, y: 270, w: 160, c: '#5bc0be' }, { k: 'tape', x: 760, y: 335, w: 160, c: '#f4a259' }] },
+  { name: 'Study Hall', paper: 'blank', plats: [{ k: 'book', x: 300, y: 330, w: 360, c: '#2e5aa8' }, { k: 'eraser', x: 110, y: 250, w: 140 }, { k: 'eraser', x: 710, y: 250, w: 140 }] },
+  { name: 'Doodle Page', paper: 'dots', doodles: true, plats: [] }
+];
+function mapPlan(seed) {
+  let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const r = () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const a = MAPS.map((_, i) => i);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const mapFor = (g, n) => MAPS[g.plan[(n - 1) % MAPS.length]];
+const platsNow = () => (G && G.map ? G.map.plats : NOP);
+// the surface under (x, y): the nearest platform top at or below y, else the floor
+function groundY(x, y) { let g = FLOOR; for (const p of platsNow()) if (x >= p.x - 6 && x <= p.x + p.w + 6 && p.y >= y - 1 && p.y < g) g = p.y; return g; }
 function makeFighter(info, side, uid) {
   const t = Object.assign({ power: 0, grit: 0, hustle: 0 }, info.train);
   Object.keys(t).forEach(k => { t[k] = clamp(+t[k] || 0, 0, TRAIN_MAX); });
@@ -837,7 +867,7 @@ const phases = (f, a) => {
   return f.wind ? [p[0] * f.wind, p[1], p[2]] : p;      // wind: a slower wind-up (the bot has one)
 };
 const busyAct = f => (f.act === 'light' || f.act === 'heavy' || f.act === 'dash' || f.act === 'hurt' || f.act === 'heal' || f.act === 'ban') && f.t < f.dur;
-const onGround = f => f.y >= FLOOR - .5;
+const onGround = f => f.y >= groundY(f.x, f.y) - .5;
 
 // one step of a fighter that this device controls (you, or the bot)
 function stepFighter(f, foe, inp, dt) {
@@ -872,7 +902,8 @@ function stepFighter(f, foe, inp, dt) {
   else if (busyAct(f) && onGround(f)) f.vx *= Math.pow(.0008, dt);
   f.vy += GRAV * dt;
   f.x = clamp(f.x + f.vx * dt, 34, WW - 34);
-  f.y += f.vy * dt;
+  const py = f.y; f.y += f.vy * dt;
+  if (f.vy >= 0) { const gy = groundY(f.x, py); if (f.y >= gy) { f.y = gy; f.vy = 0; } }
   if (f.y >= FLOOR) { f.y = FLOOR; f.vy = 0; }
   // don't stand inside each other
   const dx = f.x - foe.x;
@@ -928,6 +959,13 @@ function useAbility(f, foe) {
     if (f.abCd > 0 || G.clone) return false;
     f.abCd = CLONE_CD; f.blinks++;          // the counter tells the other player's screen to show the clone too
     spawnClone(G, f, true);
+    return true;
+  }
+  if (f.ab === 'blackout' && canBlackout(f.uid)) {
+    if (f.abCd > 0) return false;
+    f.abCd = BLACK_CD; f.blinks++; sfx.blackout();          // the counter tells the other screen to go black
+    if (f === G.mine && !G.online) G.botBlind = BLACK_TIME + .6;       // the Sketchbot has no screen, so it stumbles around instead
+    parts.push({ x: f.x, y: f.y - 130, vx: 0, vy: -50, g: 0, life: .9, text: 'BLACKOUT', c: '#17151f' });
     return true;
   }
   if (f.ab === 'ban' && f.owner) {
@@ -1103,6 +1141,12 @@ function botThink(b, p, dt) {
   const swing = kind => { inp[kind] = .2; k.cool = lerp(1, 0, s) * (.8 + Math.random() * .4); };
   if (h.jump > .25 && !onGround(p) && p.vy > 0 && d < reach + 30 && Math.random() < s) { swing('light'); return; }
   if (p.act === 'hurt' && d < reach + 10 && Math.random() < s) { swing(Math.random() < .3 ? 'heavy' : 'light'); return; }
+  const dy = p.y - b.y;          // platform maps: jump up to a higher player, step off when above them
+  if (Math.abs(dy) > 60 && d < reach + 140) {
+    if (dy < 0) { inp[toward] = true; if (Math.random() < .5 + s * .4) inp.jump = .15; }
+    else inp[Math.random() < .5 ? 'left' : 'right'] = true;
+    return;
+  }
   if (d > reach + 6) {
     inp[toward] = true;
     if (d > 230 && Math.random() < s * .25) inp.dash = .15;
@@ -1111,6 +1155,12 @@ function botThink(b, p, dt) {
     swing(Math.random() < (p.act === 'block' ? .25 + s * .65 : .12 + h.block * .5 * s) ? 'heavy' : 'light');
   } else if (Math.random() < .3) inp[away] = true;
   else if (Math.random() < s * (.3 + h.light)) { inp.block = true; k.hold = .3; }
+}
+function botStumble(g, dt) {
+  const k = g.ai, inp = g.botInp; g.botBlind -= dt; k.next -= dt; inp.block = false;
+  if (k.next > 0) return;
+  k.next = .25 + Math.random() * .3; inp.left = inp.right = false;
+  const r = Math.random(); if (r < .4) inp.left = true; else if (r < .8) inp.right = true;
 }
 const merged = (a, b) => ({ light: a.light + b.light, heavy: a.heavy + b.heavy, jump: a.jump + b.jump, block: a.block + b.block, dash: a.dash + b.dash });
 
@@ -1125,7 +1175,7 @@ function newMatch(o) {
   closeMatch(true);
   G = Object.assign({ key: ++gk, round: 1, phase: 'wait', pt: 0, left: ROUND_S, done: false, banner: '', habits: { light: 0, heavy: 0, jump: 0, block: 0, dash: 0 }, off: [] }, o);
   parts = []; bolts = []; clearInput();
-  G.mine.ab = myAbility();
+  G.mine.ab = myAbility(); G.plan = mapPlan(G.mid || rid()); G.map = mapFor(G, 1); blind = 0;
   setAbBtn();
   show('endM', false); show('pick', false);
   $('botNote').textContent = G.online ? '' : 'Sketchbot' + (G.foe.ab !== 'none' ? ' (' + ABIL[G.foe.ab].name + ')' : '') + ': ' + habitText(A.habits);
@@ -1178,7 +1228,7 @@ async function enterMatch(mid) {
       f.shield = sd;
       const bk = v.bk | 0;            // a new Blink: puff of ink where they were, then snap to where they landed
       if (f.netBk === undefined) f.netBk = bk;
-      else if (bk > f.netBk) { f.netBk = bk; if (f.ab === 'clone') { f.abCd = CLONE_CD; if (g.phase === 'fight') spawnClone(g, f, false); } else { f.abCd = BLINK_CD; blinkFx(f.x, f.y); f.x = clamp(v.x, 34, WW - 34); blinkFx(f.x, f.y); sfx.blink(); } }
+      else if (bk > f.netBk) { f.netBk = bk; if (f.ab === 'blackout') { f.abCd = BLACK_CD; if (g.phase === 'fight') { blind = BLACK_TIME; sfx.blackout(); } } else if (f.ab === 'clone') { f.abCd = CLONE_CD; if (g.phase === 'fight') spawnClone(g, f, false); } else { f.abCd = BLINK_CD; blinkFx(f.x, f.y); f.x = clamp(v.x, 34, WW - 34); blinkFx(f.x, f.y); sfx.blink(); } }
       f.net = { x: v.x, y: v.y, vx: v.vx, vy: v.vy, age: 0 };
     });
     listen('hits/' + me.id, 'child_added', s => {
@@ -1194,11 +1244,11 @@ async function enterMatch(mid) {
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
 function setAbBtn() {
-  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN', clone: 'CLONE' }[G.mine.ab];
+  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN', clone: 'CLONE', blackout: 'DARK' }[G.mine.ab];
   show('abBtn', !!abt); if (abt) $('abBtn').textContent = abt;
 }
 function beginRound(n, at) {
-  G.round = n; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = ''; G.clone = null;
+  G.round = n; G.map = mapFor(G, n); blind = 0; G.botBlind = 0; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = ''; G.clone = null;
   show('pick', false);
   if (G.pick) { G.mine.look.weapon = G.pick.w; G.mine.ab = G.pick.ab; G.pick = null; setAbBtn(); }      // the loadout picked between rounds
   foeLoadout(G);
@@ -1225,7 +1275,7 @@ const pickWeapons = () => Object.keys(W).filter(id => owns(A, 'weapon', id));
 const pickAbils = () => Object.keys(ABIL).filter(id => haveAb(id));
 function openPick(g, n, full) {
   const t = Date.now();
-  g.phase = 'pick'; g.banner = ''; g.left = ROUND_S; g.pickN = n; g.pickTry = 0; g.pickStart = t; g.pickOpen = !!full;
+  g.phase = 'pick'; g.banner = ''; g.map = mapFor(g, n); g.left = ROUND_S; g.pickN = n; g.pickTry = 0; g.pickStart = t; g.pickOpen = !!full;
   g.pickTot = full ? START_S : QUICK_S;
   g.pickEnd = t + g.pickTot * 1000;
   g.hardEnd = t + (full ? START_S : QUICK_S + MENU_S) * 1000 + 3000;        // never wait longer than this for the other player
@@ -1465,6 +1515,7 @@ function stepRag(rg, dt, span) {
         const x = clamp(q.x, 8, WW - 8);
         if (x !== q.x) { q.x = q.px = x; }
         if (q.y > FLOOR - q.r) q.y = FLOOR - q.r;
+        for (const p of platsNow()) if (q.x > p.x && q.x < p.x + p.w && q.py <= p.y - q.r + 3 && q.y > p.y - q.r) q.y = p.y - q.r;
       }
     }
     for (const q of all) if (q.y >= FLOOR - q.r - .1) q.px += (q.x - q.px) * .12;      // floor friction
@@ -1475,7 +1526,7 @@ function drawRag(c, f, time, dt) {
   const rg = f.rag, p = rg.p, span = WSPAN[f.look.weapon], col = inkColor(f.look, time);
   stepRag(rg, dt, span);
   c.save();
-  c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(p[2].x, FLOOR + 4, 30, 6, 0, 0, 7); c.fill();
+  c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(p[2].x, groundY(p[2].x, p[2].y) + 4, 30, 6, 0, 0, 7); c.fill();
   c.strokeStyle = col; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round';
   if (COLORS[f.look.color].c === 'void') { c.shadowColor = '#b04dff'; c.shadowBlur = 19; }
   const line = (...ids) => { c.beginPath(); ids.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](p[i].x, p[i].y)); c.stroke(); };
@@ -1562,7 +1613,7 @@ function tick(ts) {
 }
 function update(dt) {
   const g = G, m = g.mine, f = g.foe;
-  g.pt += dt;
+  g.pt += dt; if (blind > 0) blind = Math.max(0, blind - dt);
   if (g.phase === 'wait') { g.waited += dt; if (g.waited > 20 && !g.done) { flash('Your opponent never joined.'); closeMatch(); } return; }
   maybeFight(g);
   if (g.phase === 'pick') checkPick(g);
@@ -1582,7 +1633,7 @@ function update(dt) {
       f.vx = n.vx; f.vy = n.vy;
     }
   } else {
-    if (fighting) botThink(f, m, dt);
+    if (fighting) { if (g.botBlind > 0) botStumble(g, dt); else botThink(f, m, dt); }
     stepFighter(f, m, fighting ? g.botInp : noPress(), dt);
   }
   if (!fighting && bolts.length) bolts.length = 0;
@@ -1728,15 +1779,16 @@ function levHeight(f, time, dt) {
 }
 function levFloor(c, f, time) {        // glowing ripples on the floor under the hover
   if (f.act === 'ko') return;
+  const gy = groundY(f.x, f.y);
   c.save(); c.lineWidth = 2;
   for (let i = 0; i < 3; i++) {
     const ph = (time * .7 + i / 3) % 1;
     c.strokeStyle = 'rgba(168,85,247,' + ((1 - ph) * .6).toFixed(3) + ')';
-    c.beginPath(); c.ellipse(f.x, FLOOR + 3, 14 + 36 * ph, 3 + 5 * ph, 0, 0, 7); c.stroke();
+    c.beginPath(); c.ellipse(f.x, gy + 3, 14 + 36 * ph, 3 + 5 * ph, 0, 0, 7); c.stroke();
   }
-  const g = c.createRadialGradient(f.x, FLOOR + 3, 2, f.x, FLOOR + 3, 34);
+  const g = c.createRadialGradient(f.x, gy + 3, 2, f.x, gy + 3, 34);
   g.addColorStop(0, 'rgba(190,130,255,.45)'); g.addColorStop(1, 'rgba(190,130,255,0)');
-  c.fillStyle = g; c.beginPath(); c.ellipse(f.x, FLOOR + 3, 34, 8, 0, 0, 7); c.fill();
+  c.fillStyle = g; c.beginPath(); c.ellipse(f.x, gy + 3, 34, 8, 0, 0, 7); c.fill();
   c.restore();
 }
 function levRunes(c, f, time, back) {        // five little diamonds orbiting the waist; the far half is drawn behind the body
@@ -1795,7 +1847,7 @@ function drawStick(c, f, time, dt) {
   c.save();
   if (f.owner) { levGhosts(c, f, p, lev, dt); c.save(); c.translate(0, -lev); drawAura(c, f, time); c.restore(); }
   // shadow
-  c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(f.x, FLOOR + 4, 28 * (1 - Math.min(.6, (FLOOR - f.y + lev) / 300)), 6, 0, 0, 7); c.fill();
+  c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(f.x, groundY(f.x, f.y) + 4, 28 * (1 - Math.min(.6, (groundY(f.x, f.y) - f.y + lev) / 300)), 6, 0, 0, 7); c.fill();
   if (f.owner) levFloor(c, f, time);
   c.translate(f.x, f.y - lev); c.scale(f.face, 1);
   if (f.owner) levRunes(c, f, time, true);
@@ -1925,9 +1977,10 @@ function abilityChip(f, x, y, isMe) {
   else if (f.ab === 'shield') { k = clamp(1 - f.abCd / SHIELD_CD, 0, 1); if (f.shield > 0) label += ' ON'; }
   else if (f.ab === 'blink') k = clamp(1 - f.abCd / BLINK_CD, 0, 1);
   else if (f.ab === 'clone') k = clamp(1 - f.abCd / CLONE_CD, 0, 1);
+  else if (f.ab === 'blackout') k = clamp(1 - f.abCd / BLACK_CD, 0, 1);
   cx.save();
   cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(x, y, w, h);
-  cx.fillStyle = { ban: '#a855f7', clone: '#6d28d9', heal: '#2f9e55', shield: '#3b8fe0', blink: '#14b8a6' }[f.ab] || '#e8a21a'; cx.fillRect(x, y, w * k, h);
+  cx.fillStyle = { ban: '#a855f7', clone: '#6d28d9', blackout: '#3b3550', heal: '#2f9e55', shield: '#3b8fe0', blink: '#14b8a6' }[f.ab] || '#e8a21a'; cx.fillRect(x, y, w * k, h);
   cx.strokeStyle = '#17151f'; cx.lineWidth = 2.5; cx.strokeRect(x, y, w, h);
   cx.font = '900 12px "Trebuchet MS",sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#17151f';
   cx.fillText((isMe ? '[E] ' : '') + label, x + w / 2, y + 13);
@@ -2019,7 +2072,7 @@ function fit() {
 }
 // The owner's arena: still light, so dark inks stay easy to see, but violet instead of notebook paper
 // (soft lavender gradient, orbs drifting up, a faint grid and a glowing floor line).
-function voidArena(time, l, t, rt) {
+function voidBase(time, l, t, rt) {
   const g = cx.createLinearGradient(0, t, 0, WH + 20);
   g.addColorStop(0, '#f3ecff'); g.addColorStop(1, '#d4c1f6');
   cx.fillStyle = g; cx.fillRect(l, t, rt - l, WH + 40 - t);
@@ -2029,28 +2082,54 @@ function voidArena(time, l, t, rt) {
     og.addColorStop(0, 'rgba(168,85,247,.3)'); og.addColorStop(1, 'rgba(168,85,247,0)');
     cx.fillStyle = og; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
   }
-  cx.strokeStyle = 'rgba(124,58,237,.14)'; cx.lineWidth = 1.5; cx.beginPath();
-  for (let y = WH - 4; y > t; y -= 32) { cx.moveTo(l, y); cx.lineTo(rt, y); }
-  for (let x = Math.floor(l / 64) * 64; x <= rt; x += 64) { cx.moveTo(x, t); cx.lineTo(x, WH + 20); }
-  cx.stroke();
-  cx.save(); cx.shadowColor = '#a855f7'; cx.shadowBlur = 14 + 4 * Math.sin(time * 3);
-  cx.strokeStyle = '#4c1d95'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(l, FLOOR + 5);
-  for (let x = Math.floor(l / 60) * 60; x <= rt + 60; x += 60) cx.lineTo(x, FLOOR + 5 + (Math.abs(x / 60) % 2 ? 1.6 : -1));
-  cx.stroke(); cx.restore();
 }
 // the owner's void arena shows for everyone in a match the owner is in, not just on the owner's own screen
 const voidMatch = () => isOwner() || !!(G && (G.mine.owner || G.foe.owner));
 function paper(time) {
-  const l = -view.x - 20, t = -view.y - 20, rt = WW + view.x + 20;
-  if (voidMatch()) return voidArena(time, l, t, rt);
-  cx.fillStyle = '#f6f0df'; cx.fillRect(l, t, rt - l, WH + 40 - t);
-  cx.strokeStyle = '#c7d6e8'; cx.lineWidth = 1.5; cx.beginPath();
-  for (let y = WH - 4; y > t; y -= 32) { cx.moveTo(l, y); cx.lineTo(rt, y); }
+  const l = -view.x - 20, t = -view.y - 20, rt = WW + view.x + 20, m = G.map, v = voidMatch();
+  if (v) voidBase(time, l, t, rt); else { cx.fillStyle = m.paper === 'blank' ? '#f8f3e4' : '#f6f0df'; cx.fillRect(l, t, rt - l, WH + 40 - t); }
+  cx.save(); cx.lineWidth = 1.5; cx.strokeStyle = cx.fillStyle = v ? 'rgba(124,58,237,.16)' : '#c7d6e8'; cx.beginPath();
+  if (m.paper === 'lined' || m.paper === 'grid') for (let y = WH - 4; y > t; y -= 32) { cx.moveTo(l, y); cx.lineTo(rt, y); }
+  if (m.paper === 'grid') for (let x = Math.floor(l / 32) * 32; x <= rt; x += 32) { cx.moveTo(x, t); cx.lineTo(x, WH + 20); }
   cx.stroke();
-  cx.strokeStyle = '#eea9a4'; cx.beginPath(); cx.moveTo(64 - view.x, t); cx.lineTo(64 - view.x, WH + 20); cx.stroke();
-  cx.strokeStyle = '#17151f'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(l, FLOOR + 5);
+  if (m.paper === 'dots') for (let y = WH - 4; y > t; y -= 32) for (let x = Math.floor(l / 32) * 32; x <= rt; x += 32) cx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  cx.restore();
+  if (m.paper === 'lined') { cx.strokeStyle = v ? 'rgba(168,85,247,.5)' : '#eea9a4'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(64 - view.x, t); cx.lineTo(64 - view.x, WH + 20); cx.stroke(); }
+  if (m.doodles) doodles(v);
+  cx.save(); if (v) { cx.shadowColor = '#a855f7'; cx.shadowBlur = 14 + 4 * Math.sin(time * 3); }
+  cx.strokeStyle = v ? '#4c1d95' : '#17151f'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(l, FLOOR + 5);
   for (let x = Math.floor(l / 60) * 60; x <= rt + 60; x += 60) cx.lineTo(x, FLOOR + 5 + (Math.abs(x / 60) % 2 ? 1.6 : -1));
-  cx.stroke();
+  cx.stroke(); cx.restore();
+  m.plats.forEach(p => drawPlat(p, v));
+}
+// pen doodles in the background of the Doodle Page
+function doodles(v) {
+  cx.save(); cx.strokeStyle = v ? 'rgba(91,33,182,.3)' : 'rgba(23,21,31,.22)'; cx.lineWidth = 3; cx.lineCap = cx.lineJoin = 'round';
+  [[180, 150, 0], [780, 140, 1], [480, 330, 2], [90, 300, 1], [880, 300, 0]].forEach(([x, y, k]) => {
+    cx.beginPath();
+    if (k === 0) for (let i = 0; i <= 5; i++) { const a = i * 2.513 - 1.57; cx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * 26, y + Math.sin(a) * 26); }
+    else if (k === 1) for (let i = 0; i < 60; i++) { const a = i * .3, r = 2 + i * .42; cx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    else { cx.arc(x, y, 28, 0, 7); cx.moveTo(x - 9, y - 7); cx.lineTo(x - 9, y - 3); cx.moveTo(x + 9, y - 7); cx.lineTo(x + 9, y - 3); cx.moveTo(x + Math.cos(.3) * 14, y + 5 + Math.sin(.3) * 14); cx.arc(x, y + 5, 14, .3, 2.84); }
+    cx.stroke();
+  });
+  cx.restore();
+}
+// a platform is a slab whose top edge is the walking surface (p.y)
+function drawPlat(p, v) {
+  const th = { sticky: 12, ruler: 18, card: 9, tape: 11, eraser: 24, book: 28 }[p.k], x = p.x, y = p.y, w = p.w, ink = v ? '#4c1d95' : '#17151f';
+  cx.save(); cx.lineJoin = 'round'; cx.lineWidth = 3; cx.strokeStyle = ink;
+  cx.fillStyle = 'rgba(0,0,0,.1)'; cx.fillRect(x + 5, y + 6, w, th);
+  if (v) { cx.shadowColor = '#a855f7'; cx.shadowBlur = 12; }
+  cx.fillStyle = v ? '#efe4ff' : p.k === 'ruler' ? '#f0cf6a' : p.k === 'card' ? '#fffdf6' : p.k === 'book' ? '#f3ead2' : p.k === 'eraser' ? '#f08aa8' : p.c;
+  cx.fillRect(x, y, w, th); cx.strokeRect(x, y, w, th); cx.shadowBlur = 0;
+  cx.strokeStyle = v ? 'rgba(76,29,149,.7)' : 'rgba(23,21,31,.75)'; cx.lineWidth = 2; cx.beginPath();
+  if (p.k === 'ruler') for (let i = 6; i < w; i += 10) { cx.moveTo(x + i, y); cx.lineTo(x + i, y + (i % 50 === 6 ? 11 : 6)); }
+  else if (p.k === 'card') { cx.strokeStyle = v ? '#a855f7' : '#e57373'; cx.moveTo(x + 4, y + 3); cx.lineTo(x + w - 4, y + 3); }
+  else if (p.k === 'sticky') { cx.setLineDash([8, 6]); cx.moveTo(x + 10, y + th / 2); cx.lineTo(x + w - 10, y + th / 2); }
+  else if (p.k === 'tape') { cx.save(); cx.beginPath(); cx.rect(x, y, w, th); cx.clip(); cx.beginPath(); for (let i = -th; i < w; i += 14) { cx.moveTo(x + i, y + th); cx.lineTo(x + i + th, y); } cx.stroke(); cx.restore(); cx.beginPath(); }
+  else if (p.k === 'eraser') { cx.fillStyle = v ? '#c9a8f5' : '#4a7fd0'; cx.fillRect(x + w * .35, y, w * .3, th); cx.strokeRect(x + w * .35, y, w * .3, th); }
+  else if (p.k === 'book') { cx.fillStyle = v ? '#c9a8f5' : p.c; cx.fillRect(x, y + th - 10, w, 10); cx.strokeRect(x, y + th - 10, w, 10); cx.moveTo(x + 8, y + 7); cx.lineTo(x + w - 8, y + 7); cx.moveTo(x + 8, y + 13); cx.lineTo(x + w - 8, y + 13); }
+  cx.stroke(); cx.restore();
 }
 function text(s, x, y, size, color, align) {
   cx.font = '900 ' + size + 'px "Trebuchet MS",sans-serif'; cx.textAlign = align || 'center'; cx.lineJoin = 'round';
@@ -2140,6 +2219,11 @@ function render(time, dt) {
   else if (g.phase === 'count') { const s = Math.ceil((g.at - now()) / 1000); b = s > 3 ? 'ROUND ' + g.round : s + ''; }
   else if (g.phase === 'fight' && g.pt < .7) b = 'FIGHT!';
   if (b) text(b, WW / 2, 190, b.length > 14 ? 36 : 64, hot);
+  if (g.map && (g.phase === 'count' || (g.phase === 'fight' && g.pt < .7))) text(g.map.name, WW / 2, 222, 18, '#6b6478');
+  if (blind > 0) {          // Blackout: the screen drops to black, flickers once, then fades back
+    const e = BLACK_TIME - blind, a = e < .08 ? e / .08 : blind < .4 ? blind / .4 : (e > .25 && e < .4 && Math.sin(e * 90) > .6 ? .55 : 1);
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = a; cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); cx.globalAlpha = 1;
+  }
 }
 // standing preview used by the lobby and the locker
 const pvF = {};
