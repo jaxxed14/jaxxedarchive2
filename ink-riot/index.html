@@ -13,6 +13,7 @@
     2) Realtime Database > Rules > make sure the rules cover the "inkriot" block (prices, training cap and ownership are checked there), then Publish
     accounts/{uid}           saved account (only its owner can read or change it)
     board/{uid}              the leaderboard: name and numbers copied from the account (any player can read it)
+    profiles/{uid}           public profile: name, look, stats and past usernames (any player can read it)
     online/{uid}             who is on right now
     challenges/{to}/{from}   invites (same flow as Duel Chess)
     matches/{id}             live match, only the two players can read it
@@ -133,6 +134,20 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 #boardList .rank{width:34px;flex:none;color:var(--mu);font-weight:800}
 #boardList .urow.mine{border:1px solid var(--gold)}
 #boardList .val{font-weight:800;color:var(--gold);white-space:nowrap}
+.pfl{cursor:pointer}.pfl:hover{text-decoration:underline}
+#boardList .urow{cursor:pointer}#boardList .urow:hover{background:rgba(255,255,255,.1)}
+#hello{cursor:pointer}#mePv{cursor:pointer}
+#profM .card{max-width:460px}
+#pfTop{display:flex;gap:14px;align-items:center;text-align:left}
+#pfPv{width:130px;height:165px;background:var(--paper);border-radius:12px;flex:none}
+#pfName{font-size:22px;font-weight:900;word-break:break-all}
+#pfStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#pfStats div{background:rgba(255,255,255,.05);border-radius:10px;padding:7px 4px}
+#pfStats b{display:block;font-size:17px;color:var(--gold)}#pfStats span{font-size:11px;color:var(--mu)}
+#pfPast{text-align:left;font-size:14px}
+#pfPast .pn{display:flex;justify-content:space-between;gap:8px;padding:5px 10px;border-radius:9px;background:rgba(255,255,255,.05);margin-top:5px}
+#pfPast .pn s{color:var(--mu);text-decoration-color:rgba(255,255,255,.35)}
+@media(max-width:420px){#pfTop{flex-direction:column;text-align:center}}
 /* the site owner: purple aura, OWNER tag and exclusive cosmetics (decided from the account id in the script, never from the username) */
 .own{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.6px;color:#fff;background:linear-gradient(90deg,#6d28d9,#a855f7);border-radius:7px;padding:1px 7px;margin-left:6px;vertical-align:middle;white-space:nowrap;box-shadow:0 0 9px rgba(168,85,247,.75)}
 .own.mod{background:linear-gradient(90deg,#0369a1,#0ea5e9);box-shadow:0 0 9px rgba(14,165,233,.75)}
@@ -172,12 +187,10 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
   <section id="s-name" class="card hidden">
     <div class="seg"><button type="button" class="btn on" id="tabIn">Log in</button><button type="button" class="btn" id="tabUp">Create account</button></div>
     <form id="authForm" autocomplete="on">
-      <div class="warn up hidden"><strong>&#9888; YOUR USERNAME IS FINAL</strong>You can never rename it. The only way to get a different one is to delete your account, which erases your level, coins, weapons and cosmetics.</div>
       <input type="text" id="nameInput" name="username" maxlength="14" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Username">
       <input type="password" id="passInput" name="password" maxlength="64" autocomplete="current-password" placeholder="Password">
       <input type="password" id="pass2Input" class="up hidden" maxlength="64" autocomplete="new-password" placeholder="Type the password again">
       <p class="muted small up hidden">Username: 3-14 letters, numbers or _. Password: at least 6 characters. There is no email, so <b>a forgotten password cannot be reset</b>. Don't use your real name.</p>
-      <label class="check up hidden"><input type="checkbox" id="agree"><span>I understand my username is <b>permanent</b>.</span></label>
       <label class="check"><input type="checkbox" id="stay"><span>Keep me logged in <span class="muted">(leave off on a shared or school computer)</span></span></label>
       <button type="submit" id="nameBtn" class="btn p big">Log in</button>
     </form>
@@ -194,7 +207,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
       <button id="lockerB" class="btn big">Shop</button>
       <button id="boardB" class="btn big">Leaderboard</button>
       <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b> &middot; Ability <b>E</b> (buy one in the Shop)</p>
-      <div class="links"><button id="outB" class="btn link">Log out</button><button id="pwB" class="btn link">Change password</button><button id="delB" class="btn link">Delete account</button></div>
+      <div class="links"><button id="outB" class="btn link">Log out</button><button id="pwB" class="btn link">Change password</button><button id="renB" class="btn link">Change username</button><button id="delB" class="btn link">Delete account</button></div>
     </div>
     <div class="card">
       <h2>Players online</h2>
@@ -242,10 +255,26 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
 
 <div id="perf" class="hidden"><div id="perfTx"></div><canvas id="perfG" width="120" height="30"></canvas></div>
 
-<div id="finalM" class="modal hidden"><div class="card">
-  <h2>Last chance to check</h2><div class="bigname" id="finalName"></div>
-  <div class="warn"><strong>THIS CANNOT BE CHANGED</strong>This is your name for as long as the account exists.</div>
-  <div class="crow"><button class="btn" id="finalNo">Go back</button><button class="btn p" id="finalYes">Lock it in forever</button></div>
+<div id="renM" class="modal hidden"><div class="card">
+  <h2>Change username</h2>
+  <p class="small">Right now you're <b id="renOld"></b>.</p>
+  <p class="muted small">You can change it once every 7 days. Only one player can have a name at a time, so your old name is up for grabs once you switch. Your old names show on your profile.</p>
+  <div id="renWait" class="msg hidden"></div>
+  <div id="renForm">
+    <input type="text" id="renNew" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="New username">
+    <input type="password" id="renPw" maxlength="64" autocomplete="current-password" placeholder="Your password" style="margin-top:8px">
+    <p class="muted small" style="margin-top:6px">3-14 letters, numbers or _. You'll log in with the new name from now on.</p>
+  </div>
+  <div id="renMsg" class="msg"></div>
+  <div class="crow"><button class="btn" id="renNo">Cancel</button><button class="btn p" id="renYes">Change it: <span class="coins" style="color:inherit">&minus;5 coins</span></button></div>
+</div></div>
+<div id="profM" class="modal hidden"><div class="card">
+  <div id="pfTop"><canvas id="pfPv" width="260" height="330"></canvas><div style="flex:1;min-width:0">
+    <div id="pfName"></div><div class="small muted" id="pfSub"></div></div></div>
+  <div id="pfStats"></div>
+  <div id="pfPast"></div>
+  <p class="muted small hidden" id="pfNote"></p>
+  <div class="crow"><button class="btn p hidden" id="pfInv">Invite</button><button class="btn" id="pfX">Close</button></div>
 </div></div>
 <div id="delM" class="modal hidden"><div class="card">
   <h2>Delete your account?</h2>
@@ -492,6 +521,7 @@ function onAccount() {
   if (mode === 'locker') renderShop();
   setOnline();
   postScore();
+  postProfile();
 }
 function setOnline() {
   if (!A) return;
@@ -506,7 +536,7 @@ function go(m) {
   mode = m;
   ['load', 'name', 'lobby', 'locker', 'match'].forEach(k => show('s-' + k, k === m));
   document.body.classList.toggle('playing', m === 'match');
-  if (m !== 'lobby') show('boardM', false);
+  if (m !== 'lobby') { show('boardM', false); show('profM', false); show('renM', false); prof = null; }
   if (m === 'lobby') { renderMe(); renderUsers(); renderPend(); }
   if (m === 'locker') renderShop();
   renderInv();
@@ -571,11 +601,12 @@ function enter(data) {
   A = norm(data);
   const acc = R('accounts/' + me.id), on = R('online'), ch = R('challenges/' + me.id);
   const f1 = acc.on('value', s => { const v = s.val(); if (v) { A = norm(v); onAccount(); } });
-  const f2 = on.on('value', s => { usersData = s.val() || {}; renderUsers(); });
+  const f2 = on.on('value', s => { usersData = s.val() || {}; renderUsers(); if (prof) renderProfile(); });
   const f3 = ch.on('value', onChallenges);
   unsub = [() => acc.off('value', f1), () => on.off('value', f2), () => ch.off('value', f3)];
-  setOnline(); postScore(); go('lobby');
+  setOnline(); postScore(); postProfile(); go('lobby');
   document.documentElement.classList.toggle('owner', isOwner());
+  finishRename().catch(() => {});
   if (isOwner()) welcomeChime();
 }
 // browsers keep pages silent until the first tap or key press, so if there hasn't been one yet the chime waits for it
@@ -593,7 +624,7 @@ function leaveAccount() {
   A = null; me.id = ''; invList = []; seenInv = {}; usersData = {};
   document.documentElement.classList.remove('owner');
   boardSent = ''; boardData = null;
-  ['delM', 'pwM', 'endM', 'finalM', 'boardM'].forEach(k => show(k, false));
+  ['delM', 'pwM', 'endM', 'renM', 'profM', 'boardM'].forEach(k => show(k, false)); prof = null;
   $('authForm').reset(); $('nameMsg').textContent = ''; setTab(false);
   go('name');
 }
@@ -614,6 +645,7 @@ function validName(n) {
   if (!/^[A-Za-z0-9_]{3,14}$/.test(n)) return 'Use 3-14 letters, numbers or underscores.';
   const leet = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't' };
   const flat = n.toLowerCase().replace(/_/g, '').replace(/[013457]/g, c => leet[c]);
+  if (flat.indexOf('jaxxed') !== -1 && !isOwner()) return 'That username is reserved.';
   if (['fuck', 'shit', 'bitch', 'cunt', 'porn', 'nazi', 'rape', 'slut', 'whore', 'nigg', 'fag', 'hitler', 'penis', 'vagina', 'sex', 'sketchbot'].some(b => flat.indexOf(b) !== -1)) return 'Please pick a different username.';
   return '';
 }
@@ -638,10 +670,9 @@ async function submitAuth(e) {
   const n = $('nameInput').value.trim(), pw = $('passInput').value, say = t => { $('nameMsg').textContent = t; };
   say('');
   if (signUp) {
-    const err = validName(n) || validPass(pw, n) || (pw !== $('pass2Input').value ? "The two passwords don't match." : '') || (!$('agree').checked ? 'Tick the box to confirm your username is permanent.' : '');
+    const err = validName(n) || validPass(pw, n) || (pw !== $('pass2Input').value ? "The two passwords don't match." : '');
     if (err) return say(err);
-    $('finalName').textContent = n; show('finalM');
-    return;
+    return createAccount(n);
   }
   if (!/^[A-Za-z0-9_]{3,14}$/.test(n) || !pw) return say('Wrong username or password.');
   busy = true; $('nameBtn').disabled = true;
@@ -649,19 +680,18 @@ async function submitAuth(e) {
   catch (err) { say(friendly(err)); }
   finally { busy = false; $('nameBtn').disabled = false; }
 }
-async function createAccount() {
+async function createAccount(name) {
   if (busy) return; busy = true;
-  const name = $('finalName').textContent;
-  signingUp = true;
+  signingUp = true; $('nameBtn').disabled = true;
   try {
     await persist();
     const cred = await withTimeout(AUTH.createUserWithEmailAndPassword(name.toLowerCase() + MAIL, $('passInput').value), 15000);
     await cred.user.updateProfile({ displayName: name }).catch(() => {});     // keeps the capital letters
-    show('finalM', false); $('authForm').reset();
+    $('authForm').reset();
     signingUp = false;
     await signedIn(AUTH.currentUser);
-  } catch (e) { show('finalM', false); $('nameMsg').textContent = friendly(e); }
-  finally { signingUp = false; busy = false; }
+  } catch (e) { $('nameMsg').textContent = friendly(e); }
+  finally { signingUp = false; busy = false; $('nameBtn').disabled = false; }
 }
 // Firebase wants the password again before anything serious
 const recheck = pw => AUTH.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(AUTH.currentUser.email, pw));
@@ -673,6 +703,8 @@ async function deleteAccount() {
     stopOut(); closeMatch(true); dropListeners();
     await R('online/' + me.id).remove(); await R('challenges/' + me.id).remove();
     await R('board/' + me.id).remove().catch(() => {});     // off the leaderboard too
+    await R('profiles/' + me.id).remove().catch(() => {});
+    profSent = '';
     boardSent = '';
     await withTimeout(R('accounts/' + me.id).remove(), 12000);
     await withTimeout(AUTH.currentUser.delete(), 12000);
@@ -696,6 +728,122 @@ async function changePassword() {
   finally { busy = false; }
 }
 
+/* ---------- changing your username ----------
+   The username is also the login (it's turned into name + MAIL), so a rename moves the login first. Firebase Auth
+   only lets one account have an address, so two players can never hold the same name, and the old one is free
+   right after. Then the old name goes into profiles/{uid}/past and the account takes the new name, +5 coins
+   (the rename "costs" -5) and the time, which the database rules use to allow it only once every 7 days.
+   If the page closes halfway, finishRename() completes it the next time the player loads in. */
+const RENAME_GAP = 7 * 24 * 3600 * 1000;
+const renameLeft = () => A && A.renamedAt ? Math.max(0, A.renamedAt + RENAME_GAP - now()) : 0;
+function waitText(ms) {
+  const h = Math.ceil(ms / 3600000);
+  return h > 24 ? Math.ceil(ms / 86400000) + ' days' : h + (h === 1 ? ' hour' : ' hours');
+}
+function openRename() {
+  if (!A) return;
+  $('renOld').textContent = A.name; $('renNew').value = ''; $('renPw').value = ''; $('renMsg').textContent = '';
+  const left = renameLeft();
+  show('renWait', left > 0); show('renForm', !left); $('renYes').disabled = left > 0;
+  if (left) $('renWait').textContent = 'You changed your name recently. You can change it again in ' + waitText(left) + '.';
+  show('renM');
+  if (!left) setTimeout(() => $('renNew').focus(), 50);
+}
+function renameErr(e) {
+  const code = (e && e.code) || '';
+  if (/email-already-in-use/.test(code)) return 'Someone already has that username.';
+  if (/operation-not-allowed/.test(code)) return "Renaming isn't switched on yet. The site owner needs to turn off Email enumeration protection in Firebase.";
+  if (/permission_denied/i.test(String((e && e.message) || e))) return "Renaming isn't switched on yet. The site owner needs to publish the new database rules.";
+  return friendly(e);
+}
+async function renameAccount() {
+  if (busy || !A || renameLeft()) return;
+  const n = $('renNew').value.trim(), pw = $('renPw').value, say = t => { $('renMsg').textContent = t; };
+  const err = n === A.name ? "That's already your username." : validName(n) || (!pw ? 'Type your password to confirm.' : '');
+  if (err) return say(err);
+  busy = true; $('renYes').disabled = true; say('Changing\u2026');
+  const user = AUTH.currentUser, old = A.name;
+  let moved = false;
+  try {
+    await withTimeout(recheck(pw), 15000);
+    if (n.toLowerCase() !== old.toLowerCase()) { await withTimeout(user.updateEmail(n.toLowerCase() + MAIL), 15000); moved = true; }
+    await user.updateProfile({ displayName: n }).catch(() => {});
+    await finishRename(true);
+    show('renM', false); flash('You are now ' + n + '. Here are 5 coins for your trouble.');
+    sfx.buy();
+  } catch (e) {
+    say(renameErr(e));
+    // the database said no after the login had already moved: put the login back so the two stay matched
+    if (moved) await withTimeout(user.updateEmail(old.toLowerCase() + MAIL), 15000).catch(() => {});
+    await user.updateProfile({ displayName: old }).catch(() => {});
+  }
+  finally { busy = false; $('renYes').disabled = !!renameLeft(); }
+}
+// the login already has the new name: record the old one and move the account over. Safe to run more than once.
+async function finishRename(strict) {
+  const user = AUTH.currentUser;
+  if (!A || !user || !user.email) return;
+  const low = user.email.split('@')[0], shown = user.displayName;
+  const nn = shown && shown.toLowerCase() === low ? shown : low;
+  if (nn === A.name) return;
+  if (!strict && low === A.name.toLowerCase()) return;     // same login, only the capitals differ: nothing was left half done
+  await user.getIdToken(true);     // the database rules read the login name from this token
+  const old = A.name;
+  if (old.toLowerCase() !== nn.toLowerCase()) await withTimeout(R('profiles/' + me.id + '/past').push({ n: old, t: TS }), 12000);
+  const ok = await mutate('rename', nn, a => { a.name = nn; a.coins += 5; a.renamedAt = TS; });
+  if (!ok && strict) throw new Error('permission_denied');
+}
+
+/* ---------- profiles ----------
+   Accounts are private, so like the leaderboard, each player copies what others may see to profiles/{uid}.
+   The rules only accept a name and numbers that match the account. Past usernames can only be added, never removed. */
+let profSent = '', prof = null;
+function postProfile() {
+  if (!A || !me.id) return;
+  const row = { name: A.name, lv: A.lv, xp: A.xp, wins: A.wins, losses: A.losses, pvp: A.pvp, look: Object.assign(lookOf(A.eq, isOwner()), { weapon: myWeapon() }), ab: myAbility() };
+  const sig = me.id + JSON.stringify(row);
+  if (sig === profSent) return;
+  profSent = sig;
+  R('profiles/' + me.id).update(row).catch(() => { profSent = ''; });
+}
+async function openProfile(id) {
+  if (!id || !A) return;
+  const known = Object.values(usersData).find(u => u && u.id === id) || (boardData && boardData[id]) || (id === me.id ? { name: A.name, lv: A.lv } : {});
+  prof = { id: id, name: known.name || '', lv: known.lv || 1, look: null, loading: true };
+  renderProfile(); show('profM');
+  try {
+    const v = (await withTimeout(R('profiles/' + id).once('value'), 12000)).val();
+    if (!prof || prof.id !== id) return;
+    prof = Object.assign(prof, v || {}, { loading: false, missing: !v || !v.look });
+    if (id === me.id) prof = Object.assign(prof, { name: A.name, lv: A.lv, xp: A.xp, wins: A.wins, losses: A.losses, pvp: A.pvp, look: Object.assign(lookOf(A.eq, isOwner()), { weapon: myWeapon() }), ab: myAbility(), missing: false });
+  } catch (e) {
+    if (!prof || prof.id !== id) return;
+    prof.loading = false; prof.missing = true;
+    prof.err = /permission_denied/i.test(String((e && e.message) || e)) ? "Profiles aren't switched on yet. The site owner needs to publish the new database rules." : friendly(e);
+  }
+  renderProfile();
+}
+function renderProfile() {
+  const p = prof; if (!p) return;
+  $('pfName').innerHTML = esc(p.name || 'Player') + lvTag(p.lv) + ownTag(p.id);
+  const wpn = p.look && W[p.look.weapon] ? W[p.look.weapon].name : '';
+  const ab = p.ab && ABIL[p.ab] && p.ab !== 'none' ? ABIL[p.ab].name : '';
+  $('pfSub').innerHTML = p.loading ? 'Loading&hellip;' : (wpn ? 'Fights with <b>' + esc(wpn) + '</b>' + (ab ? ' &middot; ' + esc(ab) : '') : '') + (p.id === me.id ? '<br>This is you' : '');
+  const st = (v, l) => '<div><b>' + (v == null ? '&ndash;' : (+v || 0).toLocaleString()) + '</b><span>' + l + '</span></div>';
+  const played = p.wins == null ? null : (+p.wins || 0) + (+p.losses || 0);
+  $('pfStats').innerHTML = st(p.lv, 'Level') + st(p.wins, 'Wins') + st(p.losses, 'Losses') + st(p.pvp, 'Players beaten') + st(played, 'Matches played') + st(p.xp, 'Total XP');
+  const seen = {}, past = Object.values(p.past || {}).filter(x => x && x.n && x.n !== p.name && !seen[x.n] && (seen[x.n] = 1)).sort((a, b) => (b.t || 0) - (a.t || 0));
+  const day = t => t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  $('pfPast').innerHTML = p.loading ? '' : '<b>Past usernames</b>' + (past.length
+    ? past.map(x => '<div class="pn"><s>' + esc(x.n) + '</s><span class="muted small">until ' + day(x.t) + '</span></div>').join('')
+    : '<div class="muted small" style="margin-top:4px">' + (p.id === me.id ? "You haven't" : "They haven't") + ' changed their name.</div>');
+  const note = p.err || (p.missing && !p.loading ? "Their character shows up after they next play." : '');
+  $('pfNote').textContent = note; show('pfNote', !!note);
+  const on = Object.values(usersData).find(u => u && u.id === p.id);
+  show('pfInv', !!on && p.id !== me.id && mode === 'lobby');
+  $('pfInv').disabled = !on || !!on.g || !!out;
+}
+
 /* ---------- lobby ---------- */
 let usersData = {};
 function renderMe() {
@@ -714,7 +862,7 @@ function renderUsers() {
   $('cnt').textContent = all.length + ' other player' + (all.length === 1 ? '' : 's') + ' online';
   const l = all.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   $('ulist').innerHTML = l.length ? l.map(u =>
-    '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + '"><span class="un">' + esc(u.name) + lvTag(u.lv) + ownTag(u.id) + '</span>' + (u.g ? '<span class="tag">In match</span>' : '') +
+    '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + '"><span class="un pfl" data-pf="' + esc(u.id) + '" title="See profile">' + esc(u.name) + lvTag(u.lv) + ownTag(u.id) + '</span>' + (u.g ? '<span class="tag">In match</span>' : '') +
     '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button></div>').join('')
     : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
 }
@@ -749,7 +897,7 @@ function renderBoard() {
   const key = boardTab;
   const all = Object.keys(boardData).map(id => Object.assign({ id: id }, boardData[id])).filter(u => u.name)
     .sort((a, b) => (b[key] || 0) - (a[key] || 0) || (b.xp || 0) - (a.xp || 0) || a.name.localeCompare(b.name));
-  const row = (u, i) => '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + (u.id === me.id ? ' mine' : '') + '"><span class="rank">#' + (i + 1) + '</span><span class="un">' + esc(u.name) + ownTag(u.id) +
+  const row = (u, i) => '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + (u.id === me.id ? ' mine' : '') + '" data-pf="' + esc(u.id) + '" title="See profile"><span class="rank">#' + (i + 1) + '</span><span class="un">' + esc(u.name) + ownTag(u.id) +
     '</span><span class="val">' + (key === 'lv' ? 'Level ' + (+u.lv || 1) : (+u[key] || 0).toLocaleString()) + '</span></div>';
   const mineAt = all.findIndex(u => u.id === me.id);
   $('boardList').innerHTML = (all.slice(0, 25).map(row).join('') + (mineAt >= 25 ? row(all[mineAt], mineAt) : '')) || '<p class="muted">Nobody is on the board yet.</p>';
@@ -1649,6 +1797,7 @@ function tick(ts) {
   const dt = Math.min(.033, (ts - last) / 1000 || 0); last = ts;
   if (mode === 'lobby' && A) preview($('mePv'), curEq(), ts / 1000);
   if (mode === 'locker' && A) preview($('lkPv'), pvEq || curEq(), ts / 1000);
+  if (prof && prof.look && !$('profM').classList.contains('hidden')) preview($('pfPv'), prof.look, ts / 1000, { owner: prof.id === OWNER_UID, ab: prof.ab });
   if (mode !== 'match' || !G) return;
   update(dt);
   if (!G) return;          // the match closed during this step (a banned bot, an opponent who never came)
@@ -2355,18 +2504,19 @@ function render(time, dt) {
 // standing preview used by the lobby and the locker
 const pvF = {};
 let pvEq = null, pvAb = null, pvAct = 0;
-function preview(canvas, eq, time) {
+function preview(canvas, eq, time, who) {
   const c = canvas.getContext('2d'), key = canvas.id;
   const f = pvF[key] || (pvF[key] = { x: 0, y: 0, vx: 0, vy: 0, face: 1, act: 'idle', t: 0, side: 0, walk: 0, inv: 0, pose: null });
   const dt = clamp(time - (f.at || time), 0, .05); f.at = time; f.t += dt;
-  f.look = lookOf(eq, isOwner()); f.owner = isOwner();
-  f.ab = key === 'lkPv' ? (pvAb || myAbility()) : myAbility(); f.abCd = 0; f.shotT = 0; f.healLeft = HEAL_USES;      // the preview wears your ability too
-  if (key === 'lkPv') {
+  const own = who ? who.owner : isOwner();
+  f.look = lookOf(eq, own); f.owner = own;
+  f.ab = who ? (ABIL[who.ab] ? who.ab : 'none') : key === 'lkPv' ? (pvAb || myAbility()) : myAbility(); f.abCd = 0; f.shotT = 0; f.healLeft = HEAL_USES;      // the preview wears your ability too
+  if (key === 'lkPv' || key === 'pfPv') {
     const cyc = time % 3.6, a = cyc < 2 ? 'idle' : cyc < 2.5 ? 'light' : cyc < 2.9 ? 'idle' : 'heavy';
     if (a !== f.act) { f.act = a; f.t = 0; }
   }
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
-  const small = key === 'mePv', k = (small ? 1.7 : 2.1) * (f.owner ? .88 : 1);      // a bit smaller for the owner so the hover fits
+  const small = key === 'mePv' || key === 'pfPv', k = (small ? 1.7 : 2.1) * (f.owner ? .88 : 1);      // a bit smaller for the owner so the hover fits
   c.setTransform(k, 0, 0, k, canvas.width * (small ? .45 : .36), canvas.height - 18 - FLOOR * k);
   f.x = 0; f.y = FLOOR;
   drawStick(c, f, time, dt);
@@ -2504,8 +2654,6 @@ document.querySelectorAll('#pad button').forEach(b => {
 $('authForm').addEventListener('submit', submitAuth);
 $('tabIn').addEventListener('click', () => setTab(false));
 $('tabUp').addEventListener('click', () => setTab(true));
-$('finalNo').addEventListener('click', () => show('finalM', false));
-$('finalYes').addEventListener('click', createAccount);
 $('retryB').addEventListener('click', () => { if (AUTH && AUTH.currentUser) signedIn(AUTH.currentUser); else location.reload(); });
 $('outB').addEventListener('click', logOut);
 $('pwB').addEventListener('click', () => { $('pwOld').value = $('pwNew').value = ''; $('pwMsg').textContent = ''; show('pwM'); });
@@ -2524,7 +2672,20 @@ $('boardB').addEventListener('click', openBoard);
 $('boardX').addEventListener('click', () => show('boardM', false));
 $('boardTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { boardTab = b.dataset.b; if (boardData) renderBoard(); else document.querySelectorAll('#boardTabs button').forEach(x => x.classList.toggle('on', x === b)); } });
 $('search').addEventListener('input', renderUsers);
-$('ulist').addEventListener('click', e => { const b = e.target.closest('[data-inv]'); if (b && !b.disabled) sendInvite(b.dataset.inv); });
+$('ulist').addEventListener('click', e => {
+  const b = e.target.closest('[data-inv]'), pf = e.target.closest('[data-pf]');
+  if (b && !b.disabled) sendInvite(b.dataset.inv); else if (pf) openProfile(pf.dataset.pf);
+});
+$('boardList').addEventListener('click', e => { const pf = e.target.closest('[data-pf]'); if (pf) openProfile(pf.dataset.pf); });
+$('hello').addEventListener('click', () => openProfile(me.id));
+$('mePv').addEventListener('click', () => openProfile(me.id));
+$('pfX').addEventListener('click', () => { show('profM', false); prof = null; });
+$('profM').addEventListener('click', e => { if (e.target === $('profM')) { show('profM', false); prof = null; } });
+$('pfInv').addEventListener('click', () => { const id = prof && prof.id; show('profM', false); show('boardM', false); prof = null; if (id) sendInvite(id); });
+$('renB').addEventListener('click', openRename);
+$('renNo').addEventListener('click', () => show('renM', false));
+$('renYes').addEventListener('click', renameAccount);
+$('renPw').addEventListener('keydown', e => { if (e.key === 'Enter') renameAccount(); });
 $('pendX').addEventListener('click', stopOut);
 $('invBox').addEventListener('click', e => {
   const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
