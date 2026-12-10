@@ -71,7 +71,9 @@
         'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone',
         'Loading screen: it now shows real progress (page, fonts, site status and the menu\u2019s game pictures) and goes away as soon as everything is ready, instead of always waiting 3 seconds'
       ],
-      removed: []
+      removed: [
+        'Tip button under \u201cGot an idea?\u201d on the menu'
+      ]
     },
     {
       version: '1.3.0',
