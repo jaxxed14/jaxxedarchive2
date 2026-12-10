@@ -367,7 +367,7 @@ const COLORS = {
   black: { name: 'Black Ink', c: '#17151f', price: 0 }, red: { name: 'Red Ink', c: '#d9352b', price: 0 },
   blue: { name: 'Blue Ink', c: '#2257d6', price: 0 }, green: { name: 'Green Ink', c: '#188a45', price: 80 },
   purple: { name: 'Purple Ink', c: '#7b3fd1', price: 120 }, orange: { name: 'Orange Ink', c: '#e8731a', price: 120 },
-  pink: { name: 'Pink Ink', c: '#ffc1cc', price: 150 }, rainbow: { name: 'Rainbow Ink', c: 'rainbow', price: 900, lv: 12 },
+  pink: { name: 'Pink Ink', c: '#ffc1cc', edge: '#17151f', price: 150 }, rainbow: { name: 'Rainbow Ink', c: 'rainbow', price: 900, lv: 12 },
   gold: { name: 'Gold Ink', c: '#c89400', wins: 25 },
   'void': { name: 'Void Ink', c: 'void', owner: true }
 };
@@ -1538,11 +1538,11 @@ function drawRag(c, f, time, dt) {
   c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(p[2].x, groundY(p[2].x, p[2].y) + 4, 30, 6, 0, 0, 7); c.fill();
   c.strokeStyle = col; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round';
   if (COLORS[f.look.color].c === 'void') { c.shadowColor = '#b04dff'; c.shadowBlur = 19; }
-  const line = (...ids) => { c.beginPath(); ids.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](p[i].x, p[i].y)); c.stroke(); };
+  const line = (...ids) => { c.beginPath(); ids.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](p[i].x, p[i].y)); inkStroke(c, f.look); };
   c.save(); c.globalAlpha *= .62; line(1, 7, 8); line(2, 9, 10); c.restore();
   line(2, 1, 0); line(2, 5, 6);
   c.save(); c.translate(p[0].x, p[0].y); c.rotate(Math.atan2(p[0].x - p[1].x, p[1].y - p[0].y)); c.scale(f.face, 1);
-  c.fillStyle = '#f6f0df'; c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#f6f0df'; c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fill(); inkStroke(c, f.look);
   c.shadowBlur = 0;
   drawFace(c, f.look.face, [0, 0], col, 'ko'); drawHat(c, f.look.hat, [0, 0], col, time);
   c.restore();
@@ -1752,6 +1752,12 @@ function targetPose(f, time) {
     default: return idle;
   }
 }
+// light inks (Pink) get a thin black outline drawn under each stroke so they don't vanish on the paper
+function inkStroke(c, look) {
+  const e = look && COLORS[look.color] && COLORS[look.color].edge;
+  if (e) { c.save(); c.shadowBlur = 0; c.strokeStyle = e; c.lineWidth += 3; c.stroke(); c.restore(); }
+  c.stroke();
+}
 function inkColor(look, time) {
   const c = COLORS[look.color].c;
   if (c === 'rainbow') return 'hsl(' + ((time * 140) % 360) + ',80%,45%)';
@@ -1878,12 +1884,12 @@ function drawStick(c, f, time, dt) {
   }
   c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round';
   glow(true);
-  const limb = (o, a, l) => { const m = end(o, a[0], l), e = end(m, a[1], l); c.beginPath(); c.moveTo(o[0], o[1]); c.lineTo(m[0], m[1]); c.lineTo(e[0], e[1]); c.stroke(); return e; };
+  const limb = (o, a, l) => { const m = end(o, a[0], l), e = end(m, a[1], l); c.beginPath(); c.moveTo(o[0], o[1]); c.lineTo(m[0], m[1]); c.lineTo(e[0], e[1]); inkStroke(c, f.look); return e; };
   c.save(); c.globalAlpha *= .62; limb(sh, p.a2, 22); limb(hip, p.l2, 24); c.restore();
   drawGear(c, f, hip, neck, time, aiming);
-  c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(neck[0], neck[1]); c.stroke();
+  c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(neck[0], neck[1]); inkStroke(c, f.look);
   limb(hip, p.l1, 24);
-  c.fillStyle = '#f6f0df'; c.beginPath(); c.arc(head[0], head[1], 14, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#f6f0df'; c.beginPath(); c.arc(head[0], head[1], 14, 0, 7); c.fill(); inkStroke(c, f.look);
   glow(false);
   drawFace(c, f.look.face, head, col, f.act);
   drawHat(c, f.look.hat, head, col, time);
@@ -1909,7 +1915,7 @@ function drawStick(c, f, time, dt) {
   else if (aiming) drawAimCrossbow(c, hand, f.shotT);
   else {
     drawWeapon(c, f.look.weapon, hand, p.wa, col, time, f.act);
-    if (f.look.weapon === 'fists') { glow(true); c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
+    if (f.look.weapon === 'fists') { glow(true); c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); if (COLORS[f.look.color].edge) { c.save(); c.lineWidth = 2; c.strokeStyle = COLORS[f.look.color].edge; c.stroke(); c.restore(); } c.fill(); }
   }
   glow(false);
   if (f.owner) levRunes(c, f, time, false);
@@ -2289,10 +2295,12 @@ function preview(canvas, eq, time) {
 let tab = 'weapon';
 // abilities that can't be bought (Shadow Clone, the owner's Ban Hammer) get their own "Special" tab, but only for accounts that have one
 const specialIds = () => Object.keys(ABIL).filter(id => (ABIL[id].special || ABIL[id].owner) && haveAb(id));
-const shopTabs = () => Object.keys(CATS).concat(specialIds().length ? ['special'] : []);
+// special cosmetics: trophy items (earned by beating players) for everyone, plus the owner's exclusive ones for the owner
+const specialCos = () => ['color', 'hat', 'face', 'trail'].flatMap(cat => Object.keys(CATS[cat][1]).filter(id => { const it = CATS[cat][1][id]; return it.wins || (it.owner && isOwner()); }).map(id => [cat, id]));
+const shopTabs = () => Object.keys(CATS).concat(specialIds().length || specialCos().length ? ['special'] : []);
 function renderShop() {
   if (!A) return;
-  if (tab === 'special' && !specialIds().length) tab = 'weapon';
+  if (tab === 'special' && !specialIds().length && !specialCos().length) tab = 'weapon';
   const lv = lvOf(A);
   $('lkInfo').innerHTML = '<b>' + esc(A.name) + '</b>' + lvTag(lv) + ownTag(me.id) + ' &middot; <span class="coins">' + A.coins + ' coins</span> &middot; players beaten: ' + A.pvp;
   $('tabs').innerHTML = shopTabs().map(k => '<button class="btn sm' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + (k === 'special' ? 'Special' : CATS[k][0]) + '</button>').join('');
@@ -2302,6 +2310,13 @@ function renderShop() {
       const it = ABIL[id], on = cur === id;
       return '<div class="item' + (on ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '"><b>' + it.name + '</b><span class="small muted">' + it.note + '</span>' +
         '<button class="btn sm' + (on ? '' : ' p') + '" data-aeq="' + id + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Equipped' : 'Equip') + '</button></div>';
+    }).join('') + specialCos().map(([cat, id]) => {
+      const it = CATS[cat][1][id], have = owns(A, cat, id), eq = A.eq[cat] === id;
+      const kind = { color: 'Ink', hat: 'Hat', face: 'Face', trail: 'Trail' }[cat];
+      const note = kind + ' · ' + (it.owner ? 'Owner exclusive' : have ? 'Trophy item' : 'Beat ' + it.wins + ' player' + (it.wins > 1 ? 's' : '') + ' (' + A.pvp + '/' + it.wins + ')');
+      const label = eq ? 'Equipped' : have ? 'Equip' : 'Locked';
+      return '<div class="item' + (eq ? ' eq' : '') + (it.owner ? ' ownitem' : '') + '" data-pv="' + id + '" data-cat="' + cat + '"><b>' + it.name + '</b><span class="small muted">' + note + '</span>' +
+        '<button class="btn sm' + (have && !eq ? '' : ' p') + '" data-item="' + id + '" data-cat="' + cat + '"' + (eq || !have ? ' disabled' : '') + '>' + label + '</button></div>';
     }).join('');
     return;
   }
@@ -2317,7 +2332,7 @@ function renderShop() {
     return;
   }
   const items = CATS[tab][1];
-  $('shop').innerHTML = Object.keys(items).filter(id => !items[id].owner).map(id => {
+  $('shop').innerHTML = Object.keys(items).filter(id => !items[id].owner && !items[id].wins).map(id => {      // trophy and owner items live in the Special tab
     const it = items[id];
     if (tab === 'train') {
       const r = A.train[id], max = r >= TRAIN_MAX, cost = trainCost(r);
@@ -2353,13 +2368,14 @@ async function buyAbility(id) {
 }
 async function shopClick(e) {
   const t = e.target.closest('[data-train]'), i = e.target.closest('[data-item]'), card = e.target.closest('[data-pv]'), buy = e.target.closest('[data-abuy]');
-  if (card && (tab === 'ability' || tab === 'special')) pvAb = card.dataset.pv;
+  if (card && card.dataset.cat) pvEq = Object.assign({}, curEq(), { [card.dataset.cat]: card.dataset.pv });
+  else if (card && (tab === 'ability' || tab === 'special')) pvAb = card.dataset.pv;
   else if (card && tab !== 'train') pvEq = Object.assign({}, curEq(), { [tab]: card.dataset.pv });
   const aeq = e.target.closest('[data-aeq]');
   if (aeq) { if (!aeq.disabled) setAbility(aeq.dataset.aeq); return; }
   if (buy) { if (!buy.disabled) buyAbility(buy.dataset.abuy); return; }
   if (busy || (!t && !i)) return;
-  const cat = tab; let bought = false;
+  const cat = (i && i.dataset.cat) || tab; let bought = false;
   busy = true;
   try {
     const op = t ? 'train' : owns(A, cat, i.dataset.item) ? 'equip' : 'buy';
