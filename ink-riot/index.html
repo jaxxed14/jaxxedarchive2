@@ -396,7 +396,6 @@ const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [
 const CLONE_CD = 12, CLONE_HP = 30, CLONE_DMG = .7;
 const BLACK_CD = 10, BLACK_TIME = 1.6;
 let blind = 0;            // seconds of black left on THIS screen (set when the other player uses Blackout)
-const canBlackout = uid => canClone(uid);       // same accounts as Shadow Clone. For everyone: () => true
 const SHIELD_TIME = 3, SHIELD_CD = 9, BLINK_CD = 6, BLINK_GAP = 70, BLINK_BACK = 280;
 // price = coins in the Shop (bought once, kept forever). Each one solves a different problem: Healing for running out of
 // health, Ink Shield for getting beaten up, Blink for being cornered, Crossbow for fighting from far away.
@@ -408,13 +407,13 @@ const ABIL = {
   blink: { name: 'Blink', price: 400, note: 'Press E to teleport to the other side of your opponent, or away from them if they have their back to the wall. You dodge hits for a moment. Reloads in ' + BLINK_CD + 's. Crystal on your hip' },
   crossbow: { name: 'Crossbow', price: 500, note: 'Press E to shoot a bolt across the arena (10 dmg, reloads in ' + CROSS_CD + 's). Jump over it or block it. Slung on your back' },
   clone: { name: 'Shadow Clone', special: true, price: 0, note: 'Press E to call a shadow of yourself that keeps fighting the other player until it is beaten. It only has ' + CLONE_HP + ' health. Reloads in ' + CLONE_CD + 's' },
-  blackout: { name: 'Blackout', special: true, price: 0, note: 'Press E to turn the other player\'s screen black for about ' + BLACK_TIME + ' seconds. Reloads in ' + BLACK_CD + 's' },
+  blackout: { name: 'Blackout', price: 450, note: 'Press E to turn the other player\'s screen black for about ' + BLACK_TIME + ' seconds. Reloads in ' + BLACK_CD + 's' },
   ban: { name: 'Ban Hammer', owner: true, note: 'Owner only. One hit and the other player gets a loud glitch and is thrown to the site\'s main page' }
 };
 const isAb = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(ABIL, id);
-const abOk = (id, f) => isAb(id) && (!ABIL[id].owner || f.owner) && (id !== 'clone' || canClone(f.uid)) && (id !== 'blackout' || canBlackout(f.uid)) ? id : 'none';
+const abOk = (id, f) => isAb(id) && (!ABIL[id].owner || f.owner) && (id !== 'clone' || canClone(f.uid)) ? id : 'none';
 const abKey = () => 'inkriot_ab_' + me.id;
-const haveAb = id => id === 'clone' ? !!me && canClone(me.id) : id === 'blackout' ? !!me && canBlackout(me.id) : ABIL[id].owner ? isOwner() : !!A && owns(A, 'ability', id);       // abilities have to be bought first
+const haveAb = id => id === 'clone' ? !!me && canClone(me.id) : ABIL[id].owner ? isOwner() : !!A && owns(A, 'ability', id);       // abilities have to be bought first
 function myAbility() { const v = store('l', abKey()); return isAb(v) && haveAb(v) ? v : 'none'; }
 function setAbility(id) {
   if (!isAb(id) || !haveAb(id)) return;
@@ -961,7 +960,7 @@ function useAbility(f, foe) {
     spawnClone(G, f, true);
     return true;
   }
-  if (f.ab === 'blackout' && canBlackout(f.uid)) {
+  if (f.ab === 'blackout') {
     if (f.abCd > 0) return false;
     f.abCd = BLACK_CD; f.blinks++; sfx.blackout();          // the counter tells the other screen to go black
     if (f === G.mine && !G.online) G.botBlind = BLACK_TIME + .6;       // the Sketchbot has no screen, so it stumbles around instead
