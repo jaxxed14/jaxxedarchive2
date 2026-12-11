@@ -254,7 +254,7 @@ function type(ch){
   if (cfg.mode === "time" && t >= cfg.amount) return finish();
   const sec = Math.floor(t);
   const target = S.words[S.idx];
-  const press = ok => { S.keys++; if (ok) S.goodKeys++; S.perSec[sec] = (S.perSec[sec] || 0) + 1; };
+  const press = ok => { S.keys++; if (ok) S.goodKeys++; if (ch === " ") noise.space(); else noise.key(ok); S.perSec[sec] = (S.perSec[sec] || 0) + 1; };
 
   if (ch === " "){
     if (S.cur === "") return;
@@ -278,6 +278,7 @@ function finish(){
   if (S.done) return;
   S.done = true;
   clearInterval(timer);
+  noise.end();
   const seconds = cfg.mode === "time" ? cfg.amount : Math.max(elapsed(), 0.01);
   const r = stats(seconds);
   const full = Math.floor(seconds), rest = seconds - full;
@@ -323,55 +324,103 @@ function drawChart(wpm, raw){
     '<text x="8" y="16" font-size="12" fill="var(--dim)">' + Math.round(max) + '</text>';
 }
 
-// Loud typing sound on every keystroke. There is no mute on purpose.
-const clack = (() => {
-  let ctx = null, shaper = null;
+// Loud, annoying typing sounds. There is no mute on purpose.
+const noise = (() => {
+  let ctx = null, bus = null, keys = 0;
   function setup(){
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
-    // saturate and push everything to the ceiling so it sounds as loud as the browser allows
-    shaper = ctx.createWaveShaper();
+    // saturate everything so it sounds as loud as the browser allows
+    const shaper = ctx.createWaveShaper();
     const curve = new Float32Array(1024);
     for (let i = 0; i < 1024; i++){ const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 6); }
     shaper.curve = curve;
-    const out = ctx.createGain();
-    out.gain.value = 1;
-    shaper.connect(out).connect(ctx.destination);
+    // a cheap echo so every sound comes back a couple more times
+    const delay = ctx.createDelay(1), fb = ctx.createGain();
+    delay.delayTime.value = 0.17; fb.gain.value = 0.45;
+    shaper.connect(ctx.destination);
+    shaper.connect(delay); delay.connect(fb).connect(delay); fb.connect(ctx.destination);
+    bus = shaper;
     return true;
   }
-  return function(){
-    if (!ctx && !setup()) return;
+  function ready(){
+    if (!ctx && !setup()) return false;
     if (ctx.state === "suspended") ctx.resume();
-    const t = ctx.currentTime;
-    // sharp click: a short burst of noise
-    const len = Math.floor(ctx.sampleRate * 0.05);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-    noise.playbackRate.value = 0.8 + Math.random() * 0.5;
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass"; bp.frequency.value = 2200 + Math.random() * 1200; bp.Q.value = 0.7;
-    const ng = ctx.createGain(); ng.gain.value = 4;
-    noise.connect(bp).connect(ng).connect(shaper);
-    noise.start(t);
-    // heavy thock underneath
-    const osc = ctx.createOscillator();
-    osc.type = "square";
-    osc.frequency.setValueAtTime(220 + Math.random() * 60, t);
-    osc.frequency.exponentialRampToValueAtTime(60, t + 0.07);
-    const og = ctx.createGain();
-    og.gain.setValueAtTime(3, t);
-    og.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    osc.connect(og).connect(shaper);
-    osc.start(t); osc.stop(t + 0.1);
+    return true;
+  }
+  // each sound comes out of a random side (left / right / middle)
+  function out(){
+    if (!ctx.createStereoPanner) return bus;
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.random() * 2 - 1;
+    p.connect(bus);
+    return p;
+  }
+  function tone(type, f0, f1, start, len, vol, dest){
+    const t = ctx.currentTime + start;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(dest || out());
+    o.start(t); o.stop(t + len + 0.02);
+  }
+  function click(dest){
+    const t = ctx.currentTime, len = Math.floor(ctx.sampleRate * 0.05);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const n = ctx.createBufferSource(); n.buffer = buf;
+    n.playbackRate.value = 0.6 + Math.random();
+    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1800 + Math.random() * 2000;
+    const g = ctx.createGain(); g.gain.value = 4;
+    n.connect(bp).connect(g).connect(dest); n.start(t);
+    tone("square", 200 + Math.random() * 100, 55, 0, 0.09, 3, dest);
+  }
+  const quack = () => { const d = out(); tone("sawtooth", 600, 300, 0, 0.18, 2, d); tone("square", 640, 280, 0.01, 0.17, 1.5, d); };
+  const squeak = () => tone("sine", 1400 + Math.random() * 800, 2600, 0, 0.12, 2);
+  const boing = () => { const d = out(); for (let i = 0; i < 6; i++) tone("sine", 140 + i * 40, 420 + i * 20, i * 0.05, 0.08, 2.5, d); };
+  function airhorn(){
+    const d = out();
+    [[0, 0.5], [0.6, 0.25], [0.9, 0.9]].forEach(([s, l]) =>
+      [440, 444, 554, 559, 659].forEach(f => tone("sawtooth", f, f * 0.97, s, l, 0.9, d)));
+  }
+  function cluck(){ return [quack, squeak, boing][Math.floor(Math.random() * 3)](); }
+  return {
+    key(ok){
+      if (!ready()) return;
+      keys++;
+      click(out());
+      if (!ok){ const d = out(); tone("sawtooth", 92, 80, 0, 0.35, 3, d); tone("sawtooth", 99, 85, 0, 0.35, 3, d); }
+      else if (Math.random() < 0.15) cluck();
+      if (keys % 30 === 0) airhorn();
+    },
+    space(){
+      if (!ready()) return;
+      click(out());
+      const d = out();
+      tone("sine", 2093, 2093, 0, 0.8, 3, d); tone("sine", 4186, 4186, 0, 0.5, 1.5, d); tone("triangle", 2637, 2637, 0.04, 0.6, 1.5, d);
+    },
+    back(){
+      if (!ready()) return;
+      click(out());
+      tone("sine", 900, 120, 0, 0.35, 3);
+    },
+    end(){
+      if (!ready()) return;
+      const d = out();
+      [[311, 0, 0.45], [294, 0.5, 0.45], [277, 1, 0.45], [262, 1.5, 1.4]].forEach(([f, s, l]) => {
+        tone("sawtooth", f, f * (l > 1 ? 0.92 : 0.98), s, l, 2.5, d);
+        tone("sawtooth", f * 1.01, f * (l > 1 ? 0.9 : 0.97), s, l, 2, d);
+      });
+    }
   };
 })();
 
 input.addEventListener("input", () => {
-  clack();
+  if (!S.done && input.value.length < (" " + S.cur).length) noise.back();
   if (S.done) return;
   const v = input.value;
   if (v === ""){

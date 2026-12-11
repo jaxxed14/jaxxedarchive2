@@ -69,7 +69,7 @@
         'Ink Riot: matches are now best 3 out of 5 rounds. Between rounds you get 10 seconds to switch your weapon and ability, and the next round starts early once both players hit Ready',
         'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone',
         'Loading screen: it now shows real progress (page, fonts, site status and the menu\u2019s game pictures) and goes away as soon as everything is ready, instead of always waiting 3 seconds',
-        'Jaxxed Type: every key you press now makes a really loud typing sound, and there is no way to mute it'
+        'Jaxxed Type: typing is now as loud and annoying as possible, and there is no mute. Every key clacks out of a random side with an echo, wrong letters buzz, space rings a bell, backspace slides down, random keys quack, squeak or boing, every 30th key sets off an air horn, and finishing plays a sad trombone'
       ],
       removed: [
         'Tip button under \u201cGot an idea?\u201d on the menu'
