@@ -68,7 +68,8 @@
         'Ink Riot: abilities now cost coins in the Locker (Healing 250, Ink Shield 350, Blink 400, Crossbow 500), and you keep them once you buy them. Training now goes up to rank 10 instead of 5',
         'Ink Riot: matches are now best 3 out of 5 rounds. Between rounds you get 10 seconds to switch your weapon and ability, and the next round starts early once both players hit Ready',
         'Duel Wordle: the lobby is now two cards, Find a match on the left and Players online on the right. Typing a friend\u2019s username to invite them is gone',
-        'Loading screen: it now shows real progress (page, fonts, site status and the menu\u2019s game pictures) and goes away as soon as everything is ready, instead of always waiting 3 seconds'
+        'Loading screen: it now shows real progress (page, fonts, site status and the menu\u2019s game pictures) and goes away as soon as everything is ready, instead of always waiting 3 seconds',
+        'Jaxxed Type: every key you press now makes a really loud typing sound, and there is no way to mute it'
       ],
       removed: [
         'Tip button under \u201cGot an idea?\u201d on the menu'

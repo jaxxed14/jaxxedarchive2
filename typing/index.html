@@ -323,7 +323,55 @@ function drawChart(wpm, raw){
     '<text x="8" y="16" font-size="12" fill="var(--dim)">' + Math.round(max) + '</text>';
 }
 
+// Loud typing sound on every keystroke. There is no mute on purpose.
+const clack = (() => {
+  let ctx = null, shaper = null;
+  function setup(){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    // saturate and push everything to the ceiling so it sounds as loud as the browser allows
+    shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++){ const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 6); }
+    shaper.curve = curve;
+    const out = ctx.createGain();
+    out.gain.value = 1;
+    shaper.connect(out).connect(ctx.destination);
+    return true;
+  }
+  return function(){
+    if (!ctx && !setup()) return;
+    if (ctx.state === "suspended") ctx.resume();
+    const t = ctx.currentTime;
+    // sharp click: a short burst of noise
+    const len = Math.floor(ctx.sampleRate * 0.05);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    noise.playbackRate.value = 0.8 + Math.random() * 0.5;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass"; bp.frequency.value = 2200 + Math.random() * 1200; bp.Q.value = 0.7;
+    const ng = ctx.createGain(); ng.gain.value = 4;
+    noise.connect(bp).connect(ng).connect(shaper);
+    noise.start(t);
+    // heavy thock underneath
+    const osc = ctx.createOscillator();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(220 + Math.random() * 60, t);
+    osc.frequency.exponentialRampToValueAtTime(60, t + 0.07);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(3, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.connect(og).connect(shaper);
+    osc.start(t); osc.stop(t + 0.1);
+  };
+})();
+
 input.addEventListener("input", () => {
+  clack();
   if (S.done) return;
   const v = input.value;
   if (v === ""){
