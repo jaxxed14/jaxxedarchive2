@@ -2239,6 +2239,10 @@ function drawStick(c, f, time, dt) {
   else if (aiming) drawAimCrossbow(c, hand, f.shotT);
   else {
     drawWeapon(c, f.look.weapon, hand, p.wa, col, time, f.act);
+    if (f.look.weapon === 'watergun' && c === cx) {          // where the nozzle is now, measured from the fighter
+      const sn = Math.sin(p.wa), cs = Math.cos(p.wa);
+      f.noz = { x: f.face * (hand[0] + sn * 40 + cs * 1.5), y: hand[1] + cs * 40 - sn * 1.5 - lev };
+    }
     if (f.look.weapon === 'fists') { glow(true); c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
   }
   glow(false);
@@ -2361,11 +2365,11 @@ function waterStreams(g) {
     if (!d.length) return;
     const runs = []; let run = [], last = null;
     d.forEach(b => {          // oldest (farthest) first; a gap or a turn starts a new run
-      if (b.dir === f.face && (b.x - f.x) * f.face < 90) return;          // still inside the barrel
+      if (!f.noz || (b.dir === f.face && (b.x - f.x - f.noz.x) * f.face < 4)) return;          // still inside the barrel
       if (last && (b.dir !== last.dir || Math.abs(b.x - last.x) > 150)) { runs.push(run); run = []; }
-      run.push([b.x, b.y]); last = b;
+      run.push([b.x, b.y + (f.noz.y + 72) * clamp(b.life / GUN_LIFE, 0, 1)]); last = b;
     });
-    if (f.sprayT > .06 && (!last || last.dir === f.face)) run.push([f.x + f.face * 88, f.y - 72]);          // still coming out of the nozzle
+    if (f.sprayT > .06 && (!last || last.dir === f.face)) run.push([f.x + f.noz.x, f.y + f.noz.y]);          // still coming out of the nozzle
     runs.push(run);
     runs.forEach(r => {
       if (!r.length) return;
