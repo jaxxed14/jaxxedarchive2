@@ -322,16 +322,18 @@
     .card-go svg { width: 12px; height: 12px; }
     .ph { font-size: 1.8rem; }
   }
-  /* ── how many people are in each game: top left of its picture ── */
+  /* ── how many people are in each game: right after its name ── */
   .live {
-    position: absolute; top: 8px; left: 8px; z-index: 6; display: flex; align-items: center; gap: 6px;
-    height: 24px; padding: 0 9px; border-radius: 999px; background: rgba(15, 15, 15, .78);
-    color: #e8e8e8; font-size: .74rem; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none;
+    flex: none; margin-right: auto; display: flex; align-items: center; gap: 5px;
+    color: var(--muted); font-size: .74rem; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums;
   }
   .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #6b6b6b; }
+  .live.on { color: var(--text); }
   .live.on::before { background: #3ddc6f; box-shadow: 0 0 6px #3ddc6f; }
   .live[hidden] { display: none; }
-  @media (max-width: 560px) { .live { top: 6px; left: 6px; height: 20px; padding: 0 7px; gap: 5px; font-size: .66rem; } }
+  .live ~ .card-go { display: none; }          /* the hover arrow's space goes to the count, so names don't wrap early */
+  .card-body:has(.live) { justify-content: flex-start; gap: 8px; min-height: 41px; }
+  @media (max-width: 560px) { .live { gap: 4px; font-size: .66rem; } }
 
   /* ───────────────────────── search ───────────────────────── */
   .finder {
@@ -1134,7 +1136,7 @@
     const el = document.createElement('span');
     el.className = 'live';
     el.hidden = true;
-    card.querySelector('.card-media').appendChild(el);
+    card.querySelector('.card-title').after(el);
     return { name: card.dataset.live, el };
   });
   let busy = false;
