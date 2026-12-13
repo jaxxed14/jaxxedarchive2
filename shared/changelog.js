@@ -49,7 +49,7 @@
       version: '1.4.0',
       date: '2026-12-13',
       added: [
-        'Skyward: a new game that does not work, on purpose',
+        'Skyward: a new game that does not work, on purpose. Warning: very loud, with flashing colors',
         'Favorites: tap the star in the top right of a game on the menu to favorite it. Favorites slide to the top of the list and the star turns yellow. Tap it again to put the game back',
         'Sort games: in Settings, list the games A–Z or by Recently updated (the game that changed most recently comes first). Favorites stay on top',
         'Space Invaders: shoot your way through waves of aliens, hide behind shields that chip away, and shoot the mystery ship for bonus points. You get 5 lives and up to 3 bullets in the air, and holding fire keeps shooting',

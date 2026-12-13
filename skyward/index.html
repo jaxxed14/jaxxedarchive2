@@ -4,13 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Creepster&family=Monoton&family=Pacifico&family=Press+Start+2P&family=Rubik+Glitch&display=swap">
 <title>Skyward</title>
 <style>
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-  body { font: 14px ui-monospace, Menlo, Consolas, monospace; user-select: none; -webkit-user-select: none; }
-  #world { position: fixed; inset: 0; background: #0b0b0b; color: #ddd; animation: broken 9s infinite; }
-  .title { position: absolute; top: 30%; width: 100%; text-align: center; font-size: clamp(26px, 7vw, 56px); }
-  .start { position: absolute; top: 55%; left: 50%; transform: translateX(-50%); font: inherit; color: #ddd; background: none; border: 1px solid #ddd; padding: 10px 34px; cursor: pointer; }
+  body { font: 14px var(--f, ui-monospace, Menlo, Consolas, monospace); user-select: none; -webkit-user-select: none; }
+  #world { position: fixed; inset: 0; background: #0b0b0b; color: #ddd; }
+  .on #world { animation: broken 9s infinite; }
+  .title { position: absolute; top: 40%; width: 100%; text-align: center; font-size: clamp(26px, 8vw, 70px); }
+  #gate { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; background: #000; color: #fff; font: 16px system-ui, sans-serif; text-align: center; padding: 20px; }
+  #gate[hidden], #leave[hidden] { display: none; }
+  #gate button { font: inherit; font-size: 24px; color: #000; background: #fff; border: 0; padding: 12px 36px; cursor: pointer; }
+  #gate a, #leave { color: #fff; }
+  #leave { position: fixed; top: 10px; left: 10px; z-index: 11; background: #000; padding: 6px 12px; font: 14px system-ui, sans-serif; }
   .pop { position: fixed; z-index: 5; width: min(250px, 70vw); background: #161616; color: #ddd; border: 1px solid #777; animation: drift 4s steps(6) infinite alternate; }
   .pop b { display: block; border-bottom: 1px solid #777; padding: 5px 10px; font-weight: 400; color: #888; }
   .pop p { margin: 14px 12px; }
@@ -34,13 +40,22 @@
 </head>
 <body>
 <script src="../shared/lock.js" data-name="Skyward"></script>
-<div id="world">
-  <div class="title" id="title">PARKING LOT</div>
-  <button class="start" id="start" type="button">start</button>
+<div id="world"><div class="title" id="title">PARKING LOT</div></div>
+<div id="gate">
+  <b>WARNING: very loud noises and flashing colors.</b>
+  <span>Don't play if flashing lights can give you seizures. Press Esc to get out.</span>
+  <button id="start" type="button">start</button>
+  <a id="jx-home" href="../archive/">no thanks, back to menu</a>
 </div>
+<!-- only for devices that can't go fullscreen (iPhone), so there is still a way out -->
+<a id="leave" href="../archive/" hidden>menu</a>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  var d = document, root = d.documentElement, gate = $("gate"), title = $("title");
+  var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var canFull = !!(d.fullscreenEnabled || d.webkitFullscreenEnabled);
+  var running = false, timers = [], audio = null, out = null;
   var NOUNS = ["carpet", "ankle", "Tuesday", "microwave", "goose", "the number 4", "gravel", "your elbow", "soup", "a second smaller door", "dentist", "parking lot", "wet cardboard", "the moon's receipt"];
   var VERBS = ["is leaking", "has been upside down", "owes", "forgot", "is allergic to", "became", "is wearing", "cannot spell", "ate", "is legally"];
   var TAILS = ["", " again", " sideways", " in reverse", " (7)", " but louder", " yesterday tomorrow", " ??", " per gravel"];
@@ -54,6 +69,9 @@
     return t;
   }
   var MAX = 16, count = 0;
+  var FONTS = ["'Creepster'", "'Monoton'", "'Pacifico'", "'Press Start 2P'", "'Rubik Glitch'", "serif", "cursive", "monospace", "Impact, fantasy"];
+  // no blue, and no bright red (red flashing is the riskiest)
+  var COLORS = [["#000", "#fff"], ["#fff", "#000"], ["#39ff14", "#000"], ["#ff2bd6", "#000"], ["#ffe600", "#000"], ["#ff8a00", "#000"], ["#5b0f8a", "#39ff14"]];
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
   function popup() {
@@ -77,67 +95,76 @@
     el.style.top = 60 + Math.random() * Math.max(0, innerHeight - el.offsetHeight - 80) + "px";
   }
 
-  // random noises (browsers only allow sound after a tap or key press)
-  var audio = null;
   function noise() {
-    if (!audio || audio.state !== "running" || document.hidden) return;
+    if (!running || !audio || d.hidden) return;
     var t = audio.currentTime, len = 0.05 + Math.random() * 0.5;
     var osc = audio.createOscillator(), vol = audio.createGain();
-    osc.type = pick(["sine", "square", "sawtooth", "triangle"]);
+    osc.type = pick(["square", "sawtooth", "square", "triangle"]);
     osc.frequency.setValueAtTime(60 + Math.random() * 1500, t);
     osc.frequency.exponentialRampToValueAtTime(40 + Math.random() * 1800, t + len);
-    vol.gain.setValueAtTime(0.08, t);
-    vol.gain.exponentialRampToValueAtTime(0.001, t + len);
-    osc.connect(vol); vol.connect(audio.destination);
+    vol.gain.setValueAtTime(0.7, t);
+    vol.gain.exponentialRampToValueAtTime(0.01, t + len);
+    osc.connect(vol); vol.connect(out);
     osc.start(t); osc.stop(t + len);
   }
   function wake() {
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
-    if (!audio) audio = new Ctx();
-    if (audio.state !== "running") audio.resume();
+    if (!audio) {
+      audio = new Ctx();
+      out = audio.createDynamicsCompressor();   // loud, without crackling the speakers
+      out.connect(audio.destination);
+    }
+    audio.resume();
   }
-  ["pointerdown", "keydown", "touchend"].forEach(function (e) { addEventListener(e, wake, true); });
-  wake();
-  (function beep() { noise(); setTimeout(beep, 80 + Math.random() * 600); })();
 
-  for (var i = 0; i < 9; i++) setTimeout(popup, 400 + i * 250);
-  setInterval(popup, 1100);
-  setInterval(function () { $("title").textContent = mangle(word() + " " + word()).toUpperCase(); }, 700);
-  $("start").addEventListener("click", function () { for (var i = 0; i < 5; i++) popup(); });
-})();
-</script>
-<style>
-.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
-.jx-btn:hover{opacity:1}
-#jx-home{top:10px;left:10px;background:none}
-#jx-fs{top:10px;left:56px}
-.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
-.jx-btn svg{width:20px;height:20px;stroke:#e5e5e5;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-</style>
-<a id="jx-home" class="jx-btn" popover="manual" href="../archive/" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
-<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-<script>
-(function(){
-var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
-// keep both buttons in the browser's top layer, above anything lock.js adds
-function bump(){
-  [home,b].forEach(function(el){
-    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+  // colors change every 400 ms. Keep it that slow or slower: faster than 3 a second can trigger seizures
+  var last = 0;
+  function colors() {
+    if (calm) return;
+    var i;
+    do { i = Math.floor(Math.random() * COLORS.length); } while (i === last);
+    last = i;
+    $("world").style.background = COLORS[i][0];
+    $("world").style.color = COLORS[i][1];
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    wake();
+    if (canFull) {
+      var p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+      if (p && p.catch) p.catch(function () { $("leave").hidden = false; });
+    } else $("leave").hidden = false;
+    gate.hidden = true;
+    root.classList.add("on");
+    for (var i = 0; i < 9; i++) timers.push(setTimeout(popup, 200 + i * 200));
+    timers.push(setInterval(popup, 1100));
+    timers.push(setInterval(colors, 400));
+    timers.push(setInterval(function () {
+      title.textContent = mangle(word() + " " + word()).toUpperCase();
+      root.style.setProperty("--f", pick(FONTS));
+    }, 450));
+    (function beep() { if (!running) return; noise(); timers.push(setTimeout(beep, 60 + Math.random() * 300)); })();
+  }
+
+  function stop() {
+    running = false;
+    timers.forEach(function (t) { clearTimeout(t); clearInterval(t); });
+    timers = [];
+    if (audio) audio.suspend();
+    Array.prototype.forEach.call(d.querySelectorAll(".pop"), function (el) { el.remove(); });
+    root.classList.remove("on");
+    gate.hidden = false;
+  }
+
+  $("start").addEventListener("click", start);
+  // leaving fullscreen (Esc) stops everything and goes back to the warning screen
+  ["fullscreenchange", "webkitfullscreenchange"].forEach(function (e) {
+    d.addEventListener(e, function () { if (!(d.fullscreenElement || d.webkitFullscreenElement)) stop(); });
   });
-}
-bump();
-addEventListener('load',bump);
-new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
-setTimeout(bump,1000);setTimeout(bump,3000);
-if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
-b.addEventListener('mousedown',function(e){e.preventDefault()});
-b.addEventListener('click',function(){
-  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
-  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
-  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
-  b.blur();
-});
+  addEventListener("keydown", function (e) { if (e.key === "Escape") stop(); });
 })();
 </script>
 </body>
