@@ -556,8 +556,27 @@ function setOnline() {
   if (!A) return;
   const r = R('online/' + me.id);
   r.onDisconnect().remove();
-  r.set({ id: me.id, name: A.name, lv: A.lv, g: !!(G && !G.done) }).catch(() => {});
+  const v = { id: me.id, name: A.name, lv: A.lv, g: !!(G && !G.done) };
+  if (!isAway) return void r.set(v).catch(() => {});
+  r.set(Object.assign({ away: true }, v)).catch(() => r.set(v).catch(() => {}));          // if the database won't take "away", still show as online
 }
+
+/* ---------- away ---------- */
+// "Away" in the players list: the tab has been out of sight for a bit, or nothing has been touched for a while (not during a match)
+const AWAY_HIDDEN = 10000, AWAY_IDLE = 180000;
+let isAway = false, lastInput = Date.now(), hiddenAt = Date.now();
+function checkAway() {
+  const t = Date.now(), away = (document.hidden && t - hiddenAt >= AWAY_HIDDEN) || (!(G && !G.done) && t - lastInput >= AWAY_IDLE);
+  if (away === isAway) return;
+  isAway = away;
+  setOnline();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); setTimeout(checkAway, AWAY_HIDDEN + 100); }
+  else { lastInput = Date.now(); checkAway(); }
+});
+['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, () => { lastInput = Date.now(); if (isAway && !document.hidden) checkAway(); }, true));
+setInterval(checkAway, 5000);
 
 /* ---------- background music (the songs in ink-riot/music/) ---------- */
 // A different random song every round: it fades in at the countdown, loops until the round is over, then fades out.
@@ -972,7 +991,7 @@ function renderUsers() {
   $('cnt').textContent = all.length + ' other player' + (all.length === 1 ? '' : 's') + ' online';
   const l = all.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   $('ulist').innerHTML = l.length ? l.map(u =>
-    '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + '"><span class="un pfl" data-pf="' + esc(u.id) + '" title="See profile">' + esc(u.name) + lvTag(u.lv) + ownTag(u.id) + '</span>' + (u.g ? '<span class="tag">In match</span>' : '') +
+    '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + '"><span class="un pfl" data-pf="' + esc(u.id) + '" title="See profile">' + esc(u.name) + lvTag(u.lv) + ownTag(u.id) + '</span>' + (u.g ? '<span class="tag">In match</span>' : '') + (u.away ? '<span class="tag">Away</span>' : '') +
     '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button></div>').join('')
     : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
 }
