@@ -331,8 +331,8 @@
   .live.on { color: var(--text); }
   .live.on::before { background: #3ddc6f; box-shadow: 0 0 6px #3ddc6f; }
   .live[hidden] { display: none; }
-  .live ~ .card-go { display: none; }          /* the hover arrow's space goes to the count, so names don't wrap early */
-  .card-body:has(.live) { justify-content: flex-start; gap: 8px; min-height: 41px; }
+  .live:not([hidden]) ~ .card-go { display: none; }          /* the hover arrow's space goes to the count, so names don't wrap early */
+  .card-body:has(.live:not([hidden])) { justify-content: flex-start; gap: 8px; min-height: 41px; }
   @media (max-width: 560px) { .live { gap: 4px; font-size: .66rem; } }
 
   /* ───────────────────────── search ───────────────────────── */
@@ -1127,7 +1127,8 @@
 
 <script>
 /* How many people are in each game right now. Every game lists its visitors at presence/<its data-name> (see
-   shared/lock.js); data-live on a card is that name. Nothing shows until the first numbers arrive. */
+   shared/lock.js); data-live on a card is that name. Nothing shows until the first numbers arrive,
+   or for a game with nobody in it. */
 (() => {
   'use strict';
   const URL = 'https://jaxxedarchive-default-rtdb.firebaseio.com/presence.json';
@@ -1151,7 +1152,7 @@
         const n = list[name] ? Object.keys(list[name]).length : 0;
         el.textContent = n + ' playing';
         el.classList.toggle('on', n > 0);
-        el.hidden = false;
+        el.hidden = n === 0;   // an empty game says nothing
       });
     } catch (e) {
       // offline or blocked: keep what is showing and try again

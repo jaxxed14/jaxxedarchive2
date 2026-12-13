@@ -1541,7 +1541,7 @@
       numEl.textContent = String(n);
       labelEl.textContent = n === 1 ? "person online" : "people online";
       document.title = n + " online";
-      box.classList.remove("hidden");
+      box.classList.toggle("hidden", n === 0);   // nobody online: show nothing at all
       dbg("online now", String(n));
     }
 
