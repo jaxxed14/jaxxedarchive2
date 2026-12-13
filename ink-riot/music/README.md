@@ -1,7 +1,7 @@
 # Ink Riot music
 
-Every song in this folder can play during a match. One is picked at random, fades in
-when the countdown starts, loops until the match ends, then fades out.
+Every song in this folder can play during a match. Each round gets a different one, picked
+at random: it fades in when the countdown starts, loops until the round ends, then fades out.
 
 - To add a song, upload it into this folder and save it to the `main` branch. There's no list to edit.
 - Allowed types: mp3, m4a, aac, ogg, opus, wav, flac, webm. mp3 or m4a work on the most devices.
