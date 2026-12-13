@@ -50,6 +50,15 @@
 
   var BUILD = "2026-12-07-e";
 
+  // The Menu button gets a new ?v= on every press. With the same address the browser can reuse the copy of the
+  // menu it saved earlier, which is missing any games added since.
+  function freshMenu(e) {
+    var home = e.target && e.target.closest && e.target.closest("#jx-home");
+    if (home) home.href = "../archive/?v=" + Date.now();
+  }
+  document.addEventListener("click", freshMenu, true);
+  document.addEventListener("auxclick", freshMenu, true);
+
   // ===========================================================================
   // SETTINGS (same values as your firebase-config.js)
   // ===========================================================================
