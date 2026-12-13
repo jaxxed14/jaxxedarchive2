@@ -1,64 +1,48 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><script src="../shared/gate.js"></script>
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Creepster&family=Monoton&family=Pacifico&family=Press+Start+2P&family=Rubik+Glitch&display=swap">
 <title>Skyward</title>
 <style>
-  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0b0b; color: #ddd; }
   body { font: 14px var(--f, ui-monospace, Menlo, Consolas, monospace); user-select: none; -webkit-user-select: none; }
-  #world { position: fixed; inset: 0; background: #0b0b0b; color: #ddd; }
-  .on #world { animation: broken 9s infinite; }
-  .title { position: absolute; top: 40%; width: 100%; text-align: center; font-size: clamp(26px, 8vw, 70px); }
-  #gate { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; background: #000; color: #fff; font: 16px system-ui, sans-serif; text-align: center; padding: 20px; }
-  #gate[hidden], #leave[hidden] { display: none; }
-  #gate button { font: inherit; font-size: 24px; color: #000; background: #fff; border: 0; padding: 12px 36px; cursor: pointer; }
-  #gate a, #leave { color: #fff; }
-  #leave { position: fixed; top: 10px; left: 10px; z-index: 11; background: #000; padding: 6px 12px; font: 14px system-ui, sans-serif; }
+  #world { position: fixed; inset: 0; background: #0b0b0b; color: #ddd; pointer-events: none; }
+  .on #world { animation: sway 14s ease-in-out infinite alternate; }
+  .title { position: absolute; top: 40%; width: 100%; padding: 0 16px; box-sizing: border-box; text-align: center; line-height: 1.15; font-size: clamp(26px, 8vw, 70px); }
   .pop { position: fixed; z-index: 5; width: min(250px, 70vw); background: #161616; color: #ddd; border: 1px solid #777; animation: drift 4s steps(6) infinite alternate; }
-  .pop b { display: block; border-bottom: 1px solid #777; padding: 5px 10px; font-weight: 400; color: #888; }
-  .pop p { margin: 14px 12px; }
+  .pop b { display: block; border-bottom: 1px solid #777; padding: 5px 10px; font-weight: 400; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pop p { margin: 14px 12px; line-height: 1.35; overflow-wrap: break-word; }
   .pop button { display: block; margin: 0 12px 12px auto; font: inherit; color: #ddd; background: none; border: 1px solid #777; padding: 3px 16px; cursor: pointer; }
+  .pop button:hover { background: #262626; }
   .pop.inv { filter: invert(1); }
   .pop.flip { rotate: 180deg; }
-  @keyframes broken {
-    0%   { transform: none; opacity: 1; filter: none; }
-    12%  { transform: rotate(360deg) scale(.4); }
-    25%  { transform: scale(3.5) rotate(20deg); }
-    33%  { transform: skew(35deg, 10deg) translateX(20%); filter: hue-rotate(120deg); }
-    46%  { opacity: 0; transform: scale(.1) rotate(-540deg); }
-    58%  { opacity: 1; transform: scaleX(-1) scaleY(1.8); filter: blur(7px); }
-    72%  { transform: translateY(-40%) rotate(180deg) scale(1.4); filter: invert(1); }
-    86%  { opacity: .15; transform: scale(6); filter: blur(3px); }
-    100% { transform: rotate(720deg); opacity: 1; filter: none; }
+  @keyframes sway {
+    0%   { transform: rotate(-2deg) scale(1); }
+    25%  { transform: rotate(3deg) scale(1.06) translate(1%, -1%); }
+    50%  { transform: rotate(-4deg) scale(0.96) translate(-1%, 2%); }
+    75%  { transform: rotate(2deg) scale(1.04) translate(1%, 1%); }
+    100% { transform: rotate(-1deg) scale(1); }
   }
   @keyframes drift { to { transform: translate(14px, -18px) rotate(4deg); } }
-  @media (prefers-reduced-motion: reduce) { #world, .pop { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .on #world, .pop { animation: none; } }
 </style>
 </head>
 <body>
-<script src="../shared/lock.js" data-name="Skyward"></script>
 <div id="world"><div class="title" id="title">PARKING LOT</div></div>
-<div id="gate">
-  <b>WARNING: very loud noises and flashing colors.</b>
-  <span>Don't play if flashing lights can give you seizures. Press Esc to get out.</span>
-  <button id="start" type="button">start</button>
-  <a id="jx-home" href="../archive/">no thanks, back to menu</a>
-</div>
-<!-- only for devices that can't go fullscreen (iPhone), so there is still a way out -->
-<a id="leave" href="../archive/" hidden>menu</a>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var d = document, root = d.documentElement, gate = $("gate"), title = $("title");
-  var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var canFull = !!(d.fullscreenEnabled || d.webkitFullscreenEnabled);
+  var d = document, root = d.documentElement, title = $("title");
   var running = false, timers = [], audio = null, out = null;
   var NOUNS = ["carpet", "ankle", "Tuesday", "microwave", "goose", "the number 4", "gravel", "your elbow", "soup", "a second smaller door", "dentist", "parking lot", "wet cardboard", "the moon's receipt"];
   var VERBS = ["is leaking", "has been upside down", "owes", "forgot", "is allergic to", "became", "is wearing", "cannot spell", "ate", "is legally"];
   var TAILS = ["", " again", " sideways", " in reverse", " (7)", " but louder", " yesterday tomorrow", " ??", " per gravel"];
+  var MAX = 16, count = 0;
+  var FONTS = ["'Creepster'", "'Monoton'", "'Pacifico'", "'Press Start 2P'", "'Rubik Glitch'", "serif", "cursive", "monospace", "Impact, fantasy"];
+
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function word() { return pick(NOUNS); }
   function sentence() { return word() + " " + pick(VERBS) + " " + word() + pick(TAILS); }
   function mangle(t) {
@@ -68,35 +52,28 @@
     if (r < 0.3) return t.split("").join("\u0338");
     return t;
   }
-  var MAX = 16, count = 0;
-  var FONTS = ["'Creepster'", "'Monoton'", "'Pacifico'", "'Press Start 2P'", "'Rubik Glitch'", "serif", "cursive", "monospace", "Impact, fantasy"];
-  // no blue, and no bright red (red flashing is the riskiest)
-  var COLORS = [["#000", "#fff"], ["#fff", "#000"], ["#39ff14", "#000"], ["#ff2bd6", "#000"], ["#ffe600", "#000"], ["#ff8a00", "#000"], ["#5b0f8a", "#39ff14"]];
-  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
   function popup() {
-    var all = document.querySelectorAll(".pop");
+    var all = d.querySelectorAll(".pop");
     if (all.length >= MAX) all[0].remove();
-    var el = document.createElement("div");
+    var el = d.createElement("div");
     el.className = "pop";
     el.innerHTML = "<b></b><p></p><button type='button'></button>";
     el.querySelector("b").textContent = mangle(word() + pick([".exe", ".soup", " 2", "???", ""]));
     el.querySelector("p").textContent = Math.random() < 0.25 ? "why is it called " + word() + pick(TAILS) : mangle(sentence());
-    // take turns: plain, inverted, upside down, both
     var turn = count++ % 4;
     if (turn === 1 || turn === 3) el.classList.add("inv");
     if (turn >= 2) el.classList.add("flip");
     var btn = el.querySelector("button");
     btn.textContent = mangle(pick([word(), "ok", "no", "ko", "yesn't", "7"]));
     btn.addEventListener("click", function () { el.remove(); popup(); popup(); });
-    document.body.appendChild(el);
-    // keep the top strip clear so the menu and fullscreen buttons stay usable
-    el.style.left = Math.random() * Math.max(0, innerWidth - el.offsetWidth - 20) + "px";
-    el.style.top = 60 + Math.random() * Math.max(0, innerHeight - el.offsetHeight - 80) + "px";
+    d.body.appendChild(el);
+    el.style.left = Math.round(10 + Math.random() * Math.max(0, innerWidth - el.offsetWidth - 20)) + "px";
+    el.style.top = Math.round(10 + Math.random() * Math.max(0, innerHeight - el.offsetHeight - 20)) + "px";
   }
 
   function noise() {
-    if (!running || !audio || d.hidden) return;
+    if (!running || !audio || d.hidden || audio.state !== "running") return;
     var t = audio.currentTime, len = 0.05 + Math.random() * 0.5;
     var osc = audio.createOscillator(), vol = audio.createGain();
     osc.type = pick(["square", "sawtooth", "square", "triangle"]);
@@ -107,64 +84,58 @@
     osc.connect(vol); vol.connect(out);
     osc.start(t); osc.stop(t + len);
   }
+
   function wake() {
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     if (!audio) {
       audio = new Ctx();
-      out = audio.createDynamicsCompressor();   // loud, without crackling the speakers
+      out = audio.createDynamicsCompressor();
       out.connect(audio.destination);
     }
-    audio.resume();
-  }
-
-  // colors change every 400 ms. Keep it that slow or slower: faster than 3 a second can trigger seizures
-  var last = 0;
-  function colors() {
-    if (calm) return;
-    var i;
-    do { i = Math.floor(Math.random() * COLORS.length); } while (i === last);
-    last = i;
-    $("world").style.background = COLORS[i][0];
-    $("world").style.color = COLORS[i][1];
+    if (audio.state === "suspended") {
+      audio.resume().catch(function () {});
+    }
   }
 
   function start() {
     if (running) return;
     running = true;
-    wake();
-    if (canFull) {
-      var p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
-      if (p && p.catch) p.catch(function () { $("leave").hidden = false; });
-    } else $("leave").hidden = false;
-    gate.hidden = true;
     root.classList.add("on");
+    wake();
     for (var i = 0; i < 9; i++) timers.push(setTimeout(popup, 200 + i * 200));
     timers.push(setInterval(popup, 1100));
-    timers.push(setInterval(colors, 400));
     timers.push(setInterval(function () {
       title.textContent = mangle(word() + " " + word()).toUpperCase();
       root.style.setProperty("--f", pick(FONTS));
-    }, 450));
-    (function beep() { if (!running) return; noise(); timers.push(setTimeout(beep, 60 + Math.random() * 300)); })();
+    }, 650));
+    (function beep() {
+      if (!running) return;
+      noise();
+      timers.push(setTimeout(beep, 60 + Math.random() * 300));
+    })();
   }
 
   function stop() {
+    if (!running) return;
     running = false;
     timers.forEach(function (t) { clearTimeout(t); clearInterval(t); });
     timers = [];
-    if (audio) audio.suspend();
-    Array.prototype.forEach.call(d.querySelectorAll(".pop"), function (el) { el.remove(); });
+    if (audio) audio.suspend().catch(function () {});
     root.classList.remove("on");
-    gate.hidden = false;
   }
 
-  $("start").addEventListener("click", start);
-  // leaving fullscreen (Esc) stops everything and goes back to the warning screen
-  ["fullscreenchange", "webkitfullscreenchange"].forEach(function (e) {
-    d.addEventListener(e, function () { if (!(d.fullscreenElement || d.webkitFullscreenElement)) stop(); });
+  addEventListener("pointerdown", function () { if (running) wake(); });
+  addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      if (running) stop();
+      else start();
+    } else if (running) {
+      wake();
+    }
   });
-  addEventListener("keydown", function (e) { if (e.key === "Escape") stop(); });
+
+  start();
 })();
 </script>
 </body>
