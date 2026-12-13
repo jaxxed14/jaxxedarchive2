@@ -7,14 +7,14 @@
 <title>Skyward</title>
 <style>
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-  body { font: 700 17px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
-  #world { position: fixed; inset: 0; background: #4165ad; color: #fff; animation: broken 9s infinite; }
+  body { font: 14px ui-monospace, Menlo, Consolas, monospace; user-select: none; -webkit-user-select: none; }
+  #world { position: fixed; inset: 0; background: #0b0b0b; color: #ddd; animation: broken 9s infinite; }
   .title { position: absolute; top: 30%; width: 100%; text-align: center; font-size: clamp(26px, 7vw, 56px); }
-  .start { position: absolute; top: 55%; left: 50%; transform: translateX(-50%); font: inherit; font-size: 26px; padding: 12px 34px; cursor: pointer; }
-  .pop { position: fixed; z-index: 5; width: min(270px, 72vw); background: #eee; color: #111; border: 3px solid #222; border-radius: 6px; box-shadow: 6px 6px 0 rgba(0,0,0,.4); animation: pop .35s, drift 5s ease-in-out .35s infinite alternate; }
-  .pop b { display: block; background: #222; color: #fff; padding: 5px 10px; font-size: 14px; }
-  .pop p { margin: 12px; text-align: center; }
-  .pop button { display: block; margin: 0 auto 12px; font: inherit; padding: 4px 18px; cursor: pointer; }
+  .start { position: absolute; top: 55%; left: 50%; transform: translateX(-50%); font: inherit; color: #ddd; background: none; border: 1px solid #ddd; padding: 10px 34px; cursor: pointer; }
+  .pop { position: fixed; z-index: 5; width: min(250px, 70vw); background: #161616; color: #ddd; border: 1px solid #777; animation: drift 4s steps(6) infinite alternate; }
+  .pop b { display: block; border-bottom: 1px solid #777; padding: 5px 10px; font-weight: 400; color: #888; }
+  .pop p { margin: 14px 12px; }
+  .pop button { display: block; margin: 0 12px 12px auto; font: inherit; color: #ddd; background: none; border: 1px solid #777; padding: 3px 16px; cursor: pointer; }
   @keyframes broken {
     0%   { transform: none; opacity: 1; filter: none; }
     12%  { transform: rotate(360deg) scale(.4); }
@@ -26,7 +26,6 @@
     86%  { opacity: .15; transform: scale(6); filter: blur(3px); }
     100% { transform: rotate(720deg); opacity: 1; filter: none; }
   }
-  @keyframes pop { from { transform: scale(0) rotate(-90deg); } }
   @keyframes drift { to { transform: translate(14px, -18px) rotate(4deg); } }
   @media (prefers-reduced-motion: reduce) { #world, .pop { animation: none; } }
 </style>
@@ -34,27 +33,27 @@
 <body>
 <script src="../shared/lock.js" data-name="Skyward"></script>
 <div id="world">
-  <div class="title" id="title">BEANS SIMULATOR 7</div>
-  <button class="start" id="start" type="button">Start</button>
+  <div class="title" id="title">PARKING LOT</div>
+  <button class="start" id="start" type="button">start</button>
 </div>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var TITLES = ["BEANS SIMULATOR 7", "Gary's Dentist Lawnmower", "TURBO CARPET II", "untitled horse (final) (real)", "Fridge Racing Deluxe", "WHO ATE THE STAIRS"];
-  var HEADS = ["Important Nothing", "Message from a chair", "Error 7 Error", "Urgent (not really)", "congratulations??", "FRIDGE.EXE"];
+  var TITLES = ["PARKING LOT", "microwave manual", "DENTIST 2", "untitled_final_v3", "carpet", "P\u0338ARK\u0337ING L\u0336OT"];
+  var HEADS = ["parking_lot.exe", "untitled", "(2)", "null", "carpet", "do not"];
   var LINES = [
-    "Why is it called Fridge Racing Deluxe? This game is about carpet.",
-    "Why is it called BEANS SIMULATOR 7? There are no beans. There was never a 6.",
-    "Why is it called TURBO CARPET II? Ask Gary. You can't. He is the carpet.",
-    "Why is it called WHO ATE THE STAIRS? It was you. Different you.",
-    "Game loaded successfully. (It did not.)",
-    "Press any key that does not exist.",
-    "Your progress has been saved into a lake.",
-    "This popup is about the other popup.",
-    "Would you like to yes?",
-    "The Start button has resigned."
+    "why is it called microwave manual",
+    "why is it called DENTIST 2",
+    "why is it called carpet",
+    "that isn't the name of this",
+    "no",
+    "you already clicked this",
+    "the game is behind this one",
+    "there is no game behind this one",
+    "stop",
+    "undefined"
   ];
-  var BUTTONS = ["OK", "no", "beans", "close??", "yes but sideways", "I am the popup"];
+  var BUTTONS = ["ok", "ok", "no", "cancel", "..."];
   var MAX = 16;
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
