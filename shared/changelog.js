@@ -58,6 +58,7 @@
         'Sort games: A–Z or Recently updated, in Settings',
         'Duel Wordle: see who’s online and invite them',
         'Poll results: shown when a poll ends',
+        'Player counts: each game on the menu shows how many people are in it',
         'Auto-update: the site reloads itself when there’s a new version'
       ],
       changed: [
