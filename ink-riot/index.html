@@ -553,7 +553,7 @@ function onAccount() {
   postProfile();
 }
 function setOnline() {
-  if (!A) return;
+  if (!A || kicked) return;
   const r = R('online/' + me.id);
   r.onDisconnect().remove();
   const v = { id: me.id, name: A.name, lv: A.lv, g: !!(G && !G.done) };
@@ -992,6 +992,7 @@ function renderUsers() {
   const l = all.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   $('ulist').innerHTML = l.length ? l.map(u =>
     '<div class="urow' + (u.id === OWNER_UID ? ' owner' : '') + '"><span class="un pfl" data-pf="' + esc(u.id) + '" title="See profile">' + esc(u.name) + lvTag(u.lv) + ownTag(u.id) + '</span>' + (u.g ? '<span class="tag">In match</span>' : '') + (u.away ? '<span class="tag">Away</span>' : '') +
+    (isOwner() ? '<button class="btn sm" data-kick="' + esc(u.id) + '">' + (kickArm === u.id ? 'Tap again to kick' : 'Kick') + '</button>' : '') +
     '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button></div>').join('')
     : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
 }
@@ -1069,9 +1070,44 @@ function stopOut() {
   clearTimeout(o.timer); o.ref.off('value', o.fn); o.ref.remove().catch(() => {});
   renderPend(); renderUsers();
 }
+/* ---------- kick (owner only) ---------- */
+// The Kick button in the players list. It travels like an invite from the owner's account with "kick" on it, and only
+// the owner's account is listened to. The kicked player leaves Ink Riot for the main page, even from the lobby.
+let kicked = false, kickArm = '', kickT = null;
+async function kickPlayer(id) {
+  const u = usersData[id];
+  if (!isOwner() || !u || id === me.id) return;
+  clearTimeout(kickT);
+  if (kickArm !== id) {          // two taps, so nobody gets kicked by a slip
+    kickArm = id; kickT = setTimeout(() => { kickArm = ''; renderUsers(); }, 3000); renderUsers();
+    return;
+  }
+  kickArm = '';
+  if (out && out.name === u.name) stopOut();
+  renderUsers();
+  const ref = R('challenges/' + id + '/' + me.id);
+  try {
+    await withTimeout(ref.onDisconnect().remove(), 12000);
+    await withTimeout(ref.set(Object.assign(inviteData(), { kick: true })), 12000);
+  } catch (e) { flash('The database refused the kick. The "inkriot" rules need to allow "kick" on an invite.'); return; }
+  flash('Kicking ' + u.name + '\u2026');
+  setTimeout(() => {
+    ref.remove().catch(() => {});
+    flash(usersData[id] ? u.name + " didn't respond. They're probably on an old version." : u.name + ' was kicked.');
+  }, 6000);
+}
+function kickedByOwner() {
+  kicked = true;
+  R('challenges/' + me.id + '/' + OWNER_UID).remove().catch(() => {});
+  closeMatch(true);
+  R('online/' + me.id).remove().catch(() => {});
+  setTimeout(() => location.replace('../archive/'), 300);
+}
 function onChallenges(s) {
   const v = s.val() || {};
-  invList = Object.keys(v).filter(k => v[k] && v[k].name && !v[k].match && !v[k].declined).map(k => Object.assign({ id: k }, v[k])).sort((a, b) => (a.t || 0) - (b.t || 0));
+  const k = v[OWNER_UID];
+  if (k && k.kick && !kicked && !isOwner() && now() - k.t < 30000) return kickedByOwner();
+  invList = Object.keys(v).filter(k => v[k] && v[k].name && !v[k].kick && !v[k].match && !v[k].declined).map(k => Object.assign({ id: k }, v[k])).sort((a, b) => (a.t || 0) - (b.t || 0));
   if (invList.some(i => !seenInv[i.id])) (invList.some(i => !seenInv[i.id] && i.id === OWNER_UID) ? sfx.ownerInv : sfx.inv)();
   seenInv = {}; invList.forEach(i => { seenInv[i.id] = 1; });
   renderInv();
@@ -3004,7 +3040,8 @@ $('boardX').addEventListener('click', () => show('boardM', false));
 $('boardTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { boardTab = b.dataset.b; if (boardData) renderBoard(); else document.querySelectorAll('#boardTabs button').forEach(x => x.classList.toggle('on', x === b)); } });
 $('search').addEventListener('input', renderUsers);
 $('ulist').addEventListener('click', e => {
-  const b = e.target.closest('[data-inv]'), pf = e.target.closest('[data-pf]');
+  const b = e.target.closest('[data-inv]'), pf = e.target.closest('[data-pf]'), x = e.target.closest('[data-kick]');
+  if (x) return void kickPlayer(x.dataset.kick);
   if (b && !b.disabled) sendInvite(b.dataset.inv); else if (pf) openProfile(pf.dataset.pf);
 });
 $('boardList').addEventListener('click', e => { const pf = e.target.closest('[data-pf]'); if (pf) openProfile(pf.dataset.pf); });
