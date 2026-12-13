@@ -7,4 +7,5 @@ at random: it fades in when the countdown starts, loops until the round ends, th
 - Allowed types: mp3, m4a, aac, ogg, opus, wav, flac, webm. mp3 or m4a work on the most devices.
 - A new song takes a minute or two to go live. Then reload the page.
 - Keep each file under about 5 MB so it downloads before the fight starts (GitHub's upload page stops at 25 MB).
-- How loud it is and how long the fades take are set by `MUSIC_VOL`, `MUSIC_IN` and `MUSIC_OUT` in `../index.html`.
+- Each song is measured and turned down until its loudest part hits the same level, so loud songs don't stick out.
+- That level and the fade lengths are `MUSIC_LEVEL`, `MUSIC_IN` and `MUSIC_OUT` in `../index.html`.

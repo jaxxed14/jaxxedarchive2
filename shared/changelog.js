@@ -50,7 +50,7 @@
       date: '2026-12-13',
       added: [
         'Player counts: looking at the menu in another tab no longer drops you from the game you have open',
-        'Ink Riot music: a different random song every round',
+        'Ink Riot music: a different random song every round, all at an even volume',
         'Ink Riot: stickman fighting against online players or the Sketchbot, with weapons, abilities, cosmetics, levels, a leaderboard, and now a Water Blaster and a Poison ability',
         'Space Invaders: blast waves of aliens',
         'PolyTrack: low-poly racing with a track editor',

@@ -560,7 +560,8 @@ function setOnline() {
 
 /* ---------- background music (the songs in ink-riot/music/) ---------- */
 // A different random song every round: it fades in at the countdown, loops until the round is over, then fades out.
-const MUSIC_VOL = .25, MUSIC_IN = 3, MUSIC_OUT = 2;          // loudness (0 to 1) and fade lengths in seconds
+// MUSIC_LEVEL is how loud the loudest part of any song is allowed to be (0 to 1), so loud and quiet songs come out alike
+const MUSIC_LEVEL = .05, MUSIC_IN = 3, MUSIC_OUT = 2;        // and the fade lengths in seconds
 const MUSIC_TYPES = /\.(mp3|m4a|aac|ogg|opus|wav|flac|webm)$/i;
 // asks GitHub what is in the folder, so there is no list of songs to edit (the address is in pieces on purpose)
 const MUSIC_LIST_URL = 'https://api.' + ['git', 'hub'].join('') + '.com/repos/jaxxed14/jaxxedarchive2/contents/ink-riot/music';
@@ -582,6 +583,20 @@ function audioCtx() {
   if (AC.state === 'suspended') AC.resume();
   return AC;
 }
+// how much to turn a song down (or up, never past its own volume) so its loudest moment lands on MUSIC_LEVEL.
+// "Loudest" is the strongest 0.4 seconds: single peaks are about the same in every song, so they say nothing.
+function songVolume(buf) {
+  const size = Math.round(buf.sampleRate * .4), chans = [];
+  for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+  let loudest = 0;
+  for (let at = 0; at < buf.length; at += size >> 1) {
+    const end = Math.min(buf.length, at + size);
+    let sum = 0;
+    for (const d of chans) for (let i = at; i < end; i++) sum += d[i] * d[i];
+    loudest = Math.max(loudest, Math.sqrt(sum / (size * chans.length)));
+  }
+  return loudest ? Math.min(1, MUSIC_LEVEL / loudest) : 0;
+}
 async function loadSong() {
   try {
     const all = await songList();
@@ -593,23 +608,24 @@ async function loadSong() {
     songBag.splice(songBag.indexOf(lastSong), 1);
     const r = await fetch('music/' + encodeURIComponent(lastSong));
     if (!r.ok) throw new Error('http ' + r.status);
-    return await audioCtx().decodeAudioData(await r.arrayBuffer());
+    const buf = await audioCtx().decodeAudioData(await r.arrayBuffer());
+    return { buf: buf, vol: songVolume(buf) };
   } catch (e) { return null; }          // no music is better than a broken match
 }
 // called when a match opens and when a round ends, so the next song has downloaded by the countdown
-function musicPrepare() { musicStop(); music = { buf: loadSong() }; }
+function musicPrepare() { musicStop(); music = { song: loadSong() }; }
 function musicStart(round) {
   if (music && music.started && music.round !== round) musicPrepare();
   const m = music; if (!m || m.started) return;
   m.started = true; m.round = round;
-  m.buf.then(buf => {
-    if (music !== m || !buf) return;          // the match ended while the song was still loading
+  m.song.then(song => {
+    if (music !== m || !song) return;          // the match ended while the song was still loading
     const ac = audioCtx(), t = ac.currentTime;
     if (!musicOut) { musicOut = ac.createGain(); musicOut.connect(ac.destination); }
     musicOut.gain.value = muted ? 0 : 1;          // the Sound button
     m.src = ac.createBufferSource(); m.gain = ac.createGain();
-    m.src.buffer = buf; m.src.loop = true;
-    m.gain.gain.setValueAtTime(0, t); m.gain.gain.linearRampToValueAtTime(MUSIC_VOL, t + MUSIC_IN);
+    m.src.buffer = song.buf; m.src.loop = true;
+    m.gain.gain.setValueAtTime(0, t); m.gain.gain.linearRampToValueAtTime(song.vol, t + MUSIC_IN);
     m.src.connect(m.gain); m.gain.connect(musicOut); m.src.start();
   });
 }
