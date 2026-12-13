@@ -353,7 +353,27 @@ function tone(f, d, ty, v, t0, f2) {
     o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
   } catch (e) {}
 }
+// a burst of filtered noise: what smacks, splashes and breaking glass are made of
+let NOISE = null;
+function noise(d, ty, f, v, t0, f2) {
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    if (!NOISE) { NOISE = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const a = NOISE.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+    const src = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime + (t0 || 0);
+    src.buffer = NOISE; fl.type = ty; fl.frequency.setValueAtTime(f, t);
+    if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    src.connect(fl); fl.connect(g); g.connect(AC.destination); src.start(t, Math.random() * .5); src.stop(t + d + .02);
+  } catch (e) {}
+}
 const sfxStd = {
+  // you landed one: a smack with a click on top (a heavy hit is deeper and longer)
+  land: big => { noise(big ? .16 : .09, 'lowpass', big ? 1400 : 2400, big ? .5 : .34, 0, 200); tone(big ? 140 : 210, big ? .16 : .09, 'sine', big ? .3 : .2, 0, 45); tone(1750, .05, 'triangle', .09, .01, 1300); },
+  splat: () => { noise(.09, 'bandpass', 1500, .22, 0, 500); tone(520, .06, 'sine', .05, 0, 210); },
+  smash: () => { noise(.22, 'highpass', 3200, .3); [2600, 3400, 4300].forEach((f, i) => tone(f, .09, 'triangle', .05, i * .025, f * .8)); noise(.45, 'bandpass', 900, .12, .05, 300); },
+  cough: () => { noise(.08, 'bandpass', 700, .2, 0, 350); noise(.1, 'bandpass', 600, .16, .12, 280); },
   swing: () => tone(380, .08, 'sine', .05, 0, 120),
   hit: () => { tone(160, .12, 'square', .13, 0, 50); },
   heavy: () => { tone(110, .22, 'sawtooth', .2, 0, 35); },
@@ -369,8 +389,8 @@ const sfxStd = {
   heal: () => [523, 659, 784].forEach((f, i) => tone(f, .22, 'sine', .09, i * .09)),
   shield: () => { tone(880, .18, 'sine', .1, 0, 1320); tone(1320, .22, 'triangle', .06, .05, 660); },
   blink: () => { tone(1400, .16, 'sine', .08, 0, 300); tone(300, .18, 'triangle', .08, .08, 1100); },
-  squirt: () => tone(700 + Math.random() * 200, .06, 'sine', .035, 0, 300),
-  poison: () => { tone(200, .2, 'sine', .1, 0, 420); tone(330, .25, 'triangle', .07, .08, 140); },
+  squirt: () => noise(.16, 'highpass', 1700 + Math.random() * 500, .07, 0, 900),
+  poison: () => noise(.18, 'bandpass', 500, .2, 0, 1600),                // the flask whooshing through the air
   wet: () => { tone(900, .25, 'sine', .08, 0, 300); tone(300, .35, 'triangle', .07, .05, 120); },
   blackout: () => { tone(520, .5, 'sawtooth', .12, 0, 50); tone(70, .6, 'sine', .15, 0, 40); },
   ban: () => { tone(90, .6, 'sawtooth', .22, 0, 40); tone(55, .8, 'sine', .25, 0, 30); tone(660, .35, 'square', .06, .05, 200); },
@@ -439,7 +459,7 @@ const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { n
 const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [.28, .12, .35], BAN_REACH = 130, BAN_CD = 1.4;
 const CLONE_CD = 12, CLONE_HP = 30, CLONE_DMG = .7;
 const BLACK_CD = 10, BLACK_TIME = 1.6, WET_CD = 12, WET_TIME = 4;
-const POISON_CD = 11, POISON_ARM = 5, POISON_TICKS = 5, POISON_DMG = 3;
+const POISON_CD = 11, POISON_HIT = 3, POISON_SPLASH = 60, POISON_TICKS = 5, POISON_DMG = 3;
 let blind = 0, cloneAuto = false;            // seconds of black left on THIS screen (set when the other player uses Blackout)
 const SHIELD_TIME = 3, SHIELD_CD = 9, BLINK_CD = 6, BLINK_GAP = 70, BLINK_BACK = 280;
 // price = coins in the Shop (bought once, kept forever). Each one solves a different problem: Healing for running out of
@@ -453,7 +473,7 @@ const ABIL = {
   crossbow: { name: 'Crossbow', price: 500, note: 'Press E to shoot a bolt across the arena (10 dmg, reloads in ' + CROSS_CD + 's). Jump over it or block it. Slung on your back' },
   clone: { name: 'Shadow Clone', special: true, price: 0, note: 'Starts by itself at the beginning of the round (no button). A shadow of yourself that keeps fighting the other player until it is beaten. It only has ' + CLONE_HP + ' health. One use per game: you must pick a different ability the next round. If the other player has it too, the two shadows fight each other' },
   wet: { name: 'Wet Paper', price: 400, note: 'Press E to soak the paper: for ' + WET_TIME + ' seconds the other player slides around like they are on ice (you don\'t). Reloads in ' + WET_CD + 's. Spray bottle on your hip' },
-  poison: { name: 'Poison', price: 450, note: 'Press E to poison your weapon for ' + POISON_ARM + ' seconds: your next hit takes ' + POISON_DMG * POISON_TICKS + ' more health over ' + POISON_TICKS + ' seconds (it can\'t finish them off, and Healing cures it). Reloads in ' + POISON_CD + 's. Vial on your hip' },
+  poison: { name: 'Poison', price: 450, note: 'Press E to throw a flask of poison. If it hits them or smashes at their feet, they turn sick and lose ' + POISON_DMG * POISON_TICKS + ' more health over ' + POISON_TICKS + ' seconds (it can\'t finish them off, and Healing cures it). Jump clear or block it. Reloads in ' + POISON_CD + 's. Flask on your hip' },
   blackout: { name: 'Blackout', price: 450, note: 'Press E to turn the other player\'s screen black for about ' + BLACK_TIME + ' seconds. Reloads in ' + BLACK_CD + 's' },
   ban: { name: 'Ban Hammer', owner: true, note: 'Owner only. One hit and the other player gets a loud glitch and is thrown to the site\'s main page' }
 };
@@ -1024,7 +1044,7 @@ function makeFighter(info, side, uid) {
   return f;
 }
 function resetFighter(f) {
-  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, venomT: 0, poisonN: 0, poisonT: 0, sick: false });
+  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, wetT: 0, poisonN: 0, poisonT: 0, sick: false });
 }
 function setAct(f, a, dur) { f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
 const phases = (f, a) => {
@@ -1038,12 +1058,12 @@ const onGround = f => f.y >= groundY(f.x, f.y) - .5;
 function stepFighter(f, foe, inp, dt) {
   const v0 = f.vx, wet = f.slip > 0 && f.act !== 'ko';
   if (f.slip > 0) f.slip -= dt;
-  f.t += dt; f.dashCd -= dt; f.inv -= dt; f.comboT -= dt; f.abCd -= dt; f.shotT -= dt; f.fireCd -= dt; f.sprayT -= dt; f.venomT -= dt;
+  f.t += dt; f.dashCd -= dt; f.inv -= dt; f.comboT -= dt; f.abCd -= dt; f.shotT -= dt; f.fireCd -= dt; f.sprayT -= dt;
   // poison ticks once a second on the device that controls the fighter; it never takes the last point of health
   if (f.poisonN > 0 && G.phase === 'fight' && f.act !== 'ko' && (f.poisonT -= dt) <= 0) {
     f.poisonT += 1; f.poisonN--;
     const d = Math.min(POISON_DMG, Math.max(0, f.hp - 1)); f.hp -= d;
-    if (d >= 1) parts.push({ x: f.x, y: f.y - 104, vx: 0, vy: -55, g: 0, life: .7, text: '' + Math.round(d), c: '#4d7c0f' });
+    if (d >= 1) sickTick(f, d);
   }
   if (f.shield > 0) f.shield -= dt;
   if (f.comboT <= 0) f.combo = 0;
@@ -1109,11 +1129,25 @@ function squirt(f) {
   if (!f.ammo) parts.push({ x: f.x, y: f.y - 130, vx: 0, vy: -50, g: 0, life: .9, text: 'OUT OF WATER', c: '#2563eb' });
 }
 function drop(f, mine) {
-  bolts.push({ x: f.x + f.face * 42, y: f.y - 62 + (Math.random() - .5) * 6, dir: f.face, mine: mine, life: GUN_LIFE, water: true });
+  bolts.push({ x: f.x + f.face * 42, y: f.y - 72, dir: f.face, mine: mine, life: GUN_LIFE, water: true, vy: -34 + (Math.random() - .5) * 14, by: f });
   sfx.squirt();
 }
-// a poisoned weapon gives its poison to the first hit it lands
-function addVenom(f, h) { if (h && !h.ban && f.venomT > 0) { h.poison = 1; f.venomT = 0; } return h; }
+// Poison: a flask that flies in an arc and smashes on whoever, or whatever, it meets
+function throwFlask(f, mine) {
+  bolts.push({ x: f.x + f.face * 28, y: f.y - 80, dir: f.face, mine: mine, life: 1.6, vial: true, vy: -200, spin: 0 });
+  sfx.poison();
+}
+function smashFlask(x, y) {
+  for (let i = 0; i < 12; i++) parts.push({ x: x, y: y - 6, vx: (Math.random() - .5) * 420, vy: -80 - Math.random() * 260, g: 900, life: .5, r: 1.5 + Math.random() * 2, c: '#cfe8ef' });          // glass
+  for (let i = 0; i < 20; i++) parts.push({ x: x + (Math.random() - .5) * 30, y: y - 8, vx: (Math.random() - .5) * 260, vy: -60 - Math.random() * 220, g: 700, life: .55, r: 2.5 + Math.random() * 3, c: '#65a30d' });
+  for (let i = 0; i < 16; i++) parts.push({ x: x + (Math.random() - .5) * 100, y: y - 8 - Math.random() * 40, vx: (Math.random() - .5) * 50, vy: -20 - Math.random() * 50, g: 0, life: .9 + Math.random() * .6, r: 7 + Math.random() * 9, c: 'rgba(132,204,22,.35)' });          // fumes
+  sfx.smash();
+}
+function sickTick(f, d) {
+  parts.push({ x: f.x, y: f.y - 116, vx: 0, vy: -55, g: 0, life: .9, text: '-' + Math.round(d), c: '#3f6212' });
+  for (let i = 0; i < 9; i++) parts.push({ x: f.x + (Math.random() - .5) * 30, y: f.y - 40 - Math.random() * 50, vx: (Math.random() - .5) * 80, vy: -30 - Math.random() * 60, g: 0, life: .6, r: 3 + Math.random() * 4, c: 'rgba(101,163,13,.7)' });
+  sfx.cough();
+}
 // what a hit looks like on the wire: the kind of hit rides in "bolt" (1 bolt, 2 hit on a clone, 3 water, +4 poisoned)
 function packHit(h) {
   const o = Object.assign({}, h), code = (h.water ? 3 : h.bolt ? 1 : 0) + (h.poison ? 4 : 0);
@@ -1171,8 +1205,8 @@ function useAbility(f, foe) {
   }
   if (f.ab === 'poison') {
     if (f.abCd > 0) return false;
-    f.abCd = POISON_CD; f.venomT = POISON_ARM; sfx.poison();
-    parts.push({ x: f.x, y: f.y - 130, vx: 0, vy: -50, g: 0, life: .9, text: 'POISON', c: '#4d7c0f' });
+    f.abCd = POISON_CD; f.blinks++;          // the counter tells the other screen to show the flask
+    throwFlask(f, f === G.mine);
     return true;
   }
   if (f.ab === 'blackout') {
@@ -1254,23 +1288,39 @@ function checkBan(f, foe) {
 }
 // crossbow bolts in flight. A bolt of mine that reaches the other fighter becomes a hit; a bolt the other player fired is
 // only drawn here (its damage arrives as a hit from them, the same way sword hits do).
+function splash(x, y, dir, n) {
+  for (let i = 0; i < n; i++) parts.push({ x: x, y: y, vx: (Math.random() - .6) * dir * 240, vy: -30 - Math.random() * 190, g: 800, life: .3 + Math.random() * .2, r: 1.5 + Math.random() * 2.5, c: i % 3 ? '#3b9be0' : '#bfe3fa' });
+}
 function stepBolts(g, dt, fighting) {
   const hits = [];
   if (!fighting) { bolts.length = 0; return hits; }
   for (let i = bolts.length - 1; i >= 0; i--) {
-    const b = bolts[i];
-    b.life -= dt; b.x += b.dir * (b.water ? 950 : 980) * dt;
-    const t = b.mine ? g.foe : g.mine;
-    if (b.life > 0 && t.act !== 'ko' && Math.abs(b.x - t.x) < 24 && b.y > t.y - 112 && b.y < t.y + 6) {
-      bolts.splice(i, 1);
-      const by = b.mine ? g.mine : g.foe;
-      const h = b.water ? { dmg: Math.round(GUN_DMG * by.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .2, water: 1 }
-        : { dmg: Math.round(10 * by.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };
-      if (b.mine) hits.push(h);
-      else if (!g.online) (g.hitMe || (g.hitMe = [])).push(h);
+    const b = bolts[i], py = b.y;
+    b.life -= dt; b.x += b.dir * (b.water ? 950 : b.vial ? 480 : 980) * dt;
+    if (b.water) { b.vy += 560 * dt; b.y += b.vy * dt; }          // water droops as it flies
+    else if (b.vial) { b.vy += 900 * dt; b.y += b.vy * dt; b.spin += 13 * dt; }
+    const t = b.mine ? g.foe : g.mine, by = b.mine ? g.mine : g.foe;
+    let touch = t.act !== 'ko' && Math.abs(b.x - t.x) < (b.vial ? 28 : 24) && b.y > t.y - 112 && b.y < t.y + 6;
+    const floor = (b.water || b.vial) && b.vy > 0 && b.y >= groundY(b.x, py);
+    if (b.vial && (touch || floor || b.life <= 0 || b.x < 6 || b.x > WW - 6)) {
+      const y = floor ? groundY(b.x, py) : b.y;
+      smashFlask(b.x, y);
+      // the splash catches anyone standing close to where it broke
+      if (!touch) touch = t.act !== 'ko' && Math.abs(b.x - t.x) < POISON_SPLASH && y > t.y - 112 && y < t.y + 20;
+    } else if (b.water && (touch || floor)) {
+      splash(b.x, floor ? groundY(b.x, py) : b.y, b.dir, touch ? 9 : 5);
+      if (touch) t.wetT = .5;
+    } else if (!touch) {
+      if (b.life <= 0 || b.x < -40 || b.x > WW + 40) { if (b.water) splash(b.x, b.y, b.dir, 3); bolts.splice(i, 1); }
       continue;
     }
-    if (b.life <= 0 || b.x < -40 || b.x > WW + 40) bolts.splice(i, 1);
+    bolts.splice(i, 1);
+    if (!touch) continue;
+    const h = b.water ? { dmg: Math.round(GUN_DMG * by.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .2, water: 1 }
+      : b.vial ? { dmg: POISON_HIT, heavy: false, dir: b.dir, kb: .3, poison: 1 }
+      : { dmg: Math.round(10 * by.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };
+    if (b.mine) hits.push(h);
+    else if (!g.online) (g.hitMe || (g.hitMe = [])).push(h);
   }
   return hits;
 }
@@ -1308,6 +1358,7 @@ function takeHit(f, h) {
   if (h.water) {          // a drop of water only chips: no flinch and no combo, so it can't pin anybody. Blocking stops it
     if (blocking) { spark(f, 'swish'); return 'block'; }
     f.hp = Math.max(0, f.hp - h.dmg);
+    if (G && f === G.foe) sfx.splat();
     f.x = clamp(f.x + h.dir * 3, 34, WW - 34);
     for (let i = 0; i < 4; i++) parts.push({ x: f.x, y: f.y - 62, vx: (Math.random() - .3) * h.dir * 160, vy: -40 - Math.random() * 130, g: 700, life: .3, r: 2 + Math.random() * 2, c: '#3b9be0' });
     if (h.poison) poisonUp(f);
@@ -1322,7 +1373,7 @@ function takeHit(f, h) {
   f.vx = h.dir * (h.heavy ? 430 : 210) * h.kb;
   if (h.heavy) { f.vy = -240; f.y = Math.min(f.y, FLOOR - 1); }
   spark(f, blocking ? 'break' : h.heavy ? 'heavy' : 'hit', Math.round(dmg));
-  (h.heavy ? sfx.heavy : sfx.hit)();
+  if (G && f === G.foe) sfx.land(h.heavy); else (h.heavy ? sfx.heavy : sfx.hit)();
   shake = h.heavy ? 12 : 5;
   if (f.hp <= 0) { setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1); return 'ko'; }
   if (h.poison) poisonUp(f);
@@ -1371,7 +1422,7 @@ function botThink(b, p, dt) {
       : b.ab === 'shield' ? swing || (d0 < 100 && Math.random() < .15)
       : b.ab === 'blink' ? (b.x < 100 || b.x > WW - 100) && d0 < 150
       : b.ab === 'wet' ? d0 < 220
-      : b.ab === 'poison' ? d0 < 170
+      : b.ab === 'poison' ? d0 > 100 && d0 < 340
       : d0 > 260;
     if (use) { inp.ability = .15; return; }
   }
@@ -1462,9 +1513,13 @@ async function enterMatch(mid) {
       const v = s.val(); if (!v || v.r !== g.round) return;
       const f = g.foe;
       if (v.n !== f.netN) { f.netN = v.n; f.act = v.a; f.t = 0; f.hitDone = false; f.dur = (v.a === 'light' || v.a === 'heavy') ? phases(f, v.a).reduce((x, y) => x + y) : v.a === 'dash' ? .2 : v.a === 'hurt' ? .3 : v.a === 'heal' ? HEAL_TIME : v.a === 'ban' ? BAN_PH[0] + BAN_PH[1] + BAN_PH[2] : 0; if (v.a === 'light' || v.a === 'heavy') sfx.swing(); }
-      // small drops in health are water or poison ticks, which show their own effects
-      if (v.hp < f.hp && g.phase === 'fight' && f.hp - v.hp <= 3.2) parts.push({ x: f.x, y: f.y - 62, vx: (Math.random() - .5) * 90, vy: -90, g: 500, life: .35, r: 3, c: v.sd & 2 ? '#65a30d' : '#3b9be0' });
-      else if (v.hp < f.hp && g.phase === 'fight') { spark(f, v.a === 'block' ? 'block' : 'hit', Math.round(f.hp - v.hp)); if (v.a === 'block') sfx.block(); else sfx.hit(); }
+      // their health went down: that's a hit of mine landing, unless it is a tick of poison
+      if (v.hp < f.hp && g.phase === 'fight') {
+        const lost = f.hp - v.hp;
+        if (f.sick && Math.abs(lost - POISON_DMG) < .05) sickTick(f, lost);
+        else if (lost <= 3.2) sfx.splat();
+        else { spark(f, v.a === 'block' ? 'block' : 'hit', Math.round(lost)); if (v.a === 'block') sfx.block(); else sfx.land(lost >= 12); }
+      }
       f.hp = v.hp; f.face = v.f;
       f.ab = abOk(v.ab, f); if (v.hl >= 0 && v.hl <= HEAL_USES) f.healLeft = v.hl;
       // "sh" counts crossbow shots, plus 1000 for every drop of water
@@ -1473,15 +1528,14 @@ async function enterMatch(mid) {
       else if (sq > f.netSq) { const n = sq - f.netSq; f.netSq = sq; f.ammo = Math.max(0, f.ammo - n); f.sprayT = .18; for (let i = 0; i < Math.min(n, 3); i++) { drop(f, false); bolts[bolts.length - 1].x -= f.face * i * 90; } }
       if (f.netSh === undefined) f.netSh = sh;
       else if (sh > f.netSh) { f.netSh = sh; f.abCd = CROSS_CD; f.shotT = .4; bolts.push({ x: f.x + f.face * 34, y: f.y - 66, dir: f.face, mine: false, life: 1.3 }); sfx.shoot(); }
-      // "sd" is flags: 1 Ink Shield bubble, 2 poisoned, 4 weapon dipped in poison
+      // "sd" is flags: 1 Ink Shield bubble, 2 poisoned
       f.sick = !!(v.sd & 2);
-      if (v.sd & 4) { if (!(f.venomT > 0)) { f.abCd = POISON_CD; if (g.phase === 'fight') sfx.poison(); } f.venomT = 1; } else f.venomT = 0;
       const sd = v.sd & 1;
       if (sd && !(f.shield > 0)) f.abCd = SHIELD_CD;
       f.shield = sd;
       const bk = v.bk | 0;            // a new Blink: puff of ink where they were, then snap to where they landed
       if (f.netBk === undefined) f.netBk = bk;
-      else if (bk > f.netBk) { f.netBk = bk; if (f.ab === 'wet') { f.abCd = WET_CD; if (g.phase === 'fight') { soak(g.mine); sfx.wet(); } } else if (f.ab === 'blackout') { f.abCd = BLACK_CD; if (g.phase === 'fight') { blind = BLACK_TIME; sfx.blackout(); } } else if (f.ab === 'clone') { f.cloneUsed = true; f.abCd = CLONE_CD; if (g.phase === 'fight') spawnClone(g, f, false); } else { f.abCd = BLINK_CD; blinkFx(f.x, f.y); f.x = clamp(v.x, 34, WW - 34); blinkFx(f.x, f.y); sfx.blink(); } }
+      else if (bk > f.netBk) { f.netBk = bk; if (f.ab === 'wet') { f.abCd = WET_CD; if (g.phase === 'fight') { soak(g.mine); sfx.wet(); } } else if (f.ab === 'blackout') { f.abCd = BLACK_CD; if (g.phase === 'fight') { blind = BLACK_TIME; sfx.blackout(); } } else if (f.ab === 'poison') { f.abCd = POISON_CD; if (g.phase === 'fight') throwFlask(f, false); } else if (f.ab === 'clone') { f.cloneUsed = true; f.abCd = CLONE_CD; if (g.phase === 'fight') spawnClone(g, f, false); } else { f.abCd = BLINK_CD; blinkFx(f.x, f.y); f.x = clamp(v.x, 34, WW - 34); blinkFx(f.x, f.y); sfx.blink(); } }
       f.net = { x: v.x, y: v.y, vx: v.vx, vy: v.vy, age: 0 };
     });
     listen('hits/' + me.id, 'child_added', s => {
@@ -1497,7 +1551,7 @@ async function enterMatch(mid) {
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
 function setAbBtn() {
-  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN', blackout: 'DARK', wet: 'SOAK', poison: 'POISON' }[G.mine.ab];
+  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN', blackout: 'DARK', wet: 'SOAK', poison: 'THROW' }[G.mine.ab];
   show('abBtn', !!abt); if (abt) $('abBtn').textContent = abt;
   document.querySelector('#pad [data-k="light"]').textContent = G.mine.look.weapon === 'watergun' ? 'SPRAY' : 'HIT';
 }
@@ -1611,7 +1665,7 @@ $('pick').addEventListener('click', e => {
 function sendState(force) {
   if (!G || !G.online) return;
   const f = G.mine;
-  const v = { r: G.round, x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), f: f.face, a: f.act, n: f.seq, hp: Math.round(f.hp * 10) / 10, ab: f.ab, sh: f.shot % 1000 + f.squirt * 1000, hl: f.healLeft, sd: (f.shield > 0 ? 1 : 0) + (f.poisonN > 0 ? 2 : 0) + (f.venomT > 0 ? 4 : 0), bk: f.blinks };
+  const v = { r: G.round, x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), f: f.face, a: f.act, n: f.seq, hp: Math.round(f.hp * 10) / 10, ab: f.ab, sh: f.shot % 1000 + f.squirt * 1000, hl: f.healLeft, sd: (f.shield > 0 ? 1 : 0) + (f.poisonN > 0 ? 2 : 0), bk: f.blinks };
   const str = JSON.stringify(v);
   if (!force && str === G.lastSent) return;
   G.lastSent = str;
@@ -1909,7 +1963,6 @@ function update(dt) {
       R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, hc, { bolt: 2 })).catch(() => {});
     }
     const hits = [checkAttack(m, f), checkBan(m, f)].concat(stepBolts(g, dt, true)).filter(Boolean);
-    hits.forEach(h => addVenom(m, h));
     if (g.online) {
       // the attacker decides: if it connects on your screen, it counts
       hits.forEach(h => {
@@ -1922,8 +1975,8 @@ function update(dt) {
       if (cl2 && Math.abs(cl2.x - f.x) < Math.abs(m.x - f.x)) { const hc2 = checkAttack(f, cl2); if (hc2) takeHit(cl2, hc2); else bh = checkAttack(f, m); }
       else bh = checkAttack(f, m);
       for (const h of hits) { if (h.ban) g.banWait = h; else takeHit(f, h); }
-      if (bh) takeHit(m, addVenom(f, bh));
-      if (g.hitMe) { g.hitMe.forEach(h => takeHit(m, addVenom(f, h))); g.hitMe = null; }
+      if (bh) takeHit(m, bh);
+      if (g.hitMe) { g.hitMe.forEach(h => takeHit(m, h)); g.hitMe = null; }
       if (f.hp <= 0) roundResult(me.id); else if (m.hp <= 0) roundResult('bot');
     }
     // Ban Hammer: the moment the slam connects, the player it hit is thrown out of the match (back to their menu), and the
@@ -2189,13 +2242,17 @@ function drawStick(c, f, time, dt) {
     if (f.look.weapon === 'fists') { glow(true); c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
   }
   glow(false);
-  if (f.venomT > 0) {        // a dipped weapon: green drips around the hand
-    c.fillStyle = '#65a30d';
-    for (let i = 0; i < 3; i++) { const k = (time * 1.8 + i / 3) % 1; c.beginPath(); c.arc(hand[0] + 6 + i * 7, hand[1] - 6 + k * 22, 3 * (1 - k) + 1, 0, 7); c.fill(); }
+  if (f.wetT > 0 && c === cx) {          // soaked: water running off them
+    f.wetT -= dt; c.fillStyle = '#3b9be0';
+    for (let i = 0; i < 6; i++) { const k = (time * 2.2 + i * .17) % 1; c.beginPath(); c.ellipse(Math.sin(i * 2.9) * 14, -72 + (i % 3) * 16 + k * 40, 2, 4, 0, 0, 7); c.fill(); }
   }
-  if (f.poisonN > 0 || f.sick) {        // poisoned: green bubbles rise off the fighter
-    c.strokeStyle = '#4d7c0f'; c.fillStyle = 'rgba(132,204,22,.55)'; c.lineWidth = 1.5;
-    for (let i = 0; i < 5; i++) { const k = (time * .9 + i * .2) % 1; c.beginPath(); c.arc(Math.sin(i * 2.4 + time * 2) * 18, -30 - k * 80, 2.5 + (i % 3), 0, 7); c.fill(); c.stroke(); }
+  if (f.poisonN > 0 || f.sick) {          // poisoned: a sickly green haze, a green face, bubbles and fumes
+    const gr = c.createRadialGradient(0, -55, 8, 0, -55, 66);
+    gr.addColorStop(0, 'rgba(132,204,22,' + (.34 + .12 * Math.sin(time * 7)) + ')'); gr.addColorStop(1, 'rgba(132,204,22,0)');
+    c.fillStyle = gr; c.beginPath(); c.arc(0, -55, 66, 0, 7); c.fill();
+    c.fillStyle = 'rgba(101,163,13,.5)'; c.beginPath(); c.arc(head[0], head[1], 13, 0, 7); c.fill();
+    c.strokeStyle = '#3f6212'; c.fillStyle = 'rgba(163,230,53,.8)'; c.lineWidth = 1.5;
+    for (let i = 0; i < 7; i++) { const k = (time * .8 + i / 7) % 1; c.beginPath(); c.arc(Math.sin(i * 2.4 + time * 3) * 22, -20 - k * 110, (2.5 + (i % 3) * 1.5) * (1 - k * .5), 0, 7); c.fill(); c.stroke(); }
   }
   if (f.owner) levRunes(c, f, time, false);
   c.restore();
@@ -2233,12 +2290,9 @@ function drawGear(c, f, hip, neck, time, aiming) {
     c.shadowColor = '#14b8a6'; c.shadowBlur = ready ? 10 + 4 * Math.sin(time * 5) : 0;
     c.fillStyle = ready ? '#2dd4bf' : '#8b9a98'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -6); c.lineTo(6, 2); c.lineTo(0, 11); c.lineTo(-6, 2); c.closePath(); c.fill(); c.stroke();
   } else if (ab === 'poison') {
-    // a corked vial of green poison on the hip, full when it is ready
-    c.translate(hip[0] - 13, hip[1] + 3);
-    c.fillStyle = '#f6f0df'; c.strokeStyle = '#17151f'; c.lineWidth = 2; c.beginPath(); c.arc(0, 8, 7.5, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = ready ? '#84cc16' : '#c3ccb0'; c.beginPath(); c.arc(0, 8, 5.5, 0, ready ? 7 : Math.PI); c.fill();
-    c.fillStyle = '#f6f0df'; c.beginPath(); c.rect(-3, -3, 6, 5); c.fill(); c.stroke();
-    c.fillStyle = '#7a4a21'; c.fillRect(-3.5, -7, 7, 4);
+    // a flask of poison on the hip: it is gone while the next one is being made
+    c.translate(hip[0] - 14, hip[1] + 7);
+    if (ready) flask(c, true);
   } else if (ab === 'wet') {
     // a little spray bottle clipped to the hip, full of blue water when Wet Paper is ready
     c.translate(hip[0] - 13, hip[1] + 2);
@@ -2291,7 +2345,7 @@ function abilityChip(f, x, y, isMe) {
   else if (f.ab === 'clone') { k = f.cloneUsed ? 0 : 1; label = f.cloneUsed ? 'CLONE USED' : 'CLONE: AUTO'; }
   else if (f.ab === 'blackout') k = clamp(1 - f.abCd / BLACK_CD, 0, 1);
   else if (f.ab === 'wet') k = clamp(1 - f.abCd / WET_CD, 0, 1);
-  else if (f.ab === 'poison') { k = clamp(1 - f.abCd / POISON_CD, 0, 1); if (f.venomT > 0) label += ' ON'; }
+  else if (f.ab === 'poison') k = clamp(1 - f.abCd / POISON_CD, 0, 1);
   cx.save();
   cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(x, y, w, h);
   cx.fillStyle = { ban: '#a855f7', clone: '#6d28d9', blackout: '#3b3550', heal: '#2f9e55', shield: '#3b8fe0', blink: '#14b8a6', wet: '#5aa9e6', poison: '#84cc16' }[f.ab] || '#e8a21a'; cx.fillRect(x, y, w * k, h);
@@ -2299,6 +2353,43 @@ function abilityChip(f, x, y, isMe) {
   cx.font = '900 12px "Trebuchet MS",sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#17151f';
   cx.fillText((isMe && f.ab !== 'clone' ? '[E] ' : '') + label, x + w / 2, y + 13);
   cx.restore();
+}
+// the drops of one blaster joined up into a jet of water: a dark edge, a blue body and a bright core
+function waterStreams(g) {
+  [g.mine, g.foe].forEach(f => {
+    const d = bolts.filter(b => b.water && b.by === f);
+    if (!d.length) return;
+    const runs = []; let run = [], last = null;
+    d.forEach(b => {          // oldest (farthest) first; a gap or a turn starts a new run
+      if (b.dir === f.face && (b.x - f.x) * f.face < 90) return;          // still inside the barrel
+      if (last && (b.dir !== last.dir || Math.abs(b.x - last.x) > 150)) { runs.push(run); run = []; }
+      run.push([b.x, b.y]); last = b;
+    });
+    if (f.sprayT > .06 && (!last || last.dir === f.face)) run.push([f.x + f.face * 88, f.y - 72]);          // still coming out of the nozzle
+    runs.push(run);
+    runs.forEach(r => {
+      if (!r.length) return;
+      const head = r[0];
+      if (r.length > 1) {
+        const path = () => { cx.beginPath(); cx.moveTo(head[0], head[1]); for (let i = 1; i < r.length - 1; i++) cx.quadraticCurveTo(r[i][0], r[i][1], (r[i][0] + r[i + 1][0]) / 2, (r[i][1] + r[i + 1][1]) / 2); cx.lineTo(r[r.length - 1][0], r[r.length - 1][1]); };
+        cx.save(); cx.lineCap = cx.lineJoin = 'round';
+        cx.strokeStyle = 'rgba(30,100,170,.55)'; cx.lineWidth = 9; path(); cx.stroke();
+        cx.strokeStyle = 'rgba(80,170,240,.95)'; cx.lineWidth = 6; path(); cx.stroke();
+        cx.strokeStyle = 'rgba(225,245,255,.9)'; cx.lineWidth = 2; cx.setLineDash([16, 10]); cx.lineDashOffset = performance.now() / 4 * f.face; path(); cx.stroke();
+        cx.restore();
+      }
+      // the leading blob breaks into spray
+      cx.fillStyle = 'rgba(80,170,240,.95)'; cx.beginPath(); cx.arc(head[0], head[1], 5, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(80,170,240,.6)'; for (let i = 0; i < 3; i++) { cx.beginPath(); cx.arc(head[0] - f.face * (i * 9 - 4), head[1] + Math.sin(head[0] * .21 + i * 2.2) * 9, 2, 0, 7); cx.fill(); }
+    });
+  });
+}
+// a round glass flask of poison with a cork
+function flask(c, full) {
+  c.fillStyle = '#eef7f4'; c.strokeStyle = '#17151f'; c.lineWidth = 2; c.beginPath(); c.arc(0, 3, 9, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = full ? '#65a30d' : '#c3ccb0'; c.beginPath(); c.arc(0, 3, 7, full ? -.25 : .3, full ? Math.PI + .25 : Math.PI - .3); c.fill();
+  c.fillStyle = '#eef7f4'; c.beginPath(); c.rect(-3.5, -10, 7, 6); c.fill(); c.stroke();
+  c.fillStyle = '#7a4a21'; c.fillRect(-4, -15, 8, 5);
 }
 // Water Blaster tank, under the ability meter
 function ammoChip(f, x, y) {
@@ -2515,6 +2606,13 @@ function hud(time) {
       cx.fillStyle = 'rgba(255,255,255,.3)'; cx.fillRect(x + ((time * 170) % 520) - 80, 38, 24, 18);
       cx.restore();
     } else if (!f.owner) { cx.fillStyle = k > .5 ? '#2f9e55' : k > .25 ? '#e8a21a' : '#d9352b'; cx.fillRect(fx, 38, fw, 18); }
+    if (f.poisonN > 0 || f.sick) {          // poisoned: the bar turns toxic, with stripes crawling along it, and says so
+      cx.save(); cx.beginPath(); cx.rect(fx, 38, fw, 18); cx.clip();
+      cx.fillStyle = '#a3e635'; cx.fillRect(fx, 38, fw, 18); cx.strokeStyle = '#3f6212'; cx.lineWidth = 6; cx.beginPath();
+      for (let sx = x - 24 + (time * 30) % 24; sx < x + 384; sx += 24) { cx.moveTo(sx, 58); cx.lineTo(sx + 18, 36); }
+      cx.stroke(); cx.restore();
+      text('POISONED', i ? x + 40 : x + 320, 75, 15, '#3f6212');
+    }
     cx.save();
     if (f.owner) { cx.shadowColor = '#a855f7'; cx.shadowBlur = 12; }
     cx.strokeStyle = f.owner ? '#4c1d95' : '#17151f'; cx.lineWidth = 3; cx.strokeRect(x, 38, 360, 18);
@@ -2583,13 +2681,11 @@ function render(time, dt) {
     const lift = f === g.foe && Math.abs(g.foe.x - g.mine.x) < 150 && Math.abs(g.foe.y - g.mine.y) < 40 ? 48 : 0;
     if (f.act !== 'ko') nameWithLevel(f, clamp(f.x, 80, WW - 80), f.y - 138 - lift - (f.levH || 0), 'center', 15);
   });
+  waterStreams(g);
   bolts.forEach(b => {
+    if (b.water) return;
     cx.save(); cx.translate(b.x, b.y); cx.scale(b.dir, 1); cx.lineCap = 'round';
-    if (b.water) {
-      cx.fillStyle = 'rgba(90,169,230,.45)'; cx.beginPath(); cx.arc(-12, 0, 3, 0, 7); cx.fill();
-      cx.fillStyle = '#3b9be0'; cx.strokeStyle = '#17151f'; cx.lineWidth = 1.2; cx.beginPath(); cx.ellipse(0, 0, 8, 4, 0, 0, 7); cx.fill(); cx.stroke();
-      cx.restore(); return;
-    }
+    if (b.vial) { cx.rotate(b.spin); flask(cx, true); cx.restore(); return; }
     cx.globalAlpha = .22; cx.strokeStyle = '#17151f'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-70, 0); cx.lineTo(-20, 0); cx.stroke(); cx.globalAlpha = 1;
     cx.lineWidth = 3; cx.beginPath(); cx.moveTo(-20, 0); cx.lineTo(9, 0); cx.stroke();
     cx.fillStyle = '#17151f'; cx.beginPath(); cx.moveTo(17, 0); cx.lineTo(7, -5); cx.lineTo(7, 5); cx.fill();
