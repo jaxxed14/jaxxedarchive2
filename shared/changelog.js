@@ -49,6 +49,7 @@
       version: '1.4.0',
       date: '2026-12-13',
       added: [
+        'Ink Riot music: a random song fades in when a fight starts',
         'Ink Riot: stickman fighting against online players or the Sketchbot, with weapons, abilities, cosmetics, levels, a leaderboard, and now a Water Blaster and a Poison ability',
         'Space Invaders: blast waves of aliens',
         'PolyTrack: low-poly racing with a track editor',

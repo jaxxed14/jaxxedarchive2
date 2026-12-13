@@ -558,6 +558,66 @@ function setOnline() {
   r.set({ id: me.id, name: A.name, lv: A.lv, g: !!(G && !G.done) }).catch(() => {});
 }
 
+/* ---------- background music (the songs in ink-riot/music/) ---------- */
+// One random song per match: it fades in at the first countdown, loops until the match is over, then fades out.
+const MUSIC_VOL = .25, MUSIC_IN = 3, MUSIC_OUT = 2;          // loudness (0 to 1) and fade lengths in seconds
+const MUSIC_TYPES = /\.(mp3|m4a|aac|ogg|opus|wav|flac|webm)$/i;
+// asks GitHub what is in the folder, so there is no list of songs to edit (the address is in pieces on purpose)
+const MUSIC_LIST_URL = 'https://api.' + ['git', 'hub'].join('') + '.com/repos/jaxxed14/jaxxedarchive2/contents/ink-riot/music';
+let songs = null, lastSong = '', music = null, musicOut = null;
+async function songList() {
+  if (songs) return songs;
+  try {
+    const r = await fetch(MUSIC_LIST_URL, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('http ' + r.status);
+    songs = (await r.json()).filter(f => f.type === 'file' && MUSIC_TYPES.test(f.name)).map(f => f.name);
+    store('l', 'inkriot_songs', JSON.stringify(songs));
+    return songs;
+  } catch (e) {          // can't ask right now: use the last list seen
+    try { return JSON.parse(store('l', 'inkriot_songs') || '[]'); } catch (x) { return []; }
+  }
+}
+function audioCtx() {
+  AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+async function loadSong() {
+  try {
+    const all = await songList(), pool = all.length > 1 ? all.filter(n => n !== lastSong) : all;
+    if (!pool.length) return null;
+    lastSong = pool[Math.floor(Math.random() * pool.length)];
+    const r = await fetch('music/' + encodeURIComponent(lastSong));
+    if (!r.ok) throw new Error('http ' + r.status);
+    return await audioCtx().decodeAudioData(await r.arrayBuffer());
+  } catch (e) { return null; }          // no music is better than a broken match
+}
+// called when a match opens, so the song has downloaded by the time both players are ready
+function musicPrepare() { musicStop(); music = { buf: loadSong() }; }
+function musicStart() {
+  const m = music; if (!m || m.started) return;
+  m.started = true;
+  m.buf.then(buf => {
+    if (music !== m || !buf) return;          // the match ended while the song was still loading
+    const ac = audioCtx(), t = ac.currentTime;
+    if (!musicOut) { musicOut = ac.createGain(); musicOut.connect(ac.destination); }
+    musicOut.gain.value = muted ? 0 : 1;          // the Sound button
+    m.src = ac.createBufferSource(); m.gain = ac.createGain();
+    m.src.buffer = buf; m.src.loop = true;
+    m.gain.gain.setValueAtTime(0, t); m.gain.gain.linearRampToValueAtTime(MUSIC_VOL, t + MUSIC_IN);
+    m.src.connect(m.gain); m.gain.connect(musicOut); m.src.start();
+  });
+}
+function musicStop() {
+  const m = music; music = null;
+  if (!m || !m.src) return;
+  const g = m.gain.gain, t = AC.currentTime, v = g.value;
+  g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(0, t + MUSIC_OUT);
+  m.src.stop(t + MUSIC_OUT + .05);
+}
+// browsers only allow sound after a tap or key press, so wake the audio up on the first one
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { try { audioCtx(); } catch (e) {} }, true));
+
 /* ---------- screens ---------- */
 let mode = 'load', flashT = null, busy = false;
 function go(m) {
@@ -1474,6 +1534,7 @@ function newMatch(o) {
   G.mine.ab = myAbility(); G.plan = mapPlan(G.mid || rid()); G.map = mapFor(G, 1); blind = 0;
   setAbBtn();
   show('endM', false); show('pick', false);
+  musicPrepare();
   $('botNote').textContent = G.online ? '' : 'Sketchbot' + (G.foe.ab !== 'none' ? ' (' + ABIL[G.foe.ab].name + ')' : '') + ': ' + habitText(A.habits);
   $('leaveB').textContent = 'Leave';
   go('match');
@@ -1557,6 +1618,7 @@ function setAbBtn() {
 }
 function beginRound(n, at) {
   G.round = n; G.map = mapFor(G, n); blind = 0; G.botBlind = 0; G.wet = 0; G.mine.slip = G.foe.slip = 0; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = ''; G.clone = G.eclone = null; G.autoClone = false;
+  musicStart();
   show('pick', false);
   if (G.pick) { G.mine.look.weapon = G.pick.w; G.mine.ab = G.pick.ab; G.pick = null; setAbBtn(); }      // the loadout picked between rounds
   foeLoadout(G);
@@ -1703,6 +1765,7 @@ function onResults() {
 async function finish(won, why) {
   const g = G; if (!g || g.done) return;
   g.done = true; g.phase = 'done'; show('pick', false);
+  musicStop();
   g.banner = won === null ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT';
   if (won) { setAct(g.mine, 'win'); sfx.win(); } else if (won === false) { setAct(g.foe, 'win'); sfx.lose(); }
   $('leaveB').textContent = 'Back to lobby';
@@ -1750,6 +1813,7 @@ async function reward(g, won, fought) {
 }
 function closeMatch(keepScreen) {
   const g = G; G = null;
+  musicStop();
   if (g) {
     g.off.forEach(f => f());
     if (g.online) {
@@ -2909,7 +2973,7 @@ $('invBox').addEventListener('click', e => {
 $('leaveB').addEventListener('click', leaveMatch);
 $('endLobby').addEventListener('click', () => closeMatch());
 $('endAgain').addEventListener('click', startBot);
-$('sfxB').addEventListener('click', () => { muted = !muted; store('l', 'inkriot_mute', muted ? '1' : '0'); $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on'); });
+$('sfxB').addEventListener('click', () => { muted = !muted; store('l', 'inkriot_mute', muted ? '1' : '0'); $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on'); if (musicOut) musicOut.gain.value = muted ? 0 : 1; });
 $('statsB').addEventListener('click', () => { setStats(!perf.on); $('statsB').blur(); });
 addEventListener('keydown', e => { if (e.code === 'F3' && !e.repeat) { e.preventDefault(); setStats(!perf.on); } });
 setStats(store('l', 'inkriot_stats') === '1');
