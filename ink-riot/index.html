@@ -424,9 +424,10 @@ const W = {
   hammer:   { name: 'Mega Hammer', price: 1000, lv: 10, reach: 76, dmg: [11, 23], l: [.18, .09, .25], h: [.46, .12, .44], kb: 1.7, note: 'Slow. Hurts a lot' },
   // Water Blaster: the only automatic weapon. Holding Hit sprays GUN_AMMO drops a round; after that it is an ordinary mid melee weapon.
   // dmg / l / h are that melee (Heavy bashes with it even while there is still water in the tank)
-  watergun: { name: 'Water Blaster', price: 1500, lv: 12, reach: 66, dmg: [6, 13], l: [.08, .08, .14], h: [.26, .10, .28], kb: 1, note: 'Automatic: hold Hit to spray. When the water runs out it is a club' }
+  watergun: { name: 'Water Blaster', price: 1500, lv: 12, reach: 66, dmg: [6, 13], l: [.08, .08, .14], h: [.14, .10, .26], kb: 1, hkb: 2.2, note: 'Automatic: hold Hit to spray. The spray pushes back and slows. Heavy knocks them away' }
 };
-const GUN_AMMO = 36, GUN_GAP = .11, GUN_DMG = 2.2, GUN_LIFE = .46, GUN_WALK = .6;
+const GUN_AMMO = 44, GUN_GAP = .11, GUN_DMG = 2.3, GUN_LIFE = .46, GUN_WALK = .6;
+const GUN_PUSH = 8, SOAK_TIME = .25, SOAK_SLOW = .55;          // each drop shoves them back this far and slows them for a moment
 const COLORS = {
   black: { name: 'Black Ink', c: '#17151f', price: 0 }, red: { name: 'Red Ink', c: '#d9352b', price: 0 },
   blue: { name: 'Blue Ink', c: '#2257d6', price: 0 }, green: { name: 'Green Ink', c: '#188a45', price: 80 },
@@ -1125,7 +1126,7 @@ function makeFighter(info, side, uid) {
   return f;
 }
 function resetFighter(f) {
-  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, wetT: 0, poisonN: 0, poisonT: 0, sick: false });
+  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, soakT: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, wetT: 0, poisonN: 0, poisonT: 0, sick: false });
 }
 function setAct(f, a, dur) { f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
 const phases = (f, a) => {
@@ -1139,7 +1140,7 @@ const onGround = f => f.y >= groundY(f.x, f.y) - .5;
 function stepFighter(f, foe, inp, dt) {
   const v0 = f.vx, wet = f.slip > 0 && f.act !== 'ko';
   if (f.slip > 0) f.slip -= dt;
-  f.t += dt; f.dashCd -= dt; f.inv -= dt; f.comboT -= dt; f.abCd -= dt; f.shotT -= dt; f.fireCd -= dt; f.sprayT -= dt;
+  f.t += dt; f.dashCd -= dt; f.inv -= dt; f.comboT -= dt; f.abCd -= dt; f.shotT -= dt; f.fireCd -= dt; f.sprayT -= dt; f.soakT -= dt;
   // poison ticks every POISON_GAP seconds on the device that controls the fighter; it never takes the last point of health
   if (f.poisonN > 0 && G.phase === 'fight' && f.act !== 'ko' && (f.poisonT -= dt) <= 0) {
     f.poisonT += POISON_GAP; f.poisonN--;
@@ -1153,7 +1154,7 @@ function stepFighter(f, foe, inp, dt) {
   else if (!busyAct(f)) {
     const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), g = onGround(f);
     // you face the way you last moved (so you can aim at a clone, or turn your back); the Sketchbot and the clone still face their target
-    if (f === G.mine) { if (dir) f.face = dir; } else f.face = foe.x >= f.x ? 1 : -1;
+    if (f === G.mine) { if (dir && !(f.sprayT > 0)) f.face = dir; }          // spraying keeps your aim, so you can back away else f.face = foe.x >= f.x ? 1 : -1;
     // Water Blaster: spraying doesn't stop you doing anything else
     if (f.look.weapon === 'watergun' && f.ammo > 0 && (inp.fire || inp.light > 0) && !(inp.block && g)) { inp.light = 0; if (f.fireCd <= 0) squirt(f); }
     if (inp.dash > 0 && f.dashCd <= 0) {
@@ -1169,7 +1170,7 @@ function stepFighter(f, foe, inp, dt) {
       if (f.act !== 'block') setAct(f, 'block');
       f.vx = 0;
     } else {
-      f.vx = dir * f.spd * (f.sprayT > 0 ? GUN_WALK : 1);
+      f.vx = dir * f.spd * (f.sprayT > 0 ? GUN_WALK : 1) * (f.soakT > 0 ? SOAK_SLOW : 1);
       const want = !onGround(f) ? 'jump' : dir ? 'run' : 'idle';
       if (f.act !== want) setAct(f, want);
     }
@@ -1201,7 +1202,7 @@ function checkAttack(f, foe) {
   if (d < -18 || d > w.reach + 20 || Math.abs(f.y - foe.y) > 84) return null;
   f.hitDone = true;
   const h = f.act === 'heavy';
-  return { dmg: Math.round(w.dmg[h ? 1 : 0] * f.dmgK * 10) / 10, heavy: h, dir: f.face, kb: w.kb };
+  return { dmg: Math.round(w.dmg[h ? 1 : 0] * f.dmgK * 10) / 10, heavy: h, dir: f.face, kb: (h && w.hkb) || w.kb };
 }
 // one drop from the Water Blaster
 function squirt(f) {
@@ -1440,7 +1441,7 @@ function takeHit(f, h) {
     if (blocking) { spark(f, 'swish'); return 'block'; }
     f.hp = Math.max(0, f.hp - h.dmg);
     if (G && f === G.foe) sfx.splat();
-    f.x = clamp(f.x + h.dir * 3, 34, WW - 34);
+    f.x = clamp(f.x + h.dir * GUN_PUSH, 34, WW - 34); f.soakT = SOAK_TIME;
     for (let i = 0; i < 4; i++) parts.push({ x: f.x, y: f.y - 62, vx: (Math.random() - .3) * h.dir * 160, vy: -40 - Math.random() * 130, g: 700, life: .3, r: 2 + Math.random() * 2, c: '#3b9be0' });
     if (h.poison) poisonUp(f);
     if (f.hp <= 0) { setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1); return 'ko'; }
@@ -1938,7 +1939,7 @@ function drawRag(c, f, time, dt) {
   line(1, 3, 4);
   if (rg.w) {
     const a = rg.w[0], b = rg.w[1], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, dx = (b.x - a.x) / d, dy = (b.y - a.y) / d;
-    drawWeapon(c, f.look.weapon, [a.x - dx * span[0], a.y - dy * span[0]], Math.atan2(dx, dy), col, time, 'ko');
+    drawWeapon(c, f.look.weapon, [a.x - dx * span[0], a.y - dy * span[0]], Math.atan2(dx, dy), col, time, 'ko', f.ammo / GUN_AMMO);
   }
   c.restore();
 }
@@ -2324,7 +2325,7 @@ function drawStick(c, f, time, dt) {
   if (f.act === 'ban') drawBanHammer(c, hand, p.wa, time);
   else if (aiming) drawAimCrossbow(c, hand, f.shotT);
   else {
-    drawWeapon(c, f.look.weapon, hand, p.wa, col, time, f.act);
+    drawWeapon(c, f.look.weapon, hand, p.wa, col, time, f.act, f.ammo / GUN_AMMO);
     if (f.look.weapon === 'watergun' && c === cx) {          // where the nozzle is now, measured from the fighter
       const sn = Math.sin(p.wa), cs = Math.cos(p.wa);
       f.noz = { x: f.face * (hand[0] + sn * 40 + cs * 1.5), y: hand[1] + cs * 40 - sn * 1.5 - lev };
@@ -2523,7 +2524,7 @@ function drawHat(c, hat, h, col, time) {
   }
   c.restore();
 }
-function drawWeapon(c, id, h, a, col, time, act) {
+function drawWeapon(c, id, h, a, col, time, act, water) {
   if (id === 'fists') return;
   const dir = [Math.sin(a), Math.cos(a)];
   const at = d => [h[0] + dir[0] * d, h[1] + dir[1] * d];
@@ -2547,7 +2548,17 @@ function drawWeapon(c, id, h, a, col, time, act) {
     poly([side(2, 2), side(10, 2), side(5, 14), side(-3, 14)], '#f59e0b');          // grip
     poly([side(-8, -7), side(28, -7), side(28, 4), side(-8, 4)], '#22c55e');        // body
     poly([side(28, -5), side(40, -4), side(40, 1), side(28, 2)], '#f59e0b');        // nozzle
-    const tank = side(7, -14); c.beginPath(); c.arc(tank[0], tank[1], 8, 0, 7); c.fillStyle = 'rgba(90,169,230,.85)'; c.fill(); c.stroke();
+    // the tank: a see-through ball holding as much water as you have left
+    const tank = side(7, -15), R = 10, level = clamp(water === undefined ? 1 : water, 0, 1);
+    c.beginPath(); c.arc(tank[0], tank[1], R, 0, 7); c.fillStyle = '#eef8ff'; c.fill();
+    if (level > 0) {
+      const top = tank[1] + R - 2 * R * level, wave = level < 1 ? Math.sin(time * 9) * 1.3 : 0;          // the surface stays level and sloshes
+      c.save(); c.clip();
+      c.beginPath(); c.moveTo(tank[0] - R, top + wave); c.quadraticCurveTo(tank[0], top - wave, tank[0] + R, top - wave);
+      c.lineTo(tank[0] + R, tank[1] + R); c.lineTo(tank[0] - R, tank[1] + R); c.closePath(); c.fillStyle = '#3b9be0'; c.fill();
+      c.restore();
+    }
+    c.beginPath(); c.arc(tank[0], tank[1], R, 0, 7); c.stroke();
   }
   else if (id === 'nunchucks') {
     line(-4, 20, 6, '#7a4a21');
