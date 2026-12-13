@@ -15,6 +15,8 @@
   .pop b { display: block; border-bottom: 1px solid #777; padding: 5px 10px; font-weight: 400; color: #888; }
   .pop p { margin: 14px 12px; }
   .pop button { display: block; margin: 0 12px 12px auto; font: inherit; color: #ddd; background: none; border: 1px solid #777; padding: 3px 16px; cursor: pointer; }
+  .pop.inv { filter: invert(1); }
+  .pop.flip { rotate: 180deg; }
   @keyframes broken {
     0%   { transform: none; opacity: 1; filter: none; }
     12%  { transform: rotate(360deg) scale(.4); }
@@ -39,22 +41,19 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var TITLES = ["PARKING LOT", "microwave manual", "DENTIST 2", "untitled_final_v3", "carpet", "P\u0338ARK\u0337ING L\u0336OT"];
-  var HEADS = ["parking_lot.exe", "untitled", "(2)", "null", "carpet", "do not"];
-  var LINES = [
-    "why is it called microwave manual",
-    "why is it called DENTIST 2",
-    "why is it called carpet",
-    "that isn't the name of this",
-    "no",
-    "you already clicked this",
-    "the game is behind this one",
-    "there is no game behind this one",
-    "stop",
-    "undefined"
-  ];
-  var BUTTONS = ["ok", "ok", "no", "cancel", "..."];
-  var MAX = 16;
+  var NOUNS = ["carpet", "ankle", "Tuesday", "microwave", "goose", "the number 4", "gravel", "your elbow", "soup", "a second smaller door", "dentist", "parking lot", "wet cardboard", "the moon's receipt"];
+  var VERBS = ["is leaking", "has been upside down", "owes", "forgot", "is allergic to", "became", "is wearing", "cannot spell", "ate", "is legally"];
+  var TAILS = ["", " again", " sideways", " in reverse", " (7)", " but louder", " yesterday tomorrow", " ??", " per gravel"];
+  function word() { return pick(NOUNS); }
+  function sentence() { return word() + " " + pick(VERBS) + " " + word() + pick(TAILS); }
+  function mangle(t) {
+    var r = Math.random();
+    if (r < 0.12) return t.split("").reverse().join("");
+    if (r < 0.22) return t.split(" ").sort(function () { return Math.random() - 0.5; }).join(" ");
+    if (r < 0.3) return t.split("").join("\u0338");
+    return t;
+  }
+  var MAX = 16, count = 0;
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
   function popup() {
@@ -63,10 +62,14 @@
     var el = document.createElement("div");
     el.className = "pop";
     el.innerHTML = "<b></b><p></p><button type='button'></button>";
-    el.querySelector("b").textContent = pick(HEADS);
-    el.querySelector("p").textContent = pick(LINES);
+    el.querySelector("b").textContent = mangle(word() + pick([".exe", ".soup", " 2", "???", ""]));
+    el.querySelector("p").textContent = Math.random() < 0.25 ? "why is it called " + word() + pick(TAILS) : mangle(sentence());
+    // take turns: plain, inverted, upside down, both
+    var turn = count++ % 4;
+    if (turn === 1 || turn === 3) el.classList.add("inv");
+    if (turn >= 2) el.classList.add("flip");
     var btn = el.querySelector("button");
-    btn.textContent = pick(BUTTONS);
+    btn.textContent = mangle(pick([word(), "ok", "no", "ko", "yesn't", "7"]));
     btn.addEventListener("click", function () { el.remove(); popup(); popup(); });
     document.body.appendChild(el);
     // keep the top strip clear so the menu and fullscreen buttons stay usable
@@ -74,9 +77,33 @@
     el.style.top = 60 + Math.random() * Math.max(0, innerHeight - el.offsetHeight - 80) + "px";
   }
 
+  // random noises (browsers only allow sound after a tap or key press)
+  var audio = null;
+  function noise() {
+    if (!audio || audio.state !== "running" || document.hidden) return;
+    var t = audio.currentTime, len = 0.05 + Math.random() * 0.5;
+    var osc = audio.createOscillator(), vol = audio.createGain();
+    osc.type = pick(["sine", "square", "sawtooth", "triangle"]);
+    osc.frequency.setValueAtTime(60 + Math.random() * 1500, t);
+    osc.frequency.exponentialRampToValueAtTime(40 + Math.random() * 1800, t + len);
+    vol.gain.setValueAtTime(0.08, t);
+    vol.gain.exponentialRampToValueAtTime(0.001, t + len);
+    osc.connect(vol); vol.connect(audio.destination);
+    osc.start(t); osc.stop(t + len);
+  }
+  function wake() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audio) audio = new Ctx();
+    if (audio.state !== "running") audio.resume();
+  }
+  ["pointerdown", "keydown", "touchend"].forEach(function (e) { addEventListener(e, wake, true); });
+  wake();
+  (function beep() { noise(); setTimeout(beep, 80 + Math.random() * 600); })();
+
   for (var i = 0; i < 9; i++) setTimeout(popup, 400 + i * 250);
   setInterval(popup, 1100);
-  setInterval(function () { $("title").textContent = pick(TITLES); }, 1700);
+  setInterval(function () { $("title").textContent = mangle(word() + " " + word()).toUpperCase(); }, 700);
   $("start").addEventListener("click", function () { for (var i = 0; i < 5; i++) popup(); });
 })();
 </script>
