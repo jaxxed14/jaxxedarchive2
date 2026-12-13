@@ -369,6 +369,8 @@ const sfxStd = {
   heal: () => [523, 659, 784].forEach((f, i) => tone(f, .22, 'sine', .09, i * .09)),
   shield: () => { tone(880, .18, 'sine', .1, 0, 1320); tone(1320, .22, 'triangle', .06, .05, 660); },
   blink: () => { tone(1400, .16, 'sine', .08, 0, 300); tone(300, .18, 'triangle', .08, .08, 1100); },
+  squirt: () => tone(700 + Math.random() * 200, .06, 'sine', .035, 0, 300),
+  poison: () => { tone(200, .2, 'sine', .1, 0, 420); tone(330, .25, 'triangle', .07, .08, 140); },
   wet: () => { tone(900, .25, 'sine', .08, 0, 300); tone(300, .35, 'triangle', .07, .05, 120); },
   blackout: () => { tone(520, .5, 'sawtooth', .12, 0, 50); tone(70, .6, 'sine', .15, 0, 40); },
   ban: () => { tone(90, .6, 'sawtooth', .22, 0, 40); tone(55, .8, 'sine', .25, 0, 30); tone(660, .35, 'square', .06, .05, 200); },
@@ -399,8 +401,12 @@ const W = {
   daggers:  { name: 'Twin Daggers', price: 600, lv: 5, reach: 52, dmg: [5, 11], l: [.035, .06, .065], h: [.15, .09, .16], kb: .65, note: 'Fastest weapon, short reach' },
   katana:   { name: 'Katana', price: 600, lv: 6, reach: 86, dmg: [7, 16], l: [.10, .08, .17], h: [.30, .10, .32], kb: 1, note: 'Long and sharp' },
   spear:    { name: 'Spear', price: 750, lv: 8, reach: 112, dmg: [7, 14], l: [.13, .08, .21], h: [.36, .10, .38], kb: 1, note: 'Longest reach, slower' },
-  hammer:   { name: 'Mega Hammer', price: 1000, lv: 10, reach: 76, dmg: [11, 23], l: [.18, .09, .25], h: [.46, .12, .44], kb: 1.7, note: 'Slow. Hurts a lot' }
+  hammer:   { name: 'Mega Hammer', price: 1000, lv: 10, reach: 76, dmg: [11, 23], l: [.18, .09, .25], h: [.46, .12, .44], kb: 1.7, note: 'Slow. Hurts a lot' },
+  // Water Blaster: the only automatic weapon. Holding Hit sprays GUN_AMMO drops a round; after that it is an ordinary mid melee weapon.
+  // dmg / l / h are that melee (Heavy bashes with it even while there is still water in the tank)
+  watergun: { name: 'Water Blaster', price: 1500, lv: 12, reach: 66, dmg: [6, 13], l: [.08, .08, .14], h: [.26, .10, .28], kb: 1, note: 'Automatic: hold Hit to spray. When the water runs out it is a club' }
 };
+const GUN_AMMO = 36, GUN_GAP = .11, GUN_DMG = 2.2, GUN_LIFE = .46, GUN_WALK = .6;
 const COLORS = {
   black: { name: 'Black Ink', c: '#17151f', price: 0 }, red: { name: 'Red Ink', c: '#d9352b', price: 0 },
   blue: { name: 'Blue Ink', c: '#2257d6', price: 0 }, green: { name: 'Green Ink', c: '#188a45', price: 80 },
@@ -433,6 +439,7 @@ const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { n
 const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [.28, .12, .35], BAN_REACH = 130, BAN_CD = 1.4;
 const CLONE_CD = 12, CLONE_HP = 30, CLONE_DMG = .7;
 const BLACK_CD = 10, BLACK_TIME = 1.6, WET_CD = 12, WET_TIME = 4;
+const POISON_CD = 11, POISON_ARM = 5, POISON_TICKS = 5, POISON_DMG = 3;
 let blind = 0, cloneAuto = false;            // seconds of black left on THIS screen (set when the other player uses Blackout)
 const SHIELD_TIME = 3, SHIELD_CD = 9, BLINK_CD = 6, BLINK_GAP = 70, BLINK_BACK = 280;
 // price = coins in the Shop (bought once, kept forever). Each one solves a different problem: Healing for running out of
@@ -446,6 +453,7 @@ const ABIL = {
   crossbow: { name: 'Crossbow', price: 500, note: 'Press E to shoot a bolt across the arena (10 dmg, reloads in ' + CROSS_CD + 's). Jump over it or block it. Slung on your back' },
   clone: { name: 'Shadow Clone', special: true, price: 0, note: 'Starts by itself at the beginning of the round (no button). A shadow of yourself that keeps fighting the other player until it is beaten. It only has ' + CLONE_HP + ' health. One use per game: you must pick a different ability the next round. If the other player has it too, the two shadows fight each other' },
   wet: { name: 'Wet Paper', price: 400, note: 'Press E to soak the paper: for ' + WET_TIME + ' seconds the other player slides around like they are on ice (you don\'t). Reloads in ' + WET_CD + 's. Spray bottle on your hip' },
+  poison: { name: 'Poison', price: 450, note: 'Press E to poison your weapon for ' + POISON_ARM + ' seconds: your next hit takes ' + POISON_DMG * POISON_TICKS + ' more health over ' + POISON_TICKS + ' seconds (it can\'t finish them off, and Healing cures it). Reloads in ' + POISON_CD + 's. Vial on your hip' },
   blackout: { name: 'Blackout', price: 450, note: 'Press E to turn the other player\'s screen black for about ' + BLACK_TIME + ' seconds. Reloads in ' + BLACK_CD + 's' },
   ban: { name: 'Ban Hammer', owner: true, note: 'Owner only. One hit and the other player gets a loud glitch and is thrown to the site\'s main page' }
 };
@@ -1011,12 +1019,12 @@ function groundY(x, y) { let g = FLOOR; for (const p of platsNow()) if (x >= p.x
 function makeFighter(info, side, uid) {
   const t = Object.assign({ power: 0, grit: 0, hustle: 0 }, info.train);
   Object.keys(t).forEach(k => { t[k] = clamp(+t[k] || 0, 0, TRAIN_MAX); });
-  const f = { name: info.name, lv: info.lv, look: lookOf(info.look || {}, uid === OWNER_UID), owner: uid === OWNER_UID, uid: uid, train: t, side: side, maxHp: Math.round(100 * (1 + .05 * t.grit)), dmgK: 1 + .04 * t.power, spd: 275 * (1 + .03 * t.hustle), score: 0, seq: 0, fx: [], shot: 0, blinks: 0, ab: 'none' };
+  const f = { name: info.name, lv: info.lv, look: lookOf(info.look || {}, uid === OWNER_UID), owner: uid === OWNER_UID, uid: uid, train: t, side: side, maxHp: Math.round(100 * (1 + .05 * t.grit)), dmgK: 1 + .04 * t.power, spd: 275 * (1 + .03 * t.hustle), score: 0, seq: 0, fx: [], shot: 0, squirt: 0, blinks: 0, ab: 'none' };
   resetFighter(f);
   return f;
 }
 function resetFighter(f) {
-  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, healLeft: HEAL_USES, healRate: 0, rag: null });
+  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, venomT: 0, poisonN: 0, poisonT: 0, sick: false });
 }
 function setAct(f, a, dur) { f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
 const phases = (f, a) => {
@@ -1030,7 +1038,13 @@ const onGround = f => f.y >= groundY(f.x, f.y) - .5;
 function stepFighter(f, foe, inp, dt) {
   const v0 = f.vx, wet = f.slip > 0 && f.act !== 'ko';
   if (f.slip > 0) f.slip -= dt;
-  f.t += dt; f.dashCd -= dt; f.inv -= dt; f.comboT -= dt; f.abCd -= dt; f.shotT -= dt;
+  f.t += dt; f.dashCd -= dt; f.inv -= dt; f.comboT -= dt; f.abCd -= dt; f.shotT -= dt; f.fireCd -= dt; f.sprayT -= dt; f.venomT -= dt;
+  // poison ticks once a second on the device that controls the fighter; it never takes the last point of health
+  if (f.poisonN > 0 && G.phase === 'fight' && f.act !== 'ko' && (f.poisonT -= dt) <= 0) {
+    f.poisonT += 1; f.poisonN--;
+    const d = Math.min(POISON_DMG, Math.max(0, f.hp - 1)); f.hp -= d;
+    if (d >= 1) parts.push({ x: f.x, y: f.y - 104, vx: 0, vy: -55, g: 0, life: .7, text: '' + Math.round(d), c: '#4d7c0f' });
+  }
   if (f.shield > 0) f.shield -= dt;
   if (f.comboT <= 0) f.combo = 0;
   if (f.act === 'heal' && f.t < f.dur) f.hp = Math.min(f.maxHp, f.hp + f.healRate * dt);       // Healing: health trickles back while you stand still
@@ -1039,6 +1053,8 @@ function stepFighter(f, foe, inp, dt) {
     const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), g = onGround(f);
     // you face the way you last moved (so you can aim at a clone, or turn your back); the Sketchbot and the clone still face their target
     if (f === G.mine) { if (dir) f.face = dir; } else f.face = foe.x >= f.x ? 1 : -1;
+    // Water Blaster: spraying doesn't stop you doing anything else
+    if (f.look.weapon === 'watergun' && f.ammo > 0 && (inp.fire || inp.light > 0) && !(inp.block && g)) { inp.light = 0; if (f.fireCd <= 0) squirt(f); }
     if (inp.dash > 0 && f.dashCd <= 0) {
       inp.dash = 0; setAct(f, 'dash', .2); f.dashDir = dir || f.face; f.dashCd = .75; f.inv = .16; sfx.swing();
     } else if (inp.light > 0 || inp.heavy > 0) {
@@ -1052,7 +1068,7 @@ function stepFighter(f, foe, inp, dt) {
       if (f.act !== 'block') setAct(f, 'block');
       f.vx = 0;
     } else {
-      f.vx = dir * f.spd;
+      f.vx = dir * f.spd * (f.sprayT > 0 ? GUN_WALK : 1);
       const want = !onGround(f) ? 'jump' : dir ? 'run' : 'idle';
       if (f.act !== want) setAct(f, want);
     }
@@ -1086,6 +1102,26 @@ function checkAttack(f, foe) {
   const h = f.act === 'heavy';
   return { dmg: Math.round(w.dmg[h ? 1 : 0] * f.dmgK * 10) / 10, heavy: h, dir: f.face, kb: w.kb };
 }
+// one drop from the Water Blaster
+function squirt(f) {
+  f.ammo--; f.squirt++; f.fireCd = GUN_GAP; f.sprayT = .18;
+  drop(f, f === G.mine);
+  if (!f.ammo) parts.push({ x: f.x, y: f.y - 130, vx: 0, vy: -50, g: 0, life: .9, text: 'OUT OF WATER', c: '#2563eb' });
+}
+function drop(f, mine) {
+  bolts.push({ x: f.x + f.face * 42, y: f.y - 62 + (Math.random() - .5) * 6, dir: f.face, mine: mine, life: GUN_LIFE, water: true });
+  sfx.squirt();
+}
+// a poisoned weapon gives its poison to the first hit it lands
+function addVenom(f, h) { if (h && !h.ban && f.venomT > 0) { h.poison = 1; f.venomT = 0; } return h; }
+// what a hit looks like on the wire: the kind of hit rides in "bolt" (1 bolt, 2 hit on a clone, 3 water, +4 poisoned)
+function packHit(h) {
+  const o = Object.assign({}, h), code = (h.water ? 3 : h.bolt ? 1 : 0) + (h.poison ? 4 : 0);
+  delete o.water; delete o.poison; delete o.bolt;
+  if (code) o.bolt = code;
+  return o;
+}
+function unpackHit(h) { const c = h.bolt | 0; if (c !== 2) { h.water = (c & 3) === 3; h.poison = !!(c & 4); h.bolt = (c & 3) === 1 ? 1 : 0; } return h; }
 // E: use the ability you picked. Returns true when something started.
 function useAbility(f, foe) {
   if (f.ab === 'crossbow') {
@@ -1099,7 +1135,7 @@ function useAbility(f, foe) {
   if (f.ab === 'heal') {
     if (f.healLeft <= 0 || f.hp >= f.maxHp - .5 || !onGround(f) || f.abCd > 0) return false;
     f.healLeft--; f.abCd = HEAL_TIME + 1.5; f.healRate = f.maxHp * HEAL_PCT / HEAL_TIME;
-    setAct(f, 'heal', HEAL_TIME); f.vx = 0;
+    setAct(f, 'heal', HEAL_TIME); f.vx = 0; f.poisonN = 0;
     sfx.heal();
     return true;
   }
@@ -1133,6 +1169,12 @@ function useAbility(f, foe) {
     parts.push({ x: f.x, y: f.y - 130, vx: 0, vy: -50, g: 0, life: .9, text: 'WET PAPER', c: '#2563eb' });
     return true;
   }
+  if (f.ab === 'poison') {
+    if (f.abCd > 0) return false;
+    f.abCd = POISON_CD; f.venomT = POISON_ARM; sfx.poison();
+    parts.push({ x: f.x, y: f.y - 130, vx: 0, vy: -50, g: 0, life: .9, text: 'POISON', c: '#4d7c0f' });
+    return true;
+  }
   if (f.ab === 'blackout') {
     if (f.abCd > 0) return false;
     f.abCd = BLACK_CD; f.blinks++; sfx.blackout();          // the counter tells the other screen to go black
@@ -1162,7 +1204,7 @@ function blinkFx(x, y) {
 // the opponent's hits on it are sent to the caster as hits marked bolt:2 so both screens take the same health off it.
 function spawnClone(g, caster, mine) {
   const cf = makeFighter({ name: 'Shadow', lv: caster.lv, look: Object.assign({}, caster.look, { color: 'black', trail: 'none' }), train: caster.train }, caster.side, '');
-  cf.shadow = true; cf.maxHp = cf.hp = CLONE_HP; cf.dmgK = caster.dmgK * CLONE_DMG; cf.spd = caster.spd * 1.08; cf.wind = 1.25;
+  cf.shadow = true; cf.ammo = 0; cf.maxHp = cf.hp = CLONE_HP; cf.dmgK = caster.dmgK * CLONE_DMG; cf.spd = caster.spd * 1.08; cf.wind = 1.25;
   cf.x = clamp(caster.x - caster.face * 70, 34, WW - 34); cf.y = caster.y; cf.face = caster.face;
   g[mine ? 'clone' : 'eclone'] = { f: cf, mine: mine, ko: 0, inp: noPress(), next: .2, cool: .4, hold: 0 };
   blinkFx(cf.x, cf.y); sfx.blink();
@@ -1213,21 +1255,24 @@ function checkBan(f, foe) {
 // crossbow bolts in flight. A bolt of mine that reaches the other fighter becomes a hit; a bolt the other player fired is
 // only drawn here (its damage arrives as a hit from them, the same way sword hits do).
 function stepBolts(g, dt, fighting) {
-  if (!fighting) { bolts.length = 0; return null; }
-  let hit = null;
+  const hits = [];
+  if (!fighting) { bolts.length = 0; return hits; }
   for (let i = bolts.length - 1; i >= 0; i--) {
     const b = bolts[i];
-    b.life -= dt; b.x += b.dir * 980 * dt;
+    b.life -= dt; b.x += b.dir * (b.water ? 950 : 980) * dt;
     const t = b.mine ? g.foe : g.mine;
     if (b.life > 0 && t.act !== 'ko' && Math.abs(b.x - t.x) < 24 && b.y > t.y - 112 && b.y < t.y + 6) {
       bolts.splice(i, 1);
-      if (b.mine) { if (!hit) hit = { dmg: Math.round(10 * g.mine.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 }; }
-      else if (!g.online && !g.hitMe) g.hitMe = { dmg: Math.round(10 * g.foe.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };
+      const by = b.mine ? g.mine : g.foe;
+      const h = b.water ? { dmg: Math.round(GUN_DMG * by.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .2, water: 1 }
+        : { dmg: Math.round(10 * by.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };
+      if (b.mine) hits.push(h);
+      else if (!g.online) (g.hitMe || (g.hitMe = [])).push(h);
       continue;
     }
     if (b.life <= 0 || b.x < -40 || b.x > WW + 40) bolts.splice(i, 1);
   }
-  return hit;
+  return hits;
 }
 // the owner's Ban Hammer finished its swing and the hit reached you: the match closes and you land back on the menu. It is
 // only honored when the player who sent it really is the owner's account (a match is one on one, so that is exactly your
@@ -1260,6 +1305,16 @@ function takeHit(f, h) {
     return 'block';
   }
   const blocking = !away && f.act === 'block' && f.face === -h.dir;
+  if (h.water) {          // a drop of water only chips: no flinch and no combo, so it can't pin anybody. Blocking stops it
+    if (blocking) { spark(f, 'swish'); return 'block'; }
+    f.hp = Math.max(0, f.hp - h.dmg);
+    f.x = clamp(f.x + h.dir * 3, 34, WW - 34);
+    for (let i = 0; i < 4; i++) parts.push({ x: f.x, y: f.y - 62, vx: (Math.random() - .3) * h.dir * 160, vy: -40 - Math.random() * 130, g: 700, life: .3, r: 2 + Math.random() * 2, c: '#3b9be0' });
+    if (h.poison) poisonUp(f);
+    if (f.hp <= 0) { setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1); return 'ko'; }
+    if (f.act === 'heal') setAct(f, 'idle');
+    return 'hit';
+  }
   if (blocking && !h.heavy) { f.hp = Math.max(1, f.hp - 1); f.x = clamp(f.x + h.dir * 14, 34, WW - 34); spark(f, 'block'); sfx.block(); return 'block'; }
   const dmg = blocking ? h.dmg * .5 : h.dmg;
   f.hp = Math.max(0, f.hp - dmg);
@@ -1270,10 +1325,13 @@ function takeHit(f, h) {
   (h.heavy ? sfx.heavy : sfx.hit)();
   shake = h.heavy ? 12 : 5;
   if (f.hp <= 0) { setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1); return 'ko'; }
+  if (h.poison) poisonUp(f);
   setAct(f, 'hurt', blocking ? .6 : h.heavy ? .42 : .24);
   if (f.combo >= 3 && !away) { f.inv = .6; f.combo = 0; }       // no endless combos
   return 'hit';
 }
+
+function poisonUp(f) { if (f.poisonN <= 0) f.poisonT = 1; f.poisonN = POISON_TICKS; }
 
 /* ---------- adaptive bot ---------- */
 const botLevel = s => 1 + Math.round(clamp(s, 0, 1) * 29);
@@ -1313,6 +1371,7 @@ function botThink(b, p, dt) {
       : b.ab === 'shield' ? swing || (d0 < 100 && Math.random() < .15)
       : b.ab === 'blink' ? (b.x < 100 || b.x > WW - 100) && d0 < 150
       : b.ab === 'wet' ? d0 < 220
+      : b.ab === 'poison' ? d0 < 170
       : d0 > 260;
     if (use) { inp.ability = .15; return; }
   }
@@ -1352,10 +1411,10 @@ const merged = (a, b) => ({ light: a.light + b.light, heavy: a.heavy + b.heavy, 
 
 /* ---------- matches ---------- */
 let G = null, gk = 0, shake = 0, parts = [], bolts = [], lastFrame = 0;
-const held = { left: false, right: false, block: false }, presses = { light: 0, heavy: 0, jump: 0, dash: 0, ability: 0 };
+const held = { left: false, right: false, block: false, fire: false }, presses = { light: 0, heavy: 0, jump: 0, dash: 0, ability: 0 };
 const noPress = () => ({ left: false, right: false, block: false, light: 0, heavy: 0, jump: 0, dash: 0, ability: 0 });
 const now = () => Date.now() + serverOffset;
-function clearInput() { held.left = held.right = held.block = false; presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on')); }
+function clearInput() { held.left = held.right = held.block = false; held.fire = false; presses.fire = false; presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on')); }
 
 function newMatch(o) {
   closeMatch(true);
@@ -1378,7 +1437,7 @@ function startBot() {
   const mine = makeFighter(myCard(), 0, me.id), bot = makeFighter(info, 1, '');
   bot.dmgK *= lerp(.55, 1, s); bot.spd *= lerp(.7, 1, s); bot.wind = lerp(1.9, 1, s);
   bot.maxHp = bot.hp = Math.round(bot.maxHp * lerp(.85, 1, s));
-  if (Math.random() < .3 + s * .6) bot.ab = ['heal', 'shield', 'blink', 'crossbow', 'wet'][Math.floor(Math.random() * 5)];       // Sketchbot carries an ability too
+  if (Math.random() < .3 + s * .6) bot.ab = ['heal', 'shield', 'blink', 'crossbow', 'wet', 'poison'][Math.floor(Math.random() * 6)];       // Sketchbot carries an ability too
   newMatch({ online: false, mine: mine, foe: bot, ai: { next: .6, hold: 0, cool: .6, wind: bot.wind, dmgK: bot.dmgK }, botInp: noPress() });
   openPick(G, 1, true);          // pick a loadout first, then the round starts
 }
@@ -1403,13 +1462,21 @@ async function enterMatch(mid) {
       const v = s.val(); if (!v || v.r !== g.round) return;
       const f = g.foe;
       if (v.n !== f.netN) { f.netN = v.n; f.act = v.a; f.t = 0; f.hitDone = false; f.dur = (v.a === 'light' || v.a === 'heavy') ? phases(f, v.a).reduce((x, y) => x + y) : v.a === 'dash' ? .2 : v.a === 'hurt' ? .3 : v.a === 'heal' ? HEAL_TIME : v.a === 'ban' ? BAN_PH[0] + BAN_PH[1] + BAN_PH[2] : 0; if (v.a === 'light' || v.a === 'heavy') sfx.swing(); }
-      if (v.hp < f.hp && g.phase === 'fight') { spark(f, v.a === 'block' ? 'block' : 'hit', Math.round(f.hp - v.hp)); if (v.a === 'block') sfx.block(); else sfx.hit(); }
+      // small drops in health are water or poison ticks, which show their own effects
+      if (v.hp < f.hp && g.phase === 'fight' && f.hp - v.hp <= 3.2) parts.push({ x: f.x, y: f.y - 62, vx: (Math.random() - .5) * 90, vy: -90, g: 500, life: .35, r: 3, c: v.sd & 2 ? '#65a30d' : '#3b9be0' });
+      else if (v.hp < f.hp && g.phase === 'fight') { spark(f, v.a === 'block' ? 'block' : 'hit', Math.round(f.hp - v.hp)); if (v.a === 'block') sfx.block(); else sfx.hit(); }
       f.hp = v.hp; f.face = v.f;
       f.ab = abOk(v.ab, f); if (v.hl >= 0 && v.hl <= HEAL_USES) f.healLeft = v.hl;
-      const sh = v.sh | 0;        // a new shot: draw their bolt (the damage comes as a hit from them)
+      // "sh" counts crossbow shots, plus 1000 for every drop of water
+      const sh = (v.sh | 0) % 1000, sq = Math.floor((v.sh | 0) / 1000);
+      if (f.netSq === undefined) f.netSq = sq;
+      else if (sq > f.netSq) { const n = sq - f.netSq; f.netSq = sq; f.ammo = Math.max(0, f.ammo - n); f.sprayT = .18; for (let i = 0; i < Math.min(n, 3); i++) { drop(f, false); bolts[bolts.length - 1].x -= f.face * i * 90; } }
       if (f.netSh === undefined) f.netSh = sh;
       else if (sh > f.netSh) { f.netSh = sh; f.abCd = CROSS_CD; f.shotT = .4; bolts.push({ x: f.x + f.face * 34, y: f.y - 66, dir: f.face, mine: false, life: 1.3 }); sfx.shoot(); }
-      const sd = v.sd ? 1 : 0;        // their Ink Shield bubble
+      // "sd" is flags: 1 Ink Shield bubble, 2 poisoned, 4 weapon dipped in poison
+      f.sick = !!(v.sd & 2);
+      if (v.sd & 4) { if (!(f.venomT > 0)) { f.abCd = POISON_CD; if (g.phase === 'fight') sfx.poison(); } f.venomT = 1; } else f.venomT = 0;
+      const sd = v.sd & 1;
       if (sd && !(f.shield > 0)) f.abCd = SHIELD_CD;
       f.shield = sd;
       const bk = v.bk | 0;            // a new Blink: puff of ink where they were, then snap to where they landed
@@ -1423,15 +1490,16 @@ async function enterMatch(mid) {
       if (!h || h.r !== g.round || g.phase !== 'fight') return;
       if (h.ban) { if (g.oid === OWNER_UID) bannedByOwner(g); return; }
       if (h.bolt === 2) { if (g.clone && g.clone.mine && g.clone.f.act !== 'ko') takeHit(g.clone.f, h); return; }
-      h.dmg = clamp(+h.dmg || 0, 0, 33);
+      h.dmg = clamp(+h.dmg || 0, 0, 33); unpackHit(h);
       takeHit(g.mine, h); sendState(true); if (g.mine.hp <= 0) roundResult(g.oid);
     });
   } catch (e) { flash(friendly(e)); }
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
 function setAbBtn() {
-  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN', blackout: 'DARK', wet: 'SOAK' }[G.mine.ab];
+  const abt = { crossbow: 'SHOOT', heal: 'HEAL', shield: 'SHIELD', blink: 'BLINK', ban: 'BAN', blackout: 'DARK', wet: 'SOAK', poison: 'POISON' }[G.mine.ab];
   show('abBtn', !!abt); if (abt) $('abBtn').textContent = abt;
+  document.querySelector('#pad [data-k="light"]').textContent = G.mine.look.weapon === 'watergun' ? 'SPRAY' : 'HIT';
 }
 function beginRound(n, at) {
   G.round = n; G.map = mapFor(G, n); blind = 0; G.botBlind = 0; G.wet = 0; G.mine.slip = G.foe.slip = 0; G.phase = 'count'; G.at = at; G.pt = 0; G.left = ROUND_S; G.banner = ''; G.clone = G.eclone = null; G.autoClone = false;
@@ -1484,7 +1552,7 @@ function renderPick(g) {
   $('pkKeep').innerHTML = 'Keeping <b>' + W[p.w].name + '</b> + <b>' + ABIL[p.ab].name + '</b>' + (p.ab === 'clone' ? ' <b>(starts by itself at the beginning of the round, one time only)</b>' : '');
   $('pkChange').disabled = lock;
   if (open) {
-    $('pkW').innerHTML = pickWeapons().map(id => '<button class="btn' + (p.w === id ? ' on' : '') + '" data-pw="' + id + '" title="' + W[id].dmg[0] + '/' + W[id].dmg[1] + ' dmg. ' + W[id].note + '"' + (lock ? ' disabled' : '') + '>' + W[id].name + '</button>').join('');
+    $('pkW').innerHTML = pickWeapons().map(id => '<button class="btn' + (p.w === id ? ' on' : '') + '" data-pw="' + id + '" title="' + (id === 'watergun' ? GUN_AMMO + ' drops of ' + GUN_DMG + ' dmg. ' : W[id].dmg[0] + '/' + W[id].dmg[1] + ' dmg. ') + W[id].note + '"' + (lock ? ' disabled' : '') + '>' + W[id].name + '</button>').join('');
     $('pkA').innerHTML = pickAbils().map(id => '<button class="btn' + (p.ab === id ? ' on' : '') + '" data-pa="' + id + '"' + (lock ? ' disabled' : '') + '>' + ABIL[id].name + (id === 'clone' ? ' (auto, 1 use)' : '') + '</button>').join('');
   }
   $('pkGo').textContent = lock ? 'Ready ✓' : 'Ready';
@@ -1533,7 +1601,7 @@ $('pick').addEventListener('click', e => {
   if (!b || b.disabled || !g || g.phase !== 'pick' || g.pick.ok) return;
   if (b.id === 'pkChange') { b.blur(); openMenu(g); return; }
   if (!g.pickOpen) return;
-  if (b.dataset.pw && pickWeapons().includes(b.dataset.pw)) { g.pick.w = g.mine.look.weapon = b.dataset.pw; sfx.swing(); }
+  if (b.dataset.pw && pickWeapons().includes(b.dataset.pw)) { g.pick.w = g.mine.look.weapon = b.dataset.pw; setAbBtn(); sfx.swing(); }
   else if (b.dataset.pa && pickAbils().includes(b.dataset.pa)) { g.pick.ab = g.mine.ab = b.dataset.pa; sfx.swing(); }
   else if (b.id === 'pkGo') { g.pick.ok = true; sfx.buy(); }
   else return;
@@ -1543,7 +1611,7 @@ $('pick').addEventListener('click', e => {
 function sendState(force) {
   if (!G || !G.online) return;
   const f = G.mine;
-  const v = { r: G.round, x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), f: f.face, a: f.act, n: f.seq, hp: Math.round(f.hp * 10) / 10, ab: f.ab, sh: f.shot, hl: f.healLeft, sd: f.shield > 0 ? 1 : 0, bk: f.blinks };
+  const v = { r: G.round, x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), f: f.face, a: f.act, n: f.seq, hp: Math.round(f.hp * 10) / 10, ab: f.ab, sh: f.shot % 1000 + f.squirt * 1000, hl: f.healLeft, sd: (f.shield > 0 ? 1 : 0) + (f.poisonN > 0 ? 2 : 0) + (f.venomT > 0 ? 4 : 0), bk: f.blinks };
   const str = JSON.stringify(v);
   if (!force && str === G.lastSent) return;
   G.lastSent = str;
@@ -1658,7 +1726,7 @@ function leaveMatch() {
 // points: 0 head, 1 neck, 2 hip, 3-4 front arm, 5-6 front leg, 7-8 back arm, 9-10 back leg
 const BONES = [[0,1,15],[1,2,38],[1,3,22],[3,4,22],[2,5,24],[5,6,24],[1,7,22],[7,8,22],[2,9,24],[9,10,24]];
 const LIMITS = [[0,2,46],[1,4,14],[1,8,14],[2,6,20],[2,10,20]];   // minimum distances, so the body can't fold flat
-const WSPAN = { bat: [-6,50], katana: [-10,66], spear: [-34,94], hammer: [-8,50], nunchucks: [-4,20], daggers: [-3,30] };
+const WSPAN = { bat: [-6,50], katana: [-10,66], spear: [-34,94], hammer: [-8,50], nunchucks: [-4,20], daggers: [-3,30], watergun: [-8,40] };
 const RSTEP = 1 / 120;
 function makeRag(f, time) {
   const p = f.pose || targetPose(Object.assign({}, f, { act: 'idle' }), time), lev = f.levH || 0;
@@ -1817,7 +1885,7 @@ function update(dt) {
   stepFighter(m, f, inp, dt);
   if (g.online) {
     // the other fighter: glide toward what they last sent
-    f.t += dt; f.abCd -= dt; f.shotT -= dt;
+    f.t += dt; f.abCd -= dt; f.shotT -= dt; f.sprayT -= dt;
     const n = f.net;
     if (n) {
       n.age += dt;
@@ -1840,12 +1908,13 @@ function update(dt) {
       takeHit(cl, hc);
       R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, hc, { bolt: 2 })).catch(() => {});
     }
-    const hits = [checkAttack(m, f), checkBan(m, f), stepBolts(g, dt, true)].filter(Boolean);
+    const hits = [checkAttack(m, f), checkBan(m, f)].concat(stepBolts(g, dt, true)).filter(Boolean);
+    hits.forEach(h => addVenom(m, h));
     if (g.online) {
       // the attacker decides: if it connects on your screen, it counts
       hits.forEach(h => {
         if (h.ban) g.banWait = h;
-        else R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {});
+        else R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, packHit(h))).catch(() => {});
       });
     } else {
       const cl2 = g.clone && g.clone.mine && g.clone.f.act !== 'ko' ? g.clone.f : null;
@@ -1853,8 +1922,8 @@ function update(dt) {
       if (cl2 && Math.abs(cl2.x - f.x) < Math.abs(m.x - f.x)) { const hc2 = checkAttack(f, cl2); if (hc2) takeHit(cl2, hc2); else bh = checkAttack(f, m); }
       else bh = checkAttack(f, m);
       for (const h of hits) { if (h.ban) g.banWait = h; else takeHit(f, h); }
-      if (bh) takeHit(m, bh);
-      if (g.hitMe) { takeHit(m, g.hitMe); g.hitMe = null; }
+      if (bh) takeHit(m, addVenom(f, bh));
+      if (g.hitMe) { g.hitMe.forEach(h => takeHit(m, addVenom(f, h))); g.hitMe = null; }
       if (f.hp <= 0) roundResult(me.id); else if (m.hp <= 0) roundResult('bot');
     }
     // Ban Hammer: the moment the slam connects, the player it hit is thrown out of the match (back to their menu), and the
@@ -2043,6 +2112,8 @@ function drawStick(c, f, time, dt) {
   let p = f.pose;
   const col = inkColor(f.look, time), aiming = f.shotT > 0 && f.ab === 'crossbow';
   if (aiming) p = Object.assign({}, p, { a1: [1.5, 1.57], a2: [1.35, 1.5], lean: .14 });      // arms out holding the crossbow just after a shot
+  const loaded = f.look.weapon === 'watergun' && f.ammo !== 0 && (f.act === 'idle' || f.act === 'run' || f.act === 'jump');       // a blaster with water in it is pointed forward
+  if (loaded) p = Object.assign({}, p, { wa: 1.57 }, f.sprayT > 0 ? { a1: [1.1, 1.57], a2: [1.25, 1.55], lean: .1 } : {});
   // Void Ink: a dark body with a pulsing neon glow (violet drifting toward magenta) around every stroke
   const voidInk = COLORS[f.look.color].c === 'void';
   const glow = on => { if (!voidInk) return; c.shadowColor = 'hsla(' + (275 + 25 * Math.sin(time * 2)) + ',100%,62%,.95)'; c.shadowBlur = on ? 19 + 6 * Math.sin(time * 3) : 0; };
@@ -2118,6 +2189,14 @@ function drawStick(c, f, time, dt) {
     if (f.look.weapon === 'fists') { glow(true); c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], 6, 0, 7); c.fill(); }
   }
   glow(false);
+  if (f.venomT > 0) {        // a dipped weapon: green drips around the hand
+    c.fillStyle = '#65a30d';
+    for (let i = 0; i < 3; i++) { const k = (time * 1.8 + i / 3) % 1; c.beginPath(); c.arc(hand[0] + 6 + i * 7, hand[1] - 6 + k * 22, 3 * (1 - k) + 1, 0, 7); c.fill(); }
+  }
+  if (f.poisonN > 0 || f.sick) {        // poisoned: green bubbles rise off the fighter
+    c.strokeStyle = '#4d7c0f'; c.fillStyle = 'rgba(132,204,22,.55)'; c.lineWidth = 1.5;
+    for (let i = 0; i < 5; i++) { const k = (time * .9 + i * .2) % 1; c.beginPath(); c.arc(Math.sin(i * 2.4 + time * 2) * 18, -30 - k * 80, 2.5 + (i % 3), 0, 7); c.fill(); c.stroke(); }
+  }
   if (f.owner) levRunes(c, f, time, false);
   c.restore();
 }
@@ -2153,6 +2232,13 @@ function drawGear(c, f, hip, neck, time, aiming) {
     c.strokeStyle = '#17151f'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, -12); c.lineTo(0, -6); c.stroke();
     c.shadowColor = '#14b8a6'; c.shadowBlur = ready ? 10 + 4 * Math.sin(time * 5) : 0;
     c.fillStyle = ready ? '#2dd4bf' : '#8b9a98'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -6); c.lineTo(6, 2); c.lineTo(0, 11); c.lineTo(-6, 2); c.closePath(); c.fill(); c.stroke();
+  } else if (ab === 'poison') {
+    // a corked vial of green poison on the hip, full when it is ready
+    c.translate(hip[0] - 13, hip[1] + 3);
+    c.fillStyle = '#f6f0df'; c.strokeStyle = '#17151f'; c.lineWidth = 2; c.beginPath(); c.arc(0, 8, 7.5, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = ready ? '#84cc16' : '#c3ccb0'; c.beginPath(); c.arc(0, 8, 5.5, 0, ready ? 7 : Math.PI); c.fill();
+    c.fillStyle = '#f6f0df'; c.beginPath(); c.rect(-3, -3, 6, 5); c.fill(); c.stroke();
+    c.fillStyle = '#7a4a21'; c.fillRect(-3.5, -7, 7, 4);
   } else if (ab === 'wet') {
     // a little spray bottle clipped to the hip, full of blue water when Wet Paper is ready
     c.translate(hip[0] - 13, hip[1] + 2);
@@ -2205,12 +2291,25 @@ function abilityChip(f, x, y, isMe) {
   else if (f.ab === 'clone') { k = f.cloneUsed ? 0 : 1; label = f.cloneUsed ? 'CLONE USED' : 'CLONE: AUTO'; }
   else if (f.ab === 'blackout') k = clamp(1 - f.abCd / BLACK_CD, 0, 1);
   else if (f.ab === 'wet') k = clamp(1 - f.abCd / WET_CD, 0, 1);
+  else if (f.ab === 'poison') { k = clamp(1 - f.abCd / POISON_CD, 0, 1); if (f.venomT > 0) label += ' ON'; }
   cx.save();
   cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(x, y, w, h);
-  cx.fillStyle = { ban: '#a855f7', clone: '#6d28d9', blackout: '#3b3550', heal: '#2f9e55', shield: '#3b8fe0', blink: '#14b8a6', wet: '#5aa9e6' }[f.ab] || '#e8a21a'; cx.fillRect(x, y, w * k, h);
+  cx.fillStyle = { ban: '#a855f7', clone: '#6d28d9', blackout: '#3b3550', heal: '#2f9e55', shield: '#3b8fe0', blink: '#14b8a6', wet: '#5aa9e6', poison: '#84cc16' }[f.ab] || '#e8a21a'; cx.fillRect(x, y, w * k, h);
   cx.strokeStyle = '#17151f'; cx.lineWidth = 2.5; cx.strokeRect(x, y, w, h);
   cx.font = '900 12px "Trebuchet MS",sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#17151f';
   cx.fillText((isMe && f.ab !== 'clone' ? '[E] ' : '') + label, x + w / 2, y + 13);
+  cx.restore();
+}
+// Water Blaster tank, under the ability meter
+function ammoChip(f, x, y) {
+  if (f.look.weapon !== 'watergun') return;
+  const w = 134, h = 14;
+  cx.save();
+  cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(x, y, w, h);
+  cx.fillStyle = '#7cc4f2'; cx.fillRect(x, y, w * f.ammo / GUN_AMMO, h);
+  cx.strokeStyle = '#17151f'; cx.lineWidth = 2; cx.strokeRect(x, y, w, h);
+  cx.font = '900 11px "Trebuchet MS",sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#17151f';
+  cx.fillText(f.ammo > 0 ? 'WATER ' + f.ammo : 'EMPTY', x + w / 2, y + 11);
   cx.restore();
 }
 function drawFace(c, face, h, col, act) {
@@ -2259,6 +2358,15 @@ function drawWeapon(c, id, h, a, col, time, act) {
     const b0 = at(9), tp = at(30), n = [-dir[1] * 3.2, dir[0] * 3.2];
     c.fillStyle = '#9aa3b2'; c.beginPath(); c.moveTo(b0[0] + n[0], b0[1] + n[1]); c.lineTo(tp[0], tp[1]); c.lineTo(b0[0] - n[0], b0[1] - n[1]); c.closePath(); c.fill();
     line(10, 26, 1.2, '#fff');
+  }
+  else if (id === 'watergun') {
+    const n = [-dir[1], dir[0]], side = (d, k) => { const q = at(d); return [q[0] + n[0] * k, q[1] + n[1] * k]; };
+    const poly = (pts, fill) => { c.beginPath(); pts.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q[0], q[1])); c.closePath(); c.fillStyle = fill; c.fill(); c.stroke(); };
+    c.strokeStyle = '#17151f'; c.lineWidth = 2; c.lineJoin = 'round';
+    poly([side(2, 2), side(10, 2), side(5, 14), side(-3, 14)], '#f59e0b');          // grip
+    poly([side(-8, -7), side(28, -7), side(28, 4), side(-8, 4)], '#22c55e');        // body
+    poly([side(28, -5), side(40, -4), side(40, 1), side(28, 2)], '#f59e0b');        // nozzle
+    const tank = side(7, -14); c.beginPath(); c.arc(tank[0], tank[1], 8, 0, 7); c.fillStyle = 'rgba(90,169,230,.85)'; c.fill(); c.stroke();
   }
   else if (id === 'nunchucks') {
     line(-4, 20, 6, '#7a4a21');
@@ -2394,6 +2502,7 @@ function hud(time) {
     const x = i ? WW - 20 - 360 : 20, k = clamp(f.hp / f.maxHp, 0, 1), fx = i ? x + 360 * (1 - k) : x, fw = 360 * k;
     nameWithLevel(f, i ? WW - 20 : 20, 28, i ? 'right' : 'left', 20);
     abilityChip(f, i ? WW - 26 - WINS * 22 - 134 : 26 + WINS * 22, 61, f === g.mine);       // just past the round markers
+    ammoChip(f, i ? WW - 26 - WINS * 22 - 134 : 26 + WINS * 22, 83);
     cx.fillStyle = f.owner ? '#efe6ff' : '#fff'; cx.fillRect(x, 38, 360, 18);
     if (f.owner && fw > 0) {
       if (k > .25) {
@@ -2476,6 +2585,11 @@ function render(time, dt) {
   });
   bolts.forEach(b => {
     cx.save(); cx.translate(b.x, b.y); cx.scale(b.dir, 1); cx.lineCap = 'round';
+    if (b.water) {
+      cx.fillStyle = 'rgba(90,169,230,.45)'; cx.beginPath(); cx.arc(-12, 0, 3, 0, 7); cx.fill();
+      cx.fillStyle = '#3b9be0'; cx.strokeStyle = '#17151f'; cx.lineWidth = 1.2; cx.beginPath(); cx.ellipse(0, 0, 8, 4, 0, 0, 7); cx.fill(); cx.stroke();
+      cx.restore(); return;
+    }
     cx.globalAlpha = .22; cx.strokeStyle = '#17151f'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-70, 0); cx.lineTo(-20, 0); cx.stroke(); cx.globalAlpha = 1;
     cx.lineWidth = 3; cx.beginPath(); cx.moveTo(-20, 0); cx.lineTo(9, 0); cx.stroke();
     cx.fillStyle = '#17151f'; cx.beginPath(); cx.moveTo(17, 0); cx.lineTo(7, -5); cx.lineTo(7, 5); cx.fill();
@@ -2510,7 +2624,7 @@ function preview(canvas, eq, time, who) {
   const dt = clamp(time - (f.at || time), 0, .05); f.at = time; f.t += dt;
   const own = who ? who.owner : isOwner();
   f.look = lookOf(eq, own); f.owner = own;
-  f.ab = who ? (ABIL[who.ab] ? who.ab : 'none') : key === 'lkPv' ? (pvAb || myAbility()) : myAbility(); f.abCd = 0; f.shotT = 0; f.healLeft = HEAL_USES;      // the preview wears your ability too
+  f.ab = who ? (ABIL[who.ab] ? who.ab : 'none') : key === 'lkPv' ? (pvAb || myAbility()) : myAbility(); f.abCd = 0; f.shotT = 0; f.healLeft = HEAL_USES; f.ammo = GUN_AMMO;      // the preview wears your ability too
   if (key === 'lkPv' || key === 'pfPv') {
     const cyc = time % 3.6, a = cyc < 2 ? 'idle' : cyc < 2.5 ? 'light' : cyc < 2.9 ? 'idle' : 'heavy';
     if (a !== f.act) { f.act = a; f.t = 0; }
@@ -2565,7 +2679,7 @@ function renderShop() {
     }
     const have = owns(A, tab, id); let eq = A.eq[tab] === id;
     let label, off = false, note = it.note || (it.owner ? 'Only your account can wear this' : '');
-    if (tab === 'weapon') note += ' · ' + it.dmg[0] + '/' + it.dmg[1] + ' dmg';
+    if (tab === 'weapon') note += id === 'watergun' ? ' · ' + GUN_AMMO + ' drops a round, ' + GUN_DMG + ' dmg each · ' + it.dmg[0] + '/' + it.dmg[1] + ' dmg empty' : ' · ' + it.dmg[0] + '/' + it.dmg[1] + ' dmg';
     if (it.wins) note = 'Beat ' + it.wins + ' real player' + (it.wins > 1 ? 's' : '') + ' to unlock';
     if (tab === 'weapon' && have) { label = 'Owned'; off = true; eq = false; }          // weapons are picked in the loadout menu
     else if (eq) { label = 'Equipped'; off = true; }
@@ -2629,6 +2743,7 @@ async function shopClick(e) {
 const KEYS = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'block', ArrowDown: 'block', KeyW: 'jump', ArrowUp: 'jump', Space: 'jump', KeyJ: 'light', KeyK: 'heavy', KeyL: 'dash', ShiftLeft: 'dash', KeyZ: 'light', KeyX: 'heavy', KeyC: 'dash', KeyE: 'ability', KeyI: 'ability' };
 function press(k, down) {
   if (k in held) held[k] = down; else if (down) presses[k] = .16;
+  if (k === 'light') held.fire = down;
   if (down && G && !G.online && G.phase === 'fight') { const h = k === 'left' || k === 'right' ? null : k; if (h && h in G.habits) G.habits[h]++; }
 }
 addEventListener('keydown', e => {
@@ -2642,12 +2757,12 @@ addEventListener('keydown', e => {
   if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
   if (!e.repeat) press(k, true);
 });
-addEventListener('keyup', e => { const k = KEYS[e.code]; if (k && k in held) held[k] = false; });
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k && k in held) held[k] = false; if (k === 'light') held.fire = false; });
 addEventListener('blur', clearInput);
 document.querySelectorAll('#pad button').forEach(b => {
   const k = b.dataset.k;
   b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} press(k, true); });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => { b.classList.remove('on'); if (k in held) held[k] = false; }));
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => { b.classList.remove('on'); if (k in held) held[k] = false; if (k === 'light') held.fire = false; }));
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
 
