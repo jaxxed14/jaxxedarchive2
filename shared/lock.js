@@ -1946,8 +1946,11 @@
   // that's where the tab whose turn it is gets written down. A tab taking the turn also deletes the
   // last tab's entry itself, so a page that was left (like the menu) can't stay on the list even if
   // it never got to clean up. Firebase also removes an entry if its connection drops.
+  // The menu is the exception: while a game is still open in another tab, looking at the menu does not
+  // take the turn, so that person keeps counting as playing.
   // ===========================================================================
   var ACTIVE_KEY = "siteActiveTab";
+  var GAME_LOCK = "siteGameOpen:";   // each open game tab holds a browser lock with this name + its entry
   function startPresence() {
     if (!live) return;
     var L = live, name = pageName();
@@ -1973,8 +1976,30 @@
         return L.set(me, true).then(function () { dbg("presence", "reported as " + name); });
       }).catch(function (e) { dbg("presence", "failed: " + ((e && (e.code || e.message)) || e)); });
     }
-    // This tab is being used: take the turn, and take the tab that had it off the list
+    // A game tab says "still open" with a lock, which the browser frees by itself if the tab closes or crashes
+    var release = null;
+    function holdGame() {
+      if (isMenu() || !navigator.locks || release) return;
+      try {
+        navigator.locks.request(GAME_LOCK + myPath, function () {
+          return new Promise(function (done) { release = done; });
+        }).catch(function () {});
+      } catch (e) {}
+    }
+    holdGame();
+
+    // This tab is being used. The menu first checks that the turn isn't held by a game that is still open
     function claim() {
+      if (!connected || gone || document.hidden) return;
+      if (!isMenu() || !navigator.locks) return take();
+      navigator.locks.query().then(function (q) {
+        var last = null;
+        try { last = localStorage.getItem(ACTIVE_KEY); } catch (e) {}
+        if (!(q.held || []).some(function (l) { return l.name === GAME_LOCK + last; })) take();
+      }).catch(take);
+    }
+    // Take the turn, and take the tab that had it off the list
+    function take() {
       if (!connected || gone || document.hidden) return;
       var last = null;
       try {
@@ -2014,6 +2039,7 @@
     window.addEventListener("pagehide", function () {
       gone = true;
       listed = false;
+      if (release) { release(); release = null; }
       L.set(me, null).catch(function () {});
       var url = DB_URL + "/presence/" + encodeURIComponent(name) + "/" + me.key + ".json?x-http-method-override=DELETE";
       try {
@@ -2026,6 +2052,7 @@
     window.addEventListener("pageshow", function () {
       if (!gone) return;
       gone = false;
+      holdGame();
       L.goOnline(L.db);
     });
     L.onValue(L.ref(L.db, ".info/connected"), function (s) {

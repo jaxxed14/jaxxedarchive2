@@ -49,6 +49,7 @@
       version: '1.4.0',
       date: '2026-12-13',
       added: [
+        'Player counts: looking at the menu in another tab no longer drops you from the game you have open',
         'Ink Riot music: a random song fades in when a fight starts',
         'Ink Riot: stickman fighting against online players or the Sketchbot, with weapons, abilities, cosmetics, levels, a leaderboard, and now a Water Blaster and a Poison ability',
         'Space Invaders: blast waves of aliens',
