@@ -667,6 +667,7 @@ function go(m) {
   ['load', 'name', 'lobby', 'locker', 'match'].forEach(k => show('s-' + k, k === m));
   document.body.classList.toggle('playing', m === 'match');
   if (m !== 'lobby') { show('boardM', false); show('profM', false); show('renM', false); prof = null; }
+  if (m === 'match') { show('pwM', false); show('delM', false); }          // an accepted invite must not start a match behind a pop-up
   if (m === 'lobby') { renderMe(); renderUsers(); renderPend(); }
   if (m === 'locker') renderShop();
   renderInv();
@@ -1209,7 +1210,9 @@ function stepFighter(f, foe, inp, dt) {
   else if (!busyAct(f)) {
     const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), g = onGround(f);
     // you face the way you last moved (so you can aim at a clone, or turn your back); the Sketchbot and the clone still face their target
-    if (f === G.mine) { if (dir && !(f.sprayT > 0)) f.face = dir; }          // spraying keeps your aim, so you can back away else f.face = foe.x >= f.x ? 1 : -1;
+    // (spraying keeps your aim, so you can back away)
+    if (f === G.mine) { if (dir && !(f.sprayT > 0)) f.face = dir; }
+    else f.face = foe.x >= f.x ? 1 : -1;
     // Water Blaster: spraying doesn't stop you doing anything else
     if (f.look.weapon === 'watergun' && f.ammo > 0 && (inp.fire || inp.light > 0) && !(inp.block && g)) { inp.light = 0; if (f.fireCd <= 0) squirt(f); }
     if (inp.dash > 0 && f.dashCd <= 0) {
@@ -1814,7 +1817,7 @@ const startRound = (g, n) => R('matches/' + g.mid + '/start/' + n).transaction(c
 // first write wins, so both players always agree on who took the round
 function roundResult(winner) {
   if (G.online) R('matches/' + G.mid + '/rounds/' + G.round).transaction(c => c ? undefined : winner, undefined, false).catch(() => {});
-  else { G.results = G.results || {}; G.results[G.round] = winner; onResults(); }
+  else { G.results = G.results || {}; if (G.results[G.round]) return; G.results[G.round] = winner; onResults(); }          // first result wins here too
 }
 function onResults() {
   if (!G || G.done) return;
@@ -2081,7 +2084,7 @@ function update(dt) {
   stepFighter(m, f, inp, dt);
   if (g.online) {
     // the other fighter: glide toward what they last sent
-    f.t += dt; f.abCd -= dt; f.shotT -= dt; f.sprayT -= dt;
+    f.t += dt; f.abCd -= dt; f.shotT -= dt; f.sprayT -= dt; if (f.slip > 0) f.slip -= dt;
     const n = f.net;
     if (n) {
       n.age += dt;

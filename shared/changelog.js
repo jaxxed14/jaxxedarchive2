@@ -69,6 +69,8 @@
         'Auto-update: the site reloads itself when there’s a new version'
       ],
       changed: [
+        'Ink Riot: fixed the Sketchbot and shadow clones facing the wrong way and missing',
+        'Ink Riot: password and delete pop-ups no longer cover a match',
         'Duel Wordle: new two-card lobby, and invites by typed username are gone',
         'Loading screen: shows real progress and finishes sooner',
         'Jaxxed Type: much louder and more annoying, with no mute',
