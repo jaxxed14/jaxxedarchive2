@@ -1514,7 +1514,7 @@
   var MAX_PER_BUTTON = 14;           // most snow dots sitting on one button at once
   var HOLD_MIN = 5, HOLD_MAX = 10;   // seconds a dot sits there before it starts to melt
   var MELT_S = 2.4;                  // seconds the melting (fade away) takes
-  var TARGETS = '.card, .brand, .aiinfo-btn, .suggest';   // what snow can land on
+  var TARGETS = '.catalog .card-media, .aiinfo-btn';   // what snow can land on
 
   var canvas = document.createElement('canvas');
   canvas.id = 'jx-snow';
@@ -1678,5 +1678,415 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
 <script src="../shared/changelog.js?v=2026-12-13-r"></script>
+<!-- ===== jaxxed OS · liquid glass desktop. Delete this block to get the old look back. =====
+     Card size / sort / animations come from Settings (shared/settings.js): html[data-jx-size] drives --icon below. -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+@property --icon{syntax:"<length>";inherits:true;initial-value:96px}
+:root{--smooth:cubic-bezier(.32,.72,0,1);--spring:cubic-bezier(.34,1.56,.64,1);--icon:96px;
+--glass:linear-gradient(150deg,rgba(255,255,255,.19),rgba(255,255,255,.05) 55%,rgba(255,255,255,.11));
+--rim:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(255,255,255,.1);
+--drop:0 20px 50px rgba(0,0,0,.34),0 2px 8px rgba(0,0,0,.2);--w1:#3b6cff;--w2:#8a4dff;--w3:#00b8d4}
+@supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}}
+html:not([data-jx-theme]){--bg:#05060a;--surface:#14161d;--raised:#232632;--line:#2b2e3a;--text:#f5f5f7;--muted:#9a9aa5;--accent:#0a84ff}
+html[data-jx-theme]{--w1:color-mix(in srgb,var(--accent),#3b6cff 30%);--w2:color-mix(in srgb,var(--accent),#8a4dff 35%);--w3:var(--accent)}
+html[data-jx-size=small]{--icon:72px}html[data-jx-size=large]{--icon:128px}
+@media(max-width:640px){:root{--icon:68px}html[data-jx-size=small]{--icon:56px}html[data-jx-size=large]{--icon:92px}}
+html.jx-still{transition:none!important}
+html{background:var(--bg);scroll-behavior:smooth;color-scheme:dark;transition:--icon .6s var(--smooth)}
+body{margin:0;min-height:100vh;padding:56px 0 140px;background:transparent;color:var(--text);overflow-x:hidden;letter-spacing:-.011em;
+font-family:var(--jx-font,-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif)}
+.brand,.hero,.suggest-wrap,.jx-gear,.jx-cl-btn{display:none!important}
+button{font:inherit;color:inherit}button:focus-visible,.search input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* wallpaper */
+#wall{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--w1) 16%,var(--bg)),var(--bg) 72%)}
+#wall i{position:absolute;width:70vmax;height:70vmax;border-radius:50%;opacity:.5;will-change:transform;animation:drift 28s ease-in-out infinite alternate}
+#wall i:nth-child(1){left:-22vmax;top:-26vmax;background:radial-gradient(closest-side,var(--w1),transparent)}
+#wall i:nth-child(2){right:-26vmax;top:6vmax;background:radial-gradient(closest-side,var(--w2),transparent);animation-duration:34s;animation-delay:-9s}
+#wall i:nth-child(3){left:14vw;bottom:-40vmax;background:radial-gradient(closest-side,var(--w3),transparent);animation-duration:40s;animation-delay:-16s}
+@keyframes drift{to{transform:translate3d(9vmax,6vmax,0) scale(1.18) rotate(25deg)}}
+
+/* liquid glass material: blur + saturation, bright rim, and a highlight that follows the pointer */
+.glass,.search input{background:var(--glass),color-mix(in srgb,var(--bg) 40%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.9);backdrop-filter:blur(26px) saturate(1.9);box-shadow:var(--rim),var(--drop);border:0}
+@supports not (backdrop-filter:blur(1px)){.glass,.search input{background:var(--surface)}}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .45s;background:radial-gradient(240px circle at var(--sx,50%) var(--sy,0),rgba(255,255,255,.2),transparent 62%)}
+.glass:hover::before{opacity:1}
+
+/* menu bar */
+#bar{position:fixed;z-index:950;top:8px;left:12px;right:12px;height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 6px;border-radius:999px;font-size:13px;font-weight:500;animation:drop .9s var(--smooth) backwards}
+#bar>div{display:flex;align-items:center;gap:2px}
+.mb{display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 11px;border:0;border-radius:999px;background:none;cursor:pointer;white-space:nowrap;transition:background .2s,scale .3s var(--spring)}
+button.mb:hover,.mb.open{background:rgba(255,255,255,.16)}button.mb:active{scale:.94}
+.mb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.logo img{width:17px;height:17px;border-radius:5px}.mb.app{cursor:default;font-weight:400;opacity:.75}
+#b-clock{font-variant-numeric:tabular-nums;cursor:default}
+@keyframes drop{from{translate:0 -70px;opacity:0}}@keyframes rise{from{translate:-50% 110px;opacity:0}}@keyframes up{from{opacity:0;translate:0 20px;scale:.97}}
+
+/* popovers: logo menu + control center */
+.pop{position:fixed;z-index:955;top:52px;min-width:210px;padding:7px;border-radius:20px;text-align:left;font-size:13px;opacity:0;visibility:hidden;scale:.9;translate:0 -8px;transform-origin:var(--ox,20px) 0;transition:opacity .2s,scale .45s var(--spring),translate .45s var(--spring),visibility 0s .45s}
+.pop.on{opacity:1;visibility:visible;scale:1;translate:0 0;transition:opacity .2s,scale .45s var(--spring),translate .45s var(--spring)}
+.pop .it{display:flex;width:100%;align-items:center;gap:10px;padding:8px 11px;border:0;border-radius:12px;background:none;text-align:left;cursor:pointer;transition:background .15s}
+.pop .it:hover{background:var(--accent);color:#fff}.pop hr{border:0;height:1px;margin:5px 8px;background:rgba(255,255,255,.14)}
+#cc{width:290px;padding:14px;display:grid;gap:12px}#cc h4{margin:0 0 7px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:13px;background:rgba(0,0,0,.28)}
+.seg button{height:30px;border:0;border-radius:10px;background:none;font-size:12.5px;cursor:pointer;transition:background .25s,box-shadow .25s,scale .3s var(--spring)}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.2);box-shadow:var(--rim)}.seg button:active{scale:.94}
+.tog{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 12px;border:0;border-radius:14px;background:rgba(255,255,255,.08);cursor:pointer;transition:background .2s}
+.tog i{width:38px;height:23px;border-radius:99px;background:rgba(255,255,255,.2);position:relative;transition:background .3s}
+.tog i::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0005;transition:translate .4s var(--spring)}
+.tog[aria-pressed=true] i{background:var(--accent)}.tog[aria-pressed=true] i::after{translate:15px 0}
+
+/* desktop header: restored "Welcome!" + clock widget */
+#os-head{position:relative;max-width:1240px;margin:0 auto;padding:clamp(24px,6vh,64px) 28px 6px;display:grid;grid-template-columns:1fr auto;gap:20px 32px;align-items:end;text-align:left}
+#os-hello .welcome{padding:0;line-height:1.02;font-weight:300;letter-spacing:-.035em;font-size:clamp(2.8rem,9vw,5.6rem);color:var(--welcome-color,var(--text))}
+#os-sub{margin:14px 2px 0;min-height:1.4em;font-size:1.02rem;color:var(--muted)}
+#os-widget{position:relative;width:min(330px,100%);padding:18px 22px 14px;border-radius:30px;animation:up .9s var(--smooth) .25s backwards}
+#os-widget b{display:block;font-size:2.5rem;font-weight:300;letter-spacing:-.04em;line-height:1.1;font-variant-numeric:tabular-nums}
+#os-widget>span{color:var(--muted);font-size:.9rem}#os-widget .online{width:100%;margin:8px 0 0}
+.finder{position:relative;max-width:1240px;width:auto!important;margin:0 auto!important;padding:18px 28px 0!important;justify-content:center}
+.search{flex:0 1 480px!important;transition:flex-basis .5s var(--spring)}.search:focus-within{flex-basis:560px!important}
+.search input{height:46px;padding:0 64px 0 46px!important;border-radius:999px!important;color:var(--text);font-size:16px;transition:box-shadow .3s}
+.search input:focus{box-shadow:var(--rim),var(--drop),0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)!important}
+.search svg{left:17px!important}kbd{position:absolute;right:14px;top:50%;translate:0 -50%;padding:2px 8px;border-radius:8px;font-family:inherit;font-size:11.5px;font-weight:500;color:var(--muted);background:rgba(255,255,255,.1);pointer-events:none}
+.no-results{padding:30px 20px 10px}
+
+/* games as app icons; --icon follows Settings → Game card size */
+.catalog{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(calc(var(--icon) + 40px),1fr))!important;gap:28px 8px!important;width:100%!important;max-width:1240px;margin:0 auto!important;padding:30px 28px 40px!important;box-sizing:border-box;justify-items:center}
+.catalog .card[hidden]{display:none!important}
+.catalog .card{width:100%;max-width:calc(var(--icon) + 44px);padding:6px 0!important;background:none!important;transform:none!important;overflow:visible;align-items:center}
+.catalog .card::before,.catalog .card::after,.catalog .card-go{display:none!important}
+.catalog .card.in{animation:pop .85s var(--spring) calc(var(--d,0ms)*.45) backwards}
+@keyframes pop{from{opacity:0;translate:0 34px;scale:.6}}
+.catalog .card-media{width:var(--icon);height:var(--icon);aspect-ratio:1;margin:0 auto;border-radius:calc(var(--icon)*.225);background:var(--surface);
+transform:perspective(520px) rotateX(var(--rx)) rotateY(var(--ry));box-shadow:0 12px 26px rgba(0,0,0,.38),0 0 0 .5px rgba(255,255,255,.28),inset 0 1px 0 rgba(255,255,255,.35);
+transition:scale .5s var(--spring),translate .5s var(--spring),box-shadow .4s,transform .3s var(--smooth)}
+.catalog .card-media img{width:100%;height:100%;object-fit:cover}
+.catalog .card-media::after{content:"";display:block;position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;transform:none!important;opacity:.5;transition:opacity .3s;
+background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.34),transparent 52%),linear-gradient(160deg,rgba(255,255,255,.24),transparent 38%)}
+.catalog .card:hover .card-media,.catalog .card:focus-visible .card-media{translate:0 -8px;scale:1.13;box-shadow:0 26px 44px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.45),inset 0 1px 0 rgba(255,255,255,.5)}
+.catalog .card:hover .card-media::after{opacity:1}.catalog .card:active .card-media{scale:.92;transition-duration:.15s}
+.catalog .card:focus-visible{outline:0;background:none}.catalog .card:focus-visible .card-media{outline:2px solid var(--accent);outline-offset:3px}
+.catalog .card-body{flex-direction:column;align-items:center;justify-content:flex-start!important;gap:3px!important;min-height:0!important;padding:11px 2px 0!important;font-size:12.5px;font-weight:500;text-align:center;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.catalog .live{margin:0;font-size:10.5px;gap:5px}.catalog .live.on::before{background:#3ddc6f;box-shadow:0 0 7px #3ddc6f}
+.catalog .fav{top:6px;right:6px;width:25px;height:25px;background:rgba(20,20,28,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;scale:.6;transition:opacity .25s,scale .4s var(--spring),background .2s}
+.catalog .card:hover .fav,.catalog .card:focus-within .fav,.catalog .fav[aria-pressed=true]{opacity:1;scale:1}.catalog .fav svg{width:13px;height:13px}
+@media(hover:none){.catalog .fav{opacity:.9;scale:1}}
+body.os-go #os-head,body.os-go .finder,body.os-go .catalog .card,body.os-go #dock,body.os-go #bar{opacity:0;scale:.97;transition:opacity .4s var(--smooth),scale .5s var(--smooth)}
+.launch{position:fixed;z-index:2000;background:var(--surface) center/cover;box-shadow:0 30px 80px #000a;pointer-events:none}
+
+/* dock with magnification */
+#dock{position:fixed;z-index:960;left:50%;bottom:14px;translate:-50% 0;display:flex;align-items:flex-end;gap:9px;padding:9px 11px;border-radius:28px;animation:rise 1s var(--spring) .4s backwards}
+#dock button{--s:1;position:relative;width:calc(50px*var(--s));height:calc(50px*var(--s));padding:0;border:0;border-radius:calc(11px*var(--s) + 3px);display:grid;place-items:center;cursor:pointer;color:#fff;
+background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px rgba(0,0,0,.3);transition:width .16s var(--smooth),height .16s var(--smooth)}
+#dock svg{width:50%;height:50%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #0004)}
+#dock button::after{content:attr(aria-label);position:absolute;bottom:calc(100% + 14px);left:50%;translate:-50% 6px;padding:5px 12px;border-radius:99px;font-size:12px;white-space:nowrap;background:rgba(30,30,38,.8);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--rim);opacity:0;pointer-events:none;transition:opacity .2s,translate .35s var(--spring)}
+#dock button:hover::after,#dock button:focus-visible::after{opacity:1;translate:-50% 0}
+#dock button.on::before{content:"";position:absolute;bottom:-8px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#fff;opacity:.85}
+#dock button.hop{animation:hop .7s var(--smooth) 2}@keyframes hop{50%{translate:0 -16px}}
+
+/* windows */
+.win{position:fixed;z-index:940;display:flex;flex-direction:column;text-align:left;border-radius:22px;overflow:hidden;animation:winin .55s var(--spring);transition:opacity .25s,scale .3s var(--smooth),left .5s var(--smooth),top .5s var(--smooth),width .5s var(--smooth),height .5s var(--smooth)}
+.win[hidden]{display:none!important}.win.bye{opacity:0;scale:.92;pointer-events:none}.win.max{left:12px!important;top:54px!important;width:calc(100vw - 24px)!important;height:calc(100vh - 124px)!important}
+.win.drag{transition:opacity .25s,scale .3s}@keyframes winin{from{opacity:0;scale:.82;translate:0 30px}}
+.win:not(.act){opacity:.93}.win:not(.act) .tl i{background:rgba(255,255,255,.28)!important}
+.os-bar{position:relative;display:flex;align-items:center;justify-content:center;padding:12px 14px;font-size:13px;font-weight:500;cursor:grab;touch-action:none;user-select:none;border-bottom:1px solid rgba(255,255,255,.1)}
+.tl{position:absolute;left:14px;display:flex;gap:8px}.tl button{width:14px;height:14px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;display:grid;place-items:center}
+.tl i{width:13px;height:13px;border-radius:50%;display:grid;place-items:center;font:700 9px/1 system-ui;font-style:normal;color:transparent;transition:scale .2s var(--spring)}
+.tl:hover i{color:rgba(0,0,0,.6)}.tl button:active i{scale:.85}.tl .x i{background:#ff5f57}.tl .m i{background:#febc2e}.tl .z i{background:#28c840}
+.os-term,.os-pad{flex:1;overflow:auto;padding:16px;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text);white-space:pre-wrap;background:none;border:0;outline:0;resize:none}
+.os-term input{font:inherit;color:inherit;background:none;border:0;outline:0;width:70%}
+.os-calc{margin:auto;width:min(290px,90%);display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px 0}
+.os-calc input{grid-column:1/-1;width:100%;text-align:right;font-family:inherit;font-weight:300;font-size:2.2rem;padding:6px 4px;background:none;border:0;outline:0;color:var(--text)}
+.os-calc button{height:48px;border:0;border-radius:50%;font-size:1.05rem;background:rgba(255,255,255,.12);cursor:pointer;transition:background .2s,scale .3s var(--spring)}
+.os-calc button:hover{background:rgba(255,255,255,.22)}.os-calc button:active{scale:.9}.os-calc button:last-child{background:#ff9f0a;color:#fff}
+.os-about{margin:auto;padding:24px;text-align:center;line-height:1.6}.os-about img{width:64px;border-radius:16px}.os-about b{display:block;font-size:1.4rem;font-weight:500}.os-about span{color:var(--muted)}
+
+/* spotlight */
+#spot{position:fixed;inset:0;z-index:970;display:grid;justify-items:center;align-content:start;padding-top:14vh;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+#spot.on{opacity:1;visibility:visible;transition:opacity .25s}
+#sbox{position:relative;width:min(600px,92vw);border-radius:26px;overflow:hidden;scale:.94;translate:0 -14px;transition:scale .5s var(--spring),translate .5s var(--spring)}#spot.on #sbox{scale:1;translate:0 0}
+.srow{display:flex;align-items:center;gap:12px;padding:0 20px;height:62px}.srow svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+#sq{flex:1;height:100%;border:0;outline:0;background:none;color:var(--text);font-family:inherit;font-weight:300;font-size:1.35rem}
+#sres{list-style:none;margin:0;padding:0 8px 8px;max-height:50vh;overflow:auto}#sres:empty{display:none}
+#sres li{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;cursor:pointer;font-size:15px;transition:background .15s}#sres li small{margin-left:auto;color:var(--muted)}
+#sres li.on{background:var(--accent);color:#fff}#sres li.on small{color:#ffffffbb}#sres li.none{cursor:default;color:var(--muted)}
+#sres img,#sres .ai{width:34px;height:34px;border-radius:9px;object-fit:cover;display:grid;place-items:center;background:var(--raised);font-size:12px;font-weight:600}#sres .ai svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+
+@media(max-width:720px){#os-head{grid-template-columns:1fr}#os-widget{width:100%}.mb.app{display:none}.aiinfo-root{bottom:92px!important}#dock{gap:5px;padding:7px 8px}#dock button{width:calc(42px*var(--s));height:calc(42px*var(--s))}
+.win{left:8px!important;top:56px!important;width:calc(100vw - 16px)!important;height:62vh!important}}
+</style>
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const mk = (tag, props, html) => { const e = Object.assign(document.createElement(tag), props || {}); if (html) e.innerHTML = html; return e; };
+  const S = window.jxSettings, get = (n, d) => (S ? S.get(n) : d), put = (n, v) => { if (S) S.set(n, v); };
+  const calm = () => get('motion', true) === false;
+  const SMOOTH = 'cubic-bezier(.32,.72,0,1)';
+  const cards = [...document.querySelectorAll('.catalog .card')];
+  const title = (c) => c.querySelector('.card-title').textContent.trim();
+  const plain = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ico = (d) => '<svg viewBox="0 0 24 24"><path d="' + d + '"/></svg>';
+  const grid = $('#catalog');
+  const say = (o) => new Date().toLocaleString('en-US', Object.assign({ timeZone: 'America/Chicago' }, o));
+
+  document.body.prepend(mk('div', { id: 'wall' }, '<i></i><i></i><i></i>'));
+
+  /* ── menu bar ── */
+  const bar = mk('nav', { id: 'bar', className: 'glass' }, '<div><button class="mb logo" type="button" aria-haspopup="menu" aria-label="jaxxed menu"><img src="../favicon.gif" alt=""><b>jaxxed</b></button><span class="mb app">Games</span></div>' +
+    '<div><button class="mb" id="b-spot" type="button" aria-label="Search">' + ico('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4') + '</button>' +
+    '<button class="mb" id="b-cc" type="button" aria-label="Control Center" aria-haspopup="dialog">' + ico('M4 8h10M18 8h2M4 16h4M12 16h8M16 6v4M10 14v4') + '</button><span class="mb" id="b-clock"></span></div>');
+  document.body.append(bar);
+
+  /* ── header: the "Welcome!" text is back, with the clock beside it ── */
+  const head = mk('header', { id: 'os-head' }), hello = mk('div', { id: 'os-hello' }), sub = mk('p', { id: 'os-sub' });
+  const widget = mk('div', { id: 'os-widget', className: 'glass' }), big = mk('b'), dt = mk('span');
+  if ($('.welcome')) hello.append($('.welcome'));
+  hello.append(sub); widget.append(big, dt);
+  if ($('.online')) widget.append($('.online'));
+  head.append(hello, widget);
+  document.body.insertBefore(head, $('.finder'));
+  $('.search').append(mk('kbd', { textContent: /Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K' }));
+
+  let over = null, swapped = '';
+  function tick() {
+    const h12 = !get('hour24', false), sec = get('seconds', true) !== false;
+    big.textContent = get('clock', true) === false ? 'jaxxed' : say({ hour: 'numeric', minute: '2-digit', second: sec ? '2-digit' : undefined, hour12: h12 });
+    dt.textContent = say({ weekday: 'long', month: 'long', day: 'numeric' });
+    $('#b-clock').textContent = say({ weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: h12 }).replace(',', '');
+    const line = over ? 'Open ' + title(over) : cards.length + ' games, ready when you are';
+    if (line !== swapped) {
+      swapped = line; sub.textContent = line;
+      if (!calm() && sub.animate) sub.animate([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], { duration: 380, easing: SMOOTH });
+    }
+  }
+  const point = (c) => { if (c !== over) { over = c; tick(); } };
+  grid.addEventListener('pointerover', (e) => point(e.target.closest('.card')));
+  grid.addEventListener('pointerleave', () => point(null));
+  grid.addEventListener('focusin', (e) => point(e.target.closest('.card')));
+  tick(); setInterval(tick, 1000);
+  window.addEventListener('jx-settings', tick);
+
+  /* ── opening a game: the card is still a normal link, so the game opens in this same tab exactly as before.
+     The zoom below is only a visual played on top while the browser opens it (nothing here changes the address). ── */
+  let zooming = false;
+  function zoom(card) {
+    const m = card.querySelector('.card-media'), img = card.querySelector('img');
+    if (zooming || calm() || !m || !m.animate) return;
+    zooming = true;
+    let r = m.getBoundingClientRect();
+    if (!r.width || r.bottom < 0 || r.top > innerHeight) r = { left: innerWidth / 2 - 48, top: innerHeight / 2 - 48, width: 96, height: 96 };
+    const ov = mk('div', { className: 'launch' });
+    ov.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;border-radius:' + getComputedStyle(m).borderRadius + (img ? ';background-image:url("' + (img.currentSrc || img.src) + '")' : '');
+    document.body.append(ov); document.body.classList.add('os-go');
+    ov.animate([{}, { left: '0px', top: '0px', width: innerWidth + 'px', height: innerHeight + 'px', borderRadius: '0px', filter: 'brightness(.55)' }], { duration: 560, easing: SMOOTH, fill: 'forwards' });
+    setTimeout(reset, 8000);   // if the game never opens (blocked or offline), don't leave the screen stuck on the zoom
+  }
+  function reset() { zooming = false; document.body.classList.remove('os-go'); document.querySelectorAll('.launch').forEach((n) => n.remove()); }
+  const launch = (card) => card.click();   // Spotlight and Terminal use the card's own link too
+  grid.addEventListener('click', (e) => {
+    const c = e.target.closest('.card');
+    if (c && !e.defaultPrevented && !e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) zoom(c);   // no preventDefault: the link opens the game itself
+  });
+  window.addEventListener('pageshow', reset);
+
+  /* ── search: icons glide into their new places as you type ── */
+  const box = $('#site-search');
+  let before = null;
+  const snap = () => new Map(cards.filter((c) => !c.hidden).map((c) => [c, c.getBoundingClientRect()]));
+  box.addEventListener('beforeinput', () => { before = snap(); });
+  box.addEventListener('input', () => {
+    if (!before || calm()) return;
+    cards.forEach((c) => {
+      if (c.hidden || !c.animate) return;
+      const a = before.get(c), b = c.getBoundingClientRect();
+      if (!a) c.animate({ opacity: [0, 1], scale: [.7, 1] }, { duration: 460, easing: SMOOTH });
+      else if (a.left !== b.left || a.top !== b.top) c.animate({ translate: [(a.left - b.left) + 'px ' + (a.top - b.top) + 'px', '0px 0px'] }, { duration: 520, easing: SMOOTH });
+    });
+    before = null;
+  });
+  box.addEventListener('keydown', (e) => {
+    const first = cards.filter((c) => !c.hidden).sort((a, b) => a.style.order - b.style.order)[0];
+    if (e.key === 'Enter' && first) first.click();
+  });
+
+  /* ── windows ── */
+  const wins = new Map();
+  let z = 940, dock;
+  const dockBtn = (n) => [...dock.children].find((b) => b.getAttribute('aria-label') === n);
+  const mark = (n, on) => { const b = dockBtn(n); if (b) b.classList.toggle('on', on); };
+  const focusWin = (w) => { wins.forEach((x) => x.classList.remove('act')); w.classList.add('act'); w.style.zIndex = Math.min(958, ++z); };
+  function close(name) { const w = wins.get(name); if (!w) return; wins.delete(name); w.classList.add('bye'); setTimeout(() => w.remove(), 280); mark(name, false); }
+  function shrink(name) {
+    const w = wins.get(name), b = dockBtn(name); if (!w || !b) return;
+    const r = w.getBoundingClientRect(), t = b.getBoundingClientRect();
+    w._m = [t.left + t.width / 2 - (r.left + r.width / 2), t.top + t.height / 2 - (r.top + r.height / 2)];
+    const done = () => { w.hidden = true; w.classList.remove('act'); };
+    if (calm() || !w.animate) return done();
+    w.animate([{}, { translate: w._m[0] + 'px ' + w._m[1] + 'px', scale: .08, opacity: 0 }], { duration: 520, easing: SMOOTH }).onfinish = done;
+  }
+  function open(name, body) {
+    const old = wins.get(name);
+    if (old) { if (old.hidden) { old.hidden = false; if (!calm() && old.animate) old.animate([{ translate: old._m[0] + 'px ' + old._m[1] + 'px', scale: .08, opacity: 0 }, {}], { duration: 520, easing: SMOOTH }); } focusWin(old); return; }
+    const win = mk('section', { className: 'win glass' }), n = wins.size;
+    win.style.cssText = 'left:calc(50% - min(270px,46vw) + ' + n * 28 + 'px);top:' + (13 + n * 4) + 'vh;width:min(540px,92vw);height:min(430px,64vh)';
+    const bar = mk('div', { className: 'os-bar' }, '<span class="tl"><button class="x" type="button" aria-label="Close ' + name + '"><i>×</i></button><button class="m" type="button" aria-label="Minimize ' + name + '"><i>–</i></button><button class="z" type="button" aria-label="Zoom ' + name + '"><i>+</i></button></span>' + name);
+    bar.querySelector('.x').onclick = () => close(name);
+    bar.querySelector('.m').onclick = () => shrink(name);
+    bar.querySelector('.z').onclick = () => win.classList.toggle('max');
+    bar.ondblclick = (e) => { if (!e.target.closest('button')) win.classList.toggle('max'); };
+    win.onpointerdown = () => focusWin(win);
+    bar.onpointerdown = (e) => {
+      if (e.target.closest('button') || win.classList.contains('max')) return;
+      const dx = e.clientX - win.offsetLeft, dy = e.clientY - win.offsetTop;
+      bar.setPointerCapture(e.pointerId); win.classList.add('drag'); bar.style.cursor = 'grabbing';
+      bar.onpointermove = (m) => {
+        win.style.left = Math.min(innerWidth - 90, Math.max(90 - win.offsetWidth, m.clientX - dx)) + 'px';
+        win.style.top = Math.min(innerHeight - 100, Math.max(48, m.clientY - dy)) + 'px';
+      };
+      bar.onlostpointercapture = () => { bar.onpointermove = null; win.classList.remove('drag'); bar.style.cursor = ''; };
+    };
+    win.append(bar, body); wins.set(name, win); document.body.append(win); focusWin(win); mark(name, true);
+  }
+  function terminal() {
+    const box = mk('div', { className: 'os-term' }), out = mk('div', { textContent: 'jaxxed OS. Type "help" to see commands.\n' });
+    const input = mk('input', { autocomplete: 'off', spellcheck: false }); input.setAttribute('aria-label', 'Command');
+    box.append(out, '~$ ', input); box.onclick = () => input.focus();
+    input.onkeydown = (e) => {
+      if (e.key !== 'Enter') return;
+      const [cmd, ...rest] = input.value.trim().toLowerCase().split(/\s+/), arg = rest.join('').replace(/[^a-z0-9]/g, '');
+      const game = arg && cards.find((c) => plain(title(c)).includes(arg));
+      const info = { help: 'ls  open <game>  size <small|normal|large>  date  whoami  clear  exit', ls: cards.map(title).join('\n'), date: new Date().toString(), whoami: 'player' };
+      out.textContent += '~$ ' + input.value + '\n'; input.value = '';
+      if (cmd === 'clear') out.textContent = '';
+      else if (cmd === 'exit') close('Terminal');
+      else if (cmd === 'open' && game) launch(game);
+      else if (cmd === 'size' && /^(small|normal|large)$/.test(arg)) { put('size', arg); out.textContent += 'Card size: ' + arg + '\n'; }
+      else if (cmd) out.textContent += (info[cmd] || (cmd === 'open' ? 'No such game.' : cmd + ': command not found')) + '\n';
+      box.scrollTop = box.scrollHeight;
+    };
+    open('Terminal', box); input.focus();
+  }
+  function notes() {
+    const pad = mk('textarea', { className: 'os-pad', placeholder: 'Type a note. It saves in this browser.' }); pad.setAttribute('aria-label', 'Note');
+    try { pad.value = localStorage.getItem('jxNotes') || ''; } catch (e) {}
+    pad.oninput = () => { try { localStorage.setItem('jxNotes', pad.value); } catch (e) {} };
+    open('Notes', pad);
+  }
+  function calculator() {
+    const box = mk('div', { className: 'os-calc' }), screen = mk('input', { inputMode: 'none' }); screen.setAttribute('aria-label', 'Sum');
+    const solve = () => { try { if (/^[\d+\-*/(). ]+$/.test(screen.value)) screen.value = String(+Function('return ' + screen.value)().toFixed(10) / 1); } catch (e) { screen.value = 'Error'; } };
+    screen.onkeydown = (e) => { if (e.key === 'Enter') solve(); };
+    box.append(screen);
+    '( ) C / 7 8 9 * 4 5 6 - 1 2 3 + 0 . ⌫ ='.split(' ').forEach((k) => box.append(mk('button', { type: 'button', textContent: k, onclick: () => {
+      if (k === '=') solve(); else if (k === 'C') screen.value = ''; else if (k === '⌫') screen.value = screen.value.slice(0, -1);
+      else screen.value = (screen.value === 'Error' ? '' : screen.value) + k;
+    } })));
+    open('Calculator', box);
+  }
+  const about = () => open('About jaxxed', mk('div', { className: 'os-about' }, '<img src="../favicon.gif" alt=""><b>jaxxed OS</b><span>' + cards.length + ' games. Press ' + (/Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K') + ' to search anything.<br>Themes, card size and sorting live in Settings.</span>'));
+
+  /* ── dock ── */
+  const press = (s) => () => { const b = $(s); if (b) b.click(); };
+  const gear = press('.jx-gear');
+  const APPS = [
+    { n: 'Games', d: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', c: ['#5eb0ff', '#2f6bff'], go: () => { [...wins.keys()].forEach(close); scrollTo({ top: 0, behavior: 'smooth' }); } },
+    { n: 'Terminal', d: 'M5 7l5 5-5 5M12 17h7', c: ['#55555e', '#17171c'], go: terminal },
+    { n: 'Notes', d: 'M6 3h9l4 4v14H6zM9 11h7M9 15h5', c: ['#ffe36a', '#f5a524'], go: notes },
+    { n: 'Calculator', d: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01', c: ['#ffb44d', '#ff6a00'], go: calculator },
+    { n: 'What’s new', d: 'M6 17v-6a6 6 0 0 1 12 0v6l2 1H4zM10 21h4', c: ['#ff8585', '#e3314d'], go: press('.jx-cl-btn') },
+    { n: 'Ideas', d: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3 11v1h6v-1a6 6 0 0 0-3-11z', c: ['#ffd84d', '#f59e0b'], go: press('a.suggest') },
+    { n: 'Settings', d: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4', c: ['#a7abb8', '#5d616d'], go: gear }
+  ];
+  dock = mk('nav', { id: 'dock', className: 'glass' });
+  APPS.forEach((a) => {
+    const b = mk('button', { type: 'button' }, ico(a.d));
+    b.setAttribute('aria-label', a.n); b.style.cssText = '--c1:' + a.c[0] + ';--c2:' + a.c[1];
+    b.onclick = () => { if (!calm()) { b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); } a.go(); };
+    b.onanimationend = () => b.classList.remove('hop');
+    dock.append(b);
+  });
+  document.body.append(dock);
+  dock.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || calm()) return;
+    [...dock.children].forEach((b) => { const r = b.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); b.style.setProperty('--s', (1 + .6 * Math.pow(Math.max(0, 1 - d / 120), 2)).toFixed(3)); });
+  });
+  dock.addEventListener('pointerleave', () => [...dock.children].forEach((b) => b.style.removeProperty('--s')));
+
+  /* ── logo menu + Control Center ── */
+  const menu = mk('div', { id: 'menu', className: 'pop glass', role: 'menu' });
+  [['About jaxxed OS', about], ['—'], ['Settings…', gear], ['What’s new', press('.jx-cl-btn')], ['Submit an idea', press('a.suggest')]].forEach(([t, f]) => {
+    if (t === '—') return menu.append(mk('hr'));
+    menu.append(mk('button', { type: 'button', className: 'it', textContent: t, onclick: () => { shut(); f(); } }));
+  });
+  const cc = mk('div', { id: 'cc', className: 'pop glass', role: 'dialog' }, '<div><h4>Game card size</h4><div class="seg" data-k="size"><button type="button" data-v="small">Small</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="large">Large</button></div></div>' +
+    '<div><h4>Sort games</h4><div class="seg" data-k="sort"><button type="button" data-v="default">Default</button><button type="button" data-v="az">A–Z</button><button type="button" data-v="recent">Recent</button></div></div>' +
+    '<button class="tog" type="button" data-k="motion">Animations<i></i></button><button class="tog" type="button" data-k="hour24">24-hour clock<i></i></button><button class="it" type="button" data-more>All settings…</button>');
+  document.body.append(menu, cc);
+  const reflect = () => {
+    cc.querySelectorAll('.seg').forEach((s) => s.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((get(s.dataset.k, s.dataset.k === 'sort' ? 'default' : 'normal')) === b.dataset.v))));
+    cc.querySelectorAll('.tog').forEach((t) => t.setAttribute('aria-pressed', String(!!get(t.dataset.k, t.dataset.k === 'motion'))));
+  };
+  cc.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v) put(b.parentNode.dataset.k, b.dataset.v);
+    else if (b.dataset.k) put(b.dataset.k, !get(b.dataset.k));
+    else if (b.hasAttribute('data-more')) { shut(); gear(); }
+    reflect();
+  });
+  window.addEventListener('jx-settings', reflect); reflect();
+  let current = null;
+  function shut() { [menu, cc].forEach((p) => p.classList.remove('on')); bar.querySelectorAll('.open').forEach((b) => b.classList.remove('open')); current = null; }
+  function toggle(pop, btn) {
+    const was = current === pop; shut(); if (was) return;
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth || 220, left = Math.max(10, Math.min(innerWidth - w - 10, r.left));
+    pop.style.left = left + 'px'; pop.style.setProperty('--ox', (r.left + r.width / 2 - left) + 'px');
+    pop.classList.add('on'); btn.classList.add('open'); current = pop;
+  }
+  bar.querySelector('.logo').onclick = (e) => { e.stopPropagation(); toggle(menu, e.currentTarget); };
+  $('#b-cc').onclick = (e) => { e.stopPropagation(); toggle(cc, e.currentTarget); };
+  document.addEventListener('click', (e) => { if (current && !current.contains(e.target)) shut(); });
+
+  /* ── Spotlight ── */
+  const spot = mk('div', { id: 'spot' }, '<div id="sbox" class="glass"><div class="srow">' + ico('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4') + '<input id="sq" placeholder="Search games and apps" autocomplete="off" spellcheck="false" aria-label="Spotlight search"></div><ul id="sres"></ul></div>');
+  document.body.append(spot);
+  const sq = $('#sq'), res = $('#sres');
+  let list = [], sel = 0;
+  const pool = () => cards.map((c) => { const im = c.querySelector('img'); return { n: title(c), k: plain(title(c) + ' ' + (c.dataset.alias || '')), img: im && (im.currentSrc || im.src), ph: (c.querySelector('.ph span') || {}).textContent, tag: 'Game', go: () => launch(c) }; })
+    .concat(APPS.slice(1).map((a) => ({ n: a.n, k: plain(a.n), d: a.d, tag: 'App', go: a.go })));
+  function paint() {
+    const q = plain(sq.value);
+    list = pool().filter((i) => !q || i.k.includes(q)).slice(0, 7); sel = 0;
+    res.innerHTML = list.map((i, n) => '<li data-n="' + n + '"' + (n ? '' : ' class="on"') + '>' + (i.img ? '<img src="' + i.img + '" alt="">' : '<span class="ai">' + (i.d ? ico(i.d) : i.ph || '') + '</span>') + '<span>' + i.n + '</span><small>' + i.tag + '</small></li>').join('') || '<li class="none">No results</li>';
+  }
+  function spotlight(on) {
+    spot.classList.toggle('on', on); shut();
+    if (on) { sq.value = ''; paint(); sq.focus(); } else sq.blur();
+  }
+  const mark2 = () => res.querySelectorAll('li').forEach((li, n) => li.classList.toggle('on', n === sel));
+  sq.addEventListener('input', paint);
+  sq.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % (list.length || 1); mark2(); res.children[sel] && res.children[sel].scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'Enter' && list[sel]) { const g = list[sel].go; spotlight(false); g(); }
+  });
+  res.addEventListener('click', (e) => { const li = e.target.closest('li[data-n]'); if (li) { const g = list[+li.dataset.n].go; spotlight(false); g(); } });
+  res.addEventListener('pointermove', (e) => { const li = e.target.closest('li[data-n]'); if (li && +li.dataset.n !== sel) { sel = +li.dataset.n; mark2(); } });
+  spot.addEventListener('mousedown', (e) => { if (e.target === spot) spotlight(false); });
+  $('#b-spot').onclick = (e) => { e.stopPropagation(); spotlight(true); };
+  document.addEventListener('keydown', (e) => {
+    const typing = /^(INPUT|TEXTAREA)$/.test((e.target.tagName || ''));
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); spotlight(!spot.classList.contains('on')); }
+    else if (e.key === '/' && !typing) { e.preventDefault(); spotlight(true); }
+    else if (e.key === 'Escape') { shut(); if (spot.classList.contains('on')) spotlight(false); }
+  });
+
+  /* ── glass highlight follows the pointer ── */
+  document.addEventListener('pointermove', (e) => {
+    const g = e.target.closest && e.target.closest('.glass'); if (!g) return;
+    const r = g.getBoundingClientRect(); g.style.setProperty('--sx', (e.clientX - r.left) + 'px'); g.style.setProperty('--sy', (e.clientY - r.top) + 'px');
+  }, { passive: true });
+})();
+</script>
 </body>
 </html>
