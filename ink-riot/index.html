@@ -137,6 +137,7 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 .pfl{cursor:pointer}.pfl:hover{text-decoration:underline}
 #boardList .urow{cursor:pointer}#boardList .urow:hover{background:rgba(255,255,255,.1)}
 #hello{cursor:pointer}#mePv{cursor:pointer}
+#profM{z-index:51}          /* above the leaderboard, which it opens from */
 #profM .card{max-width:460px}
 #pfTop{display:flex;gap:14px;align-items:center;text-align:left}
 #pfPv{width:130px;height:165px;background:var(--paper);border-radius:12px;flex:none}
@@ -831,11 +832,10 @@ async function deleteAccount() {
     await withTimeout(recheck($('delInput').value), 15000);
     stopOut(); closeMatch(true); dropListeners();
     await R('online/' + me.id).remove(); await R('challenges/' + me.id).remove();
-    await R('board/' + me.id).remove().catch(() => {});     // off the leaderboard too
-    await R('profiles/' + me.id).remove().catch(() => {});
     profSent = '';
     boardSent = '';
-    await withTimeout(R('accounts/' + me.id).remove(), 12000);
+    // the account, leaderboard row and profile go in one write, so none of them can be left behind
+    await withTimeout(DB.ref('inkriot').update({ ['accounts/' + me.id]: null, ['board/' + me.id]: null, ['profiles/' + me.id]: null }), 12000);
     await withTimeout(AUTH.currentUser.delete(), 12000);
     flash('Account deleted.');
   } catch (e) {
