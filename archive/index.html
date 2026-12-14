@@ -1514,7 +1514,7 @@
   var MAX_PER_BUTTON = 14;           // most snow dots sitting on one button at once
   var HOLD_MIN = 5, HOLD_MAX = 10;   // seconds a dot sits there before it starts to melt
   var MELT_S = 2.4;                  // seconds the melting (fade away) takes
-  var TARGETS = '.card, .brand, .aiinfo-btn, .suggest';   // what snow can land on
+  var TARGETS = '.catalog .card-media, .aiinfo-btn';   // what snow can land on
 
   var canvas = document.createElement('canvas');
   canvas.id = 'jx-snow';
@@ -1678,5 +1678,209 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
 <script src="../shared/changelog.js?v=2026-12-13-r"></script>
+<!-- ===== jaxxed OS home screen. Delete this block to get the old look back. ===== -->
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ease:cubic-bezier(.2,.8,.2,1)}
+html:not([data-jx-theme]){--bg:#000;--surface:#111;--raised:#222;--line:#2b2b2b;--text:#fff;--muted:#999;--accent:#fff}
+html{background:var(--bg)}
+body{font-family:Sora,system-ui,sans-serif;background:transparent;padding:0 0 60px 92px}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(80% 60% at 75% 0%,color-mix(in srgb,var(--accent) 11%,transparent),transparent 70%),var(--bg)}
+.brand,.hero,.suggest-wrap,.jx-gear,.jx-cl-btn{display:none!important}
+#os-head{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:flex-end;max-width:1240px;margin:0 auto;padding:44px 24px 12px;text-align:left;animation:os-in .6s var(--ease) backwards}
+#os-now b{display:block;font-size:clamp(2.4rem,6vw,4.2rem);font-weight:300;letter-spacing:-.03em;line-height:1.1}
+#os-now span{color:#ffffff80;font-size:.9rem}
+#os-now.swap>*{animation:os-in .3s var(--ease)}
+#os-tools{width:min(340px,100%)}
+#os-tools .finder{position:static;margin:0;padding:0;display:block}
+#os-tools .search{min-width:0;width:100%}
+#os-tools .search input{width:100%;border-radius:14px;background:#ffffff0d;border:1px solid #ffffff17}
+#os-tools .online{margin:8px 0 0;width:100%}
+.catalog{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(122px,1fr))!important;gap:22px 8px!important;max-width:1240px;margin:0 auto;padding:24px!important}
+.catalog .card[hidden]{display:none!important}
+.catalog .card{background:none!important;border:0;box-shadow:none!important;transform:none!important;padding:6px 0!important;overflow:visible}
+.catalog .card.in{animation:os-in .5s var(--ease) calc(var(--d,0ms)*.35) backwards}
+.catalog .card::before,.catalog .card::after,.card-go,.catalog .card-media::after{display:none!important}
+.catalog .card-media{width:96px;height:96px;aspect-ratio:1;margin:0 auto;border-radius:28px;box-shadow:0 8px 20px #0007,0 0 0 1px #ffffff1a;transition:translate .25s var(--ease),scale .25s var(--ease),box-shadow .25s}
+.catalog .card-media img{width:100%;height:100%;object-fit:cover}
+.catalog .card:hover .card-media,.catalog .card:focus-visible .card-media{translate:0 -6px;scale:1.06;box-shadow:0 18px 34px #0009,0 0 0 2px var(--accent)}
+.catalog .card:active .card-media{scale:.94}
+.catalog .card-body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start!important;gap:4px!important;padding:10px 4px 0!important;font-size:.76rem;font-weight:400}
+.catalog .fav{width:26px;height:26px;top:5px;right:5px;transition:opacity .2s,scale .2s}
+.catalog .fav svg{width:13px;height:13px}
+@media(hover:hover){.card:not(:hover):not(:focus-within) .fav[aria-pressed=false]{opacity:0}}
+body.os-go .card:not(.launch),body.os-go #os-head{opacity:.15;transition:opacity .3s}
+.catalog .card.launch .card-media{scale:1.35;transition:scale .5s var(--ease)}
+#os-rail{position:fixed;left:16px;top:50%;translate:0 -50%;z-index:960;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:22px;background:color-mix(in srgb,var(--surface) 82%,transparent);border:1px solid #ffffff17;backdrop-filter:blur(14px)}
+#os-rail button,.os-win button{font:inherit;color:var(--text);background:none;border:0;border-radius:14px;cursor:pointer;transition:background .2s,scale .2s var(--ease)}
+#os-rail button{width:46px;height:46px;display:grid;place-items:center;position:relative}
+#os-rail button:hover,.os-win button:hover{background:#ffffff17}
+#os-rail button:active,.os-win button:active{scale:.9}
+#os-rail svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#os-rail button::after{content:attr(aria-label);position:absolute;left:56px;padding:5px 10px;border-radius:8px;background:var(--raised);font-size:12px;white-space:nowrap;opacity:0;translate:-6px 0;pointer-events:none;transition:.2s}
+#os-rail button:hover::after,#os-rail button:focus-visible::after{opacity:1;translate:0 0}
+.os-win{position:fixed;z-index:940;top:12vh;left:calc(50% - min(260px,46vw));width:min(520px,92vw);height:min(440px,70vh);display:flex;flex-direction:column;text-align:left;background:var(--surface);border:1px solid #ffffff1f;border-radius:20px;overflow:hidden;box-shadow:0 30px 70px #000a;animation:os-in .3s var(--ease);transition:opacity .2s,scale .2s}
+.os-win.bye{opacity:0;scale:.94}
+.os-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 18px;border-bottom:1px solid #ffffff12;cursor:move;touch-action:none;user-select:none;font-size:13px}
+.os-bar button{width:30px;height:30px}
+.os-term,.os-pad{flex:1;overflow:auto;padding:16px;font:13px/1.6 ui-monospace,monospace;color:var(--text);white-space:pre-wrap}
+.os-pad{background:none;border:0;outline:0;resize:none}
+.os-term input,.os-calc input{font:inherit;color:inherit;background:none;border:0;outline:0;width:75%}
+.os-calc{margin:auto;width:min(280px,90%);display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.os-calc input{grid-column:1/-1;width:100%;text-align:right;font-size:28px;padding:6px}
+.os-win .os-calc button{padding:11px;background:#ffffff0d}
+#os-rail,.os-win{color:var(--text)}
+.catalog .fav[aria-pressed=true]{color:var(--accent)}
+.catalog .fav[aria-pressed=true] svg{fill:var(--accent)}
+.catalog .live.on::before{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+#catalog.catalog{width:100%;margin:0 auto!important;box-sizing:border-box}
+#os-tools .finder{padding:0!important;margin:0!important;width:100%}
+#os-tools .search{flex:1 1 auto;max-width:none}
+@keyframes os-in{from{opacity:0;translate:0 14px;scale:.94}}
+@media(max-width:640px){body{padding:0 0 100px}#os-rail{left:50%;top:auto;bottom:10px;translate:-50% 0;flex-direction:row;gap:0}#os-rail button{width:44px}#os-rail button::after{display:none}.catalog{grid-template-columns:repeat(3,1fr)!important;padding:16px 8px!important}.catalog .card-media{width:80px;height:80px;border-radius:24px}.aiinfo-root{bottom:80px!important}}
+html.jx-still *,html.jx-still *::before,html.jx-still *::after{animation:none!important;transition:none!important}
+</style>
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const cards = [...document.querySelectorAll('.catalog .card')];
+  const title = (c) => c.querySelector('.card-title').textContent.trim();
+
+  const head = make('header', { id: 'os-head' });
+  const now = make('div', { id: 'os-now' });
+  const big = make('b'), small = make('span');
+  const tools = make('div', { id: 'os-tools' });
+  now.append(big, small);
+  tools.append($('.finder'));
+  if ($('.online')) tools.append($('.online'));
+  head.append(now, tools);
+  document.body.prepend(head);
+
+  // Big line: the time, or the name of the game you are pointing at.
+  let over = null;
+  const show = () => {
+    const get = (n, d) => (window.jxSettings ? window.jxSettings.get(n) : d);
+    const say = (o) => new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', ...o });
+    big.textContent = over ? title(over) : get('clock', true) ? say({ hour: 'numeric', minute: '2-digit', second: get('seconds', true) ? '2-digit' : undefined, hour12: !get('hour24', false) }) : 'jaxxed';
+    small.textContent = over ? 'Click to play' : say({ weekday: 'long', month: 'long', day: 'numeric' });
+  };
+  const point = (card) => {
+    if (card === over) return;
+    over = card;
+    now.classList.remove('swap'); void now.offsetWidth; now.classList.add('swap');
+    show();
+  };
+  const grid = $('#catalog');
+  grid.addEventListener('pointerover', (e) => point(e.target.closest('.card')));
+  grid.addEventListener('pointerleave', () => point(null));
+  grid.addEventListener('focusin', (e) => point(e.target.closest('.card')));
+  show();
+  setInterval(show, 1000);
+
+  // Games open exactly as before (normal links). This only adds a zoom while the game loads.
+  grid.addEventListener('click', (e) => {
+    const card = e.target.closest('.card');
+    if (!card || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    card.classList.add('launch');
+    document.body.classList.add('os-go');
+  });
+  window.addEventListener('pageshow', () => { document.body.classList.remove('os-go'); cards.forEach((c) => c.classList.remove('launch')); });
+  $('#site-search').addEventListener('keydown', (e) => {
+    const first = cards.filter((c) => !c.hidden).sort((a, b) => a.style.order - b.style.order)[0];
+    if (e.key === 'Enter' && first) first.click();
+  });
+
+  const wins = new Map();
+  let z = 940;
+  const close = (name) => { const w = wins.get(name); if (!w) return; wins.delete(name); w.classList.add('bye'); setTimeout(() => w.remove(), 200); };
+  function open(name, body) {
+    if (wins.has(name)) return close(name);
+    const win = make('section', { className: 'os-win' });
+    const bar = make('div', { className: 'os-bar', textContent: name });
+    const x = make('button', { type: 'button', textContent: '×', onclick: () => close(name) });
+    x.setAttribute('aria-label', 'Close ' + name);
+    bar.append(x);
+    win.append(bar, body);
+    win.onpointerdown = () => { win.style.zIndex = Math.min(959, ++z); };
+    bar.onpointerdown = (e) => {
+      if (e.target === x) return;
+      const dx = e.clientX - win.offsetLeft, dy = e.clientY - win.offsetTop;
+      bar.setPointerCapture(e.pointerId);
+      bar.onpointermove = (m) => {
+        win.style.left = Math.min(innerWidth - 80, Math.max(80 - win.offsetWidth, m.clientX - dx)) + 'px';
+        win.style.top = Math.min(innerHeight - 90, Math.max(0, m.clientY - dy)) + 'px';
+      };
+      bar.onlostpointercapture = () => { bar.onpointermove = null; };
+    };
+    wins.set(name, win);
+    document.body.append(win);
+  }
+
+  function terminal() {
+    const box = make('div', { className: 'os-term' });
+    const out = make('div', { textContent: 'Type "help" to see commands.\n' });
+    const input = make('input', { autocomplete: 'off', spellcheck: false });
+    input.setAttribute('aria-label', 'Command');
+    box.append(out, '~$ ', input);
+    input.onkeydown = (e) => {
+      if (e.key !== 'Enter') return;
+      const [cmd, ...rest] = input.value.trim().toLowerCase().split(/\s+/);
+      const arg = rest.join('').replace(/[^a-z0-9]/g, '');
+      const game = arg && cards.find((c) => title(c).toLowerCase().replace(/[^a-z0-9]/g, '').includes(arg));
+      const say = { help: 'ls  open <game>  date  whoami  clear  exit', ls: cards.map(title).join('\n'), date: new Date().toString(), whoami: 'player' };
+      out.textContent += '~$ ' + input.value + '\n';
+      input.value = '';
+      if (cmd === 'clear') out.textContent = '';
+      else if (cmd === 'exit') close('Terminal');
+      else if (cmd === 'open' && game) game.click();
+      else if (cmd) out.textContent += (say[cmd] || (cmd === 'open' ? 'No such game.' : cmd + ': command not found')) + '\n';
+      box.scrollTop = box.scrollHeight;
+    };
+    open('Terminal', box);
+    input.focus();
+  }
+  function notes() {
+    const pad = make('textarea', { className: 'os-pad', placeholder: 'Type a note. It saves in this browser.' });
+    pad.setAttribute('aria-label', 'Note');
+    try { pad.value = localStorage.getItem('jxNotes') || ''; } catch (e) {}
+    pad.oninput = () => { try { localStorage.setItem('jxNotes', pad.value); } catch (e) {} };
+    open('Notes', pad);
+  }
+  function calculator() {
+    const box = make('div', { className: 'os-calc' });
+    const screen = make('input', { inputMode: 'none' });
+    screen.setAttribute('aria-label', 'Sum');
+    const solve = () => { try { if (/^[\d+\-*/(). ]+$/.test(screen.value)) screen.value = String(+Function('return ' + screen.value)().toFixed(10) / 1); } catch (e) { screen.value = 'Error'; } };
+    screen.onkeydown = (e) => { if (e.key === 'Enter') solve(); };
+    box.append(screen);
+    '( ) C / 7 8 9 * 4 5 6 - 1 2 3 + 0 . ⌫ ='.split(' ').forEach((k) => box.append(make('button', { type: 'button', textContent: k, onclick: () => {
+      if (k === '=') solve();
+      else if (k === 'C') screen.value = '';
+      else if (k === '⌫') screen.value = screen.value.slice(0, -1);
+      else screen.value = (screen.value === 'Error' ? '' : screen.value) + k;
+    } })));
+    open('Calculator', box);
+  }
+
+  const rail = make('nav', { id: 'os-rail' });
+  const press = (s) => () => { const b = $(s); if (b) b.click(); };
+  [
+    ['Home', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', () => { [...wins.keys()].forEach(close); scrollTo({ top: 0, behavior: 'smooth' }); }],
+    ['Terminal', 'M5 7l5 5-5 5M12 17h7', terminal],
+    ['Notes', 'M6 3h9l4 4v14H6zM9 11h7M9 15h5', notes],
+    ['Calculator', 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01', calculator],
+    ['What’s new', 'M6 17v-6a6 6 0 0 1 12 0v6l2 1H4zM10 21h4', press('.jx-cl-btn')],
+    ['Ideas', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3 11v1h6v-1a6 6 0 0 0-3-11z', press('a.suggest')],
+    ['Settings', 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4', () => { const b = $('.jx-gear'); if (b) return b.click(); open('Settings', make('div', { className: 'os-term', textContent: 'Settings and themes load from shared/settings.js. It was not found, so open the site from your repo rather than this file on its own.' })); }]
+  ].forEach(([label, d, go]) => {
+    const b = make('button', { type: 'button', onclick: go, innerHTML: '<svg viewBox="0 0 24 24"><path d="' + d + '"/></svg>' });
+    b.setAttribute('aria-label', label);
+    rail.append(b);
+  });
+  document.body.append(rail);
+})();
+</script>
 </body>
 </html>
