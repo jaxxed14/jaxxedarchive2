@@ -286,9 +286,8 @@
   var me = null;
   function showSelf(pos) {
     if (!layer) return;
-    var d = { x: pos.x, y: pos.y, c: myColor(), k: 't' }, n = myName(), g = myTag();
-    if (n) d.n = n;
-    if (g) d.g = g;
+    // just the dot: your own name and OWNER / MOD tag are only for other people to see
+    var d = { x: pos.x, y: pos.y, c: myColor(), k: 't' };
     if (!me) {
       me = { el: document.createElement('div'), d: d, sig: '', gone: false };
       me.el.className = 'jx-cur';
@@ -296,7 +295,7 @@
       layer.appendChild(me.el);
     }
     me.d = d;
-    var sig = [d.c, d.n, d.g, d.k].join('|');
+    var sig = [d.c, d.k].join('|');
     if (me.sig !== sig) { me.sig = sig; fillCursor(me.el, d); }
     me.el.style.display = '';
     place(me);
