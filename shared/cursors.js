@@ -9,7 +9,8 @@
  *   - Shares your own cursor (name + colour from Settings > Your cursor) with everyone else.
  *   - Phones and tablets count too: a finger shows up as a coloured dot where it last touched (it follows
  *     the finger while it drags). Mouse users show up as the usual arrow.
- *   - Every tap (or mouse click) sends a ripple that everybody sees at that spot.
+ *   - Every tap (or mouse click) leaves a dot and a ripple that everybody sees at that spot, you included.
+ *     The dot stays for a few seconds, then fades away.
  *   - Tap somebody's marker (or click it) to wave at them. Everyone sees a wave pop up there, and the
  *     person you waved at gets a little "<name> waved at you" note.
  *   - Settings: "Show other cursors", "Cursor opacity", "Show my cursor to others",
@@ -141,6 +142,11 @@
     '  box-shadow: 0 0 0 1px rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .45); }',
     '.jx-rip::after { animation-delay: .12s; border-width: 2px; }',
     '.jx-rip.wave::before, .jx-rip.wave::after { left: -52px; top: -52px; width: 104px; height: 104px; }',
+    /* the spot that was tapped stays for a few seconds, then fades out */
+    '.jx-tapdot { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid #fff;',
+    '  background: var(--jx-c, #fff); box-shadow: 0 1px 4px rgba(0, 0, 0, .55); opacity: 0; animation: jx-tapdot 3.4s ease-out forwards; }',
+    '@keyframes jx-tapdot { 0% { transform: scale(.3); opacity: 0; } 7% { transform: scale(1.2); opacity: .95; } 13% { transform: scale(1); opacity: .9; }',
+    '  60% { opacity: .8; } 100% { opacity: 0; } }',
     '.jx-pop { position: absolute; width: 0; height: 0; pointer-events: none; }',
     '.jx-pop span { position: absolute; left: -16px; top: -30px; font-size: 28px; line-height: 1; animation: jx-pop 1.4s ease-out forwards;',
     '  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }',
@@ -220,8 +226,11 @@
     r.style.left = x + 'px';
     r.style.top = y + 'px';
     r.style.setProperty('--jx-c', validColor(color) ? color : '#ffffff');
+    var dot = document.createElement('span');
+    dot.className = 'jx-tapdot';
+    r.appendChild(dot);
     layer.appendChild(r);
-    setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 1100);
+    setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 3600);
   }
   function popWave(x, y) {
     if (!layer) return;
@@ -432,11 +441,9 @@
     tapAt = now;
     var pos = position(), x = Math.round(pos.x * docW()), y = pos.y;
     var target = extrasRejected ? null : peerAt(x, y);
-    if (!extrasRejected) {
-      // your own screen shows it too, so a finger gets some feedback that the tap was shared (a mouse has its arrow)
-      if (mouse.touch || target) ripple(x, y, myColor(), !!target);
-      if (target) popWave(x, y);
-    }
+    // your own screen shows it too, so you can see where your tap is
+    ripple(x, y, myColor(), !!target);
+    if (target) popWave(x, y);
     if (!F || !roleChecked) return;
     mySeq = mySeq >= 999999999 ? 1 : mySeq + 1;
     clearTimeout(sendTimer); sendTimer = null;
