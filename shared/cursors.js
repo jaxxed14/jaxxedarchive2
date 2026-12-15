@@ -357,8 +357,9 @@
 
   /* ── database rules ──
    * Add these two blocks next to your other nodes in Firebase console > Realtime Database > Rules, then Publish.
-   * Nothing else needs to change. They never contain your codes: a tag is only accepted when the code filed in
-   * cursorKeys/<id> is the same one the "ping" (admin) or "modping" (admin or moderator) node last accepted.
+   * A tag is only accepted when the code filed in cursorKeys/<id> is the admin code (adminKey, the same one "ping"
+   * checks) for "owner", or the moderator code for "mod" (written out the same way your modping rule writes it:
+   * replace YOUR_MOD_CODE; keep the real code out of this file, the repo is public).
    *
    *   "cursors": {
    *     ".read": true,
@@ -368,10 +369,10 @@
    *       ".validate": "newData.hasChildren(['x', 'y', 't'])",
    *       "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1.5" },
    *       "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 200000" },
-   *       "t": { ".validate": "newData.isNumber()" },
+   *       "t": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
    *       "n": { ".validate": "newData.isString() && newData.val().length <= 16" },
    *       "c": { ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F]{6}$/)" },
-   *       "g": { ".validate": "(newData.val() === 'owner' && root.child('cursorKeys').child($id).child('key').val() !== null && root.child('cursorKeys').child($id).child('key').val() === root.child('ping').child('key').val()) || (newData.val() === 'mod' && root.child('cursorKeys').child($id).child('key').val() !== null && root.child('cursorKeys').child($id).child('key').val() === root.child('modping').child('key').val())" },
+   *       "g": { ".validate": "(newData.val() === 'owner' && root.child('adminKey').exists() && root.child('cursorKeys').child($id).child('key').val() === root.child('adminKey').val()) || (newData.val() === 'mod' && root.child('cursorKeys').child($id).child('key').val() === 'YOUR_MOD_CODE')" },
    *       "$other": { ".validate": false }
    *     }
    *   },
@@ -380,6 +381,7 @@
    *     "$id": {
    *       ".write": true,
    *       ".validate": "newData.hasChildren(['key']) && newData.child('key').isString() && newData.child('key').val().length < 100",
+   *       "key": { ".validate": "newData.isString()" },
    *       "$other": { ".validate": false }
    *     }
    *   }
