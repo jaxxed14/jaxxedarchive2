@@ -47,8 +47,9 @@
   var UPDATES = [
     {
       version: '1.4.0',
-      date: '2026-12-13',
+      date: '2026-12-15',
       added: [
+        'Cursors: see everyone’s mouse on the menu, with names, colors and OWNER / MOD tags. Set your own, change the opacity or turn them off in Settings',
         'Player counts: looking at the menu in another tab no longer drops you from the game you have open',
         'Ink Riot: players who aren’t looking show as Away in the players list',
         'Water Blaster: fixed Heavy doing nothing in online fights',

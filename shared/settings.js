@@ -48,7 +48,8 @@
     notices: true, polls: true, sounds: true,
     snow: true, motion: true, count: true, clock: true, seconds: true, hour24: false, loading: true,
     size: 'normal',
-    sort: 'default'
+    sort: 'default',
+    cursors: true, cursorShare: true, cursorOpacity: 90, cursorName: '', cursorColor: ''
   };
 
   /* how the games on the menu are ordered (archive/index.html does the sorting; favorites always stay on top)
@@ -96,6 +97,14 @@
     v[name] = value;
     store(v);
     apply();
+  }
+  /* like set(), but only tells the page's scripts (no theme / tab icon redo), so a slider or a text box can save on every move */
+  function quiet(name, value) {
+    var v = {}, old = saved();
+    Object.keys(old).forEach(function (k) { v[k] = old[k]; });
+    v[name] = value;
+    store(v);
+    window.dispatchEvent(new Event('jx-settings'));
   }
 
   /* ── colours ── */
@@ -367,6 +376,22 @@
     '.jx-row input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .15s ease; }',
     '.jx-row input:checked { background: var(--accent, #d6d6d6); }',
     '.jx-row input:checked::after { transform: translateX(16px); background: var(--bg); }',
+    /* cursors */
+    '.jx-slide { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 15px; }',
+    '.jx-slide span:first-child { flex: none; }',
+    '.jx-slide input { flex: 1 1 auto; min-width: 0; accent-color: var(--accent, #d6d6d6); }',
+    '.jx-slide output { flex: none; width: 40px; text-align: right; font-size: 13px; color: var(--muted); }',
+    '.jx-text { display: block; width: 100%; margin: 0 0 10px; padding: 9px 12px; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); }',
+    '.jx-text::placeholder { color: var(--muted); }',
+    '.jx-warn { margin: -4px 0 10px; font-size: 12px; color: #ff8a80; }',
+    '.jx-note { margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }',
+    '.jx-prev { position: relative; height: 54px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }',
+    '.jx-prev svg { position: absolute; left: 18px; top: 10px; width: 16px; height: 22px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }',
+    '.jx-prev-label { position: absolute; left: 31px; top: 27px; display: flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 500; line-height: 1.4; white-space: nowrap; }',
+    '.jx-prev-label.jx-tagonly { padding: 2px 3px; }',
+    '.jx-prev-tag { padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }',
+    '.jx-prev-tag.owner { background: #ffd54a; color: #2a2100; }',
+    '.jx-prev-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-reset { width: 100%; margin-top: 20px; }',
     '.jx-panel button:focus-visible, .jx-panel input:focus-visible, .jx-gear:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }'
   ].join('\n');
@@ -506,6 +531,50 @@
       b.setAttribute('aria-pressed', String(get(b.getAttribute('data-group')) === b.getAttribute('data-value')));
     });
     Array.prototype.forEach.call(panel.querySelectorAll('input[data-name]'), function (i) { i.checked = get(i.getAttribute('data-name')); });
+    Array.prototype.forEach.call(panel.querySelectorAll('input[data-field]'), function (i) {
+      if (document.activeElement === i) return;   // never rewrite what somebody is in the middle of typing or dragging
+      i.value = get(i.getAttribute('data-field'));
+      var out = i.parentNode.querySelector('output');
+      if (out) out.textContent = i.value + '%';
+    });
+    drawPreview();
+  }
+
+  /* the little preview of your own cursor in the panel (what others see, tag included) */
+  var preview = null;
+  function inkFor(hex) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#111' : '#fff';
+  }
+  function drawPreview() {
+    if (!preview) return;
+    var C = window.jxCursors, color = get('cursorColor');
+    if (!/^#[0-9a-f]{6}$/i.test(color)) color = C ? C.colors[0] : '#4aa8ff';
+    var name = C ? C.cleanName(get('cursorName')) : String(get('cursorName')).trim().slice(0, 16);
+    if (C && C.reserved(name)) name = '';
+    var tag = window.jxCursorTag === 'owner' || window.jxCursorTag === 'mod' ? window.jxCursorTag : '';
+    preview.innerHTML = '<svg viewBox="0 0 16 22" aria-hidden="true"><path d="M1.5 1.5v15.2l3.9-3.7 2.8 6.3 2.6-1.2-2.8-6.2h5.3z" fill="' + color + '" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+    if (name || tag) {
+      var label = make('span', 'jx-prev-label' + (name ? '' : ' jx-tagonly'));
+      label.style.background = color;
+      label.style.color = inkFor(color);
+      if (tag) label.appendChild(make('b', 'jx-prev-tag ' + tag, tag === 'owner' ? 'OWNER' : 'MOD'));
+      if (name) label.appendChild(document.createTextNode(name));
+      preview.appendChild(label);
+    }
+  }
+  window.addEventListener('jx-cursor-tag', drawPreview);
+
+  function switchRow(s) {
+    var row = make('label', 'jx-row'), text = make('span', '', s[1]), input = make('input');
+    if (s[2]) text.appendChild(make('small', '', s[2]));
+    input.type = 'checkbox';
+    input.setAttribute('role', 'switch');
+    input.setAttribute('data-name', s[0]);
+    input.addEventListener('change', function () { set(s[0], input.checked); });
+    row.appendChild(text);
+    row.appendChild(input);
+    return row;
   }
 
   function buildPanel() {
@@ -537,18 +606,49 @@
 
     SWITCHES.forEach(function (section) {
       body.appendChild(make('h3', '', section[0]));
-      section[1].forEach(function (s) {
-        var row = make('label', 'jx-row'), text = make('span', '', s[1]), input = make('input');
-        if (s[2]) text.appendChild(make('small', '', s[2]));
-        input.type = 'checkbox';
-        input.setAttribute('role', 'switch');
-        input.setAttribute('data-name', s[0]);
-        input.addEventListener('change', function () { set(s[0], input.checked); });
-        row.appendChild(text);
-        row.appendChild(input);
-        body.appendChild(row);
-      });
+      section[1].forEach(function (s) { body.appendChild(switchRow(s)); });
     });
+
+    /* cursors: only the main games page loads cursors.js, which is why this section is only filled in there */
+    body.appendChild(make('h3', '', 'Cursors'));
+    body.appendChild(switchRow(['cursors', 'Show other cursors', 'See where everyone else is pointing']));
+    var slide = make('label', 'jx-slide'), pct = make('output'), range = make('input');
+    range.type = 'range'; range.min = '10'; range.max = '100'; range.step = '5';
+    range.setAttribute('data-field', 'cursorOpacity');
+    range.setAttribute('aria-label', 'Cursor opacity');
+    range.addEventListener('input', function () { pct.textContent = range.value + '%'; quiet('cursorOpacity', Number(range.value)); });
+    slide.appendChild(make('span', '', 'Opacity'));
+    slide.appendChild(range);
+    slide.appendChild(pct);
+    body.appendChild(slide);
+    body.appendChild(switchRow(['cursorShare', 'Show my cursor to others', 'Everyone sees your mouse on this page']));
+
+    body.appendChild(make('h3', '', 'Your cursor'));
+    preview = make('div', 'jx-prev');
+    body.appendChild(preview);
+    var nameBox = make('input', 'jx-text'), warn = make('div', 'jx-warn');
+    nameBox.type = 'text'; nameBox.maxLength = 16;
+    nameBox.placeholder = 'Name (leave empty for no name)';
+    nameBox.setAttribute('data-field', 'cursorName');
+    nameBox.setAttribute('aria-label', 'Cursor name');
+    nameBox.autocomplete = 'off'; nameBox.spellcheck = false;
+    warn.hidden = true;
+    nameBox.addEventListener('input', function () {
+      var C = window.jxCursors, v = nameBox.value;
+      if (C && C.reserved(v)) { warn.textContent = 'That name is kept for the OWNER and MOD tags.'; warn.hidden = false; return; }
+      warn.hidden = true;
+      quiet('cursorName', v);
+      drawPreview();
+    });
+    body.appendChild(nameBox);
+    body.appendChild(warn);
+    var swatches = make('div', 'jx-choices jx-three');
+    swatches.appendChild(choice('Random', 'cursorColor', ''));
+    ['#ff5d5d', '#ff9a3c', '#f2c230', '#5ccf6a', '#2fc4b2', '#4aa8ff', '#7a7cff', '#b36cff', '#ff6cc0', '#9aa4b2'].forEach(function (c, i) {
+      swatches.appendChild(choice(['Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Indigo', 'Purple', 'Pink', 'Gray'][i], 'cursorColor', c, c));
+    });
+    body.appendChild(swatches);
+    body.appendChild(make('p', 'jx-note', 'Tags rely on the admin panel, so sign in to the panel to get your tag.'));
 
     body.appendChild(make('h3', '', 'Sort games'));
     var sorts = make('div', 'jx-choices jx-three');
@@ -578,7 +678,7 @@
     document.body.appendChild(panel);
   }
 
-  window.jxSettings = { get: get, set: set };
+  window.jxSettings = { get: get, set: set, quiet: quiet };
 
   function start() {
     document.head.appendChild(style);     // added last, so it wins over the page's own styles
