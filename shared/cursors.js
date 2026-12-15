@@ -106,7 +106,7 @@
     '.jx-cur { position: absolute; left: 0; top: 0; will-change: transform; transition: transform .2s linear; }',
     '.jx-cur svg { display: block; width: 16px; height: 22px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }',
     '.jx-cur-label { position: absolute; left: 13px; top: 17px; display: flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px;',
-    '  font: 500 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }',
+    '  font: 500 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255, 255, 255, .3), 0 1px 4px rgba(0, 0, 0, .4); }',
     '.jx-cur-tag { padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }',
     '.jx-cur-tag.owner { background: #ffd54a; color: #2a2100; }',
     '.jx-cur-tag.mod { background: #58a6ff; color: #06182e; }',

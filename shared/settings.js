@@ -383,6 +383,8 @@
     '.jx-slide output { flex: none; width: 40px; text-align: right; font-size: 13px; color: var(--muted); }',
     '.jx-text { display: block; width: 100%; margin: 0 0 10px; padding: 9px 12px; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); }',
     '.jx-text::placeholder { color: var(--muted); }',
+    '.jx-choice[data-group="cursorColor"] .jx-dot { box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }',
+    '.jx-prev-label { box-shadow: 0 0 0 1px rgba(255, 255, 255, .3); }',
     '.jx-warn { margin: -4px 0 10px; font-size: 12px; color: #ff8a80; }',
     '.jx-note { margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }',
     '.jx-prev { position: relative; height: 54px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }',
@@ -644,8 +646,8 @@
     body.appendChild(warn);
     var swatches = make('div', 'jx-choices jx-three');
     swatches.appendChild(choice('Random', 'cursorColor', ''));
-    ['#ff5d5d', '#ff9a3c', '#f2c230', '#5ccf6a', '#2fc4b2', '#4aa8ff', '#7a7cff', '#b36cff', '#ff6cc0', '#9aa4b2'].forEach(function (c, i) {
-      swatches.appendChild(choice(['Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Indigo', 'Purple', 'Pink', 'Gray'][i], 'cursorColor', c, c));
+    ['#ff5d5d', '#ff9a3c', '#f2c230', '#5ccf6a', '#2fc4b2', '#4aa8ff', '#7a7cff', '#b36cff', '#ff6cc0', '#9aa4b2', '#000000'].forEach(function (c, i) {
+      swatches.appendChild(choice(['Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Indigo', 'Purple', 'Pink', 'Gray', 'Black'][i], 'cursorColor', c, c));
     });
     body.appendChild(swatches);
     body.appendChild(make('p', 'jx-note', 'Tags rely on the admin panel, so sign in to the panel to get your tag.'));
