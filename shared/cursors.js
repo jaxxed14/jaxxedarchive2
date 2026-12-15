@@ -56,7 +56,8 @@
   var SEND_EVERY = 200;       // ms between updates while the mouse moves
   var SELF_IDLE = 20000;      // ms without moving before our cursor disappears for everyone
   var PEER_IDLE = 15000;      // ms without an update before we hide somebody else's cursor
-  var TOUCH_IDLE = 30000;     // fingers only touch now and then, so their marker stays a bit longer
+  var TOUCH_IDLE = 8000;      // ms without a touch before our finger marker is removed for everyone
+  var FINGER_HOLD = 3000;     // somebody else's finger marker stays this long after its last touch, then fades away
   var TAP_EVERY = 150;        // ms between two shared taps
   var HIT = 34;               // px: how close a tap has to be to somebody's marker to wave at them
   var MAX_RIPPLES = 24;       // ripples on screen at once
@@ -121,7 +122,7 @@
 
   /* ── what the page looks like ── */
   var css = [
-    '#jx-cursors { position: absolute; left: 0; top: 0; width: 100%; height: 0; overflow: hidden; pointer-events: none; z-index: 99990; }',
+    '#jx-cursors { position: absolute; inset: auto; left: 0; top: 0; width: 100%; height: 0; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; pointer-events: none; z-index: 99990; }',
     '.jx-cur { position: absolute; left: 0; top: 0; will-change: transform; transition: transform .2s linear; }',
     '.jx-cur svg { display: block; width: 16px; height: 22px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }',
     '.jx-cur-label { position: absolute; left: 13px; top: 17px; display: flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px;',
@@ -131,7 +132,8 @@
     '.jx-cur-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-cur-label.tagonly { padding: 2px 3px; }',
     /* a finger: a dot centred on the spot that was touched */
-    '.jx-cur.touch { margin: -11px 0 0 -11px; }',
+    '.jx-cur.touch { margin: -11px 0 0 -11px; transition: transform .2s linear, opacity .9s ease; }',
+    '.jx-cur.touch.gone { opacity: 0; }',
     '.jx-dot { display: block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box;',
     '  box-shadow: 0 1px 4px rgba(0, 0, 0, .55); animation: jx-dot-in .25s ease-out; }',
     '.jx-cur.touch .jx-cur-label { left: 20px; top: 20px; }',
@@ -155,7 +157,7 @@
     '  30% { transform: translateY(-8px) scale(1) rotate(-12deg); } 45% { transform: translateY(-12px) scale(1) rotate(12deg); }',
     '  100% { transform: translateY(-46px) scale(1) rotate(0); opacity: 0; } }',
     '@keyframes jx-dot-in { 0% { transform: scale(.3); } 100% { transform: scale(1); } }',
-    '#jx-toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px); max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 99px;',
+    '#jx-toast { position: fixed; inset: auto; left: 50%; bottom: 22px; margin: 0; border: 0; transform: translate(-50%, 20px); max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 99px;',
     '  background: rgba(20, 20, 20, .92); color: #f1f1f1; box-shadow: 0 0 0 1px rgba(255, 255, 255, .18), 0 6px 20px rgba(0, 0, 0, .5);',
     '  font: 500 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
     '  opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; z-index: 99991; }',
@@ -176,11 +178,43 @@
     layer.id = 'jx-cursors';
     layer.setAttribute('aria-hidden', 'true');
     document.body.appendChild(layer);
+    keepOnTop(layer);
     sizeLayer();
     applyOpacity();
     window.addEventListener('resize', function () { sizeLayer(); placeAll(); });
     if (window.ResizeObserver) new ResizeObserver(function () { sizeLayer(); placeAll(); }).observe(document.body);
   }
+  // Pop-ups (the What's new window, Settings, ...) are modal dialogs, and a modal sits above everything on the page,
+  // so a plain layer would end up hidden behind it. The top layer (popover) keeps the taps and cursors in front,
+  // and it is raised again whenever a dialog opens. Browsers without it just use the plain layer.
+  var topEls = [], raiseQueued = false;
+  function raiseEl(el) {
+    try { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } catch (e) {}
+  }
+  function raise() {
+    raiseQueued = false;
+    topEls.forEach(raiseEl);
+  }
+  function keepOnTop(el) {
+    if (!el.showPopover || !window.MutationObserver) return;
+    try {
+      el.setAttribute('popover', 'manual');
+      el.showPopover();
+    } catch (e) { el.removeAttribute('popover'); return; }
+    topEls.push(el);
+    if (topEls.length > 1) return;
+    new MutationObserver(function (list) {
+      if (raiseQueued) return;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].target.nodeName === 'DIALOG' && list[i].target.hasAttribute('open')) {
+          raiseQueued = true;
+          requestAnimationFrame(raise);
+          return;
+        }
+      }
+    }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  }
+
   function sizeLayer() { if (layer) layer.style.height = docH() + 'px'; }
   function applyOpacity() {
     var o = S.get('cursorOpacity');
@@ -249,7 +283,9 @@
       toastEl.id = 'jx-toast';
       toastEl.setAttribute('aria-hidden', 'true');
       document.body.appendChild(toastEl);
+      keepOnTop(toastEl);
     }
+    if (topEls.indexOf(toastEl) >= 0) raiseEl(toastEl);
     toastEl.textContent = text;
     // restart the fade so a second wave right after the first is noticed
     toastEl.classList.remove('on');
@@ -277,7 +313,7 @@
     var best = null, bestD = HIT, id, p, px, py, dx, dy, dist, finger;
     for (id in peers) {
       p = peers[id];
-      if (p.el.style.display === 'none') continue;
+      if (p.el.style.display === 'none' || p.gone) continue;
       finger = p.d.k === 't';
       px = pageX(p.d) + (finger ? 0 : 6);   // the arrow's tip is its top-left corner
       py = pageY(p.d) + (finger ? 0 : 9);
@@ -286,6 +322,15 @@
       if (dist <= bestD) { bestD = dist; best = id; }
     }
     return best;
+  }
+
+  // a finger marker is only there while the finger is: it fades out a few seconds after the last touch
+  function wake(p, finger) {
+    clearTimeout(p.fadeT);
+    p.gone = false;
+    p.el.classList.remove('gone');
+    if (!finger) return;
+    p.fadeT = setTimeout(function () { p.gone = true; p.el.classList.add('gone'); }, FINGER_HOLD);
   }
 
   function showPeer(id, d) {
@@ -303,12 +348,14 @@
     p.el.style.display = '';
     place(p);
     if (!before) { void p.el.offsetWidth; p.el.style.transition = ''; }
+    wake(p, d.k === 't');
     // only a change counts: somebody who was already there when we arrived doesn't ripple
     if (before && typeof d.s === 'number' && d.s !== before.s && !document.hidden) peerTapped(p, d);
   }
   function dropPeer(id) {
     var p = peers[id];
     if (!p) return;
+    clearTimeout(p.fadeT);
     if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
     delete peers[id];
   }
@@ -434,16 +481,19 @@
   function position() { return { x: Math.round(mouse.x / docW() * 10000) / 10000, y: Math.round(mouse.y + (window.pageYOffset || 0)) }; }
 
   // a tap or click: ripple for everyone, and a wave if it landed on somebody's marker
-  function tapped(e) {
-    if (!layer || !S.get('cursorShare') || document.hidden || broken) return;
+  function tapped() {
+    if (!layer || document.hidden) return;
+    var sharing = S.get('cursorShare') && !broken;
+    // a phone always shows you your own tap; a mouse only when it is being shared (the real pointer is right there)
+    if (!sharing && !mouse.touch) return;
     var now = Date.now();
     if (now - tapAt < TAP_EVERY) return;
     tapAt = now;
     var pos = position(), x = Math.round(pos.x * docW()), y = pos.y;
-    var target = extrasRejected ? null : peerAt(x, y);
-    // your own screen shows it too, so you can see where your tap is
+    var target = sharing && !extrasRejected ? peerAt(x, y) : null;
     ripple(x, y, myColor(), !!target);
     if (target) popWave(x, y);
+    if (!sharing) return;
     if (!F || !roleChecked) return;
     mySeq = mySeq >= 999999999 ? 1 : mySeq + 1;
     clearTimeout(sendTimer); sendTimer = null;
@@ -501,7 +551,7 @@
     }, { passive: true });
     document.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (note(e)) tapped(e);
+      if (note(e)) tapped();
     }, { passive: true });
     // scrolling moves a mouse over the page, but a finger isn't resting anywhere, so only a mouse follows the scroll
     window.addEventListener('scroll', function () { if (mouse.has && !mouse.touch) queue(); }, { passive: true });
