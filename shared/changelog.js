@@ -50,7 +50,7 @@
       date: '2026-12-15',
       added: [
         'Cursors: see everyone on the menu, with names, colors and OWNER / MOD tags. Set your own, change the opacity or turn them off in Settings',
-        'Taps: phones show as a dot, every tap or click leaves a mark everyone sees for a few seconds, and tapping someone waves at them',
+        'Taps: phones show as a dot (you see yours too) that fades if you stop tapping, and tapping someone waves at them',
         'Player counts: looking at the menu in another tab no longer drops you from the game you have open',
         'Ink Riot: players who aren’t looking show as Away in the players list',
         'Water Blaster: fixed Heavy doing nothing in online fights',

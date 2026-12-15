@@ -9,8 +9,8 @@
  *   - Shares your own cursor (name + colour from Settings > Your cursor) with everyone else.
  *   - Phones and tablets count too: a finger shows up as a coloured dot where it last touched (it follows
  *     the finger while it drags). Mouse users show up as the usual arrow.
- *   - Every tap (or mouse click) leaves a dot and a ripple that everybody sees at that spot, you included.
- *     The dot stays for a few seconds, then fades away.
+ *   - Every tap (or mouse click) sends a ripple that everybody sees at that spot, you included. Only one at a time
+ *     per person: a new tap replaces the last. A finger's dot (yours too) fades away a few seconds after the last tap.
  *   - Tap somebody's marker (or click it) to wave at them. Everyone sees a wave pop up there, and the
  *     person you waved at gets a little "<name> waved at you" note.
  *   - Settings: "Show other cursors", "Cursor opacity", "Show my cursor to others",
@@ -60,7 +60,6 @@
   var FINGER_HOLD = 3000;     // somebody else's finger marker stays this long after its last touch, then fades away
   var TAP_EVERY = 150;        // ms between two shared taps
   var HIT = 34;               // px: how close a tap has to be to somebody's marker to wave at them
-  var MAX_RIPPLES = 24;       // ripples on screen at once
   var MAX_SHOWN = 40;         // never listen to more cursors than this
   var NAME_MAX = 16;
   var SAVE_NAME = 'adminSavedCode';   // where shared/index.html (the admin panel) keeps its sign-in
@@ -144,11 +143,6 @@
     '  box-shadow: 0 0 0 1px rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .45); }',
     '.jx-rip::after { animation-delay: .12s; border-width: 2px; }',
     '.jx-rip.wave::before, .jx-rip.wave::after { left: -52px; top: -52px; width: 104px; height: 104px; }',
-    /* the spot that was tapped stays for a few seconds, then fades out */
-    '.jx-tapdot { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid #fff;',
-    '  background: var(--jx-c, #fff); box-shadow: 0 1px 4px rgba(0, 0, 0, .55); opacity: 0; animation: jx-tapdot 3.4s ease-out forwards; }',
-    '@keyframes jx-tapdot { 0% { transform: scale(.3); opacity: 0; } 7% { transform: scale(1.2); opacity: .95; } 13% { transform: scale(1); opacity: .9; }',
-    '  60% { opacity: .8; } 100% { opacity: 0; } }',
     '.jx-pop { position: absolute; width: 0; height: 0; pointer-events: none; }',
     '.jx-pop span { position: absolute; left: -16px; top: -30px; font-size: 28px; line-height: 1; animation: jx-pop 1.4s ease-out forwards;',
     '  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }',
@@ -251,32 +245,64 @@
   function pageX(d) { return Math.round(d.x * docW()); }
   function pageY(d) { return Math.max(0, Math.round(Math.min(d.y, docH() - 26))); }
 
-  function ripple(x, y, color, wave) {
+  // One tap at a time per person: a new ripple or wave from the same person replaces their last one
+  var rippleOf = {}, popOf = {};
+  function put(map, key, el, ms) {
+    if (map[key] && map[key].parentNode) map[key].parentNode.removeChild(map[key]);
+    map[key] = el;
+    layer.appendChild(el);
+    setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+      if (map[key] === el) delete map[key];
+    }, ms);
+  }
+  function ripple(owner, x, y, color, wave) {
     if (!layer) return;
-    var rips = layer.querySelectorAll('.jx-rip');
-    if (rips.length >= MAX_RIPPLES) rips[0].parentNode.removeChild(rips[0]);
     var r = document.createElement('div');
     r.className = 'jx-rip' + (wave ? ' wave' : '');
     r.style.left = x + 'px';
     r.style.top = y + 'px';
     r.style.setProperty('--jx-c', validColor(color) ? color : '#ffffff');
-    var dot = document.createElement('span');
-    dot.className = 'jx-tapdot';
-    r.appendChild(dot);
-    layer.appendChild(r);
-    setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 3600);
+    put(rippleOf, owner, r, 1100);
   }
-  function popWave(x, y) {
+  function popWave(owner, x, y) {
     if (!layer) return;
     var w = document.createElement('div'), s = document.createElement('span');
     w.className = 'jx-pop';
     w.style.left = x + 'px';
     w.style.top = y + 'px';
-    s.textContent = '👋';
+    s.textContent = '\uD83D\uDC4B';
     w.appendChild(s);
-    layer.appendChild(w);
-    setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 1500);
+    put(popOf, owner, w, 1500);
   }
+  function forget(owner) {
+    [rippleOf, popOf].forEach(function (m) {
+      if (m[owner] && m[owner].parentNode) m[owner].parentNode.removeChild(m[owner]);
+      delete m[owner];
+    });
+  }
+
+  // my own finger marker on a phone: the same dot everybody else sees, one at a time, fading if I don't tap again
+  var me = null;
+  function showSelf(pos) {
+    if (!layer) return;
+    var d = { x: pos.x, y: pos.y, c: myColor(), k: 't' }, n = myName(), g = myTag();
+    if (n) d.n = n;
+    if (g) d.g = g;
+    if (!me) {
+      me = { el: document.createElement('div'), d: d, sig: '', gone: false };
+      me.el.className = 'jx-cur';
+      me.el.style.transition = 'opacity .9s ease';   // a new tap jumps there instead of gliding over
+      layer.appendChild(me.el);
+    }
+    me.d = d;
+    var sig = [d.c, d.n, d.g, d.k].join('|');
+    if (me.sig !== sig) { me.sig = sig; fillCursor(me.el, d); }
+    me.el.style.display = '';
+    place(me);
+    wake(me, true);
+  }
+
   function toast(text) {
     if (!toastEl) {
       toastEl = document.createElement('div');
@@ -296,16 +322,18 @@
   }
 
   // somebody else's tap (the counter went up): ripple where they tapped, and a wave if they waved at someone
-  function peerTapped(p, d) {
+  function peerTapped(id, p, d) {
     var x = pageX(d), y = pageY(d), color = validColor(d.c) ? d.c : colorFor('x');
     var wave = typeof d.h === 'string' && d.h.length > 0;
-    ripple(x, y, color, wave);
+    ripple(id, x, y, color, wave);
     if (!wave) return;
-    popWave(x, y);
     if (d.h === myId) {
+      // a wave at me lands on my own marker, so I can see it
+      if (me && !me.gone) popWave('w' + id, pageX(me.d), pageY(me.d));
+      else popWave('w' + id, x, y);
       var who = cleanName(d.n);
-      toast('👋 ' + (who || 'Someone') + ' waved at you');
-    }
+      toast('\uD83D\uDC4B ' + (who || 'Someone') + ' waved at you');
+    } else popWave('w' + id, x, y);
   }
 
   // the visible marker closest to a tap (within HIT px), so a tap on somebody can wave at them
@@ -350,12 +378,13 @@
     if (!before) { void p.el.offsetWidth; p.el.style.transition = ''; }
     wake(p, d.k === 't');
     // only a change counts: somebody who was already there when we arrived doesn't ripple
-    if (before && typeof d.s === 'number' && d.s !== before.s && !document.hidden) peerTapped(p, d);
+    if (before && typeof d.s === 'number' && d.s !== before.s && !document.hidden) peerTapped(id, p, d);
   }
   function dropPeer(id) {
     var p = peers[id];
     if (!p) return;
     clearTimeout(p.fadeT);
+    forget(id); forget('w' + id);
     if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
     delete peers[id];
   }
@@ -491,8 +520,9 @@
     tapAt = now;
     var pos = position(), x = Math.round(pos.x * docW()), y = pos.y;
     var target = sharing && !extrasRejected ? peerAt(x, y) : null;
-    ripple(x, y, myColor(), !!target);
-    if (target) popWave(x, y);
+    ripple('me', x, y, myColor(), !!target);
+    if (target) popWave('me', x, y);
+    if (mouse.touch) showSelf(pos);
     if (!sharing) return;
     if (!F || !roleChecked) return;
     mySeq = mySeq >= 999999999 ? 1 : mySeq + 1;
@@ -547,7 +577,7 @@
       return true;
     }
     document.addEventListener('pointermove', function (e) {
-      if (note(e)) queue();
+      if (note(e)) { if (mouse.touch && me) showSelf(position()); queue(); }
     }, { passive: true });
     document.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
