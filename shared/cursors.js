@@ -7,7 +7,11 @@
  * What it does
  *   - Shows other visitors' cursors on the menu, with their name (if they set one) and a tag.
  *   - Shares your own cursor (name + colour from Settings > Your cursor) with everyone else.
- *   - Only a real mouse counts: phones and tablets don't send a cursor.
+ *   - Phones and tablets count too: a finger shows up as a coloured dot where it last touched (it follows
+ *     the finger while it drags). Mouse users show up as the usual arrow.
+ *   - Every tap (or mouse click) sends a ripple that everybody sees at that spot.
+ *   - Tap somebody's marker (or click it) to wave at them. Everyone sees a wave pop up there, and the
+ *     person you waved at gets a little "<name> waved at you" note.
  *   - Settings: "Show other cursors", "Cursor opacity", "Show my cursor to others",
  *     "Your cursor" (name, colour).
  *
@@ -20,13 +24,20 @@
  *   code matches. Nobody can give themselves a tag by editing the page.
  *
  * Data (Firebase Realtime Database)
- *   cursors/<id>     { x, y, t, n?, c?, g? }   x = across the page (0 to 1), y = pixels down the page,
- *                                              t = server time, n = name, c = colour, g = tag
+ *   cursors/<id>     { x, y, t, n?, c?, g?, k?, s?, h? }
+ *                                              x = across the page (0 to 1), y = pixels down the page,
+ *                                              t = server time, n = name, c = colour, g = tag,
+ *                                              k = 't' when it's a finger (left out for a mouse),
+ *                                              s = tap counter (goes up by one on every tap/click: that's the ripple),
+ *                                              h = id of the visitor that tap waved at (only with a wave)
  *   cursorKeys/<id>  { key }                   only written by people who are signed in to the panel
  *   Each cursor removes itself when the person leaves, goes idle for 20 seconds, or the tab is hidden.
  *
- * To keep the traffic small: at most 5 updates a second, only while the mouse really moves, only while
- * the tab is open, and at most 40 cursors are listened to.
+ * To keep the traffic small: at most 5 updates a second, only while the mouse/finger really moves, at most
+ * one tap every 150 ms, only while the tab is open, and at most 40 cursors are listened to.
+ *
+ * The k / s / h fields need the extra rules at the bottom of this file. Until they are published the
+ * cursors still work like before (a finger just shows as an arrow, with no ripples or waves).
  */
 (function () {
   'use strict';
@@ -44,6 +55,10 @@
   var SEND_EVERY = 200;       // ms between updates while the mouse moves
   var SELF_IDLE = 20000;      // ms without moving before our cursor disappears for everyone
   var PEER_IDLE = 15000;      // ms without an update before we hide somebody else's cursor
+  var TOUCH_IDLE = 30000;     // fingers only touch now and then, so their marker stays a bit longer
+  var TAP_EVERY = 150;        // ms between two shared taps
+  var HIT = 34;               // px: how close a tap has to be to somebody's marker to wave at them
+  var MAX_RIPPLES = 24;       // ripples on screen at once
   var MAX_SHOWN = 40;         // never listen to more cursors than this
   var NAME_MAX = 16;
   var SAVE_NAME = 'adminSavedCode';   // where shared/index.html (the admin panel) keeps its sign-in
@@ -57,7 +72,10 @@
   var tagRejected = false;             // the database refused the tag: send the cursor without it
   var announced = false;               // our full cursor is in the database
   var sentAt = 0, last = null, sendTimer = null, idleTimer = null;
-  var mouse = { x: 0, y: 0, has: false, inside: false };
+  var extrasRejected = false;          // the database refused k / s / h (rules not published yet): send plain cursors
+  var mySeq = 0, tapAt = 0, sentKind = 'm';
+  var toastEl = null, toastTimer = null;
+  var mouse = { x: 0, y: 0, has: false, inside: false, touch: false };
   var peers = {};                      // id -> { el, d, seen }
   var stopFns = [];                    // unsubscribe functions for the cursor listeners
   var listening = false;
@@ -111,7 +129,33 @@
     '.jx-cur-tag.owner { background: #ffd54a; color: #2a2100; }',
     '.jx-cur-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-cur-label.tagonly { padding: 2px 3px; }',
-    '@media print { #jx-cursors { display: none; } }'
+    /* a finger: a dot centred on the spot that was touched */
+    '.jx-cur.touch { margin: -11px 0 0 -11px; }',
+    '.jx-dot { display: block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box;',
+    '  box-shadow: 0 1px 4px rgba(0, 0, 0, .55); animation: jx-dot-in .25s ease-out; }',
+    '.jx-cur.touch .jx-cur-label { left: 20px; top: 20px; }',
+    /* a tap: a ring that grows and fades */
+    '.jx-rip { position: absolute; width: 0; height: 0; pointer-events: none; }',
+    '.jx-rip::before, .jx-rip::after { content: ""; position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%;',
+    '  border: 3px solid var(--jx-c, #fff); box-sizing: border-box; opacity: 0; animation: jx-rip .75s ease-out forwards;',
+    '  box-shadow: 0 0 0 1px rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .45); }',
+    '.jx-rip::after { animation-delay: .12s; border-width: 2px; }',
+    '.jx-rip.wave::before, .jx-rip.wave::after { left: -52px; top: -52px; width: 104px; height: 104px; }',
+    '.jx-pop { position: absolute; width: 0; height: 0; pointer-events: none; }',
+    '.jx-pop span { position: absolute; left: -16px; top: -30px; font-size: 28px; line-height: 1; animation: jx-pop 1.4s ease-out forwards;',
+    '  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }',
+    '@keyframes jx-rip { 0% { transform: scale(.15); opacity: .95; } 100% { transform: scale(1); opacity: 0; } }',
+    '@keyframes jx-pop { 0% { transform: translateY(8px) scale(.3) rotate(-18deg); opacity: 0; } 15% { transform: translateY(-4px) scale(1.25) rotate(14deg); opacity: 1; }',
+    '  30% { transform: translateY(-8px) scale(1) rotate(-12deg); } 45% { transform: translateY(-12px) scale(1) rotate(12deg); }',
+    '  100% { transform: translateY(-46px) scale(1) rotate(0); opacity: 0; } }',
+    '@keyframes jx-dot-in { 0% { transform: scale(.3); } 100% { transform: scale(1); } }',
+    '#jx-toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px); max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 99px;',
+    '  background: rgba(20, 20, 20, .92); color: #f1f1f1; box-shadow: 0 0 0 1px rgba(255, 255, 255, .18), 0 6px 20px rgba(0, 0, 0, .5);',
+    '  font: 500 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+    '  opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; z-index: 99991; }',
+    '#jx-toast.on { opacity: 1; transform: translate(-50%, 0); }',
+    '@media (prefers-reduced-motion: reduce) { .jx-rip::after { display: none; } .jx-dot { animation: none; } }',
+    '@media print { #jx-cursors, #jx-toast { display: none; } }'
   ].join('\n');
 
   function arrow(color) {
@@ -139,7 +183,10 @@
 
   function fillCursor(el, d) {
     var color = validColor(d.c) ? d.c : colorFor('x'), name = cleanName(d.n), tag = d.g === 'owner' || d.g === 'mod' ? d.g : '';
-    el.innerHTML = arrow(color);
+    var finger = d.k === 't';
+    el.className = 'jx-cur' + (finger ? ' touch' : '');
+    if (finger) el.innerHTML = '<span class="jx-dot" style="background:' + color + '"></span>';
+    else el.innerHTML = arrow(color);
     if (name || tag) {
       var label = document.createElement('span');
       label.className = 'jx-cur-label' + (name ? '' : ' tagonly');
@@ -156,24 +203,99 @@
     }
   }
   function place(p) {
-    var x = p.d.x * docW(), y = Math.min(p.d.y, docH() - 26);
-    p.el.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.max(0, Math.round(y)) + 'px,0)';
+    p.el.style.transform = 'translate3d(' + pageX(p.d) + 'px,' + pageY(p.d) + 'px,0)';
   }
   function placeAll() { Object.keys(peers).forEach(function (id) { place(peers[id]); }); }
 
+  /* ── taps: ripples, waves and the "waved at you" note ── */
+  function pageX(d) { return Math.round(d.x * docW()); }
+  function pageY(d) { return Math.max(0, Math.round(Math.min(d.y, docH() - 26))); }
+
+  function ripple(x, y, color, wave) {
+    if (!layer) return;
+    var rips = layer.querySelectorAll('.jx-rip');
+    if (rips.length >= MAX_RIPPLES) rips[0].parentNode.removeChild(rips[0]);
+    var r = document.createElement('div');
+    r.className = 'jx-rip' + (wave ? ' wave' : '');
+    r.style.left = x + 'px';
+    r.style.top = y + 'px';
+    r.style.setProperty('--jx-c', validColor(color) ? color : '#ffffff');
+    layer.appendChild(r);
+    setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 1100);
+  }
+  function popWave(x, y) {
+    if (!layer) return;
+    var w = document.createElement('div'), s = document.createElement('span');
+    w.className = 'jx-pop';
+    w.style.left = x + 'px';
+    w.style.top = y + 'px';
+    s.textContent = '👋';
+    w.appendChild(s);
+    layer.appendChild(w);
+    setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 1500);
+  }
+  function toast(text) {
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.id = 'jx-toast';
+      toastEl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = text;
+    // restart the fade so a second wave right after the first is noticed
+    toastEl.classList.remove('on');
+    void toastEl.offsetWidth;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
+  }
+
+  // somebody else's tap (the counter went up): ripple where they tapped, and a wave if they waved at someone
+  function peerTapped(p, d) {
+    var x = pageX(d), y = pageY(d), color = validColor(d.c) ? d.c : colorFor('x');
+    var wave = typeof d.h === 'string' && d.h.length > 0;
+    ripple(x, y, color, wave);
+    if (!wave) return;
+    popWave(x, y);
+    if (d.h === myId) {
+      var who = cleanName(d.n);
+      toast('👋 ' + (who || 'Someone') + ' waved at you');
+    }
+  }
+
+  // the visible marker closest to a tap (within HIT px), so a tap on somebody can wave at them
+  function peerAt(x, y) {
+    var best = null, bestD = HIT, id, p, px, py, dx, dy, dist, finger;
+    for (id in peers) {
+      p = peers[id];
+      if (p.el.style.display === 'none') continue;
+      finger = p.d.k === 't';
+      px = pageX(p.d) + (finger ? 0 : 6);   // the arrow's tip is its top-left corner
+      py = pageY(p.d) + (finger ? 0 : 9);
+      dx = x - px; dy = y - py;
+      dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist <= bestD) { bestD = dist; best = id; }
+    }
+    return best;
+  }
+
   function showPeer(id, d) {
     if (id === myId || !layer || !d || !num(d.x, 0, 1.5) || !num(d.y, 0, 200000)) return;
-    var p = peers[id], sig = [d.c, d.n, d.g].join('|');
+    var p = peers[id], sig = [d.c, d.n, d.g, d.k].join('|'), before = null;
     if (!p) {
       p = peers[id] = { el: document.createElement('div'), d: d, seen: Date.now(), sig: '' };
       p.el.className = 'jx-cur';
+      p.el.style.transition = 'none';   // a new marker appears where it is, instead of gliding in from the corner
       layer.appendChild(p.el);
-    }
+    } else before = p.d;
     p.d = d;
     p.seen = Date.now();
     if (p.sig !== sig) { p.sig = sig; fillCursor(p.el, d); }
     p.el.style.display = '';
     place(p);
+    if (!before) { void p.el.offsetWidth; p.el.style.transition = ''; }
+    // only a change counts: somebody who was already there when we arrived doesn't ripple
+    if (before && typeof d.s === 'number' && d.s !== before.s && !document.hidden) peerTapped(p, d);
   }
   function dropPeer(id) {
     var p = peers[id];
@@ -184,7 +306,10 @@
   function dropAllPeers() { Object.keys(peers).forEach(dropPeer); }
   setInterval(function () {
     var now = Date.now();
-    Object.keys(peers).forEach(function (id) { if (now - peers[id].seen > PEER_IDLE) peers[id].el.style.display = 'none'; });
+    Object.keys(peers).forEach(function (id) {
+      var p = peers[id];
+      if (now - p.seen > (p.d.k === 't' ? TOUCH_IDLE : PEER_IDLE)) p.el.style.display = 'none';
+    });
   }, 2000);
 
   /* ── the database ── */
@@ -245,29 +370,43 @@
     return d;
   }
 
-  function failed(e) {
+  // extras: the write carried k / s / h, which need the newer rules; if only those are refused we drop them
+  function failed(e, extras) {
     announced = false;
     if (!denied(e)) return;
+    // plain cursors still work without them (a tap sends two writes, so the second refusal lands here too)
+    if (extras) { extrasRejected = true; last = null; queue(); return; }
     if (myTag()) { tagRejected = true; window.jxCursorTag = ''; window.dispatchEvent(new Event('jx-cursor-tag')); queue(); }   // try again without the tag
     else broken = true;   // the cursor rules are not published (see the bottom of this file)
   }
 
-  function send(p) {
+  function kindNow() { return mouse.touch ? 't' : 'm'; }
+
+  // pulse (optional): { s, h } = this write is a tap (and a wave at visitor h, if there is one)
+  function send(p, pulse) {
     if (!F || !roleChecked) return;
     sentAt = Date.now();
     last = p;
-    var r = F.ref(db, 'cursors/' + myId);
+    var r = F.ref(db, 'cursors/' + myId), kind = kindNow(), extras = false;
+    if (extrasRejected) pulse = null;
     if (!announced) {
       announced = true;
       var data = profile();
       data.x = p.x; data.y = p.y; data.t = F.serverTimestamp();
+      if (!extrasRejected && kind === 't') { data.k = 't'; extras = true; }
+      sentKind = kind;
       F.onDisconnect(r).remove().catch(noop);
-      F.set(r, data).catch(failed);
+      F.set(r, data).catch(function (e) { failed(e, extras); });
+      // the tap goes in a second write so people already watching see the counter change (that's what draws the ripple)
+      if (pulse) F.update(r, { s: pulse.s, h: pulse.h || null }).catch(function (e) { failed(e, true); });
     } else {
-      F.update(r, { x: p.x, y: p.y, t: F.serverTimestamp() }).catch(failed);
+      var u = { x: p.x, y: p.y, t: F.serverTimestamp() };
+      if (!extrasRejected && kind !== sentKind) { u.k = kind === 't' ? 't' : null; sentKind = kind; extras = true; }
+      if (pulse) { u.s = pulse.s; u.h = pulse.h || null; extras = true; }
+      F.update(r, u).catch(function (e) { failed(e, extras); });
     }
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(removeOwn, SELF_IDLE);
+    idleTimer = setTimeout(removeOwn, kind === 't' ? TOUCH_IDLE : SELF_IDLE);
   }
   function removeOwn() {
     clearTimeout(idleTimer);
@@ -284,6 +423,25 @@
   }
 
   function position() { return { x: Math.round(mouse.x / docW() * 10000) / 10000, y: Math.round(mouse.y + (window.pageYOffset || 0)) }; }
+
+  // a tap or click: ripple for everyone, and a wave if it landed on somebody's marker
+  function tapped(e) {
+    if (!layer || !S.get('cursorShare') || document.hidden || broken) return;
+    var now = Date.now();
+    if (now - tapAt < TAP_EVERY) return;
+    tapAt = now;
+    var pos = position(), x = Math.round(pos.x * docW()), y = pos.y;
+    var target = extrasRejected ? null : peerAt(x, y);
+    if (!extrasRejected) {
+      // your own screen shows it too, so a finger gets some feedback that the tap was shared (a mouse has its arrow)
+      if (mouse.touch || target) ripple(x, y, myColor(), !!target);
+      if (target) popWave(x, y);
+    }
+    if (!F || !roleChecked) return;
+    mySeq = mySeq >= 999999999 ? 1 : mySeq + 1;
+    clearTimeout(sendTimer); sendTimer = null;
+    send(pos, { s: mySeq, h: target });
+  }
   function queue() {
     if (sendTimer || !mouse.has || !mouse.inside || !wantShare() || !F || !roleChecked) return;
     sendTimer = setTimeout(function () {
@@ -325,13 +483,22 @@
   /* ── start ── */
   function start() {
     buildLayer();
-    document.addEventListener('pointermove', function (e) {
-      if (e.pointerType && e.pointerType !== 'mouse') return;
+    function note(e) {
+      if (e.pointerType && !e.isPrimary) return false;
+      mouse.touch = e.pointerType === 'touch';
       mouse.x = e.clientX; mouse.y = e.clientY; mouse.has = true; mouse.inside = true;
-      queue();
+      return true;
+    }
+    document.addEventListener('pointermove', function (e) {
+      if (note(e)) queue();
     }, { passive: true });
-    window.addEventListener('scroll', function () { if (mouse.has) queue(); }, { passive: true });
-    document.documentElement.addEventListener('mouseleave', function () { mouse.inside = false; removeOwn(); });
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (note(e)) tapped(e);
+    }, { passive: true });
+    // scrolling moves a mouse over the page, but a finger isn't resting anywhere, so only a mouse follows the scroll
+    window.addEventListener('scroll', function () { if (mouse.has && !mouse.touch) queue(); }, { passive: true });
+    document.documentElement.addEventListener('mouseleave', function () { if (mouse.touch) return; mouse.inside = false; removeOwn(); });
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('pagehide', removeOwn);
 
@@ -357,6 +524,8 @@
 
   /* ── database rules ──
    * Add these two blocks next to your other nodes in Firebase console > Realtime Database > Rules, then Publish.
+   * (Already have them? Only add the three lines for "k", "s" and "h" inside "$id". Without them the cursors still
+   * work, but fingers show as arrows and there are no tap ripples or waves.)
    * A tag is only accepted when the code filed in cursorKeys/<id> is the admin code (adminKey, the same one "ping"
    * checks) for "owner", or the moderator code for "mod" (written out the same way your modping rule writes it:
    * replace YOUR_MOD_CODE; keep the real code out of this file, the repo is public).
@@ -372,6 +541,9 @@
    *       "t": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
    *       "n": { ".validate": "newData.isString() && newData.val().length <= 16" },
    *       "c": { ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F]{6}$/)" },
+   *       "k": { ".validate": "newData.val() === 't'" },
+   *       "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000" },
+   *       "h": { ".validate": "newData.isString() && newData.val().length >= 6 && newData.val().length <= 20" },
    *       "g": { ".validate": "(newData.val() === 'owner' && root.child('adminKey').exists() && root.child('cursorKeys').child($id).child('key').val() === root.child('adminKey').val()) || (newData.val() === 'mod' && root.child('cursorKeys').child($id).child('key').val() === 'YOUR_MOD_CODE')" },
    *       "$other": { ".validate": false }
    *     }

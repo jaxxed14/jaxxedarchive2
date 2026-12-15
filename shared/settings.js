@@ -613,7 +613,7 @@
 
     /* cursors: only the main games page loads cursors.js, which is why this section is only filled in there */
     body.appendChild(make('h3', '', 'Cursors'));
-    body.appendChild(switchRow(['cursors', 'Show other cursors', 'See where everyone else is pointing']));
+    body.appendChild(switchRow(['cursors', 'Show other cursors', 'See where everyone else is pointing and tapping']));
     var slide = make('label', 'jx-slide'), pct = make('output'), range = make('input');
     range.type = 'range'; range.min = '10'; range.max = '100'; range.step = '5';
     range.setAttribute('data-field', 'cursorOpacity');
@@ -623,7 +623,7 @@
     slide.appendChild(range);
     slide.appendChild(pct);
     body.appendChild(slide);
-    body.appendChild(switchRow(['cursorShare', 'Show my cursor to others', 'Everyone sees your mouse on this page']));
+    body.appendChild(switchRow(['cursorShare', 'Show my cursor to others', 'Everyone sees your mouse or taps on this page']));
 
     body.appendChild(make('h3', '', 'Your cursor'));
     preview = make('div', 'jx-prev');
