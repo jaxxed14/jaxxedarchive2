@@ -149,7 +149,7 @@
         '<form autocomplete="on"><input type="text" name="username" maxlength="14" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Username">' +
         '<input type="password" name="password" maxlength="64" placeholder="Password">' +
         '<div class="up"><input type="password" name="again" maxlength="64" autocomplete="new-password" placeholder="Type the password again">' +
-        '<p>One account for Chess, Ink Riot and Wordle. Username: 3-14 letters, numbers or _. There is no email, so <b>a forgotten password cannot be reset</b>. Don\'t use your real name.</p></div>' +
+        '<p>Username: 3-14 letters, numbers or _. There is no email, so <b>a forgotten password cannot be reset</b>. Don\'t use your real name.</p></div>' +
         '<label><input type="checkbox" name="stay"><span>Keep me logged in (leave off on a shared or school computer)</span></label>' +
         '<button type="submit" class="go"></button></form><div class="err"></div><button type="button" data-x>Not now</button>');
       done = resolve;
@@ -197,7 +197,7 @@
     return box;
   }
   function account(note) {
-    var b = view('<h2></h2><p>One account for Duel Chess, Ink Riot and Duel Wordle. Your progress is saved to it.</p>' +
+    var b = view('<h2></h2><p>Your progress is saved to your account.</p>' +
       '<p data-note></p><button class="go" data-x>Done</button><button data-ren>Change username</button>' +
       '<button data-pw>Change password</button><button data-out>Log out</button><button data-del>Delete account</button>');
     b.querySelector('h2').textContent = user.name;
@@ -307,7 +307,7 @@
     var left = 0;
     var b = form({
       title: 'Change username', go: 'Change it: −5 coins',
-      html: '<p>You can change it once every 7 days. Your old name is up for grabs once you switch, and it shows on your Ink Riot profile.</p>' +
+      html: '<p>You can change it once every 7 days. Your old name is up for grabs once you switch, and it shows on your profile.</p>' +
         '<input type="text" name="next" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="New username">' +
         field('pw', 'Your password', 'current-password'),
       check: function (f) {
@@ -350,7 +350,7 @@
   function deleteView() {
     form({
       title: 'Delete your account?', go: 'Delete forever',
-      html: '<p><b>Everything is erased:</b> level, coins, items and your username, plus your Chess and Wordle records. This cannot be undone.</p>' +
+      html: '<p><b>Everything is erased:</b> level, coins, items, records and your username. This cannot be undone.</p>' +
         field('pw', 'Password', 'current-password'),
       check: function (f) { return f.pw.value ? '' : 'Type your password to confirm.'; },
       run: function (f) { return erase(f.pw.value); }

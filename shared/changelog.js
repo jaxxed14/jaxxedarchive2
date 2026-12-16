@@ -49,7 +49,7 @@
       version: '1.4.0',
       date: '2026-12-16',
       added: [
-        'Accounts: one login for Duel Chess, Ink Riot and Duel Wordle. Tap “Welcome!” on the menu. Ink Riot logins still work',
+        'Accounts: one login for Duel Chess, Ink Riot and Duel Wordle. Log in from the menu button, bottom left. Ink Riot logins still work',
         'Guests: play without an account, but nothing is saved',
         'Matchmaking: Find a match in Ink Riot and Duel Chess pairs you with someone near your skill',
         'Cursors: see everyone on the menu, with names, colors and OWNER / MOD tags. Set your own, change the opacity or turn them off in Settings',
@@ -74,7 +74,8 @@
         'Auto-update: the site reloads itself when there’s a new version'
       ],
       changed: [
-        'Account settings: change your username or password, log out or delete your account by tapping “Welcome” on the menu, or Account in Ink Riot',
+        'Menu: Account, What’s new, Settings and Info are now in one button, bottom left',
+        'Account settings: change your username or password, log out or delete your account from the menu button, bottom left, or Account in Ink Riot',
         'Ink Riot: the Crossbow reloads slower, and Poison is harder to dodge',
         'iPad: the study page no longer shows above or below the games',
         'Ink Riot: fixed the Sketchbot and shadow clones facing the wrong way and missing',

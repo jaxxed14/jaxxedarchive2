@@ -175,24 +175,12 @@
   }
 
   /* ── putting the choices on the page ── */
-  var shownGreeting = null;
-
+  // archive/index.html writes the heading (with the player's name), from this greeting
   function greet(text) {
     var h = document.querySelector('.welcome');
     if (!h) return;
-    if (shownGreeting === null) shownGreeting = 'Welcome!';
-    if (text === shownGreeting) return;
-    shownGreeting = text;
-    h.setAttribute('aria-label', text);
-    h.textContent = '';
-    text.split('').forEach(function (ch, i) {
-      var s = document.createElement('span');
-      s.className = 'ch';
-      s.style.setProperty('--i', i);
-      s.setAttribute('aria-hidden', 'true');
-      s.textContent = ch === ' ' ? ' ' : ch;
-      h.appendChild(s);
-    });
+    h.setAttribute('data-greeting', text);
+    window.dispatchEvent(new Event('jx-greeting'));
   }
 
   /* The tab belongs to the main page this one is framed in, so the name and icon are set there. */
