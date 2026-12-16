@@ -1,4 +1,4 @@
-/* Yeet Fleet: fling sea critters at the junkbots. Physics by Matter.js (MIT), everything else drawn and synthesised here. */
+/* Tidebreak: fling sea critters at the junkbots. Physics by Matter.js (MIT), everything else drawn and synthesised here. */
 (function () {
 'use strict';
 var M = Matter, Bodies = M.Bodies, Body = M.Body, Composite = M.Composite, Engine = M.Engine;
@@ -47,10 +47,10 @@ var LEVELS = [
 ];
 
 var progress;
-try { progress = JSON.parse(load('jxYeetProgress', '{}')) || {}; } catch (e) { progress = {}; }
+try { progress = JSON.parse(load('jxTidebreakProgress', '{}')) || {}; } catch (e) { progress = {}; }
 
 /* ---------- sound and music (all synthesised) ---------- */
-var ac = null, sfxOn = load('jxYeetSound', '1') === '1', musicOn = load('jxYeetMusic', '1') === '1', beat = 0, nextAt = 0;
+var ac = null, sfxOn = load('jxTidebreakSound', '1') === '1', musicOn = load('jxTidebreakMusic', '1') === '1', beat = 0, nextAt = 0;
 function audio() {
   if (!ac) {
     var A = window.AudioContext || window.webkitAudioContext;
@@ -211,7 +211,7 @@ function finish(won) {
     score += spare * 10000 * (window.jxBoost ? window.jxBoost('score') : 1);
     var old = progress[level] || { stars: 0, best: 0 };
     progress[level] = { stars: Math.max(stars, old.stars), best: Math.max(score, old.best) };
-    save('jxYeetProgress', JSON.stringify(progress));
+    save('jxTidebreakProgress', JSON.stringify(progress));
     [523, 659, 784, 1047].forEach(function (f, i) { if (ac && sfxOn) note(f, ac.currentTime + i * .12, .3, 'triangle', .12); });
   } else sfx(300, 90, .7, 'sawtooth', .1);
   state = 'done';
@@ -406,8 +406,8 @@ addEventListener('keydown', function (e) {
   if (e.code === 'Space' && state === 'fly') { e.preventDefault(); power(); }
 });
 function toggles() { $('bMusic').style.opacity = musicOn ? 1 : .4; $('bSound').innerHTML = sfxOn ? '&#128266;' : '&#128263;'; }
-$('bMusic').onclick = function () { musicOn = !musicOn; save('jxYeetMusic', musicOn ? '1' : '0'); audio(); toggles(); this.blur(); };
-$('bSound').onclick = function () { sfxOn = !sfxOn; save('jxYeetSound', sfxOn ? '1' : '0'); audio(); toggles(); this.blur(); };
+$('bMusic').onclick = function () { musicOn = !musicOn; save('jxTidebreakMusic', musicOn ? '1' : '0'); audio(); toggles(); this.blur(); };
+$('bSound').onclick = function () { sfxOn = !sfxOn; save('jxTidebreakSound', sfxOn ? '1' : '0'); audio(); toggles(); this.blur(); };
 $('bRetry').onclick = function () { if (state !== 'menu') start(level); this.blur(); };
 $('bLevels').onclick = function () { showLevels(); this.blur(); };
 $('eLevels').onclick = showLevels;
