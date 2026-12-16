@@ -25,7 +25,7 @@
   var MAIL = '@players.inkriot.example';   // usernames are turned into a fake address; nothing is ever emailed
   var OWNER_UID = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
 
-  var AUTH = null, DB = null, user, listeners = [], signingUp = false, readyDone, offset = 0;
+  var AUTH = null, DB = null, user, listeners = [], outHooks = [], delHooks = [], signingUp = false, readyDone, offset = 0;
   var ready = new Promise(function (r) { readyDone = r; });
 
   function get(kind, k) { try { return (kind === 's' ? sessionStorage : localStorage).getItem(k); } catch (e) { return null; } }
@@ -143,15 +143,7 @@
   // log in / sign up, or (when already signed in) the account with a log out button. Resolves true if signed in.
   function open(tab) {
     return ready.then(function () { return new Promise(function (resolve) {
-      if (user) {
-        var b = make('<h2></h2><p>One account for Duel Chess, Ink Riot and Duel Wordle. Your progress is saved to it.</p>' +
-          '<p>To change your username or password, open Ink Riot.</p><button class="go" data-x>Done</button><button data-out>Log out</button>');
-        done = resolve;
-        b.querySelector('h2').textContent = user.name;
-        q('[data-x]').onclick = function () { shut(true); };
-        q('[data-out]').onclick = function () { signOut().then(function () { shut(false); }); };
-        return;
-      }
+      if (user) { done = resolve; account(); return; }
       var up = tab === 'up', busy = false;
       make('<div class="tabs"><button type="button" data-t="in">Log in</button><button type="button" data-t="up">Sign up</button></div>' +
         '<form autocomplete="on"><input type="text" name="username" maxlength="14" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Username">' +
@@ -196,6 +188,175 @@
     }); });
   }
 
+  /* ---------- account settings (the window, when signed in) ---------- */
+  var RENAME_GAP = 7 * 24 * 3600 * 1000;     // the database rules allow one name change in this long
+  // swaps the window's contents without closing it, so whoever opened it still gets their answer
+  function view(html) {
+    var d = done; done = null;
+    make(html); done = d;
+    return box;
+  }
+  function account(note) {
+    var b = view('<h2></h2><p>One account for Duel Chess, Ink Riot and Duel Wordle. Your progress is saved to it.</p>' +
+      '<p data-note></p><button class="go" data-x>Done</button><button data-ren>Change username</button>' +
+      '<button data-pw>Change password</button><button data-out>Log out</button><button data-del>Delete account</button>');
+    b.querySelector('h2').textContent = user.name;
+    q('[data-note]').textContent = note || '';
+    q('[data-note]').style.display = note ? '' : 'none';
+    q('[data-x]').onclick = function () { shut(true); };
+    q('[data-ren]').onclick = renameView;
+    q('[data-pw]').onclick = passwordView;
+    q('[data-del]').onclick = deleteView;
+    q('[data-out]').onclick = function () { signOut().then(function () { shut(false); }); };
+  }
+  // one settings form. o: { title, html, go (button label), check() returns what's wrong, run() does it, fail(e) words an error }
+  function form(o) {
+    var b = view('<h2></h2><form>' + o.html + '<button type="submit" class="go"></button></form><div class="err"></div><button type="button" data-back>Cancel</button>');
+    var f = b.querySelector('form'), go = b.querySelector('.go'), busy = false;
+    var say = function (t) { b.querySelector('.err').textContent = t; };
+    b.querySelector('h2').textContent = o.title;
+    go.textContent = o.go;
+    b.querySelector('[data-back]').onclick = function () { account(); };
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      if (busy) return;
+      if (!AUTH || !AUTH.currentUser) return say("Can't reach the login server. Your network may be blocking it.");
+      var err = o.check(f);
+      if (err) return say(err);
+      busy = true; go.disabled = true; say('');
+      o.run(f).then(function (note) { if (box === b) account(note); }, function (x) {
+        busy = false; go.disabled = false;
+        say(o.fail ? o.fail(x) : wording(x));
+      });
+    };
+    return b;
+  }
+  function wording(e) {
+    if (/permission_denied/i.test(String((e && e.message) || e))) return 'The database refused the request.';
+    return friendly(e);
+  }
+  // Firebase wants the password again before anything serious
+  function recheck(pw) {
+    var u = AUTH.currentUser;
+    return within(u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw)), 15000);
+  }
+  function field(name, label, auto) {
+    return '<input type="password" name="' + name + '" maxlength="64" autocomplete="' + auto + '" placeholder="' + label + '">';
+  }
+
+  function passwordView() {
+    form({
+      title: 'Change password', go: 'Change it',
+      html: field('old', 'Current password', 'current-password') + field('next', 'New password (6+ characters)', 'new-password'),
+      check: function (f) { return validPass(f.next.value, user.name); },
+      run: function (f) {
+        var next = f.next.value;
+        return recheck(f.old.value)
+          .then(function () { return within(AUTH.currentUser.updatePassword(next), 15000); })
+          .then(function () { return 'Password changed.'; });
+      }
+    });
+  }
+
+  // The username is also the login, so a rename moves the login first, then records the old name and updates the
+  // saved account (+5 coins). If the page closes halfway, Ink Riot finishes it the next time the player loads in.
+  function rename(n, pw) {
+    var u = AUTH.currentUser, old = user.name, moved = false, ref = DB.ref('inkriot/accounts/' + u.uid);
+    return recheck(pw).then(function () { return within(ref.once('value'), 12000); }).then(function (s) {
+      // never opened Ink Riot: make the saved account the same way Ink Riot does
+      if (!s.val()) return within(ref.set({ name: old, coins: 100, xp: 0, lv: 1, wins: 0, losses: 0, pvp: 0, skill: .25, op: 'create', item: '', rewardAt: 0,
+        eq: { weapon: 'fists', color: 'black', hat: 'none', face: 'dots', trail: 'none' }, train: { power: 0, grit: 0, hustle: 0 },
+        habits: { light: 0, heavy: 0, jump: 0, block: 0, dash: 0 } }), 12000);
+    }).then(function () {
+      if (n.toLowerCase() === old.toLowerCase()) return;
+      return within(u.updateEmail(n.toLowerCase() + MAIL), 15000).then(function () { moved = true; });
+    }).then(function () { return u.updateProfile({ displayName: n }).catch(function () {}); })
+      .then(function () { return u.getIdToken(true); })     // the database rules read the login name from this token
+      .then(function () {
+        if (n.toLowerCase() !== old.toLowerCase()) return within(DB.ref('inkriot/profiles/' + u.uid + '/past').push({ n: old, t: firebase.database.ServerValue.TIMESTAMP }), 12000);
+      })
+      .then(function () {
+        return ref.transaction(function (c) {
+          if (!c) return c;
+          c.op = 'rename'; c.item = n; c.name = n; c.coins = (c.coins || 0) + 5; c.renamedAt = firebase.database.ServerValue.TIMESTAMP;
+          return c;
+        }, undefined, false);
+      })
+      .then(function (res) {
+        if (!res.committed || !res.snapshot.val()) throw new Error('permission_denied');
+        emit(u);
+        return 'You are now ' + n + '. Here are 5 coins for your trouble.';
+      })
+      .catch(function (e) {
+        // the database said no after the login had already moved: put the login back so the two stay matched
+        var back = moved ? within(u.updateEmail(old.toLowerCase() + MAIL), 15000).catch(function () {}) : Promise.resolve();
+        return back.then(function () { return u.updateProfile({ displayName: old }).catch(function () {}); }).then(function () { throw e; });
+      });
+  }
+  function renameErr(e) {
+    var code = (e && e.code) || '';
+    if (/email-already-in-use/.test(code)) return 'Someone already has that username.';
+    if (/operation-not-allowed/.test(code)) return "Renaming isn't switched on yet. The site owner needs to turn off Email enumeration protection in Firebase.";
+    return wording(e);
+  }
+  function waitText(ms) {
+    var h = Math.ceil(ms / 3600000);
+    return h > 24 ? Math.ceil(ms / 86400000) + ' days' : h + (h === 1 ? ' hour' : ' hours');
+  }
+  function renameView() {
+    var left = 0;
+    var b = form({
+      title: 'Change username', go: 'Change it: −5 coins',
+      html: '<p>You can change it once every 7 days. Your old name is up for grabs once you switch, and it shows on your Ink Riot profile.</p>' +
+        '<input type="text" name="next" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="New username">' +
+        field('pw', 'Your password', 'current-password'),
+      check: function (f) {
+        var n = f.next.value.trim();
+        if (left) return 'You changed your name recently. You can change it again in ' + waitText(left) + '.';
+        if (n === user.name) return "That's already your username.";
+        // the owner may use the reserved name
+        var bad = user.uid === OWNER_UID && /^[A-Za-z0-9_]{3,14}$/.test(n) ? '' : validName(n);
+        return bad || (f.pw.value ? '' : 'Type your password to confirm.');
+      },
+      run: function (f) { return rename(f.next.value.trim(), f.pw.value); },
+      fail: renameErr
+    });
+    if (DB) DB.ref('inkriot/accounts/' + user.uid + '/renamedAt').once('value').then(function (s) {
+      left = s.val() ? Math.max(0, s.val() + RENAME_GAP - now()) : 0;
+      if (left && box === b) {
+        b.querySelector('.err').textContent = 'You changed your name recently. You can change it again in ' + waitText(left) + '.';
+        b.querySelector('.go').disabled = true;
+      }
+    }).catch(function () {});
+  }
+
+  function erase(pw) {
+    var u = AUTH.currentUser, uid = u.uid, undo = [];
+    return recheck(pw).then(function () {
+      // a page that's using the account (Ink Riot) lets go of it first
+      undo = delHooks.map(function (f) { return f(); });
+      return Promise.all([DB.ref('inkriot/online/' + uid).remove(), DB.ref('inkriot/challenges/' + uid).remove()]);
+    }).then(function () {
+      return Promise.all(['chess', 'wordle'].map(function (g) { return DB.ref('wordle/rank/' + g + '/' + uid).remove(); })).catch(function () {});
+    }).then(function () {
+      // the account, leaderboard row and profile go in one write, so none of them can be left behind
+      var gone = {};
+      gone['accounts/' + uid] = gone['board/' + uid] = gone['profiles/' + uid] = null;
+      return within(DB.ref('inkriot').update(gone), 12000);
+    }).then(function () { return within(u.delete(), 12000); })
+      .then(function () { shut(false); })
+      .catch(function (e) { undo.forEach(function (f) { if (f) f(); }); throw e; });
+  }
+  function deleteView() {
+    form({
+      title: 'Delete your account?', go: 'Delete forever',
+      html: '<p><b>Everything is erased:</b> level, coins, items and your username, plus your Chess and Wordle records. This cannot be undone.</p>' +
+        field('pw', 'Password', 'current-password'),
+      check: function (f) { return f.pw.value ? '' : 'Type your password to confirm.'; },
+      run: function (f) { return erase(f.pw.value); }
+    });
+  }
+
   /* the little pop-up for guests. Resolves true to carry on (signed in, or chose to stay a guest), false if closed.
      o: { text, guest (button label; leave out if a guest can't carry on), once (only once per visit) } */
   function nudge(o) {
@@ -216,7 +377,11 @@
       });
     });
   }
-  function signOut() { return AUTH ? AUTH.signOut() : Promise.resolve(); }
+  function signOut() {
+    if (!AUTH) return Promise.resolve();
+    // these need to happen while still signed in
+    return Promise.all(outHooks.map(function (f) { return f(); })).catch(function () {}).then(function () { return AUTH.signOut(); });
+  }
 
   /* ---------- records and rating ---------- */
   var START = 1000, STALE = 150000;
@@ -363,7 +528,8 @@
     user: function () { return user || null; },
     // called now (if known) and every time somebody logs in or out
     onChange: function (f) { listeners.push(f); if (user !== undefined) f(user); },
-    open: open, nudge: nudge, signOut: signOut, guestName: guestName, friendly: friendly,
+    open: open, close: function () { shut(false); }, nudge: nudge,
+    beforeSignOut: function (f) { outHooks.push(f); }, beforeDelete: function (f) { delHooks.push(f); }, signOut: signOut, guestName: guestName, friendly: friendly,
     validName: validName, validPass: validPass, rank: rank, matchmake: matchmake
   };
   init();

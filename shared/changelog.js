@@ -74,6 +74,7 @@
         'Auto-update: the site reloads itself when there’s a new version'
       ],
       changed: [
+        'Account settings: change your username or password, log out or delete your account by tapping “Welcome” on the menu, or Account in Ink Riot',
         'Ink Riot: the Crossbow reloads slower, and Poison is harder to dodge',
         'iPad: the study page no longer shows above or below the games',
         'Ink Riot: fixed the Sketchbot and shadow clones facing the wrong way and missing',
