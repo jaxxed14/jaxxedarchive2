@@ -1475,36 +1475,8 @@
     panel.setAttribute('aria-hidden', String(!open));
   }
 
-  // Hidden shortcut: press and hold the button for 1 second to open the admin page in this tab.
-  // Letting go early or sliding away cancels it. A normal tap still opens and closes the info panel.
-  var ADMIN_URL = '/admin/';     // root of the site + /admin/
-  var HOLD_MS = 1000, SLIP_PX = 12;
-  var holdTimer = null, holdX = 0, holdY = 0, held = false;
-  function cancelHold() { clearTimeout(holdTimer); holdTimer = null; }
-  btn.addEventListener('pointerdown', function (e) {
-    cancelHold();
-    held = false;
-    if (!e.isPrimary || e.button !== 0) return;
-    holdX = e.clientX; holdY = e.clientY;
-    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-    holdTimer = setTimeout(function () {
-      holdTimer = null;
-      held = true;       // so letting go afterwards doesn't also toggle the panel
-      window.location.href = ADMIN_URL;   // opens in this tab, in place of the menu (this page runs inside the main page's frame, so the tab name and address don't change)
-    }, HOLD_MS);
-  });
-  btn.addEventListener('pointermove', function (e) {
-    if (holdTimer && Math.hypot(e.clientX - holdX, e.clientY - holdY) > SLIP_PX) cancelHold();
-  });
-  btn.addEventListener('pointerup', cancelHold);
-  btn.addEventListener('pointercancel', cancelHold);
-  window.addEventListener('blur', cancelHold);
-  btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // no long-press menu (Android)
-
   btn.addEventListener('click', function (e) {
     e.stopPropagation();
-    if (held) { held = false; return; }
-
     // restart the spin animation on every click
     btn.classList.remove('aiinfo-spin');
     void btn.offsetWidth;
@@ -1714,7 +1686,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 <script src="../shared/changelog.js?v=2026-12-16-f"></script>
 
 <!-- One button, bottom left, that opens into Account, What's new, Settings and Info. The last three are the same
-     buttons as before, moved inside it (so holding Info still does what it did). -->
+     buttons as before, moved inside it (Holding that button also pops out a hidden one for the admin page. -->
 <style>
   .jx-dock { position: fixed; left: 24px; bottom: 24px; z-index: 99999; width: 52px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
   .jx-dock-bg { position: absolute; left: 0; bottom: 0; width: 52px; height: 52px; border-radius: 26px; background: var(--surface, #1c1c1c); box-shadow: 0 0 0 1px var(--line, #333), 0 8px 24px rgba(0,0,0,.4);
@@ -1723,17 +1695,21 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
   .jx-dock-items { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 4px; visibility: hidden; opacity: 0; transform: translateY(16px);
     transition: opacity .2s ease, transform .3s ease, visibility 0s linear .3s; }
   .jx-dock.open .jx-dock-items { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition: opacity .25s ease .08s, transform .35s cubic-bezier(.34, 1.56, .64, 1); }
-  .jx-dock .jx-gear, .jx-dock .jx-cl-btn, .jx-dock .jx-acct { position: static; width: 44px; height: 44px; }
+  .jx-dock .jx-gear, .jx-dock .jx-cl-btn, .jx-dock .jx-acct, .jx-dock .jx-admin { position: static; width: 44px; height: 44px; }
   .jx-dock .aiinfo-root { position: relative; left: auto; bottom: auto; width: 44px; height: 44px; }
   .jx-dock .aiinfo-btn::before { animation: none; }
-  .jx-dock-btn, .jx-acct { display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 50%; background: #272727; box-shadow: 0 0 0 1px #3d3d3d; color: var(--text, #f1f1f1); cursor: pointer;
+  .jx-dock-btn, .jx-acct, .jx-admin { display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 50%; background: #272727; box-shadow: 0 0 0 1px #3d3d3d; color: var(--text, #f1f1f1); cursor: pointer;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   .jx-dock-btn { position: relative; width: 44px; height: 44px; margin: 4px 0; pointer-events: auto; }
   .jx-dock-btn svg { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
   .jx-dock.open .jx-dock-btn svg { transform: rotate(45deg); }
-  .jx-dock-btn:hover, .jx-acct:hover { filter: brightness(1.3); }
-  .jx-dock-btn:focus-visible, .jx-acct:focus-visible { outline: 2px solid var(--text, #f1f1f1); outline-offset: 2px; }
-  html[data-jx-theme] .jx-dock-btn, html[data-jx-theme] .jx-acct { background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--text); }
+  .jx-dock-btn:hover, .jx-acct:hover, .jx-admin:hover { filter: brightness(1.3); }
+  .jx-dock-btn:focus-visible, .jx-acct:focus-visible, .jx-admin:focus-visible { outline: 2px solid var(--text, #f1f1f1); outline-offset: 2px; }
+  html[data-jx-theme] .jx-dock-btn, html[data-jx-theme] .jx-acct, html[data-jx-theme] .jx-admin { background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--text); }
+  .jx-admin[hidden] { display: none; }
+  .jx-admin { animation: jx-admin-pop .35s cubic-bezier(.34, 1.56, .64, 1); }
+  @keyframes jx-admin-pop { from { transform: scale(0); opacity: 0; } }
+  .jx-dock-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   @media (max-width: 480px) { .jx-dock { left: 16px; bottom: 16px; } }
 </style>
 <script>
@@ -1756,7 +1732,10 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
       acct.title = u ? 'Your account' : 'Log in / Sign up';
       acct.setAttribute('aria-label', acct.title);
     });
-    [acct, document.querySelector('.jx-cl-btn'), document.querySelector('.jx-gear'), document.getElementById('aiinfo-root')]
+    var admin = button('jx-admin', 'Admin panel', '<path d="M12 3l8 3v6c0 4.500-3.400 7.700-8 9-4.600-1.300-8-4.500-8-9V6z"/>');
+    admin.hidden = true;
+    admin.addEventListener('click', function () { set(false); window.location.href = '/admin/'; });   // opens in this tab, in place of the menu
+    [admin, acct, document.querySelector('.jx-cl-btn'), document.querySelector('.jx-gear'), document.getElementById('aiinfo-root')]
       .forEach(function (el) { if (el) items.appendChild(el); });
     dock.appendChild(bg); dock.appendChild(items); dock.appendChild(main);
     document.body.appendChild(dock);
@@ -1764,11 +1743,36 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
     function set(open) {
       dock.classList.toggle('open', open);
       main.setAttribute('aria-expanded', String(open));
+      if (!open) admin.hidden = true;   // hidden again next time
       // closing the menu closes the info bubble with it
       var info = document.getElementById('aiinfo-btn');
       if (!open && info && info.getAttribute('aria-expanded') === 'true') info.click();
     }
-    main.addEventListener('click', function () { set(!dock.classList.contains('open')); });
+    // Hidden shortcut: press and hold the button for 1 second and the menu opens with an extra icon for the
+    // admin page (which still asks for the code). Letting go early or sliding away cancels it.
+    var timer = null, x = 0, y = 0, held = false;
+    function cancel() { clearTimeout(timer); timer = null; }
+    main.addEventListener('pointerdown', function (e) {
+      cancel();
+      held = false;
+      if (!e.isPrimary || e.button !== 0) return;
+      x = e.clientX; y = e.clientY;
+      try { main.setPointerCapture(e.pointerId); } catch (err) {}
+      timer = setTimeout(function () {
+        held = true;       // so letting go afterwards doesn't close the menu again
+        admin.hidden = false;
+        set(true);
+      }, 1000);
+    });
+    main.addEventListener('pointermove', function (e) { if (Math.hypot(e.clientX - x, e.clientY - y) > 12) cancel(); });
+    main.addEventListener('pointerup', cancel);
+    main.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancel);
+    main.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // no long-press menu (Android)
+    main.addEventListener('click', function () {
+      if (held) { held = false; return; }
+      set(!dock.classList.contains('open'));
+    });
     acct.addEventListener('click', function () { set(false); if (window.JXAccount) JXAccount.open(); });
     items.addEventListener('click', function (e) { if (e.target.closest('.jx-gear, .jx-cl-btn')) set(false); });
     document.addEventListener('click', function (e) { if (dock.classList.contains('open') && !dock.contains(e.target) && e.target.closest && !e.target.closest('.aiinfo-pop')) set(false); });

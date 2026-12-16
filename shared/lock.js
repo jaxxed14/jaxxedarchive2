@@ -244,7 +244,7 @@
   }
 
   // Without this, locking all pages would also shut the admin out of the button that unlocks them:
-  // on the locked menu, press and hold the bottom left corner (where the info button is) for 1 second
+  // on the locked menu, press and hold the bottom left corner (where the menu button is) for 1 second
   // to open the admin panel. It's invisible, and the panel still asks for the code.
   function addAdminCorner(screen) {
     var corner = el("div", "position:absolute;left:0;bottom:0;width:90px;height:90px;touch-action:none;" +
