@@ -3,9 +3,9 @@
 <head><script src="../shared/gate.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Duel Chess</title>
+<title>Chess</title>
 <!--
-  DUEL CHESS - online chess for Google Sites / Netlify
+  CHESS - online chess for Google Sites / Netlify
   SETUP: nothing to change. Your Firebase config is already filled in below, and all data is stored under
   wordle/chess/..., which your existing "wordle" database rule (.read/.write true) already covers.
   Upload as index.html (or paste into a Google Sites embed box) and you're done.
@@ -133,7 +133,7 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 <div id="bgp"></div><div id="cf"></div>
 <div id="app">
   <header>
-    <h1>Duel <b>Chess</b></h1>
+    <h1><b>Chess</b></h1>
     <div class="hr">
       <button class="btn sm" id="sfxB">Sound: on</button>
       <button class="btn sm" id="thB">Themes</button>
@@ -401,13 +401,26 @@ function nm(s, d, a, b, pl) {
   for (const m of ms) { const v = -nm(ap(s, m), d - 1, -b, -a, pl + 1); if (v > a) { a = v; if (a >= b) break; } }
   return a;
 }
+// Medium: plays like a casual player. A quarter of its moves are random; the rest only look at the
+// next capture or two, with sloppy judgement, so it misses forks, pins and plans.
+function casual(s) {
+  const all = legal(s);
+  if (Math.random() < .25) return all[Math.floor(Math.random() * all.length)];
+  let best = -1e9, bm = all[0];
+  for (const m of all) {
+    const v = -qs(ap(s, m), -1e9, 1e9, 1) + Math.random() * 150;
+    if (v > best) { best = v; bm = m; }
+  }
+  return bm;
+}
 function pick(s, lvl) {
   if (lvl === 1) { const all = legal(s); return all[Math.floor(Math.random() * all.length)]; }   // Easy: completely random moves
+  if (lvl === 2) return casual(s);
   const ms = legal(s).sort((x, y) => cv(s, y) - cv(s, x)), hard = lvl === 3;
   let best = -1e9, bm = ms[0];
   for (const m of ms) {
     let v = -nm(ap(s, m), lvl - 1, -1e9, hard ? -best : 1e9, 1);
-    v += lvl === 1 ? Math.random() * 220 : lvl === 2 ? Math.random() * 20 : Math.random() * 3;
+    v += Math.random() * 3;
     if (v > best) { best = v; bm = m; }
   }
   return bm;
@@ -1092,7 +1105,7 @@ $('aiDiff').addEventListener('click', e => { const b = e.target.closest('button'
 boot();
 })();
 </script>
-<script src="../shared/lock.js" data-name="Duel Chess"></script>
+<script src="../shared/lock.js" data-name="Chess"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
 .jx-btn:hover{opacity:1}

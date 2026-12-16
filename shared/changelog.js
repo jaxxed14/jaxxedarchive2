@@ -49,9 +49,9 @@
       version: '1.4.0',
       date: '2026-12-16',
       added: [
-        'Accounts: one login for Duel Chess, Ink Riot and Duel Wordle. Log in from the menu button, bottom left. Ink Riot logins still work',
+        'Accounts: one login for Chess, Ink Riot and Duel Wordle. Log in from the menu button, bottom left. Ink Riot logins still work',
         'Guests: play without an account, but nothing is saved',
-        'Matchmaking: Find a match in Ink Riot and Duel Chess pairs you with someone near your skill',
+        'Matchmaking: Find a match in Ink Riot and Chess pairs you with someone near your skill',
         'Cursors: see everyone on the menu, with names, colors and OWNER / MOD tags. Set your own, change the opacity or turn them off in Settings',
         'Taps: phones show as a dot (you see yours too) that fades if you stop tapping, and tapping someone waves at them',
         'Player counts: looking at the menu in another tab no longer drops you from the game you have open',
@@ -74,6 +74,8 @@
         'Auto-update: the site reloads itself when there’s a new version'
       ],
       changed: [
+        'Chess: Duel Chess is now just Chess',
+        'Chess: the Medium bot is a lot easier to beat',
         'Duel Chess and Duel Wordle: fixed the “Setup needed” screen',
         'Menu: Account, What’s new, Settings and Info are now in one button, bottom left',
         'Account settings: change your username or password, log out or delete your account from the menu button, bottom left, or Account in Ink Riot',
