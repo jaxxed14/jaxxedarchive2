@@ -49,6 +49,7 @@
       version: '1.4.0',
       date: '2026-12-16',
       added: [
+        'Menu: a Refresh button, bottom left, in case an update didn’t load by itself',
         'Accounts: one login for Chess, Ink Riot and Duel Wordle. Log in from the menu button, bottom left. Ink Riot logins still work',
         'Guests: play without an account, but nothing is saved',
         'Matchmaking: Find a match in Ink Riot and Chess pairs you with someone near your skill',
