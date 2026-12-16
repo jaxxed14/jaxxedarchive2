@@ -67,20 +67,55 @@ function note(f, at, dur, type, vol, to) {
   o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + dur + .02);
 }
 function sfx(f, to, dur, type, vol) { if (ac && sfxOn) note(f, ac.currentTime, dur, type || 'triangle', vol || .12, to); }
-var BASS = [38, 38, 38, 38, 34, 34, 36, 33];
-var TUNE = [62, 0, 0, 0, 65, 0, 0, 0, 69, 0, 0, 67, 0, 0, 65, 0, 62, 0, 0, 0, 70, 0, 0, 0, 69, 0, 0, 0, 61, 0, 0, 0];
+/* The soundtrack: a slow 92 bpm siege theme in D minor. Drums, a pulsing bass and long filtered chords; no tune to hum. */
+var SIXTEENTH = 60 / 92 / 4;
+var CHORDS = [[38, 50, 53, 57], [34, 50, 53, 58], [31, 50, 55, 58], [33, 49, 52, 57]];   // Dm, Bb, Gm, A: two bars each
+var bus = null, noiseBuf = null;
 function hz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
-function schedule() {
-  if (!ac || !musicOn || document.hidden) return;
-  if (nextAt < ac.currentTime) nextAt = ac.currentTime + .05;
-  while (nextAt < ac.currentTime + .25) {
-    var n = TUNE[beat % TUNE.length];
-    if (n) note(hz(n), nextAt, .6, 'triangle', .035);
-    note(hz(BASS[Math.floor(beat / 8) % BASS.length]), nextAt, .16, 'sawtooth', .032);
-    if (beat % 4 === 0) note(110, nextAt, .18, 'sine', .16, 35);
-    if (beat % 8 === 4) note(1900, nextAt, .05, 'square', .012, 500);
-    beat++; nextAt += .19;
+function voice(src, at, dur, vol, attack, type, from, to) {      // source -> filter -> envelope -> music bus
+  var f = ac.createBiquadFilter(), g = ac.createGain();
+  f.type = type; f.frequency.setValueAtTime(from, at);
+  if (to) f.frequency.exponentialRampToValueAtTime(to, at + dur);
+  g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + attack);
+  g.gain.exponentialRampToValueAtTime(.0001, at + dur);
+  src.connect(f); f.connect(g); g.connect(bus); src.start(at); src.stop(at + dur + .05);
+}
+function osc(type, freq, detune) { var o = ac.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = detune || 0; return o; }
+function noise() { var n = ac.createBufferSource(); n.buffer = noiseBuf; return n; }
+function kick(at) {
+  var o = osc('sine', 130), g = ac.createGain();
+  o.frequency.exponentialRampToValueAtTime(38, at + .16);
+  g.gain.setValueAtTime(.32, at); g.gain.exponentialRampToValueAtTime(.001, at + .34);
+  o.connect(g); g.connect(bus); o.start(at); o.stop(at + .36);
+}
+function playStep(n, at) {
+  var step = n % 16, bar = Math.floor(n / 16), ch = CHORDS[Math.floor(bar / 2) % CHORDS.length];
+  var full = bar % 16 >= 4;                                       // four bars of build-up, then everything
+  if (step === 0 && bar % 2 === 0) {                              // chord pad, held for two bars
+    ch.slice(1).forEach(function (m) {
+      [-11, 11].forEach(function (d) { voice(osc('sawtooth', hz(m), d), at, SIXTEENTH * 33, .016, 1.4, 'lowpass', 350, 1100); });
+    });
+    voice(osc('sine', hz(ch[0])), at, SIXTEENTH * 32, .09, .3, 'lowpass', 300);
   }
+  if (step % 2 === 0 || (full && step % 8 === 7))                 // bass pulse
+    voice(osc('sawtooth', hz(ch[0])), at, SIXTEENTH * 1.7, step % 4 === 0 ? .075 : .05, .008, 'lowpass', 700, 120);
+  if (step === 0 || step === 10 || (full && step === 7)) kick(at);
+  if (full && (step === 4 || step === 12)) voice(noise(), at, .26, .09, .003, 'bandpass', 1500, 700);   // snare
+  if (full && step % 2 === 1) voice(noise(), at, .045, step % 4 === 3 ? .03 : .018, .002, 'highpass', 7500);   // hats
+  if (bar % 8 === 7 && step === 0) voice(noise(), at, SIXTEENTH * 16, .05, SIXTEENTH * 14, 'bandpass', 300, 5000);   // riser
+}
+function schedule() {
+  if (!ac || document.hidden) return;
+  if (!bus) {
+    bus = ac.createGain(); bus.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  bus.gain.value = musicOn ? 1 : 0;
+  if (!musicOn) return;
+  if (nextAt < ac.currentTime) nextAt = ac.currentTime + .05;
+  while (nextAt < ac.currentTime + .3) { playStep(beat, nextAt); beat++; nextAt += SIXTEENTH; }
 }
 
 /* ---------- state ---------- */
@@ -432,6 +467,10 @@ $('eNext').onclick = function () { start(level + 1); };
 toggles(); showLevels(); requestAnimationFrame(frame);
 
 // used by the play-test script
-if (window.__yfTest) window.__yf = { start: start, launch: launch, power: power, step: step, levels: LEVELS.length,
+if (window.__yfTest) window.__yf = { sample: function (secs) {
+    var c = new OfflineAudioContext(1, secs * 44100, 44100); ac = c; bus = null; musicOn = true;
+    schedule(); for (var n = 0, at = 0; at < secs; n++, at += SIXTEENTH) playStep(n, at);
+    return c.startRendering().then(function (b) { return Array.from(b.getChannelData(0)); });
+  }, start: start, launch: launch, power: power, step: step, levels: LEVELS.length,
   info: function () { return { state: state, bots: botsLeft(), ammo: ammo.length, age: shot ? shot.age : -1, alive: things.filter(function (t) { return !t.dead; }).length, total: things.length }; } };
 })();
