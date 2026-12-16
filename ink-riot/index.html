@@ -458,10 +458,10 @@ const TRAIN = { power: { name: 'Power', note: '+4% damage per rank' }, grit: { n
 // An ability is bought in the Shop and picked in the loadout menu (remembered on this device, per account) and used with E. Each one shows on your fighter
 // so everybody can see it: the Crossbow is slung on your back, the Healing medkit hangs at your hip, the owner's Ban Hammer is
 // strapped across the back. A small meter under the health bar shows the reload.
-const CROSS_CD = 2.4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [.28, .12, .35], BAN_REACH = 130, BAN_CD = 1.4;
+const CROSS_CD = 4, HEAL_TIME = 1.1, HEAL_PCT = .26, HEAL_USES = 2, BAN_PH = [.28, .12, .35], BAN_REACH = 130, BAN_CD = 1.4;
 const CLONE_CD = 12, CLONE_HP = 30, CLONE_DMG = .7;
 const BLACK_CD = 10, BLACK_TIME = 1.6, WET_CD = 12, WET_TIME = 4;
-const POISON_CD = 11, POISON_HIT = 3, POISON_SPLASH = 60, POISON_TICKS = 5, POISON_DMG = 3, POISON_GAP = .4;
+const POISON_CD = 11, POISON_HIT = 3, POISON_SPLASH = 95, POISON_TICKS = 5, POISON_DMG = 3, POISON_GAP = .4;
 let blind = 0, cloneAuto = false;            // seconds of black left on THIS screen (set when the other player uses Blackout)
 const SHIELD_TIME = 3, SHIELD_CD = 9, BLINK_CD = 6, BLINK_GAP = 70, BLINK_BACK = 280;
 // price = coins in the Shop (bought once, kept forever). Each one solves a different problem: Healing for running out of
@@ -1280,7 +1280,7 @@ function throwFlask(f, mine) {
 function smashFlask(x, y) {
   for (let i = 0; i < 12; i++) parts.push({ x: x, y: y - 6, vx: (Math.random() - .5) * 420, vy: -80 - Math.random() * 260, g: 900, life: .5, r: 1.5 + Math.random() * 2, c: '#cfe8ef' });          // glass
   for (let i = 0; i < 20; i++) parts.push({ x: x + (Math.random() - .5) * 30, y: y - 8, vx: (Math.random() - .5) * 260, vy: -60 - Math.random() * 220, g: 700, life: .55, r: 2.5 + Math.random() * 3, c: '#65a30d' });
-  for (let i = 0; i < 16; i++) parts.push({ x: x + (Math.random() - .5) * 100, y: y - 8 - Math.random() * 40, vx: (Math.random() - .5) * 50, vy: -20 - Math.random() * 50, g: 0, life: .9 + Math.random() * .6, r: 7 + Math.random() * 9, c: 'rgba(132,204,22,.35)' });          // fumes
+  for (let i = 0; i < 16; i++) parts.push({ x: x + (Math.random() - .5) * 170, y: y - 8 - Math.random() * 40, vx: (Math.random() - .5) * 50, vy: -20 - Math.random() * 50, g: 0, life: .9 + Math.random() * .6, r: 7 + Math.random() * 9, c: 'rgba(132,204,22,.35)' });          // fumes
   sfx.smash();
 }
 function sickTick(f, d) {
@@ -1436,17 +1436,17 @@ function stepBolts(g, dt, fighting) {
   if (!fighting) { bolts.length = 0; return hits; }
   for (let i = bolts.length - 1; i >= 0; i--) {
     const b = bolts[i], py = b.y;
-    b.life -= dt; b.x += b.dir * (b.water ? 950 : b.vial ? 480 : 980) * dt;
+    b.life -= dt; b.x += b.dir * (b.water ? 950 : b.vial ? 640 : 980) * dt;
     if (b.water) { b.vy += 560 * dt; b.y += b.vy * dt; }          // water droops as it flies
     else if (b.vial) { b.vy += 900 * dt; b.y += b.vy * dt; b.spin += 13 * dt; }
     const t = b.mine ? g.foe : g.mine, by = b.mine ? g.mine : g.foe;
-    let touch = t.act !== 'ko' && Math.abs(b.x - t.x) < (b.vial ? 28 : 24) && b.y > t.y - 112 && b.y < t.y + 6;
+    let touch = t.act !== 'ko' && Math.abs(b.x - t.x) < (b.vial ? 42 : 24) && b.y > t.y - 112 && b.y < t.y + 6;
     const floor = (b.water || b.vial) && b.vy > 0 && b.y >= groundY(b.x, py);
     if (b.vial && (touch || floor || b.life <= 0 || b.x < 6 || b.x > WW - 6)) {
       const y = floor ? groundY(b.x, py) : b.y;
       smashFlask(b.x, y);
       // the splash catches anyone standing close to where it broke
-      if (!touch) touch = t.act !== 'ko' && Math.abs(b.x - t.x) < POISON_SPLASH && y > t.y - 112 && y < t.y + 20;
+      if (!touch) touch = t.act !== 'ko' && Math.abs(b.x - t.x) < POISON_SPLASH && y > t.y - 112 && y < t.y + 50;
     } else if (b.water && (touch || floor)) {
       splash(b.x, floor ? groundY(b.x, py) : b.y, b.dir, touch ? 9 : 5);
       if (touch) t.wetT = .5;
@@ -1562,7 +1562,7 @@ function botThink(b, p, dt) {
       : b.ab === 'shield' ? swing || (d0 < 100 && Math.random() < .15)
       : b.ab === 'blink' ? (b.x < 100 || b.x > WW - 100) && d0 < 150
       : b.ab === 'wet' ? d0 < 220
-      : b.ab === 'poison' ? d0 > 100 && d0 < 340
+      : b.ab === 'poison' ? d0 > 100 && d0 < 440
       : d0 > 260;
     if (use) { inp.ability = .15; return; }
   }

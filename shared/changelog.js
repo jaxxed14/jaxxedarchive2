@@ -47,7 +47,7 @@
   var UPDATES = [
     {
       version: '1.4.0',
-      date: '2026-12-15',
+      date: '2026-12-16',
       added: [
         'Cursors: see everyone on the menu, with names, colors and OWNER / MOD tags. Set your own, change the opacity or turn them off in Settings',
         'Taps: phones show as a dot (you see yours too) that fades if you stop tapping, and tapping someone waves at them',
@@ -71,6 +71,8 @@
         'Auto-update: the site reloads itself when there’s a new version'
       ],
       changed: [
+        'Ink Riot: the Crossbow reloads slower, and Poison is harder to dodge',
+        'iPad: the study page no longer shows above or below the games',
         'Ink Riot: fixed the Sketchbot and shadow clones facing the wrong way and missing',
         'Ink Riot: password and delete pop-ups no longer cover a match',
         'Duel Wordle: new two-card lobby, and invites by typed username are gone',
