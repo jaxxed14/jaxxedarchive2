@@ -2998,6 +2998,11 @@
       showOnlineAlert(n);
     }
 
+    // Pages that were renamed: what was counted under the old name is added to the new one. Only what the
+    // panel shows is combined; the database keeps both, so clearing traffic still removes both.
+    const RENAMED = { "Duel Chess": "Chess" };
+    const shownName = (name) => Object.prototype.hasOwnProperty.call(RENAMED, name) ? RENAMED[name] : name;
+
     // ----- live traffic: how many people have each page (or the menu) open right now -----
     function startTraffic() {
       if (stopTraffic) stopTraffic();
@@ -3024,7 +3029,11 @@
               // In the current Firebase SDK a snapshot has a .size property
               // (the old g.numChildren() no longer exists and threw an error here).
               const n = g.size;
-              if (n > 0) { rows.push({ name: g.key, n }); sum += n; }
+              if (n > 0) {
+                const name = shownName(g.key), same = rows.find((r) => r.name === name);
+                if (same) same.n += n; else rows.push({ name, n });
+                sum += n;
+              }
             });
             total.textContent = sum ? "· " + sum + " online" : "";
             $("onlineChip").textContent = " \u00b7 " + sum + " online";
@@ -3129,7 +3138,7 @@
       const people = new Set(); // different browsers seen in the time frame (menu included)
       let unknown = 0;          // older entries, saved without a visitor id
       if (visitAll) {
-        for (const name of Object.keys(totalsData)) counts[name] = totalsData[name];
+        for (const name of Object.keys(totalsData)) counts[shownName(name)] = (counts[shownName(name)] || 0) + totalsData[name];
       } else {
         const cutoff = serverNow() - visitHours * 3600 * 1000;
         for (const name of Object.keys(visitData)) {
@@ -3140,7 +3149,7 @@
             const who = /^-v([a-z0-9]{12})-/.exec(v.id);
             if (who) people.add(who[1]); else unknown++;
           }
-          if (n) counts[name] = n;
+          if (n) counts[shownName(name)] = (counts[shownName(name)] || 0) + n;
         }
       }
 
