@@ -523,7 +523,63 @@
     return { stop: stop };
   }
 
+  /* ---------- kick (owner only) ----------
+     Same message Ink Riot uses: an "invite" from the owner's account with "kick" on it, which the database only lets
+     the owner write. So it can only reach people who are logged in, and nobody else can fake it. */
+  var kickRef = null;
+  function watchKick() {
+    listeners.push(follow); if (user !== undefined) follow(user);
+    function follow(u) {
+      if (kickRef) { kickRef.off('value'); kickRef = null; }
+      if (!u || !DB || u.uid === OWNER_UID) return;
+      kickRef = DB.ref('inkriot/challenges/' + u.uid + '/' + OWNER_UID);
+      kickRef.on('value', function (s) {
+        var v = s.val();
+        if (!v || !v.kick || Math.abs(now() - v.t) > 30000) return;
+        kickRef.remove().catch(function () {}).then(function () { location.replace('../archive/'); });
+      }, function () {});
+    }
+  }
+  function isOwner() { return !!user && user.uid === OWNER_UID; }
+  // for a player whose list entry has no account id: look the name up in the places that keep names
+  function findUid(name) {
+    var low = String(name).toLowerCase();
+    var places = ['inkriot/board', 'inkriot/profiles', 'wordle/rank/chess', 'wordle/rank/wordle'];
+    return places.reduce(function (found, path) {
+      return found.then(function (uid) {
+        if (uid) return uid;
+        return within(DB.ref(path).once('value'), 8000).then(function (s) {
+          var all = s.val() || {};
+          return Object.keys(all).filter(function (k) { return all[k] && String(all[k].name).toLowerCase() === low; })[0] || '';
+        }, function () { return ''; });
+      });
+    }, Promise.resolve(''));
+  }
+  // resolves with a sentence saying what happened
+  function kick(name, uid) {
+    if (!isOwner() || !DB) return Promise.resolve('Log in as the owner to kick.');
+    return Promise.resolve(uid || findUid(name)).then(function (id) {
+      if (!id) return name + " isn't logged in to an account, so they can't be kicked.";
+      return within(DB.ref('inkriot/accounts/' + OWNER_UID).once('value'), 8000).then(function (s) {
+        var a = s.val() || {}, eq = a.eq || {};
+        var ref = DB.ref('inkriot/challenges/' + id + '/' + OWNER_UID);
+        var card = { name: a.name || user.name, lv: a.lv || 1, t: firebase.database.ServerValue.TIMESTAMP, kick: true,
+          look: { weapon: eq.weapon || 'fists', color: eq.color || 'black', hat: eq.hat || 'none', face: eq.face || 'dots', trail: eq.trail || 'none' },
+          train: a.train || { power: 0, grit: 0, hustle: 0 } };
+        ref.onDisconnect().remove();
+        return within(ref.set(card), 12000).then(function () {
+          return new Promise(function (done) { setTimeout(done, 5000); });
+        }).then(function () { return ref.once('value'); }).then(function (left) {
+          if (!left.val()) return name + ' was kicked.';
+          ref.remove().catch(function () {});
+          return name + " didn't respond. They may be on an old version of the page.";
+        });
+      });
+    }).catch(function () { return 'The database refused the kick.'; });
+  }
+
   window.JXAccount = {
+    watchKick: watchKick, kick: kick, isOwner: isOwner,
     OWNER_UID: OWNER_UID, ready: ready,
     user: function () { return user || null; },
     // called now (if known) and every time somebody logs in or out

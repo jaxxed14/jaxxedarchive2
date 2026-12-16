@@ -2072,10 +2072,46 @@
 
     $("signOutBtn").addEventListener("click", signOut);
 
+    // ----- device lock: Face ID, fingerprint or Windows Hello before the panel opens on this device -----
+    // This only protects a device that is already signed in (the database can't see it). If the device has none of
+    // those set up, or the browser can't do it, the panel opens as before.
+    const DEVICE_KEY = "adminDeviceKey";
+    let deviceOk = false;   // passed once since the page loaded
+    async function deviceCheck() {
+      const P = window.PublicKeyCredential;
+      if (deviceOk || !P || !P.isUserVerifyingPlatformAuthenticatorAvailable) return;
+      if (!(await P.isUserVerifyingPlatformAuthenticatorAvailable())) return;
+      const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+      let saved = null;
+      try { saved = localStorage.getItem(DEVICE_KEY); } catch (e) { return; }   // can't remember a key: skip
+      try {
+        if (saved) {
+          await navigator.credentials.get({ publicKey: { challenge: random(32), timeout: 60000, userVerification: "required",
+            allowCredentials: [{ type: "public-key", id: Uint8Array.from(atob(saved), (c) => c.charCodeAt(0)), transports: ["internal"] }] } });
+        } else {
+          const made = await navigator.credentials.create({ publicKey: {
+            challenge: random(32), timeout: 60000, rp: { name: "jaxxed admin" },
+            user: { id: random(16), name: "admin", displayName: "jaxxed admin" },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" } } });
+          localStorage.setItem(DEVICE_KEY, btoa(String.fromCharCode(...new Uint8Array(made.rawId))));
+        }
+      } catch (e) {
+        if (e && (e.name === "NotSupportedError" || e.name === "SecurityError")) return;
+        throw e;   // cancelled, failed or timed out: stay locked
+      }
+      deviceOk = true;
+    }
+
     async function unlock(saved) {
       const auto = typeof saved === "string";   // true when signing in from the saved code
       const attempt = auto ? saved : normalize(codeInput.value);
       if (!attempt) return;
+      try { await deviceCheck(); }
+      catch (e) {
+        setStatus("Locked. Press Unlock to verify with Face ID, your fingerprint or your passkey.", "err");
+        return;
+      }
       setStatus("Checking...");
       try {
         goOnline(db);
@@ -2120,7 +2156,7 @@
         );
       }
     }
-    $("unlockBtn").addEventListener("click", () => unlock());
+    $("unlockBtn").addEventListener("click", () => unlock(codeInput.value ? undefined : loadSavedCode() || undefined));
     codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") unlock(); });
     codeInput.focus(); // the page opens straight on the code box
 

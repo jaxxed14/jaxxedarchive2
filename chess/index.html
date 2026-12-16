@@ -192,7 +192,7 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="../shared/account.js?v=2026-12-16c"></script>
+<script src="../shared/account.js?v=2026-12-16d"></script>
 <script>
 /* ===================== FIREBASE CONFIG (same project as Duel Wordle) ===================== */
 window.FIREBASE_CONFIG = {
@@ -487,7 +487,7 @@ function boot() {
     if (isOnline) { if (connectedOnce) onReconnect(); connectedOnce = true; }
   });
   go('name');
-  JXAccount.ready.then(() => JXAccount.onChange(onAccount));
+  JXAccount.ready.then(() => { JXAccount.watchKick(); JXAccount.onChange(onAccount); });
 }
 async function onReconnect() {
   if (me.name) {
@@ -504,7 +504,8 @@ async function onReconnect() {
 async function claimName(name) {
   const r = R('users/' + name.toLowerCase());
   // an account's name is its own, whatever is sitting in the list
-  if (account) await r.set({ id: me.id, name: name });
+  // u (the account id) is what the owner's Kick button aims at; older database rules may not take it
+  if (account) await r.set({ id: me.id, name: name, u: account.uid }).catch(() => r.set({ id: me.id, name: name }));
   else {
     const res = await r.transaction(c => (c && c.id !== me.id) ? undefined : { id: me.id, name: name }, undefined, false);
     if (!res.committed) return false;
@@ -603,7 +604,8 @@ function renderUsers() {
   $('ulist').innerHTML = l.length ? l.map(u =>
     '<div class="urow' + (nw[u.id] ? ' new' : '') + '"><span class="uav">' + esc(u.name[0].toUpperCase()) + '</span><span class="un">' + esc(u.name) + '</span>' +
     (u.g ? '<span class="tag">In match</span>' : '') +
-    '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button></div>').join('')
+    '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button>' +
+    (JXAccount.isOwner() ? '<button class="btn sm" data-kick="' + esc(u.id) + '">Kick</button>' : '') + '</div>').join('')
     : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
   l.forEach(u => { seenU[u.id] = 1; });
 }
@@ -961,6 +963,16 @@ $('renameBtn').addEventListener('click', () => { JXAccount.open(account ? '' : '
 }));
 $('aiGo').addEventListener('click', () => startAI($('aiCol').querySelector('.on').dataset.v, +$('aiDiff').querySelector('.on').dataset.v));
 $('search').addEventListener('input', renderUsers);
+// owner's Kick button: two taps, so nobody gets kicked by a slip
+$('ulist').addEventListener('click', e => {
+  const k = e.target.closest('[data-kick]');
+  if (!k) return;
+  const u = Object.values(usersData).find(x => x && x.id === k.dataset.kick);
+  if (!u) return;
+  if (k.textContent === 'Kick') { k.textContent = 'Tap again'; setTimeout(() => { k.textContent = 'Kick'; }, 3000); return; }
+  k.disabled = true; k.textContent = 'Kicking';
+  JXAccount.kick(u.name, u.u).then(flash);
+});
 $('ulist').addEventListener('click', e => { const b = e.target.closest('[data-inv]'); if (b && !b.disabled) { sfx.sel(); sendInvite(b.dataset.inv); } });
 $('pendX').addEventListener('click', stopOut);
 $('invBox').addEventListener('click', e => {
