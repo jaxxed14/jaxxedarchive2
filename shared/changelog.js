@@ -49,7 +49,7 @@
       version: '1.4.0',
       date: '2026-12-16',
       added: [
-        'Tidebreak: a new slingshot game. Fling sea critters at the junkbots across 12 levels',
+        'Tidebreak: a new slingshot game. Smash war mech strongholds across 12 levels',
         'Menu: a Refresh button, bottom left, in case an update didn’t load by itself',
         'Accounts: one login for Chess, Ink Riot and Duel Wordle. Log in from the menu button, bottom left. Ink Riot logins still work',
         'Guests: play without an account, but nothing is saved',
