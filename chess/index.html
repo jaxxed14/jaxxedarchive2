@@ -145,24 +145,20 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 
   <section id="s-setup" class="card hidden"><h2>Setup needed</h2><p id="setupMsg" class="muted"></p></section>
 
-  <section id="s-name" class="card hidden">
-    <h2>Pick a username</h2>
-    <p class="muted">3&ndash;14 letters, numbers or underscores. Other players will see it.</p>
-    <input type="text" id="nameInput" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username">
-    <button id="nameBtn" class="btn p">Continue</button>
-    <div id="nameMsg" class="msg"></div>
-  </section>
+  <section id="s-name" class="card hidden"><p id="nameMsg" class="muted">Loading&hellip;</p></section>
 
   <section id="s-lobby" class="hidden">
     <div class="card">
       <h2 id="hello"></h2>
-      <p class="muted">Play the computer, or invite someone who&rsquo;s online.</p>
+      <p class="muted small" id="acctLine"></p>
+      <p class="muted">Find a match near your skill, invite someone who&rsquo;s online, or play the computer.</p>
+      <button id="findBtn" class="btn p big">Find a match</button>
       <div class="lab">Difficulty</div>
       <div class="seg" id="aiDiff"><button data-v="1">Easy</button><button data-v="2" class="on">Medium</button><button data-v="3" class="imp">IMPOSSIBLE</button></div>
       <div class="lab">You play as</div>
       <div class="seg" id="aiCol"><button data-v="w" class="on">White</button><button data-v="b">Black</button><button data-v="r">Random</button></div>
-      <button id="aiGo" class="btn p big">Play vs computer</button>
-      <button id="renameBtn" class="btn link">Change username</button>
+      <button id="aiGo" class="btn big">Play vs computer</button>
+      <button id="renameBtn" class="btn link">Sign up / Log in</button>
     </div>
     <div class="card">
       <h2>Players online</h2>
@@ -196,6 +192,7 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../shared/account.js?v=2026-12-16"></script>
 <script>
 /* ===================== FIREBASE CONFIG (same project as Duel Wordle) ===================== */
 window.FIREBASE_CONFIG = {
@@ -420,6 +417,7 @@ function pick(s, lvl) {
 let DB, TS, serverOffset = 0, isOnline = false, connectedOnce = false;
 const R = p => DB.ref('wordle/chess/' + p);
 const me = { id: store('s', 'duelchess_pid') || rid(), name: '' };
+let account = null, rec = null, mm = null, entered = false;   // who is signed in, their record, the matchmaking search
 store('s', 'duelchess_pid', me.id);
 let mode = 'boot', listening = false, busy = false, accepting = false;
 let usersData = {}, invList = [], lastInv = '', seenInv = {}, out = null, flashT = null;
@@ -431,7 +429,8 @@ function go(m) {
   const map = { setup: 's-setup', name: 's-name', lobby: 's-lobby', match: 's-match' };
   Object.keys(map).forEach(k => show(map[k], false));
   const el = $(map[m]); el.classList.remove('hidden', 'scr'); void el.offsetWidth; el.classList.add('scr');
-  if (m === 'lobby') { $('hello').textContent = 'Hi, ' + me.name + '!'; renderUsers(); renderPend(); }
+  if (m !== 'lobby') stopSearch();
+  if (m === 'lobby') { renderMe(); renderUsers(); renderPend(); refreshRec(); }
   if (m === 'match') draw();
   renderInv();
 }
@@ -460,7 +459,6 @@ function boot() {
     }
   }
   $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on');
-  const saved = store('l', 'duelchess_name'); if (saved) $('nameInput').value = saved;
   if (typeof firebase === 'undefined') return fatal('Could not load Firebase. Check your internet connection.');
   const cfg = Object.assign({}, window.FIREBASE_CONFIG || {});
   if (!cfg.databaseURL && cfg.projectId) cfg.databaseURL = 'https://' + cfg.projectId + '-default-rtdb.firebaseio.com';
@@ -476,44 +474,104 @@ function boot() {
     if (isOnline) { if (connectedOnce) onReconnect(); connectedOnce = true; }
   });
   go('name');
+  JXAccount.ready.then(() => JXAccount.onChange(onAccount));
 }
 async function onReconnect() {
   if (me.name) {
     try {
-      const ok = await claimName(me.name);
-      if (!ok && mode !== 'name') { me.name = ''; go('name'); nameMsg('Your username was taken while you were offline. Pick another one.'); return; }
+      await claimName(me.name);
     } catch (e) {}
   }
   if (out) { out.ref.onDisconnect().remove(); out.ref.set({ name: me.name, t: TS }).catch(() => {}); }
   if (G && G.on) { regPresence(); R('users/' + me.name.toLowerCase() + '/g').set(true).catch(() => {}); }
 }
 
-/* ---------- username ---------- */
-function validName(n) {
-  if (!/^[A-Za-z0-9_]{3,14}$/.test(n)) return 'Use 3-14 letters, numbers or underscores.';
-  const leet = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't' };
-  const flat = n.toLowerCase().replace(/_/g, '').replace(/[013457]/g, c => leet[c]);
-  if (['fuck', 'shit', 'bitch', 'cunt', 'porn', 'nazi', 'rape', 'slut', 'whore', 'nigg', 'fag', 'hitler', 'penis', 'vagina', 'sex'].some(b => flat.indexOf(b) !== -1)) return 'Please pick a different username.';
-  return '';
-}
+/* ---------- who you are ----------
+   Signed in: your account name. Not signed in: a made-up guest name, and nothing is saved. */
 async function claimName(name) {
   const r = R('users/' + name.toLowerCase());
-  const res = await r.transaction(c => (c && c.id !== me.id) ? undefined : { id: me.id, name: name }, undefined, false);
-  if (!res.committed) return false;
+  // an account's name is its own, whatever is sitting in the list
+  if (account) await r.set({ id: me.id, name: name });
+  else {
+    const res = await r.transaction(c => (c && c.id !== me.id) ? undefined : { id: me.id, name: name }, undefined, false);
+    if (!res.committed) return false;
+  }
   r.onDisconnect().remove();
   return true;
 }
-async function submitName() {
-  if (busy) return;
-  const name = $('nameInput').value.trim(), err = validName(name);
-  if (err) return nameMsg(err);
-  busy = true; $('nameBtn').disabled = true; nameMsg('Checking...', true);
-  try {
-    if (!(await withTimeout(claimName(name), 12000))) { nameMsg('That username is taken. Try another one.'); return; }
-    me.name = name; store('l', 'duelchess_name', name); nameMsg('');
-    attach(); go('lobby');
-  } catch (e) { nameMsg(friendlyError(e)); }
-  finally { busy = false; $('nameBtn').disabled = false; }
+let naming = Promise.resolve();
+function onAccount(user) { naming = naming.then(() => setIdentity(user)).catch(e => nameMsg(friendlyError(e))); }
+async function setIdentity(user) {
+  const name = user ? user.name : JXAccount.guestName();
+  const changed = (user ? user.uid : '') !== (account ? account.uid : '') || name !== me.name;
+  account = user;
+  if (!changed) return;
+  stopSearch(); stopOut(); rec = null;
+  if (G) closeMatch();
+  if (me.name) R('users/' + me.name.toLowerCase()).remove().catch(() => {});
+  me.name = name;
+  if (!(await withTimeout(claimName(name), 12000)) && !user) {
+    me.name = name + Math.floor(Math.random() * 10);
+    await withTimeout(claimName(me.name), 12000);
+  }
+  attach(); go('lobby');
+  if (!user && !entered) JXAccount.nudge({ once: true, guest: 'Keep playing as guest' });
+  entered = true;
+}
+function renderMe() {
+  $('hello').textContent = 'Hi, ' + me.name + '!';
+  $('renameBtn').textContent = account ? 'Account' : 'Sign up / Log in';
+  $('acctLine').textContent = !account ? 'Playing as a guest: nothing is saved once you leave.'
+    : rec ? 'Rating ' + rec.r + ' \u00b7 ' + rec.w + 'W ' + rec.l + 'L ' + rec.d + 'D' : '';
+}
+function refreshRec() {
+  const a = account;
+  JXAccount.rank.load('chess').then(v => { if (account === a) { rec = v; if (mode === 'lobby') renderMe(); } });
+}
+
+/* ---------- matchmaking ---------- */
+function searching(on) { $('findBtn').textContent = on ? 'Searching\u2026 tap to cancel' : 'Find a match'; }
+function stopSearch() { if (mm) { mm.stop(); mm = null; searching(false); } }
+async function findMatch() {
+  if (mm) return stopSearch();
+  if (!account && !(await JXAccount.nudge({ text: 'Make an account to get a rating and be matched with players of your skill. As a guest nothing is saved.', guest: 'Find a match as guest' }))) return;
+  await naming;
+  if (mode !== 'lobby' || mm) return;
+  if (account) rec = await JXAccount.rank.load('chess');
+  if (mode !== 'lobby' || mm) return;
+  if (out) stopOut();
+  const myR = rec ? rec.r : 1000, uid = account ? account.uid : '';
+  searching(true);
+  mm = JXAccount.matchmake(DB, 'chess', {
+    id: me.id, name: me.name, r: myR,
+    // the match carries each player's account and rating; it only counts for rating when both have one
+    create: async opp => {
+      const mid = R('matches').push().key, white = Math.random() < .5 ? me.id : opp.id, black = white === me.id ? opp.id : me.id;
+      const names = {}; names[me.id] = me.name; names[opp.id] = opp.name;
+      const rated = {}; rated[me.id] = { u: uid, r: myR }; rated[opp.id] = { u: opp.u || '', r: opp.r || 1000 };
+      await R('matches/' + mid).set({ white: white, black: black, names: names, mm: rated, t: TS });
+      return { mid: mid };
+    },
+    drop: x => { if (x && x.mid) R('matches/' + x.mid).remove().catch(() => {}); },
+    paired: (opp, x) => { mm = null; searching(false); enterMatch(x.mid); },
+    claimed: e => { mm = null; searching(false); if (e.mid) enterMatch(e.mid); },
+    failed: e => { mm = null; searching(false); flash(friendlyError(e)); },
+    u: uid
+  });
+}
+/* rated matches: while one is on, it is noted on your record, so closing the page doesn't dodge the loss */
+let pendT = null;
+function startRated(g) {
+  clearInterval(pendT);
+  const beat = () => { if (G === g && !g.saved) JXAccount.rank.pending('chess', g.mid, g.rated.r); else clearInterval(pendT); };
+  beat(); pendT = setInterval(beat, 30000);
+}
+function settle(g, score) {
+  if (!g || !g.rated || g.saved) return;
+  g.saved = true; clearInterval(pendT);
+  // a game that never got going (fewer than two moves, and nobody pressed Resign) doesn't count
+  if (g.moves.length < 2 && !g.rs) { JXAccount.rank.pending('chess', null); return; }
+  JXAccount.rank.result('chess', g.mid, score, g.rated.r).then(v => { if (v) { rec = v; if (mode === 'lobby') renderMe(); } });
 }
 function attach() {
   if (listening) return; listening = true;
@@ -603,6 +661,7 @@ async function acceptInv(id) {
 
 /* ---------- matches ---------- */
 function newMatch(o) {
+  stopSearch();
   closeMatch(true);
   G = Object.assign({ moves: [], sel: null, lm: null, res: null, s: initS(), shown: 0, key: ++gk }, o);
   refresh(); go('match'); sfx.start();
@@ -620,11 +679,15 @@ async function enterMatch(mid) {
     const d = (await withTimeout(R('matches/' + mid).once('value'), 12000)).val();
     if (!d) return;
     const my = d.white === me.id ? 'w' : 'b';
-    newMatch({ on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
+    const oid = my === 'w' ? d.black : d.white;
+    const theirs = d.mm && d.mm[oid], mine = d.mm && d.mm[me.id];
+    const rated = account && mine && mine.u === account.uid && theirs && theirs.u && theirs.u !== account.uid ? theirs : null;
+    newMatch({ rated: rated, on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
     G.fn = s => onMatch(s, mid);
     R('matches/' + mid).on('value', G.fn);
     regPresence();
     R('users/' + me.name.toLowerCase() + '/g').set(true).catch(() => {});
+    if (rated) startRated(G);
   } catch (e) { flash(friendlyError(e)); }
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
@@ -640,6 +703,7 @@ function onMatch(s, mid) {
 }
 function closeMatch(keepScreen) {
   const g = G; G = null;
+  if (g && g.rated) settle(g, 0);        // walking out of a rated game is a loss
   if (g && g.on) {
     R('matches/' + g.mid).off('value', g.fn);
     R('users/' + me.name.toLowerCase() + '/g').remove().catch(() => {});
@@ -657,6 +721,7 @@ function refresh() {
   else if (G.rs) { const lc = G.on ? (G.rs === G.ids.w ? 'w' : 'b') : G.rs; r = { w: lc === 'w' ? 'b' : 'w', why: 'Resignation' }; }
   else if (G.left) r = { w: G.my, why: 'Opponent left the match' };
   G.res = r;
+  if (r && G.rated) settle(G, r.w === null ? .5 : r.w === G.my ? 1 : 0);
 }
 function setMoves(mv) {
   const prev = G.moves.length, old = G.s;
@@ -875,9 +940,8 @@ $('promo').addEventListener('click', e => {
   const b = e.target.closest('[data-p]'); if (!b || !pendingPromo) return;
   const m = pendingPromo.find(x => x.pr === b.dataset.p); pendingPromo = null; show('promoM', false); if (m) doMove(m);
 });
-$('nameBtn').addEventListener('click', submitName);
-$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
-$('renameBtn').addEventListener('click', () => { if (me.name) R('users/' + me.name.toLowerCase()).remove().catch(() => {}); if (out) stopOut(); me.name = ''; go('name'); });
+$('findBtn').addEventListener('click', findMatch);
+$('renameBtn').addEventListener('click', () => { JXAccount.open(account ? '' : 'up'); });
 ['aiDiff', 'aiCol'].forEach(id => $(id).addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); sfx.sel();

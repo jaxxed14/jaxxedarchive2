@@ -49,6 +49,9 @@
       version: '1.4.0',
       date: '2026-12-16',
       added: [
+        'Accounts: one login for Duel Chess, Ink Riot and Duel Wordle. Tap “Welcome!” on the menu. Ink Riot logins still work',
+        'Guests: play without an account, but nothing is saved',
+        'Matchmaking: Find a match in Ink Riot and Duel Chess pairs you with someone near your skill',
         'Cursors: see everyone on the menu, with names, colors and OWNER / MOD tags. Set your own, change the opacity or turn them off in Settings',
         'Taps: phones show as a dot (you see yours too) that fades if you stop tapping, and tapping someone waves at them',
         'Player counts: looking at the menu in another tab no longer drops you from the game you have open',

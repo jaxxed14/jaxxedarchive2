@@ -185,30 +185,19 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
 
   <section id="s-load" class="card"><p id="loadMsg" class="muted">Loading&hellip;</p><button class="btn hidden" id="retryB">Try again</button></section>
 
-  <section id="s-name" class="card hidden">
-    <div class="seg"><button type="button" class="btn on" id="tabIn">Log in</button><button type="button" class="btn" id="tabUp">Create account</button></div>
-    <form id="authForm" autocomplete="on">
-      <input type="text" id="nameInput" name="username" maxlength="14" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Username">
-      <input type="password" id="passInput" name="password" maxlength="64" autocomplete="current-password" placeholder="Password">
-      <input type="password" id="pass2Input" class="up hidden" maxlength="64" autocomplete="new-password" placeholder="Type the password again">
-      <p class="muted small up hidden">Username: 3-14 letters, numbers or _. Password: at least 6 characters. There is no email, so <b>a forgotten password cannot be reset</b>. Don't use your real name.</p>
-      <label class="check"><input type="checkbox" id="stay"><span>Keep me logged in <span class="muted">(leave off on a shared or school computer)</span></span></label>
-      <button type="submit" id="nameBtn" class="btn p big">Log in</button>
-    </form>
-    <div id="nameMsg" class="msg"></div>
-  </section>
-
   <section id="s-lobby" class="hidden">
     <div class="card">
       <div class="me"><canvas id="mePv" width="220" height="280"></canvas><div style="flex:1;min-width:0">
         <h2 id="hello"></h2><div class="xp"><i id="xpBar"></i></div>
         <div class="small muted" id="xpTx"></div><div class="small" id="recTx"></div></div></div>
+      <p class="small hidden" id="guestTx">Playing as a guest: nothing is saved once you leave.</p>
+      <button id="findB" class="btn p big">Find a match</button>
       <button id="botGo" class="btn p big">Fight the Sketchbot</button>
       <p class="muted small" id="botTx"></p>
       <button id="lockerB" class="btn big">Shop</button>
       <button id="boardB" class="btn big">Leaderboard</button>
       <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b> &middot; Ability <b>E</b> (buy one in the Shop)</p>
-      <div class="links"><button id="outB" class="btn link">Log out</button><button id="pwB" class="btn link">Change password</button><button id="renB" class="btn link">Change username</button><button id="delB" class="btn link">Delete account</button></div>
+      <div class="links"><button id="inB" class="btn link hidden">Sign up / Log in</button><button id="outB" class="btn link">Log out</button><button id="pwB" class="btn link">Change password</button><button id="renB" class="btn link">Change username</button><button id="delB" class="btn link">Delete account</button></div>
     </div>
     <div class="card">
       <h2>Players online</h2>
@@ -279,7 +268,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
 </div></div>
 <div id="delM" class="modal hidden"><div class="card">
   <h2>Delete your account?</h2>
-  <div class="warn"><strong>EVERYTHING IS ERASED</strong>Level, coins, items and your username. This cannot be undone.</div>
+  <div class="warn"><strong>EVERYTHING IS ERASED</strong>Level, coins, items and your username. This is your account for the whole site, so your Chess and Wordle records go too. This cannot be undone.</div>
   <p class="small">Enter your password to confirm deleting <b id="delName"></b>.</p>
   <input type="password" id="delInput" maxlength="64" autocomplete="current-password" placeholder="Password">
   <div id="delMsg" class="msg"></div>
@@ -307,6 +296,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../shared/account.js?v=2026-12-16"></script>
 <script>
 (function () {
 'use strict';
@@ -505,7 +495,8 @@ const lvTag = l => '<span class="lv">Lv ' + (+l || 1) + '</span>';
 /* ---------- account ---------- */
 let DB, TS, AUTH, serverOffset = 0, connectedOnce = false;
 const R = p => DB.ref('inkriot/' + p);
-const me = { id: '' };           // the signed-in account's id
+const me = { id: '' };           // the signed-in account's id ('guest' when nobody is signed in)
+let guest = false;               // playing without an account: everything stays in memory and is gone on leaving
 const MAIL = '@players.inkriot.example';   // usernames are turned into a fake address; nothing is ever emailed
 let A = null;
 
@@ -531,6 +522,13 @@ function owns(a, cat, id) {
 // every change to the account goes through here so two tabs can't overwrite each other.
 // op says what kind of change it is ('reward', 'buy', 'train', 'equip'); the database rules check it.
 async function mutate(op, item, fn) {
+  if (guest) {
+    const a = norm(JSON.parse(JSON.stringify(A)));
+    a.op = op; a.item = item;
+    if (fn(a) === false) return false;
+    a.lv = lvOf(a); A = a; onAccount();
+    return true;
+  }
   let refused = false;
   const res = await R('accounts/' + me.id).transaction(c => {
     if (!c) return c;                       // not loaded yet: Firebase retries with the real value
@@ -554,7 +552,7 @@ function onAccount() {
   postProfile();
 }
 function setOnline() {
-  if (!A || kicked) return;
+  if (!A || kicked || guest) return;
   const r = R('online/' + me.id);
   r.onDisconnect().remove();
   const v = { id: me.id, name: A.name, lv: A.lv, g: !!(G && !G.done) };
@@ -664,10 +662,11 @@ function musicStop() {
 let mode = 'load', flashT = null, busy = false;
 function go(m) {
   mode = m;
-  ['load', 'name', 'lobby', 'locker', 'match'].forEach(k => show('s-' + k, k === m));
+  ['load', 'lobby', 'locker', 'match'].forEach(k => show('s-' + k, k === m));
   document.body.classList.toggle('playing', m === 'match');
   if (m !== 'lobby') { show('boardM', false); show('profM', false); show('renM', false); prof = null; }
   if (m === 'match') { show('pwM', false); show('delM', false); }          // an accepted invite must not start a match behind a pop-up
+  if (m !== 'lobby') stopSearch();
   if (m === 'lobby') { renderMe(); renderUsers(); renderPend(); }
   if (m === 'locker') renderShop();
   renderInv();
@@ -706,13 +705,24 @@ function boot() {
     $('statusText').textContent = on ? 'Online' : (connectedOnce ? 'Reconnecting...' : 'Connecting...');
     if (on) { if (connectedOnce) onReconnect(); connectedOnce = true; }
   });
-  AUTH.onAuthStateChanged(user => {
-    if (signingUp) return;
-    if (user) { if (user.uid !== me.id) signedIn(user); }
-    else { if (me.id) leaveAccount(); else go('name'); }
-  });
+  JXAccount.ready.then(() => JXAccount.onChange(user => {
+    if (user) { if (user.uid !== me.id) { if (guest) dropGuest(); signedIn(AUTH.currentUser); } }
+    else if (!guest) { if (me.id) leaveAccount(); else enterGuest(); }
+  }));
 }
-let unsub = [], signingUp = false, signUp = false;
+function enterGuest() {
+  guest = true; me.id = 'guest';
+  A = norm({ name: JXAccount.guestName(), coins: 100 });
+  usersData = {};
+  go('lobby');
+  JXAccount.nudge({ once: true, guest: 'Keep playing as guest' });
+}
+function dropGuest() {
+  closeMatch(true);
+  guest = false; A = null; me.id = ''; prof = null; pvEq = null; pvAb = null;
+  ['endM', 'profM', 'boardM'].forEach(k => show(k, false));
+}
+let unsub = [];
 // loads the account for a signed-in user, creating it the first time
 async function signedIn(user) {
   show('retryB', false); $('loadMsg').textContent = 'Loading\u2026'; go('load');
@@ -729,6 +739,7 @@ async function signedIn(user) {
   } catch (e) { loadFail(friendly(e)); }
 }
 function enter(data) {
+  guest = false;
   A = norm(data);
   const acc = R('accounts/' + me.id), on = R('online'), ch = R('challenges/' + me.id);
   const f1 = acc.on('value', s => { const v = s.val(); if (v) { A = norm(v); onAccount(); } });
@@ -750,22 +761,23 @@ function welcomeChime() {
 function dropListeners() { unsub.forEach(f => f()); unsub = []; }
 // clears everything about the current account from the screen
 function leaveAccount() {
+  stopSearch();
   dropListeners();
   stopOut(); closeMatch(true);
   A = null; me.id = ''; invList = []; seenInv = {}; usersData = {};
   document.documentElement.classList.remove('owner');
   boardSent = ''; boardData = null;
   ['delM', 'pwM', 'endM', 'renM', 'profM', 'boardM'].forEach(k => show(k, false)); prof = null;
-  $('authForm').reset(); $('nameMsg').textContent = ''; setTab(false);
-  go('name');
+  me.id = '';
+  enterGuest();
 }
 async function logOut() {
-  stopOut(); closeMatch(true);
+  stopSearch(); stopOut(); closeMatch(true);
   dropListeners();
   // these need to happen while still signed in
   await Promise.all([R('online/' + me.id).remove(), R('challenges/' + me.id).remove()]).catch(() => {});
   A = null;
-  await AUTH.signOut();
+  await JXAccount.signOut();
 }
 function onReconnect() {
   if (A) setOnline();
@@ -786,44 +798,6 @@ function validPass(p, n) {
   if (/^(password|123456|1234567|12345678|123456789|qwerty|abc123|111111|000000)$/i.test(p)) return 'That password is too easy to guess.';
   return '';
 }
-function setTab(up) {
-  signUp = up;
-  $('tabIn').classList.toggle('on', !up); $('tabUp').classList.toggle('on', up);
-  document.querySelectorAll('#s-name .up').forEach(el => el.classList.toggle('hidden', !up));
-  $('passInput').autocomplete = up ? 'new-password' : 'current-password';
-  $('nameBtn').textContent = up ? 'Create account' : 'Log in';
-  $('nameMsg').textContent = '';
-}
-const persist = () => AUTH.setPersistence($('stay').checked ? 'local' : 'session');
-async function submitAuth(e) {
-  e.preventDefault();
-  if (busy) return;
-  const n = $('nameInput').value.trim(), pw = $('passInput').value, say = t => { $('nameMsg').textContent = t; };
-  say('');
-  if (signUp) {
-    const err = validName(n) || validPass(pw, n) || (pw !== $('pass2Input').value ? "The two passwords don't match." : '');
-    if (err) return say(err);
-    return createAccount(n);
-  }
-  if (!/^[A-Za-z0-9_]{3,14}$/.test(n) || !pw) return say('Wrong username or password.');
-  busy = true; $('nameBtn').disabled = true;
-  try { await persist(); await withTimeout(AUTH.signInWithEmailAndPassword(n.toLowerCase() + MAIL, pw), 15000); $('passInput').value = ''; }
-  catch (err) { say(friendly(err)); }
-  finally { busy = false; $('nameBtn').disabled = false; }
-}
-async function createAccount(name) {
-  if (busy) return; busy = true;
-  signingUp = true; $('nameBtn').disabled = true;
-  try {
-    await persist();
-    const cred = await withTimeout(AUTH.createUserWithEmailAndPassword(name.toLowerCase() + MAIL, $('passInput').value), 15000);
-    await cred.user.updateProfile({ displayName: name }).catch(() => {});     // keeps the capital letters
-    $('authForm').reset();
-    signingUp = false;
-    await signedIn(AUTH.currentUser);
-  } catch (e) { $('nameMsg').textContent = friendly(e); }
-  finally { signingUp = false; busy = false; $('nameBtn').disabled = false; }
-}
 // Firebase wants the password again before anything serious
 const recheck = pw => AUTH.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(AUTH.currentUser.email, pw));
 async function deleteAccount() {
@@ -833,6 +807,7 @@ async function deleteAccount() {
     await withTimeout(recheck($('delInput').value), 15000);
     stopOut(); closeMatch(true); dropListeners();
     await R('online/' + me.id).remove(); await R('challenges/' + me.id).remove();
+    await Promise.all(['chess', 'wordle'].map(g => DB.ref('wordle/rank/' + g + '/' + me.id).remove())).catch(() => {});
     profSent = '';
     boardSent = '';
     // the account, leaderboard row and profile go in one write, so none of them can be left behind
@@ -929,7 +904,7 @@ async function finishRename(strict) {
    The rules only accept a name and numbers that match the account. Past usernames can only be added, never removed. */
 let profSent = '', prof = null;
 function postProfile() {
-  if (!A || !me.id) return;
+  if (!A || !me.id || guest) return;
   const row = { name: A.name, lv: A.lv, xp: A.xp, wins: A.wins, losses: A.losses, pvp: A.pvp, look: Object.assign(lookOf(A.eq, isOwner()), { weapon: myWeapon() }), ab: myAbility() };
   const sig = me.id + JSON.stringify(row);
   if (sig === profSent) return;
@@ -949,7 +924,7 @@ async function openProfile(id) {
   } catch (e) {
     if (!prof || prof.id !== id) return;
     prof.loading = false; prof.missing = true;
-    prof.err = /permission_denied/i.test(String((e && e.message) || e)) ? "Profiles aren't switched on yet. The site owner needs to publish the new database rules." : friendly(e);
+    prof.err = guest ? 'Sign up or log in to see profiles.' : /permission_denied/i.test(String((e && e.message) || e)) ? "Profiles aren't switched on yet. The site owner needs to publish the new database rules." : friendly(e);
   }
   renderProfile();
 }
@@ -980,6 +955,8 @@ function renderMe() {
   if (!A) return;
   const li = levelInfo(A.xp);
   $('hello').innerHTML = esc(A.name) + lvTag(li.lv) + ownTag(me.id);
+  show('guestTx', guest); show('inB', guest);
+  ['outB', 'pwB', 'renB', 'delB'].forEach(k => show(k, !guest));
   $('xpBar').style.width = (li.into / li.need * 100) + '%';
   $('xpTx').textContent = li.into + ' / ' + li.need + ' XP to level ' + (li.lv + 1);
   $('recTx').innerHTML = '<span class="coins">' + A.coins + ' coins</span> &middot; ' + A.wins + 'W ' + A.losses + 'L &middot; ' + A.pvp + ' players beaten<br>Ability: <b>' + ABIL[myAbility()].name + '</b>' + (myAbility() === 'none' ? ' (get one in the Shop)' : '');
@@ -987,6 +964,7 @@ function renderMe() {
 }
 function renderUsers() {
   if (mode !== 'lobby' || !A) return;
+  if (guest) { $('cnt').textContent = ''; $('ulist').innerHTML = '<p class="muted">Sign up or log in to fight other players. As a guest you can fight the Sketchbot.</p>'; return; }
   const q = $('search').value.trim().toLowerCase(), seen = {};
   const all = Object.values(usersData).filter(u => u && u.id && u.name && u.id !== me.id && u.name !== A.name && !seen[u.name] && (seen[u.name] = 1));
   $('cnt').textContent = all.length + ' other player' + (all.length === 1 ? '' : 's') + ' online';
@@ -1003,7 +981,7 @@ function renderUsers() {
    The database rules only accept numbers that match the account. */
 let boardData = null, boardTab = 'lv', boardSent = '';
 function postScore() {
-  if (!A) return;
+  if (!A || guest) return;
   const row = { name: A.name, lv: A.lv, xp: A.xp, beaten: A.pvp, played: A.wins + A.losses };
   const sig = me.id + JSON.stringify(row);
   if (sig === boardSent) return;
@@ -1018,7 +996,7 @@ async function openBoard() {
     renderBoard();
   } catch (e) {
     $('boardList').innerHTML = '';
-    $('boardNote').textContent = /permission_denied/i.test(String((e && e.message) || e)) ? "The leaderboard isn't switched on yet. The site owner needs to publish the new database rules." : friendly(e);
+    $('boardNote').textContent = guest ? 'Sign up or log in to see the leaderboard.' : /permission_denied/i.test(String((e && e.message) || e)) ? "The leaderboard isn't switched on yet. The site owner needs to publish the new database rules." : friendly(e);
   }
 }
 function renderBoard() {
@@ -1043,7 +1021,8 @@ const curEq = () => Object.assign({}, A.eq, { weapon: myWeapon() });
 const myCard = () => ({ name: A.name, lv: A.lv, look: Object.assign(lookOf(A.eq, isOwner()), { weapon: myWeapon() }), train: A.train });
 const inviteData = () => Object.assign(myCard(), { t: TS });
 function renderPend() { show('pend', !!out); if (out) $('pendTx').textContent = 'Invite sent to ' + out.name + '. Waiting for an answer...'; }
-async function sendInvite(id) {
+// missed: set for a matchmade invite, called if it isn't answered in a few seconds
+async function sendInvite(id, missed) {
   if (busy || out || mode !== 'lobby') return;
   const u = Object.values(usersData).find(x => x && x.id === id);
   if (!u) return;
@@ -1061,7 +1040,11 @@ async function sendInvite(id) {
       else if (v.match) { stopOut(); enterMatch(v.match); }
     };
     ref.on('value', o.fn);
-    o.timer = setTimeout(() => { if (out === o) { stopOut(); flash(o.name + " didn't answer, so the invite expired."); } }, 60000);
+    o.timer = setTimeout(() => {
+      if (out !== o) return;
+      stopOut();
+      if (missed) missed(); else flash(o.name + " didn't answer, so the invite expired.");
+    }, missed ? 10000 : 60000);
     renderPend(); renderUsers();
   } catch (e) { flash(friendly(e)); }
   finally { busy = false; }
@@ -1071,6 +1054,51 @@ function stopOut() {
   clearTimeout(o.timer); o.ref.off('value', o.fn); o.ref.remove().catch(() => {});
   renderPend(); renderUsers();
 }
+/* ---------- matchmaking ----------
+   The queue pairs two players of similar strength; the one who made the pair then sends an ordinary invite, and the
+   other one accepts it automatically. */
+let mm = null, autoFrom = '', autoT = null;
+// strength for matchmaking: how well you do against the Sketchbot, your level and the players you've beaten
+const rating = () => Math.round(1000 + (A.skill - .25) * 600 + Math.min(A.lv, 40) * 15 + Math.min(A.pvp, 60) * 5);
+function searching(on) { $('findB').textContent = on ? 'Searching\u2026 tap to cancel' : 'Find a match'; }
+function stopSearch() {
+  clearTimeout(autoT); autoFrom = '';
+  if (mm) { mm.stop(); mm = null; }
+  searching(false);
+}
+function startSearch() {
+  if (mm || mode !== 'lobby' || !A || guest) return;
+  searching(true);
+  mm = JXAccount.matchmake(DB, 'ink', {
+    id: me.id, name: A.name, r: rating(), u: me.id,
+    paired: opp => { mm = null; inviteMatched(opp); },
+    claimed: e => {
+      mm = null; autoFrom = e.by;
+      $('findB').textContent = 'Opponent found\u2026';
+      autoT = setTimeout(() => { autoFrom = ''; searching(false); startSearch(); }, 12000);          // they never sent it: look again
+      takeMatched();
+    },
+    failed: e => { mm = null; searching(false); flash(friendly(e)); }
+  });
+}
+function findMatch() {
+  if (guest) return void JXAccount.nudge({ text: 'Fighting other players needs a free account. As a guest you can fight the Sketchbot.' });
+  if (mm || autoFrom) return stopSearch();
+  if (out) stopOut();
+  startSearch();
+}
+async function inviteMatched(opp) {
+  $('findB').textContent = 'Opponent found\u2026';
+  await sendInvite(opp.id, () => { searching(false); startSearch(); });
+  if (!out) { searching(false); startSearch(); }
+}
+function takeMatched() {
+  if (!autoFrom || !invList.some(i => i.id === autoFrom)) return;
+  const id = autoFrom;
+  clearTimeout(autoT); autoFrom = ''; searching(false);
+  acceptInv(id);
+}
+
 /* ---------- kick (owner only) ---------- */
 // The Kick button in the players list. It travels like an invite from the owner's account with "kick" on it, and only
 // the owner's account is listened to. The kicked player leaves Ink Riot for the main page, even from the lobby.
@@ -1112,10 +1140,11 @@ function onChallenges(s) {
   if (invList.some(i => !seenInv[i.id])) (invList.some(i => !seenInv[i.id] && i.id === OWNER_UID) ? sfx.ownerInv : sfx.inv)();
   seenInv = {}; invList.forEach(i => { seenInv[i.id] = 1; });
   renderInv();
+  takeMatched();
 }
 function renderInv() {
   const ok = mode === 'lobby' || mode === 'locker' || (mode === 'match' && G && (!G.online || G.done));
-  const html = ok ? invList.map(i =>
+  const html = ok ? invList.filter(i => i.id !== autoFrom).map(i =>
     '<div class="inv"><div><b>' + esc(i.name) + '</b>' + lvTag(i.lv) + ownTag(i.id) + ' invited you to fight</div><div>' +
     '<button class="btn p sm" data-acc="' + esc(i.id) + '">Accept</button><button class="btn sm" data-dec="' + esc(i.id) + '">Decline</button></div></div>').join('') : '';
   if (html === lastInv) return; lastInv = html; $('invBox').innerHTML = html;
@@ -3021,15 +3050,14 @@ document.querySelectorAll('#pad button').forEach(b => {
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
 
-$('authForm').addEventListener('submit', submitAuth);
-$('tabIn').addEventListener('click', () => setTab(false));
-$('tabUp').addEventListener('click', () => setTab(true));
 $('retryB').addEventListener('click', () => { if (AUTH && AUTH.currentUser) signedIn(AUTH.currentUser); else location.reload(); });
 $('outB').addEventListener('click', logOut);
+$('inB').addEventListener('click', () => JXAccount.open('up'));
+$('findB').addEventListener('click', findMatch);
 $('pwB').addEventListener('click', () => { $('pwOld').value = $('pwNew').value = ''; $('pwMsg').textContent = ''; show('pwM'); });
 $('pwNo').addEventListener('click', () => show('pwM', false));
 $('pwYes').addEventListener('click', changePassword);
-$('botGo').addEventListener('click', () => { if (out) stopOut(); startBot(); });
+$('botGo').addEventListener('click', () => { stopSearch(); if (out) stopOut(); startBot(); });
 $('lockerB').addEventListener('click', () => { pvEq = null; pvAb = null; go('locker'); });
 $('lkBack').addEventListener('click', () => go('lobby'));
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; pvEq = null; pvAb = null; renderShop(); } });

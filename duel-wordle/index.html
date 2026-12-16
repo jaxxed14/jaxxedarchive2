@@ -183,23 +183,18 @@ input:focus{border-color:var(--accent)}
   </section>
 
   <!-- username -->
-  <section id="s-name" class="card hidden">
-    <h2>Pick a username</h2>
-    <p class="muted">3&ndash;14 letters, numbers or underscores. Other players will see it.</p>
-    <input id="nameInput" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username">
-    <button id="nameBtn" class="btn primary">Continue</button>
-    <div id="nameMsg" class="msg"></div>
-  </section>
+  <section id="s-name" class="card hidden"><p id="nameMsg" class="muted">Loading&hellip;</p></section>
 
   <!-- lobby -->
   <section id="s-lobby" class="hidden">
     <div class="card">
       <h2 id="hello"></h2>
+      <p class="muted small" id="acctLine"></p>
       <p class="muted">You each get 3 random words. Pick one for your opponent to guess, then race to crack theirs first. Find a random match, or invite someone who&rsquo;s online.</p>
       <div id="waitCount" class="muted small"></div>
       <button id="findBtn" class="btn primary big">Find a match</button>
       <div id="lobbyMsg" class="msg"></div>
-      <button id="renameBtn" class="btn link">Change username</button>
+      <button id="renameBtn" class="btn link">Sign up / Log in</button>
     </div>
     <div class="card">
       <h2>Players online</h2>
@@ -270,6 +265,7 @@ input:focus{border-color:var(--accent)}
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../shared/account.js?v=2026-12-16"></script>
 
 <script>
 /* ===================== STEP 1: PASTE YOUR FIREBASE CONFIG HERE =====================
@@ -372,6 +368,7 @@ const R = p => DB.ref('wordle/' + p);
 let pid = store('s', 'duelwordle_pid') || randId();   // per-tab id, survives reloads
 store('s', 'duelwordle_pid', pid);
 const me = { id: pid, name: '' };
+let account = null, rec = null, entered = false;   // who is signed in and their record
 let mode = 'boot';          // boot | setup | name | lobby | queue | invite | match
 let queueData = {};
 let listening = false, matching = false, matchTimer = null, busy = false;
@@ -415,7 +412,7 @@ function render() {
   const map = { setup: 's-setup', name: 's-name', lobby: 's-lobby', queue: 's-queue', invite: 's-invite', match: 's-match' };
   Object.keys(map).forEach(k => show(map[k], false));
   if (map[mode]) show(map[mode], true);
-  if (mode === 'lobby') { $('hello').textContent = 'Hi, ' + me.name + '!'; updateQueueUI(); renderUsers(); }
+  if (mode === 'lobby') { renderMe(); updateQueueUI(); renderUsers(); refreshRec(); }
   if (mode === 'queue') updateQueueUI();
   if (mode === 'match') renderMatch();
   renderInvites();
@@ -453,7 +450,6 @@ function getConfig() {
 }
 function boot() {
   buildKeyboard();
-  const saved = store('l', 'duelwordle_name'); if (saved) $('nameInput').value = saved;
   if (typeof firebase === 'undefined') return fatal('Could not load Firebase. Check your internet connection and that the two Firebase script tags are still in the file.');
   const cfg = getConfig();
   if (!cfg || !(cfg.projectId || cfg.databaseURL)) return fatal('No Firebase config was found. In the STEP 1 block near the bottom of this file, keep the line "window.FIREBASE_CONFIG = {" and replace only the values inside the braces with your own (apiKey, projectId, databaseURL, etc.).');
@@ -471,19 +467,13 @@ function boot() {
     if (isOnline) { if (connectedOnce) onReconnect(); connectedOnce = true; }
   });
   mode = 'name'; render();
+  JXAccount.ready.then(() => JXAccount.onChange(onAccount));
   setTimeout(() => { if (!isOnline) $('statusText').textContent = "Can't reach database"; }, 10000);
 }
 async function onReconnect() {
   if (me.name) {
     try {
-      const ok = await claimName(me.name);
-      if (!ok && (mode === 'lobby' || mode === 'queue' || mode === 'invite')) {
-        if (mode === 'queue') leaveQueue();
-        if (mode === 'invite') stopOutgoing();
-        me.name = ''; mode = 'name'; render();
-        nameMsg('Your username was taken while you were offline. Pick another one.');
-        return;
-      }
+      await claimName(me.name);
     } catch (e) { /* ignore */ }
   }
   if (mode === 'queue') registerQueue().catch(() => {});
@@ -495,34 +485,49 @@ async function onReconnect() {
   if (mode === 'match' && cur) { registerPresence(); markInMatch(true); }
 }
 
-/* ---------- usernames ---------- */
-function validName(n) {
-  if (!/^[A-Za-z0-9_]{3,14}$/.test(n)) return 'Use 3-14 letters, numbers or underscores.';
-  const leet = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't' };
-  const flat = n.toLowerCase().replace(/_/g, '').replace(/[013457]/g, c => leet[c]);
-  if (BAD.some(b => flat.indexOf(b) !== -1)) return 'Please pick a different username.';
-  return '';
-}
+/* ---------- who you are ----------
+   Signed in: your account name. Not signed in: a made-up guest name, and nothing is saved. */
 async function claimName(name) {
   const r = R('users/' + name.toLowerCase());
-  const res = await r.transaction(c => (c && c.id !== me.id) ? undefined : { id: me.id, name: name }, undefined, false);
-  if (!res.committed) return false;
+  // an account's name is its own, whatever is sitting in the list
+  if (account) await r.set({ id: me.id, name: name });
+  else {
+    const res = await r.transaction(c => (c && c.id !== me.id) ? undefined : { id: me.id, name: name }, undefined, false);
+    if (!res.committed) return false;
+  }
   r.onDisconnect().remove();
   return true;
 }
-async function submitName() {
-  if (busy) return;
-  const name = $('nameInput').value.trim();
-  const err = validName(name);
-  if (err) return nameMsg(err);
-  busy = true; $('nameBtn').disabled = true; nameMsg('Checking...', true);
-  try {
-    const ok = await withTimeout(claimName(name), 12000);
-    if (!ok) { nameMsg('That username is taken. Try another one.'); return; }
-    me.name = name; store('l', 'duelwordle_name', name); nameMsg('');
-    goLobby();
-  } catch (e) { nameMsg(friendlyError(e)); }
-  finally { busy = false; $('nameBtn').disabled = false; }
+let naming = Promise.resolve();
+function onAccount(user) { naming = naming.then(() => setIdentity(user)).catch(e => nameMsg(friendlyError(e))); }
+async function setIdentity(user) {
+  const name = user ? user.name : JXAccount.guestName();
+  const changed = (user ? user.uid : '') !== (account ? account.uid : '') || name !== me.name;
+  account = user;
+  if (!changed) return;
+  rec = null;
+  if (mode === 'queue') leaveQueue();
+  if (mode === 'invite') stopOutgoing();
+  if (mode === 'match') leaveMatch();
+  if (me.name) R('users/' + me.name.toLowerCase()).remove().catch(() => {});
+  me.name = name;
+  if (!(await withTimeout(claimName(name), 12000)) && !user) {
+    me.name = name + Math.floor(Math.random() * 10);
+    await withTimeout(claimName(me.name), 12000);
+  }
+  goLobby();
+  if (!user && !entered) JXAccount.nudge({ once: true, guest: 'Keep playing as guest' });
+  entered = true;
+}
+function renderMe() {
+  $('hello').textContent = 'Hi, ' + me.name + '!';
+  $('renameBtn').textContent = account ? 'Account' : 'Sign up / Log in';
+  $('acctLine').textContent = !account ? 'Playing as a guest: nothing is saved once you leave.'
+    : rec ? rec.w + ' won \u00b7 ' + rec.l + ' lost \u00b7 ' + rec.d + ' drawn' : '';
+}
+function refreshRec() {
+  const a = account;
+  JXAccount.rank.load('wordle').then(v => { if (account === a) { rec = v; if (mode === 'lobby') renderMe(); } });
 }
 
 /* ---------- lobby + queue ---------- */
@@ -969,6 +974,7 @@ function renderEnd(d, res, oname) {
     draw: ["It's a draw", 'Nobody guessed in time.']
   }[res];
   $('endTitle').textContent = T[0]; $('endSub').textContent = T[1];
+  if (account && cur && !cur.saved && (cur.saved = true)) JXAccount.rank.result('wordle', cur.id, res === 'win' ? 1 : res === 'lose' ? 0 : .5).then(v => { if (v) rec = v; });
   $('endWords').innerHTML = esc(oname) + "'s word: <b>" + esc(d.secrets[oppId(d)]) + '</b> &nbsp;&middot;&nbsp; Your word: <b>' + esc(d.secrets[me.id]) + '</b>';
 }
 
@@ -1021,8 +1027,6 @@ $('myWordBtn').addEventListener('click', () => {
   renderMatch();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && showWord) { showWord = false; clearTimeout(wordT); renderMatch(); } });
-$('nameBtn').addEventListener('click', submitName);
-$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
 $('findBtn').addEventListener('click', joinQueue);
 $('cancelBtn').addEventListener('click', leaveQueue);
 $('search').addEventListener('input', renderUsers);
@@ -1035,10 +1039,7 @@ $('inviteBox').addEventListener('click', e => {
   const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
   if (a) acceptInvite(a.dataset.acc); else if (d) declineInvite(d.dataset.dec);
 });
-$('renameBtn').addEventListener('click', () => {
-  if (me.name) R('users/' + me.name.toLowerCase()).remove().catch(() => {});
-  me.name = ''; mode = 'name'; render(); nameMsg('');
-});
+$('renameBtn').addEventListener('click', () => { JXAccount.open(account ? '' : 'up'); });
 $('pickOptions').addEventListener('click', e => {
   const b = e.target.closest('.word');
   if (!b || b.disabled) return;
