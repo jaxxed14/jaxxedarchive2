@@ -456,7 +456,7 @@ function boot() {
   if (/PASTE_|YOUR_/.test(JSON.stringify(cfg))) return fatal('Paste your Firebase config values into the STEP 1 block near the bottom of this file, then reload.');
   if (!cfg.databaseURL && cfg.projectId) cfg.databaseURL = 'https://' + cfg.projectId + '-default-rtdb.firebaseio.com';
   try {
-    if (!firebase.apps.length) firebase.initializeApp(cfg);
+    if (!firebase.apps.some(a => a.name === '[DEFAULT]')) firebase.initializeApp(cfg);   // account.js has its own named app
     DB = firebase.database(); TS = firebase.database.ServerValue.TIMESTAMP;
   } catch (e) { return fatal('Firebase failed to start: ' + e.message); }
   DB.ref('.info/serverTimeOffset').on('value', s => { serverOffset = s.val() || 0; });

@@ -74,6 +74,7 @@
         'Auto-update: the site reloads itself when there’s a new version'
       ],
       changed: [
+        'Duel Chess and Duel Wordle: fixed the “Setup needed” screen',
         'Menu: Account, What’s new, Settings and Info are now in one button, bottom left',
         'Account settings: change your username or password, log out or delete your account from the menu button, bottom left, or Account in Ink Riot',
         'Ink Riot: the Crossbow reloads slower, and Poison is harder to dodge',

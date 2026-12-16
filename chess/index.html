@@ -463,7 +463,7 @@ function boot() {
   const cfg = Object.assign({}, window.FIREBASE_CONFIG || {});
   if (!cfg.databaseURL && cfg.projectId) cfg.databaseURL = 'https://' + cfg.projectId + '-default-rtdb.firebaseio.com';
   try {
-    if (!firebase.apps.length) firebase.initializeApp(cfg);
+    if (!firebase.apps.some(a => a.name === '[DEFAULT]')) firebase.initializeApp(cfg);   // account.js has its own named app
     DB = firebase.database(); TS = firebase.database.ServerValue.TIMESTAMP;
   } catch (e) { return fatal('Firebase failed to start: ' + e.message); }
   DB.ref('.info/serverTimeOffset').on('value', s => { serverOffset = s.val() || 0; });
