@@ -778,7 +778,8 @@
           <div id="flashList"></div>
           <div id="flashNote" role="status"></div>
           <div class="hint">Tap a picture to flash it on everyone's screen. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
-            <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button></div>
+            <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button>
+            <button id="flashRenameBtn" class="linkBtn" type="button" aria-pressed="false">rename</button></div>
           <div id="flashUpload">
             <form id="flashKeyForm" autocomplete="on">
               <input type="text" name="username" value="github upload key" autocomplete="username" hidden>
@@ -963,7 +964,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-12-16-c"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-16-d"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -2050,6 +2051,7 @@
       $("flashNote").textContent = "";
       $("flashSearch").value = "";
       $("flashKey").value = "";
+      setRenaming(false);
       $("flashUploadNote").textContent = "";
       flashAll = [];
       $("soundNote").textContent = "";
@@ -2946,6 +2948,7 @@
         b.append(img, label);
         b.addEventListener("click", () => {
           if (role !== "admin") return;
+          if (renaming) { renameFlash(name); return; }
           publish("sound", { file: FLASH_SIGNAL + name + ".mp3", id: Date.now() }, "Flashed " + name + " on all pages!", soundDenied);
         });
         list.appendChild(b);
@@ -3005,6 +3008,64 @@
     $("flashKey").addEventListener("change", saveUploadKey);
     const FLASH_MAX_BYTES = 1024 * 1024;   // bigger pictures get shrunk, so they pop up quickly
     const uploadNote = (text) => { $("flashUploadNote").textContent = text; };
+    // letters, digits, spaces and . _ ' - only: safe in a file name and in an address
+    const cleanPicName = (text) => String(text || "").replace(/[^\p{L}\p{N} ._'-]+/gu, " ").replace(/\s+/g, " ").replace(/^[ .]+|[ .]+$/g, "").slice(0, 50);
+    const nameTaken = (name, except) => flashAll.some((n) => n !== except && n.toLowerCase() === name.toLowerCase());
+
+    // one commit that gives the same picture a new name (GitHub has no "rename", so: add the new path, drop the old)
+    let renaming = false, renameBusy = false;
+    function setRenaming(on) {
+      renaming = on;
+      $("flashRenameBtn").textContent = on ? "done renaming" : "rename";
+      $("flashRenameBtn").setAttribute("aria-pressed", String(on));
+    }
+    async function renameFlash(oldName) {
+      if (renameBusy) return;
+      const token = $("flashKey").value.trim();
+      if (!token) { uploadNote("Renaming needs your upload key. Paste it in the box first."); $("flashKey").focus(); return; }
+      const dot = oldName.lastIndexOf("."), ext = oldName.slice(dot);
+      const typed = prompt("New name for " + oldName, oldName.slice(0, dot));
+      if (typed === null) return;
+      const base = cleanPicName(typed);
+      const name = base + ext;
+      if (!base) { uploadNote("That name is empty. Use letters or numbers."); return; }
+      if (name === oldName) return;
+      if (nameTaken(name, oldName)) { uploadNote("A picture called " + name + " is already there."); return; }
+      renameBusy = true;
+      uploadNote("Renaming...");
+      const repo = FOLDER_LIST_URL.replace(/\/contents\/$/, "");
+      const api = async (path, method, body) => {
+        const r = await fetch(repo + path, { method: method || "GET", cache: "no-store",
+          headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" },
+          body: body ? JSON.stringify(body) : undefined });
+        if (r.status === 401) throw new Error("GitHub didn't accept that key. Check it, or make a new one.");
+        if (r.status === 403) throw new Error("That key can't write to the site. It needs Contents: Read and write.");
+        if (!r.ok) throw new Error("Rename failed (" + r.status + "). Try again.");
+        return r.json();
+      };
+      try {
+        const head = (await api("/git/ref/heads/main")).object.sha;
+        const tree = (await api("/git/commits/" + head)).tree.sha;
+        const file = (await api("/contents/flashes?ref=" + head)).find((f) => f.name === oldName);
+        if (!file) throw new Error(oldName + " isn't in the folder any more. Press refresh.");
+        const newTree = await api("/git/trees", "POST", { base_tree: tree, tree: [
+          { path: "flashes/" + name, mode: "100644", type: "blob", sha: file.sha },
+          { path: "flashes/" + oldName, mode: "100644", type: "blob", sha: null }
+        ] });
+        const commit = await api("/git/commits", "POST", { message: "Rename flash picture " + oldName + " to " + name, tree: newTree.sha, parents: [head] });
+        await api("/git/refs/heads/main", "PATCH", { sha: commit.sha });
+        setRenaming(false);
+        renderFlashes(flashAll.filter((n) => n !== oldName));
+        waitForPicture(name);
+      } catch (e) {
+        console.error(e);
+        uploadNote(e instanceof TypeError ? "Couldn't reach GitHub. Check the connection and try again." : e.message);
+      } finally { renameBusy = false; }
+    }
+    $("flashRenameBtn").addEventListener("click", () => {
+      setRenaming(!renaming);
+      uploadNote(renaming ? "Tap a picture to rename it." : "");
+    });
 
     async function shrinkPicture(file) {
       const okType = FLASH_TYPES.test(file.name);
@@ -3033,17 +3094,19 @@
     });
 
     async function uploadFlash(file) {
-      const key = $("flashKey").value.trim();
+      const typed = prompt("Name this picture", cleanPicName(file.name.replace(/\.[^.]*$/, "")));
+      if (typed === null) { uploadNote("Upload cancelled."); return; }
+      const token = $("flashKey").value.trim();
       uploadNote("Uploading...");
       $("flashUploadBtn").disabled = true;
       try {
         const { blob, ext } = await shrinkPicture(file);
-        const base = file.name.replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N} ._'-]+/gu, " ").trim().slice(0, 50) || "picture";
+        const base = cleanPicName(typed) || "picture";
         let name = base + "." + ext;
-        if (flashAll.some((n) => n.toLowerCase() === name.toLowerCase())) name = base + " " + Date.now().toString(36) + "." + ext;
+        if (nameTaken(name)) name = base + " " + Date.now().toString(36) + "." + ext;
         const r = await fetch(FLASH_LIST_URL + "/" + encodeURIComponent(name), {
           method: "PUT",
-          headers: { Authorization: "Bearer " + key, Accept: "application/vnd.github+json" },
+          headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" },
           body: JSON.stringify({ message: "Add flash picture " + name, branch: "main", content: await toBase64(blob) })
         });
         if (r.status === 401) throw new Error("GitHub didn't accept that key. Check it, or make a new one.");
