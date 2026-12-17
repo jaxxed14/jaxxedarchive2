@@ -371,14 +371,24 @@
     ".jx-star{position:absolute;top:0;left:0;width:100%;height:100%;animation:jxSpin 1.9s cubic-bezier(.65,0,.35,1) infinite}" +
     "@media (prefers-reduced-motion:reduce){.jx-star{animation:none}}";
 
-  function loadLogo() {
+  // The theme's colours for the logo. settings.js saves the theme as the filter for the home button,
+  // "hue-rotate(Ndeg) saturate(S)", N counted from the logo's purple (276). Working the colours out from that
+  // keeps them as bright as the recoloured logo on the menu (a CSS filter would turn orange and yellow muddy).
+  function logoColors() {
+    var m = /^hue-rotate\((-?[\d.]+)deg\) saturate\(([\d.]+)\)$/.exec(pref("iconFilter") || "");
+    var h = m ? (276 + parseFloat(m[1])) % 360 : 272, k = m ? parseFloat(m[2]) : 1;
+    function c(sat, light, alpha) { return "hsla(" + h + "," + Math.min(100, Math.round(sat * k)) + "%," + light + "%," + alpha + ")"; }
+    return { dark: c(92, 58, 1), light: c(100, 74, 1), bar: c(100, 68, 1), glow: c(100, 62, .55), none: c(100, 62, 0) };
+  }
+
+  function loadLogo(colors) {
     var box = el("div", "flex:none;position:relative;width:84px;height:84px;");
     box.appendChild(el("div", "position:absolute;top:-30px;left:-30px;right:-30px;bottom:-30px;border-radius:50%;" +
-      "background:radial-gradient(circle,rgba(160,60,255,.55),rgba(160,60,255,0) 68%);animation:jxGlow 1.9s ease-in-out infinite;"));
+      "background:radial-gradient(circle," + colors.glow + "," + colors.none + " 68%);animation:jxGlow 1.9s ease-in-out infinite;"));
     [[".14s", ".16"], [".07s", ".32"], ["0s", "1"]].forEach(function (t) {   // trails first, the real star on top
       var star = el("div", "opacity:" + t[1] + ";animation-delay:" + t[0] + ";");
       star.className = "jx-star";
-      star.innerHTML = LOGO_SVG;
+      star.innerHTML = LOGO_SVG.replace("#9b30f8", colors.dark).replace("#c57dff", colors.light);
       box.appendChild(star);
     });
     return box;
@@ -402,7 +412,7 @@
       "background:" + (/^hsl\([\d ,.%-]+\)$/.test(pref("loadBg") || "") ? pref("loadBg") : "#0f0f0f") + ";" +
       "-webkit-user-select:none;user-select:none;touch-action:none;opacity:1;transition:opacity .4s ease;");
     loadEl.setAttribute("role", "status");
-    var logo = loadLogo();
+    var colors = logoColors(), logo = loadLogo(colors);
     var title = el("div", text + "margin-top:30px;font-size:22px;font-weight:500;line-height:1.2;");
     title.textContent = "Loading...";
     // progress bar: fills as the real loading tasks (see above) finish
@@ -412,8 +422,11 @@
     bar.setAttribute("aria-valuemin", "0");
     bar.setAttribute("aria-valuemax", "100");
     bar.setAttribute("aria-valuenow", "0");
-    var fill = el("div", "width:0%;height:100%;border-radius:2px;background:#b45cff;transition:width .35s ease;");
+    var fill = el("div", "width:0%;height:100%;border-radius:2px;background:" + colors.bar + ";transition:width .35s ease;");
     bar.appendChild(fill);
+    if (pref("iconFilter") === "rainbow" && wants("motion")) [logo, bar].forEach(function (e) {   // Rainbow theme: cycle like the menu
+      if (e.animate) e.animate([{ filter: "hue-rotate(0deg)" }, { filter: "hue-rotate(360deg)" }], { duration: 1000, iterations: Infinity, easing: "steps(12)" });
+    });
     var what = el("div", text + "margin-top:10px;min-height:1.3em;font-size:13px;font-weight:400;line-height:1.3;color:#7d7d7d;");
     var line = el("div", text + "margin-top:16px;max-width:560px;min-height:3em;font-size:16px;font-weight:400;line-height:1.5;" +
       "color:#a0a0a0;overflow-wrap:anywhere;word-wrap:break-word;opacity:0;transition:opacity .3s ease;");
