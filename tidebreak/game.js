@@ -18,12 +18,14 @@ var MATS = {
   wood:  { hp: 60,  density: .0014, fill: '#5a4130', edge: '#21160f', pts: 500 },
   glass: { hp: 28,  density: .0011, fill: 'rgba(90,160,185,.55)', edge: '#8fd6ea', pts: 400 },
   stone: { hp: 150, density: .0028, fill: '#4b535c', edge: '#1b2026', pts: 800 },
+  iron:  { hp: 1e9, density: .006,  fill: '#2a2f38', edge: '#e8662a', pts: 0 },
   boom:  { hp: 22,  density: .0014, fill: '#8f2a1f', edge: '#2b0a07', pts: 1000 },
   bot:   { hp: 26,  density: .0012, fill: '#47515d', edge: '#9aa8b8', pts: 5000 }
 };
 
 /* ---------- levels: x, height above the sand (bottom edge), width, height ---------- */
 function B(mat, x, y, w, h) { return { m: mat, x: x, y: y, w: w, h: h }; }
+function iron(x, y, w, h) { return { m: 'iron', x: x, y: y, w: w, h: h }; }   // armour: bolted in place, never breaks
 function bot(x, y) { return { m: 'bot', x: x, y: y || 0, w: 46, h: 46 }; }
 function hut(x, y, m, w, h) {            // two posts and a roof; its top is y + h + 22
   w = w || 130; h = h || 90;
@@ -31,19 +33,36 @@ function hut(x, y, m, w, h) {            // two posts and a roof; its top is y +
 }
 function L(ammo) { return { ammo: ammo, items: [].concat.apply([], [].slice.call(arguments, 1)) }; }
 var LEVELS = [
+  // ordered from easiest to hardest, as measured by a bot playing thousands of random shots
   L('ccc', hut(1050, 0, 'wood'), [bot(1050), bot(1050, 112)]),
   L('ccc', hut(960, 0, 'glass'), hut(1200, 0, 'wood'), [bot(960), bot(1200), bot(1200, 112)]),
-  L('ccp', hut(1100, 0, 'wood', 180), hut(1100, 112, 'glass'), [bot(1100), bot(1100, 112), bot(1100, 224)]),
   L('ppc', [B('stone', 930, 0, 40, 130), bot(1040), bot(1100), bot(1160)], hut(1100, 46, 'glass', 220, 80), [bot(1100, 148)]),
+  L('ccp', hut(1100, 0, 'wood', 180), hut(1100, 112, 'glass'), [bot(1100), bot(1100, 112), bot(1100, 224)]),
   L('cpc', hut(1000, 0, 'wood'), hut(1280, 0, 'wood'), [B('wood', 1140, 112, 320, 22), bot(1000), bot(1280), bot(1140, 134), B('boom', 1140, 0, 46, 46)]),
-  L('eec', hut(980, 0, 'glass'), hut(1130, 0, 'glass'), hut(1280, 0, 'glass'), [bot(980), bot(1130), bot(1280), bot(1130, 112)]),
-  L('ecp', hut(1100, 0, 'stone', 160), hut(1100, 112, 'wood'), [bot(1100), bot(1100, 112), bot(1100, 224), bot(1320)]),
-  L('ttc', [B('stone', 1010, 0, 36, 190), bot(1085), bot(1300)], hut(1300, 46, 'wood', 120, 70), [B('boom', 1210, 0, 46, 46)]),
   L('cetp', hut(950, 0, 'wood'), hut(950, 112, 'wood'), hut(1250, 0, 'stone'), hut(1250, 112, 'glass'), [bot(950), bot(950, 224), bot(1250), bot(1250, 224), B('boom', 1100, 0, 46, 46)]),
-  L('pecc', hut(1150, 0, 'stone', 300, 70), hut(1080, 92, 'wood', 120, 80), hut(1220, 92, 'wood', 120, 80), [bot(1080), bot(1220), bot(1080, 92), bot(1220, 92), bot(1150, 194)]),
+  L('ecp', hut(1100, 0, 'stone', 160), hut(1100, 112, 'wood'), [bot(1100), bot(1100, 112), bot(1100, 224), bot(1320)]),
   L('tpec', [B('stone', 900, 0, 40, 100), B('stone', 900, 100, 40, 100)], hut(1080, 0, 'glass'), hut(1080, 112, 'glass'), hut(1330, 0, 'wood'), [bot(1080), bot(1080, 112), bot(1330), bot(1330, 112), B('boom', 1205, 0, 46, 46)]),
+  L('ttc', [B('stone', 1010, 0, 36, 190), bot(1085), bot(1300)], hut(1300, 46, 'wood', 120, 70), [B('boom', 1210, 0, 46, 46)]),
+  L('eec', hut(980, 0, 'glass'), hut(1130, 0, 'glass'), hut(1280, 0, 'glass'), [bot(980), bot(1130), bot(1280), bot(1130, 112)]),
+  L('pecc', hut(1150, 0, 'stone', 300, 70), hut(1080, 92, 'wood', 120, 80), hut(1220, 92, 'wood', 120, 80), [bot(1080), bot(1220), bot(1080, 92), bot(1220, 92), bot(1150, 194)]),
   L('cpetc', hut(980, 0, 'stone'), hut(1180, 0, 'stone'), hut(1380, 0, 'stone'), hut(1080, 112, 'wood', 170), hut(1280, 112, 'wood', 170), hut(1180, 224, 'glass'),
-    [bot(980), bot(1180), bot(1380), bot(1080, 112), bot(1280, 112), bot(1180, 336), B('boom', 1280, 0, 46, 46)])
+    [bot(980), bot(1180), bot(1380), bot(1080, 112), bot(1280, 112), bot(1180, 336), B('boom', 1280, 0, 46, 46)]),
+  L('ccc', [iron(900, 0, 36, 150)], hut(1100, 0, 'wood'), [bot(1100), bot(1100, 112), bot(1300)]),
+  L('ppc', [iron(1040, 0, 30, 90), iron(1260, 0, 30, 90), bot(1150), bot(1360), bot(960)], [iron(1150, 210, 150, 24)]),
+  L('tec', [iron(1330, 0, 36, 260), bot(1400), bot(1480)], hut(1000, 0, 'stone'), [bot(1000)]),
+  L('pec', [iron(1200, 150, 260, 26), bot(1140), bot(1260)], hut(1420, 0, 'stone'), [bot(1420)]),
+  L('cpc', [iron(1000, 0, 36, 200), bot(1070), bot(1200), bot(1420), B('boom', 1135, 0, 46, 46)]),
+  L('cet', hut(950, 0, 'stone'), [iron(1120, 0, 36, 230), bot(950), bot(1200), bot(1280)], hut(1450, 0, 'wood'), [bot(1450)]),
+  L('cpec', [iron(930, 0, 30, 120), bot(1000), iron(1080, 0, 30, 200), bot(1160), iron(1260, 0, 30, 160), bot(1330), iron(1430, 0, 30, 110), bot(1500)]),
+  L('cpt', [iron(940, 0, 36, 190), iron(1200, 0, 36, 140), bot(1010), bot(1130), bot(1270), bot(1500), B('boom', 1070, 0, 46, 46)]),
+  L('cpe', [iron(1100, 0, 40, 170), iron(1185, 146, 130, 24), bot(1180), bot(1180, 170)], hut(1400, 0, 'stone'), [bot(1400), bot(1400, 112)]),
+  L('tpe', [iron(1050, 0, 36, 300), bot(1120), iron(1240, 120, 190, 24), bot(1240), bot(1240, 144), bot(1500)]),
+  L('ecp', [iron(1000, 210, 200, 24), bot(1000), iron(1160, 0, 36, 120), bot(1240), iron(1330, 180, 160, 24), bot(1330), bot(1500)]),
+  L('tpe', [iron(980, 0, 36, 260), bot(1050), iron(1130, 100, 30, 220), bot(1200), iron(1300, 170, 170, 24), bot(1300), bot(1470)]),
+  L('tcp', [iron(900, 0, 34, 230), bot(970), iron(1110, 190, 200, 24), bot(1110), bot(1280), iron(1360, 0, 34, 240), bot(1440)]),
+  L('pec', [iron(870, 0, 34, 170), bot(940), iron(1060, 0, 34, 290), bot(1140), iron(1220, 200, 180, 24), bot(1260), iron(1380, 0, 34, 180), bot(1450), bot(1540)]),
+  L('tpec', [iron(960, 0, 34, 280), bot(1030), iron(1150, 90, 30, 260), bot(1220), iron(1320, 0, 34, 250), bot(1390), iron(1470, 150, 110, 22), bot(1480), bot(1480, 172)]),
+  L('cep', [iron(1020, 0, 34, 210), bot(1090), iron(1090, 130, 110, 22), iron(1250, 0, 34, 260), bot(1330), iron(1420, 120, 150, 22), bot(1430)])
 ];
 
 var progress;
@@ -67,47 +86,90 @@ function note(f, at, dur, type, vol, to) {
   o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + dur + .02);
 }
 function sfx(f, to, dur, type, vol) { if (ac && sfxOn) note(f, ac.currentTime, dur, type || 'triangle', vol || .12, to); }
-/* The soundtrack: a slow 92 bpm siege theme in D minor. Drums, a pulsing bass and long filtered chords; no tune to hum. */
-var SIXTEENTH = 60 / 92 / 4;
-var CHORDS = [[38, 50, 53, 57], [34, 50, 53, 58], [31, 50, 55, 58], [33, 49, 52, 57]];   // Dm, Bb, Gm, A: two bars each
-var bus = null, noiseBuf = null;
+/* The soundtrack: an evil jerk beat, 148 bpm in F phrygian. Bouncing distorted 808, claps, rim clicks, sour bells. */
+var SIXTEENTH = 60 / 148 / 4;
+var bus = null, noiseBuf = null, clip = null;
 function hz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
-function voice(src, at, dur, vol, attack, type, from, to) {      // source -> filter -> envelope -> music bus
+function voice(src, at, dur, vol, attack, type, from, to, out) {      // source -> filter -> envelope -> music bus
   var f = ac.createBiquadFilter(), g = ac.createGain();
   f.type = type; f.frequency.setValueAtTime(from, at);
   if (to) f.frequency.exponentialRampToValueAtTime(to, at + dur);
   g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + attack);
   g.gain.exponentialRampToValueAtTime(.0001, at + dur);
-  src.connect(f); f.connect(g); g.connect(bus); src.start(at); src.stop(at + dur + .05);
+  src.connect(f); f.connect(g); g.connect(out || bus); src.start(at); src.stop(at + dur + .05);
 }
 function osc(type, freq, detune) { var o = ac.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = detune || 0; return o; }
 function noise() { var n = ac.createBufferSource(); n.buffer = noiseBuf; return n; }
 function kick(at) {
-  var o = osc('sine', 130), g = ac.createGain();
-  o.frequency.exponentialRampToValueAtTime(38, at + .16);
-  g.gain.setValueAtTime(.32, at); g.gain.exponentialRampToValueAtTime(.001, at + .34);
-  o.connect(g); g.connect(bus); o.start(at); o.stop(at + .36);
+  var o = osc('sine', 165), g = ac.createGain();
+  o.frequency.exponentialRampToValueAtTime(45, at + .09);
+  g.gain.setValueAtTime(.34, at); g.gain.exponentialRampToValueAtTime(.001, at + .2);
+  o.connect(g); g.connect(bus); o.start(at); o.stop(at + .22);
 }
+function sub(n, at, len, slide) {                     // 808: a sine driven into clipping, sometimes sliding
+  var o = osc('sine', hz(n)), dirt = ac.createWaveShaper(), g = ac.createGain(), end = at + len * SIXTEENTH;
+  dirt.curve = clip;
+  o.frequency.setValueAtTime(hz(n + 12), at); o.frequency.exponentialRampToValueAtTime(hz(n), at + .035);
+  if (slide) { o.frequency.setValueAtTime(hz(n), end - SIXTEENTH * 1.5); o.frequency.exponentialRampToValueAtTime(hz(n + slide), end - .02); }
+  g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.2, at + .008);
+  g.gain.exponentialRampToValueAtTime(.09, end - .04); g.gain.exponentialRampToValueAtTime(.0001, end);
+  o.connect(dirt); dirt.connect(g); g.connect(bus);
+  o.start(at); o.stop(end + .02);
+}
+function clap(at, vol) {
+  [0, .011, .022].forEach(function (d) { voice(noise(), at + d, .03, vol, .001, 'bandpass', 1700); });
+  voice(noise(), at + .03, .17, vol * .8, .002, 'bandpass', 1400, 900);
+}
+function rim(at, vol) { voice(osc('square', 1750), at, .035, vol, .001, 'bandpass', 1750); voice(noise(), at, .02, vol, .001, 'highpass', 3500); }
+function hat(at, vol, len) { voice(noise(), at, len || .035, vol, .001, 'highpass', 8500); }
+function bell(n, at, len, vol) {                      // two sour, inharmonic partials
+  var dur = len * SIXTEENTH;
+  voice(osc('square', hz(n), -9), at, dur, vol, .003, 'lowpass', 5200, 900);
+  voice(osc('square', hz(n), 11), at, dur, vol * .7, .003, 'lowpass', 4200, 700);
+  voice(osc('sine', hz(n) * 2.76), at, dur * .6, vol * .8, .002, 'highpass', 500);
+}
+// [step, midi note, length]; F G-flat and B natural are what make it sound wicked
+var RIFF = [
+  [[0, 77, 2], [3, 78, 2], [6, 77, 2], [10, 72, 3], [14, 73, 2]],
+  [[0, 77, 2], [3, 78, 2], [6, 80, 2], [8, 78, 2], [11, 77, 4]],
+  [[0, 77, 2], [3, 78, 2], [6, 77, 2], [10, 84, 2], [12, 83, 4]],
+  [[0, 80, 1], [2, 78, 1], [4, 77, 2], [7, 72, 2], [10, 71, 6]]
+];
+// [step, midi note, length, slide in semitones]
+var BASS = [
+  [[0, 29, 3], [3, 29, 3], [6, 29, 4], [10, 30, 3], [13, 29, 3]],
+  [[0, 29, 3], [3, 29, 3], [6, 32, 4], [10, 30, 6, -1]],
+  [[0, 29, 3], [3, 29, 3], [6, 29, 4], [10, 36, 6, -1]],
+  [[0, 25, 3], [3, 25, 3], [6, 24, 4], [10, 23, 6, 6]]
+];
 function playStep(n, at) {
-  var step = n % 16, bar = Math.floor(n / 16), ch = CHORDS[Math.floor(bar / 2) % CHORDS.length];
-  var full = bar % 16 >= 4;                                       // four bars of build-up, then everything
-  if (step === 0 && bar % 2 === 0) {                              // chord pad, held for two bars
-    ch.slice(1).forEach(function (m) {
-      [-11, 11].forEach(function (d) { voice(osc('sawtooth', hz(m), d), at, SIXTEENTH * 33, .016, 1.4, 'lowpass', 350, 1100); });
+  var step = n % 16, bar = Math.floor(n / 16), in4 = bar % 4, part = bar % 16;
+  var drop = bar >= 4 && part !== 15;                              // four bars of intro; the drums cut out every 16th bar
+  RIFF[in4].forEach(function (r) { if (r[0] === step) bell(r[1] - (bar < 4 ? 12 : 0), at, r[2] + 1, .03); });
+  if (step === 0) {                                                // low choir drone, a semitone rub on the last bar
+    [53, 56, in4 === 3 ? 59 : 60].forEach(function (m) {
+      [-14, 14].forEach(function (d) { voice(osc('sawtooth', hz(m), d), at, SIXTEENTH * 16, .008, .25, 'bandpass', 700, 450); });
     });
-    voice(osc('sine', hz(ch[0])), at, SIXTEENTH * 32, .09, .3, 'lowpass', 300);
   }
-  if (step % 2 === 0 || (full && step % 8 === 7))                 // bass pulse
-    voice(osc('sawtooth', hz(ch[0])), at, SIXTEENTH * 1.7, step % 4 === 0 ? .075 : .05, .008, 'lowpass', 700, 120);
-  if (step === 0 || step === 10 || (full && step === 7)) kick(at);
-  if (full && (step === 4 || step === 12)) voice(noise(), at, .26, .09, .003, 'bandpass', 1500, 700);   // snare
-  if (full && step % 2 === 1) voice(noise(), at, .045, step % 4 === 3 ? .03 : .018, .002, 'highpass', 7500);   // hats
-  if (bar % 8 === 7 && step === 0) voice(noise(), at, SIXTEENTH * 16, .05, SIXTEENTH * 14, 'bandpass', 300, 5000);   // riser
+  if (bar % 8 === 3 && step === 0 && bar < 4 || part === 15 && step === 0)
+    voice(noise(), at, SIXTEENTH * 16, .07, SIXTEENTH * 15, 'bandpass', 300, 6000);      // riser into the drop
+  if (bar >= 2 && bar < 4 && (step === 4 || step === 12)) clap(at, .07);
+  if (bar === 3 && step >= 12) rim(at, .06);
+  if (!drop) return;
+  BASS[in4].forEach(function (b) { if (b[0] === step) { sub(b[1], at, b[2], b[3]); kick(at); } });
+  if (step === 4 || step === 12) clap(at, .13);
+  if (step === 3 || step === 6 || step === 11 || step === 14) rim(at, .06);             // the jerk bounce
+  if (step % 2 === 0) hat(at, step % 4 === 2 ? .05 : .028);
+  if (step === 15 && in4 % 2 === 1 || step === 7 && in4 === 2) for (var i = 0; i < 3; i++) hat(at + i * SIXTEENTH / 3, .035, .025);
+  if (step === 10 && in4 === 3) voice(osc('sawtooth', 620), at, SIXTEENTH * 5, .03, .01, 'bandpass', 2400, 500);   // stab
 }
 function schedule() {
   if (!ac || document.hidden) return;
   if (!bus) {
-    bus = ac.createGain(); bus.connect(ac.destination);
+    var comp = ac.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .12;
+    bus = ac.createGain(); bus.connect(comp); comp.connect(ac.destination);
+    clip = new Float32Array(1024);
+    for (var k = 0; k < 1024; k++) clip[k] = Math.tanh((k / 511.5 - 1) * 4);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     var d = noiseBuf.getChannelData(0);
     for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -129,7 +191,7 @@ function start(n) {
   add(Bodies.rectangle(W, GROUND + 100, W * 6, 200, { isStatic: true, friction: .9, label: 'ground' }));
   things = LEVELS[n].items.map(function (it) {
     var cx = it.x, cy = GROUND - it.y - it.h / 2;
-    var o = { friction: .8, frictionStatic: 1.2, restitution: .05, density: MATS[it.m].density, slop: .02 };
+    var o = { friction: .8, frictionStatic: 1.2, restitution: .05, density: MATS[it.m].density, slop: .02, isStatic: it.m === 'iron' };
     var b = it.m === 'bot' ? Bodies.rectangle(cx, cy, it.w, it.h, Object.assign(o, { chamfer: { radius: 8 } })) : Bodies.rectangle(cx, cy, it.w, it.h, o);
     var t = { body: b, m: it.m, w: it.w, h: it.h, hp: MATS[it.m].hp, dead: false };
     b.thing = t; add(b); return t;
@@ -178,7 +240,7 @@ function explode(x, y, radius, dmg, kick) {
   things.forEach(function (t) {
     if (t.dead) return;
     var dx = t.body.position.x - x, dy = t.body.position.y - y, d = Math.hypot(dx, dy);
-    if (d > radius) return;
+    if (d > radius || t.m === 'iron') return;
     var f = 1 - d / radius * .6;
     Body.setVelocity(t.body, { x: t.body.velocity.x + dx / (d || 1) * kick * f, y: t.body.velocity.y + dy / (d || 1) * kick * f - 3 });
     hurt(t, dmg * f);
@@ -338,6 +400,7 @@ function drawThing(t) {
     if (t.m === 'wood') [-.18, .2].forEach(function (k) { line(wide ? [-w * .4, h * k, w * .35, h * k] : [w * k, -h * .4, w * k, h * .35], 'rgba(15,8,3,.6)', 2); });
     if (t.m === 'glass') line([-w * .3, h * .25, -w * .05, -h * .3], 'rgba(255,255,255,.9)', 3);
     if (t.m === 'stone') [[-.25, -.2], [.2, .25], [.3, -.3]].forEach(function (s) { circle(s[0] * w, s[1] * h, 2.5, '#20262d'); });
+    if (t.m === 'iron') [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) { circle(s[0] * (w / 2 - 8), s[1] * (h / 2 - 8), 3, '#8b939e'); });
     if (t.m === 'boom') { ctx.fillStyle = '#ffd45c'; ctx.font = '900 28px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', 0, 1); }
     if (hurtness > .3) line([-w * .2, -h * .45, 0, -h * .05, -w * .15, h * .1, w * .1, h * .45], 'rgba(0,0,0,.75)', 2);
   }
