@@ -111,8 +111,17 @@
   #abuseTimes.hidden { display: none; }
   #abuseKinds, #abuseMults, #abuseMode, #abuseTimes { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 
+  #acctList { display: grid; gap: 8px; margin-top: 10px; }
+  .acct { border: 1px solid #333; border-radius: 12px; padding: 10px 12px; }
+  .acct > button.who { all: unset; display: flex; gap: 8px; align-items: center; width: 100%; cursor: pointer; font-weight: 700; }
+  .acct > button.who:focus-visible { outline: 2px solid #888; }
+  .acct .flag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #333; color: #ddd; }
+  .acct .flag.bad { background: #7f1d1d; color: #fff; }
+  .acct .more { margin-top: 10px; display: grid; gap: 8px; }
+  .acct .more input { width: 90px; }
+
   /* ---------- Admin page (?mode=admin) ----------
-     No button. The page opens on the code box; once the code is accepted, the panels
+     No button. The page opens on the code box; once your account is accepted, the panels
      fill the whole page. */
   html.adminMode, html.adminMode body { background: #0f0f0f; }
   html.adminMode body {
@@ -132,7 +141,7 @@
     padding: 24px 32px;
     color: #fff;
   }
-  /* Before the code is entered, the code box sits in the middle of the page */
+  /* Before you're in, the log in box sits in the middle of the page */
   #panel:not(.signedIn) { justify-content: center; }
   /* Once signed in, the top (who is signed in, the tabs, the status line) stays in view while the page scrolls */
   #stickyTop { width: 100%; max-width: 880px; margin: 0 auto; }
@@ -689,16 +698,15 @@
         <button type="button" class="tab" role="tab" id="tab-sounds" data-tab="sounds" aria-controls="pane-sounds" aria-selected="false">Sounds</button>
         <button type="button" class="tab" role="tab" id="tab-traffic" data-tab="traffic" aria-controls="pane-traffic" aria-selected="false">Traffic</button>
         <button type="button" class="tab" role="tab" id="tab-site" data-tab="site" aria-controls="pane-site" aria-selected="false">Site</button>
+        <button type="button" class="tab" role="tab" id="tab-accounts" data-tab="accounts" aria-controls="pane-accounts" aria-selected="false">Accounts</button>
       </div>
       <div id="status"></div>
     </div>
 
     <div id="lockView">
-      <label for="code">Enter code</label>
-      <input id="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
-             data-lpignore="true" data-1p-ignore="true" data-form-type="other">
+      <p id="lockText">Checking your account...</p>
       <div class="row">
-        <button id="unlockBtn" class="btn primary" type="button">Unlock</button>
+        <button id="unlockBtn" class="btn primary" type="button">Log in</button>
       </div>
     </div>
 
@@ -829,6 +837,20 @@
         </div>
       </section>
 
+      <!-- ACCOUNTS (owner only) -->
+      <section class="tabPane" id="pane-accounts" role="tabpanel" aria-labelledby="tab-accounts" hidden>
+        <div class="block">
+          <h2>Accounts <span id="acctCount"></span></h2>
+          <div class="searchWrap">
+            <input id="acctSearch" type="search" placeholder="Search names..." aria-label="Search accounts"
+                   autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+          </div>
+          <div id="acctList"></div>
+          <div id="acctNote" role="status" class="hint"></div>
+          <div class="row"><button id="acctRefresh" class="linkBtn" type="button">refresh</button></div>
+        </div>
+      </section>
+
       <!-- SOUNDS -->
       <section class="tabPane" id="pane-sounds" role="tabpanel" aria-labelledby="tab-sounds" hidden>
         <div class="block" id="soundSection">
@@ -917,8 +939,7 @@
             <summary>Add a picture to flash</summary>
             <p>In <b>Effects</b>, press "Upload your own picture". It is saved to the <code>flashes</code> folder on the <code>main</code> branch, and is ready to flash once the site updates (a minute or two).</p>
             <p>It needs an upload key, pasted only once: on GitHub go to Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; <b>Fine-grained tokens</b> &rarr; Generate new token. Under <b>Repository access</b> pick only <code>jaxxedarchive2</code>, and under <b>Permissions</b> set <b>Contents</b> to <b>Read and write</b>. Copy it, paste it into the box, and keep it to yourself: anyone who has it can change the site.</p>
-            <p>So the panel can remember it, the database rules need this inside <code>"rules"</code> (Firebase console &rarr; Realtime Database &rarr; <b>Rules</b> &rarr; Publish):</p>
-            <p><code>"secrets": { "$code": { ".read": "root.child('adminKey').exists() &amp;&amp; $code === root.child('adminKey').val()", ".write": "root.child('adminKey').exists() &amp;&amp; $code === root.child('adminKey').val()" } },</code></p>
+            <p>The panel remembers it for your account only. The database rules need to be up to date.</p>
           </details>
           <details class="more">
             <summary>Add a sound</summary>
@@ -934,7 +955,7 @@
           </details>
           <details class="more">
             <summary>Get back in when pages are locked</summary>
-            <p>Locking covers every page, the menu too. On the locked menu, press and hold the bottom left corner for 1 second to open this panel. It still asks for the code.</p>
+            <p>Locking covers every page, the menu too. On the locked menu, press and hold the bottom left corner for 1 second to open this panel. Only the owner and mods get in.</p>
           </details>
           <details class="more">
             <summary>What moderators can do</summary>
@@ -1105,6 +1126,9 @@
     return { question, options, seconds };
   }
 
+  let auth = null, authApi = null;   // admin panel only
+  const OWNER_UID = "NuyMrQIZfeMc0x1mk3eY8CwZsHa2";
+
   async function main() {
     dbg("build", BUILD);
     dbg("mode", mode);
@@ -1138,9 +1162,14 @@
       return;
     }
     dbg("config file", "ok");
-    const app = initializeApp(firebaseConfig);
+    // the admin panel uses the same app name as the site's accounts, so it is signed in as whoever is logged in
+    const app = mode === "admin" ? initializeApp(firebaseConfig, "inkriot") : initializeApp(firebaseConfig);
     const db = getDatabase(app);
-    if (mode === "admin") startAdmin(db);
+    if (mode === "admin") {
+      const A = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+      authApi = A; auth = A.getAuth(app);
+      startAdmin(db);
+    }
     else if (mode === "count") startCount(db, firebaseConfig.databaseURL);
     else startBanner(db, firebaseConfig.databaseURL);
   }
@@ -1927,16 +1956,11 @@
     const lockView = $("lockView");
     const menuView = $("menuView");
     const status = $("status");
-    const codeInput = $("code");
-    // A browser that can't mask a text box would show the code in plain letters, so it gets a password box instead.
-    if (!(window.CSS && CSS.supports && (CSS.supports("-webkit-text-security", "disc") || CSS.supports("text-security", "disc")))) {
-      codeInput.type = "password";
-    }
     const msgInput = $("msg");
     const soundList = $("soundList");
     const soundSearch = $("soundSearch");
     let allSounds = []; // every audio file found in the sounds folder (the search filters this list)
-    let key = null; // the code for this session (also saved in this browser, see SAVE_NAME below)
+    let key = null; // set once signed in
     let role = null; // "admin" (everything) or "mod" (notifications + live traffic only)
     let stopTraffic = null; // call this to stop watching live traffic
     let stopVisits = null;  // call this to stop watching recent traffic
@@ -1954,33 +1978,8 @@
     let lastPollSig = "";   // what the results list currently shows
     const serverNow = () => Date.now() + serverOffset;
 
-    // Stay signed in: the code is remembered in this browser for SAVE_DAYS days (localStorage).
-    // If the browser blocks that (some embeds and private windows do), it is kept for as long as this
-    // tab stays open instead (sessionStorage), which still survives a refresh. The code is never put in
-    // a cookie, so it is never sent to the server. The database still checks the code every time, so a
-    // wrong or changed code just ends up at the code box.
-    const SAVE_NAME = "adminSavedCode";
-    const SAVE_DAYS = 30;
-    // Returns "browser" (kept for SAVE_DAYS days), "tab" (kept until the tab closes) or null (couldn't save).
-    function saveCode(code) {
-      const raw = JSON.stringify({ code, exp: Date.now() + SAVE_DAYS * 86400000 });
-      try { localStorage.setItem(SAVE_NAME, raw); if (localStorage.getItem(SAVE_NAME) === raw) return "browser"; } catch (e) {}
-      try { sessionStorage.setItem(SAVE_NAME, raw); if (sessionStorage.getItem(SAVE_NAME) === raw) return "tab"; } catch (e) {}
-      return null;
-    }
-    function loadSavedCode() {
-      for (const store of ["localStorage", "sessionStorage"]) {
-        try {
-          const s = JSON.parse(window[store].getItem(SAVE_NAME) || "null");
-          if (s && typeof s.code === "string" && s.exp > Date.now()) return s.code;
-        } catch (e) {}
-      }
-      return null;
-    }
-    function forgetCode() {
-      try { localStorage.removeItem(SAVE_NAME); } catch (e) {}
-      try { sessionStorage.removeItem(SAVE_NAME); } catch (e) {}
-    }
+    // old saved admin codes aren't used any more
+    try { localStorage.removeItem("adminSavedCode"); sessionStorage.removeItem("adminSavedCode"); } catch (e) {}
 
     const setStatus = (msg, kind) => { status.textContent = msg || ""; status.className = kind || ""; };
     const isDenied = (e) =>
@@ -2035,12 +2034,13 @@
     }
 
     function signOut() {
-      forgetCode(); // signing out also forgets the saved code
+      authApi.signOut(auth).catch(() => {});
       key = null;
       role = null;
       updateSendCooldown(); // role is null now: stops the timer and resets the button
-      codeInput.value = "";
       msgInput.value = "";
+      showLocked("Log in with an account that has access.", true);
+      $("acctList").textContent = "";
       soundList.textContent = "";
       soundSearch.value = "";
       allSounds = [];
@@ -2088,7 +2088,6 @@
       resetClear();
       goOffline(db); // free the connection slot
       window.scrollTo(0, 0);
-      codeInput.focus();
     }
 
     $("signOutBtn").addEventListener("click", signOut);
@@ -2124,64 +2123,186 @@
       deviceOk = true;
     }
 
-    async function unlock(saved) {
-      const auto = typeof saved === "string";   // true when signing in from the saved code
-      const attempt = auto ? saved : normalize(codeInput.value);
-      if (!attempt) return;
-      try { await deviceCheck(); }
-      catch (e) {
-        setStatus("Locked. Press Unlock to verify with Face ID, your fingerprint or your passkey.", "err");
-        return;
-      }
-      setStatus("Checking...");
+    function showLocked(text, canPress) {
+      $("lockText").textContent = text;
+      $("unlockBtn").classList.toggle("hidden", !canPress);
+      $("unlockBtn").textContent = auth.currentUser ? "Unlock" : "Log in";
+    }
+
+    // Who gets in: the owner's account, and accounts on the mod list. The database checks the same thing.
+    let unlocking = false;
+    async function unlock() {
+      if (unlocking) return;
+      unlocking = true;
       try {
+        await auth.authStateReady();
+        const user = auth.currentUser;
+        if (!user) { showLocked("Log in with an account that has access.", true); return; }
+        try { await deviceCheck(); }
+        catch (e) { showLocked("Locked. Verify with Face ID, your fingerprint or your passkey.", true); return; }
+        setStatus("Checking...");
         goOnline(db);
-        // The database only accepts these writes if the code matches. "ping" is admin-only;
-        // "modping" accepts the admin code or the moderator code. No codes live in this file.
-        const probe = (node) => withTimeout(set(ref(db, node), { key: attempt, t: Date.now() }), 8000);
-        try {
-          await probe("ping");
-          role = "admin";
-        } catch (e1) {
-          if (!isDenied(e1)) throw e1;
-          await probe("modping"); // throws "denied" too if the code is wrong
+        if (user.uid === OWNER_UID) role = "admin";
+        else {
+          const s = await withTimeout(get(ref(db, "staff/" + user.uid)), 8000);
+          if (s.val() !== true) { showLocked("This account doesn't have access to the panel.", false); setStatus(""); return; }
           role = "mod";
         }
-        key = attempt;
-        const where = saveCode(attempt);
-        dbg("saved sign-in", where === "browser" ? "saved for " + SAVE_DAYS + " days"
-                           : where === "tab" ? "saved for this tab only (browser blocks long-term storage)"
-                           : "NOT saved (browser blocked storage)");
+        key = "account";   // the database checks who is logged in; this only fills the old "key" field
         applyRole();
-        codeInput.value = "";
         lockView.classList.add("hidden");
         menuView.classList.remove("hidden");
         panel.classList.add("signedIn");
         readRecent();
         renderRecent();
-        if (where === "browser") setStatus("");
-        else if (where === "tab") setStatus("Signed in. This browser only keeps the code until this tab is closed.", "ok");
-        else setStatus("Signed in, but this browser blocked saving the code, so it will ask again after a refresh.", "err");
-        if (!$("pane-message").hidden) msgInput.focus();
-        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startBoostWatch(); }
+        setStatus("");
+        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startBoostWatch(); loadAccounts(); }
         startTraffic();
         startVisits();
         startMsgWatch();
         startPollWatch();
       } catch (e) {
-        if (isDenied(e)) forgetCode(); // a wrong or changed code is never kept
-        setStatus(
-          isDenied(e) ? (auto ? "Saved sign-in expired. Enter the code again." : "Wrong code.")
-                      : "Couldn't reach the server. Try again.",
-          "err"
-        );
+        showLocked(isDenied(e) ? "The database refused. Publish the new database rules, then try again." : "Couldn't reach the server. Try again.", true);
+        setStatus("");
+      } finally { unlocking = false; }
+    }
+    function logIn() {
+      const go = () => window.JXAccount.open().then((ok) => { if (ok) location.reload(); });
+      if (window.JXAccount) return go();
+      const s = document.createElement("script");
+      s.src = "account.js?v=2026-12-17a";
+      s.onload = go;
+      s.onerror = () => setStatus("Couldn't load the log in window.", "err");
+      document.head.appendChild(s);
+    }
+    $("unlockBtn").addEventListener("click", () => (auth.currentUser ? unlock() : logIn()));
+
+    // ----- accounts (owner only): ban, ask for a new name, mods, coins and level -----
+    // Names come from the directory (written each time somebody logs in) plus Ink Riot's board and profiles.
+    // Passwords can't be seen, reset or deleted from here.
+    let accounts = [], bans = {}, renames = {}, staff = {}, openAcct = "";
+    const FIRST_MODS = ["MB9zWezmy1ZCrDey1xMoPAhY1c73", "uTPxF4eKwOPyh5yzDZEbdDs1W2A2", "9cc6rLFBXuVCBnYGUHhavWWXIhD3"];
+    const read = async (path) => (await withTimeout(get(ref(db, path)), 10000)).val();
+    const acctNote = (t) => { $("acctNote").textContent = t || ""; };
+    async function loadAccounts() {
+      acctNote("Loading...");
+      try {
+        const [dir, board, profiles, b, m, st] = await Promise.all(["directory", "inkriot/board", "inkriot/profiles", "bans", "mustRename", "staff"].map(read));
+        bans = b || {}; renames = m || {}; staff = st || {};
+        if (!st) {   // first time: the accounts that already have MOD tags in Ink Riot
+          const first = {};
+          FIRST_MODS.forEach((id) => { first[id] = true; });
+          await set(ref(db, "staff"), first);
+          staff = first;
+        }
+        const names = {};
+        [board, profiles, dir].forEach((src) => Object.entries(src || {}).forEach(([id, v]) => { if (v && v.name) names[id] = v.name; }));
+        Object.keys(Object.assign({}, bans, staff)).forEach((id) => { if (!names[id]) names[id] = "(no name yet) " + id.slice(0, 6); });
+        accounts = Object.entries(names).map(([id, name]) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name));
+        acctNote("");
+        renderAccounts();
+      } catch (e) {
+        acctNote(isDenied(e) ? "The database refused. Publish the new database rules." : "Couldn't load accounts. Try refresh.");
       }
     }
-    $("unlockBtn").addEventListener("click", () => unlock(codeInput.value ? undefined : loadSavedCode() || undefined));
-    codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") unlock(); });
-    codeInput.focus(); // the page opens straight on the code box
+    function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+    async function act(text, run) {
+      acctNote("Saving...");
+      try { await run(); renderAccounts(); acctNote(text); }
+      catch (e) { acctNote(isDenied(e) ? "The database refused that." : "Couldn't save. Try again."); }
+    }
+    function actionButton(label, confirmFirst, run) {
+      const b = el("button", "btn", label);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        if (confirmFirst && b.textContent === label) { b.textContent = "Tap again to confirm"; setTimeout(() => { b.textContent = label; }, 3000); return; }
+        run();
+      });
+      return b;
+    }
+    function accountDetails(a) {
+      const box = el("div", "more");
+      box.append(el("div", "hint", "Account id: " + a.id));
+      if (a.id !== OWNER_UID) {
+        const banned = !!bans[a.id];
+        box.append(actionButton(banned ? "Unban" : "Ban", !banned, () => act(banned ? a.name + " is unbanned." : a.name + " is banned.", async () => {
+          if (banned) { await set(ref(db, "bans/" + a.id), null); delete bans[a.id]; return; }
+          await set(ref(db, "bans/" + a.id), Date.now()); bans[a.id] = Date.now();
+          await Promise.all(["inkriot/online/", "inkriot/board/"].map((p) => set(ref(db, p + a.id), null).catch(() => {})));
+        })));
+        if (renames[a.id]) {
+          box.append(actionButton("Cancel the name change", false, () => act("Cancelled.", async () => {
+            await set(ref(db, "mustRename/" + a.id), null);
+            await set(ref(db, "renameTo/" + a.id), null);
+            delete renames[a.id];
+          })));
+        } else {
+          const line = el("div", "row"), input = document.createElement("input");
+          input.type = "text"; input.maxLength = 14; input.placeholder = "New name"; input.setAttribute("aria-label", "New name for " + a.name);
+          input.autocomplete = "off"; input.spellcheck = false; input.style.width = "170px";
+          line.append(input, actionButton("Rename", false, () => {
+            const next = input.value.trim();
+            if (!/^[A-Za-z0-9_]{3,14}$/.test(next)) return acctNote("Names are 3 to 14 letters, numbers or _.");
+            if (accounts.some((x) => x.name.toLowerCase() === next.toLowerCase())) return acctNote("Somebody already has that name.");
+            act(a.name + " will be renamed to " + next + " the next time they're on.", async () => {
+              await set(ref(db, "renameTo/" + a.id), next);
+              await set(ref(db, "mustRename/" + a.id), a.name);
+              renames[a.id] = a.name;
+            });
+          }));
+          box.append(line);
+        }
+        const mod = !!staff[a.id];
+        box.append(actionButton(mod ? "Remove mod" : "Make mod", true, () => act(mod ? a.name + " is no longer a mod." : a.name + " is now a mod.", async () => {
+          await set(ref(db, "staff/" + a.id), mod ? null : true);
+          if (mod) delete staff[a.id]; else staff[a.id] = true;
+        })));
+      }
+      const stats = el("div", "row");
+      stats.append(el("span", "hint", "Loading Ink Riot stats..."));
+      box.append(stats);
+      read("inkriot/accounts/" + a.id).then((v) => {
+        stats.textContent = "";
+        if (!v) { stats.append(el("span", "hint", "Hasn't played Ink Riot.")); return; }
+        const num = (label, value, min, max) => {
+          const l = el("label", "", label + " "), i = document.createElement("input");
+          i.type = "number"; i.min = min; i.max = max; i.value = value; l.append(i); stats.append(l);
+          return () => Math.min(max, Math.max(min, Math.round(Number(i.value) || 0)));
+        };
+        const coins = num("Coins", v.coins, 0, 1000000), level = num("Level", v.lv, 1, 99);
+        stats.append(actionButton("Save", false, () => act("Saved. It shows the next time they open Ink Riot.", async () => {
+          const data = { coins: coins() };
+          const lv = level();
+          if (lv !== v.lv) { data.lv = lv; data.xp = 25 * (lv - 1) * (lv + 2); }
+          await update(ref(db, "inkriot/accounts/" + a.id), data);
+        })));
+      }).catch(() => { stats.textContent = "Couldn't read their stats."; });
+      return box;
+    }
+    function renderAccounts() {
+      const q = $("acctSearch").value.trim().toLowerCase(), list = $("acctList");
+      list.textContent = "";
+      $("acctCount").textContent = accounts.length;
+      const found = accounts.filter((a) => a.name.toLowerCase().includes(q));
+      found.slice(0, 60).forEach((a) => {
+        const row = el("div", "acct"), head = el("button", "who");
+        head.type = "button";
+        head.append(el("span", "", a.name));
+        if (a.id === OWNER_UID) head.append(el("span", "flag", "OWNER"));
+        if (staff[a.id]) head.append(el("span", "flag", "MOD"));
+        if (bans[a.id]) head.append(el("span", "flag bad", "BANNED"));
+        if (renames[a.id]) head.append(el("span", "flag bad", "RENAME WAITING"));
+        head.addEventListener("click", () => { openAcct = openAcct === a.id ? "" : a.id; renderAccounts(); });
+        row.append(head);
+        if (openAcct === a.id) row.append(accountDetails(a));
+        list.append(row);
+      });
+      if (found.length > 60) list.append(el("div", "hint", "Search to see the other " + (found.length - 60) + "."));
+    }
+    $("acctSearch").addEventListener("input", renderAccounts);
+    $("acctRefresh").addEventListener("click", loadAccounts);
 
-    // Writes to /message or /sound. Firebase checks the code again on its side.
+    // Writes to /message or /sound. Firebase checks the account on its side.
     async function publish(node, publicData, okText, deniedText) {
       setStatus("Sending...");
       try {
@@ -2191,7 +2312,7 @@
         return true;
       } catch (e) {
         setStatus(
-          isDenied(e) ? (deniedText || "Code rejected. Close and unlock again.") : "Couldn't reach the server. Try again.",
+          isDenied(e) ? (deniedText || "The database refused. Check the new rules are published.") : "Couldn't reach the server. Try again.",
           "err"
         );
         return false;
@@ -2979,11 +3100,9 @@
     $("flashRefreshBtn").addEventListener("click", loadFlashes);
 
     // ----- upload your own picture: saved into the flashes folder with a GitHub upload key. -----
-    // The key is pasted once and kept in the database at secrets/<admin code>/github, so it fills itself in
+    // The key is pasted once and kept in the database at secrets/account/github, so it fills itself in
     // on every device after signing in. It is never in this file or in this browser's storage.
-    // Database rules it needs, beside the other top-level rules:
-    //   "secrets": { "$code": { ".read": "root.child('adminKey').exists() && $code === root.child('adminKey').val()",
-    //                           ".write": the same as .read } }
+    // The database rules only let the owner's account read it.
     const uploadKeyRef = () => ref(db, "secrets/" + key + "/github");
     async function loadUploadKey() {
       try {
@@ -3800,11 +3919,8 @@
       );
     });
 
-    // Sign in automatically if this browser has a saved, unexpired code
-    const savedCode = loadSavedCode();
-    dbg("saved sign-in", savedCode ? "found, signing in" : "none saved in this browser");
-    if (savedCode) unlock(savedCode);
-    else forgetCode();
+    // go straight in when this browser is already logged in to an account with access
+    unlock();
   }
 
   main();

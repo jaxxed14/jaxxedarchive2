@@ -42,9 +42,52 @@
   function emit(u) {
     var next = shape(u), same = user !== undefined && JSON.stringify(next) === JSON.stringify(user);
     user = next;
+    if (!same) moderate();
     readyDone(user);
     if (!same) listeners.slice().forEach(function (f) { try { f(user); } catch (e) { console.error(e); } });
   }
+  /* ---------- moderation: what the owner set for this account in the admin panel ---------- */
+  var modRefs = [];
+  var ONLINE_GAME = /\/(chess|duel-wordle|ink-riot)\//.test(location.pathname);
+  function watch(path, f) {
+    var r = DB.ref(path);
+    r.on('value', function (s) { f(s.val()); }, function () {});     // refused = the new rules aren't published yet
+    modRefs.push(r);
+  }
+  function moderate() {
+    if (!DB) return;
+    modRefs.forEach(function (r) { r.off('value'); }); modRefs = [];
+    var u = user;
+    if (!u) {
+      // a device that had a banned account stays out of the online games until that account is unbanned
+      var was = get('l', 'jxBanned');
+      if (was) watch('bans/' + was, function (v) { if (v) blocked(); else { put('l', 'jxBanned', ''); unblock(); } });
+      return;
+    }
+    DB.ref('directory/' + u.uid).set({ name: u.name, seen: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
+    watch('bans/' + u.uid, function (v) {
+      if (!v || u.uid === OWNER_UID) return;
+      put('l', 'jxBanned', u.uid);
+      signOut().then(blocked, blocked);
+    });
+    watch('mustRename/' + u.uid, function (old) {
+      if (!old || !user) return;
+      if (String(old).toLowerCase() !== user.name.toLowerCase()) ['mustRename/', 'renameTo/'].forEach(function (p) { DB.ref(p + u.uid).remove().catch(function () {}); });
+      else forceRename();
+    });
+  }
+  var wall = null;
+  function blocked() {
+    if (!ONLINE_GAME || wall) return;
+    wall = document.createElement('dialog');
+    wall.style.cssText = 'border:1px solid #633;border-radius:16px;background:#1c1c1c;color:#f1f1f1;padding:24px;max-width:340px;text-align:center;font:400 15px/1.5 system-ui,sans-serif';
+    wall.innerHTML = '<h2 style="margin:0 0 8px">You are banned</h2><p>The owner has banned this account from online games.</p><a href="../archive/" style="color:#8ab4ff">Back to the menu</a>';
+    wall.addEventListener('cancel', function (e) { e.preventDefault(); });
+    document.body.appendChild(wall);
+    wall.showModal();
+  }
+  function unblock() { if (wall) { wall.close(); wall.remove(); wall = null; } }
+
   function script(part, have) {
     if (have()) return Promise.resolve();
     return new Promise(function (ok, no) {
@@ -303,7 +346,13 @@
     var h = Math.ceil(ms / 3600000);
     return h > 24 ? Math.ceil(ms / 86400000) + ' days' : h + (h === 1 ? ' hour' : ' hours');
   }
-  function renameView() {
+  // the owner asked for a new name: the window can't be skipped, only logged out of
+  function forceRename() {
+    var go = function (s) { if (user) renameView(true, s && s.val()); };
+    DB.ref('renameTo/' + user.uid).once('value').then(go, function () { go(null); });
+  }
+  function renameView(forced, given) {
+    forced = forced === true;
     var left = 0;
     var b = form({
       title: 'Change username', go: 'Change it: −5 coins',
@@ -312,15 +361,27 @@
         field('pw', 'Your password', 'current-password'),
       check: function (f) {
         var n = f.next.value.trim();
+        if (forced && n.toLowerCase() === user.name.toLowerCase()) return 'Pick a different name.';
         if (left) return 'You changed your name recently. You can change it again in ' + waitText(left) + '.';
         if (n === user.name) return "That's already your username.";
         // the owner may use the reserved name
-        var bad = user.uid === OWNER_UID && /^[A-Za-z0-9_]{3,14}$/.test(n) ? '' : validName(n);
+        var bad = (given && n === given) || user.uid === OWNER_UID && /^[A-Za-z0-9_]{3,14}$/.test(n) ? '' : validName(n);
         return bad || (f.pw.value ? '' : 'Type your password to confirm.');
       },
       run: function (f) { return rename(f.next.value.trim(), f.pw.value); },
       fail: renameErr
     });
+    if (forced) {
+      b.querySelector('p').textContent = given ? 'The owner changed your username to ' + given + '. Type your password to switch. You will log in with the new name.'
+        : 'The owner says your name has to change before you keep playing.';
+      b.querySelector('.go').textContent = 'Change it';
+      if (given) { var box2 = b.querySelector('[name=next]'); box2.value = given; box2.readOnly = true; }
+      var back = b.querySelector('[data-back]');
+      back.textContent = 'Log out';
+      back.onclick = function () { signOut().then(function () { shut(false); }); };
+      box.addEventListener('cancel', function () { setTimeout(forceRename, 0); });
+      return;
+    }
     if (DB) DB.ref('inkriot/accounts/' + user.uid + '/renamedAt').once('value').then(function (s) {
       left = s.val() ? Math.max(0, s.val() + RENAME_GAP - now()) : 0;
       if (left && box === b) {

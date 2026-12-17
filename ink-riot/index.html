@@ -268,7 +268,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="../shared/account.js?v=2026-12-16d"></script>
+<script src="../shared/account.js?v=2026-12-17a"></script>
 <script>
 (function () {
 'use strict';
@@ -300,6 +300,8 @@ const SHADOW_UIDS = ['uTPxF4eKwOPyh5yzDZEbdDs1W2A2', 'MB9zWezmy1ZCrDey1xMoPAhY1c
 const canClone = uid => uid === OWNER_UID || SHADOW_UIDS.includes(uid);
 const isOwner = () => me.id === OWNER_UID;
 const MOD_UIDS = ['MB9zWezmy1ZCrDey1xMoPAhY1c73', 'uTPxF4eKwOPyh5yzDZEbdDs1W2A2', '9cc6rLFBXuVCBnYGUHhavWWXIhD3'];
+// the admin panel's mod list replaces the built-in one once it loads
+JXAccount.ready.then(u => { if (u) firebase.app('inkriot').database().ref('staff').once('value').then(s => { if (s.val()) MOD_UIDS.splice(0, MOD_UIDS.length, ...Object.keys(s.val())); }).catch(() => {}); });
 const ownTag = id => (id === OWNER_UID ? '<span class="own">OWNER</span>' : '') + (MOD_UIDS.includes(id) ? '<span class="own mod">MOD</span>' : '');
 
 /* ---------- sound (synthesized) ---------- */

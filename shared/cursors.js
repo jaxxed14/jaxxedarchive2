@@ -16,13 +16,7 @@
  *   - Settings: "Show other cursors", "Cursor opacity", "Show my cursor to others",
  *     "Your cursor" (name, colour).
  *
- * Tags (OWNER / MOD)
- *   A cursor only gets a tag if the person is signed in to the admin panel in this browser (the panel
- *   keeps the sign-in code in localStorage "adminSavedCode"). The code is tried on the same "ping" /
- *   "modping" nodes the panel uses: "ping" accepts only the admin code, "modping" the admin or the
- *   moderator code. The code is then written to cursorKeys/<id>, a node nobody can read, and the database
- *   rules (see the comment at the bottom of this file) only accept tag "owner" / "mod" on a cursor when that
- *   code matches. Nobody can give themselves a tag by editing the page.
+ * Tags (OWNER / MOD): from the logged-in account, see checkRole().
  *
  * Data (Firebase Realtime Database)
  *   cursors/<id>     { x, y, t, n?, c?, g?, k?, s?, h? }
@@ -62,7 +56,7 @@
   var HIT = 34;               // px: how close a tap has to be to somebody's marker to wave at them
   var MAX_SHOWN = 40;         // never listen to more cursors than this
   var NAME_MAX = 16;
-  var SAVE_NAME = 'adminSavedCode';   // where shared/index.html (the admin panel) keeps its sign-in
+  var API_KEY = 'AIzaSyC7_n5f5x1a1bz8Cko_3E7nzhX4sBp362w', OWNER_UID = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
 
   var COLORS = ['#ff5d5d', '#ff9a3c', '#f2c230', '#5ccf6a', '#2fc4b2', '#4aa8ff', '#7a7cff', '#b36cff', '#ff6cc0', '#9aa4b2'];
 
@@ -416,31 +410,30 @@
     }).catch(function () { loading = false; broken = true; });
   }
 
-  function savedCode() {
-    var stores = ['localStorage', 'sessionStorage'], i, s;
-    for (i = 0; i < stores.length; i++) {
-      try {
-        s = JSON.parse(window[stores[i]].getItem(SAVE_NAME) || 'null');
-        if (s && typeof s.code === 'string' && s.code && s.exp > Date.now()) return s.code;
-      } catch (e) {}
-    }
-    return null;
-  }
-
-  // Works out the tag the same way the admin panel decides its access, then files the code for the rules.
+  // The tag follows the logged-in account: the owner, or an account on the admin panel's mod list.
+  // cursorKeys/<id> records which account this cursor is, and the database only lets an account record itself.
   function checkRole() {
-    var code = savedCode();
     role = '';
     tagRejected = false;
-    if (!code) return Promise.resolve();
-    var probe = function (node) { return F.set(F.ref(db, node), { key: code, t: Date.now() }); };
-    return probe('ping').then(function () { role = 'owner'; }, function (e) {
-      if (!denied(e)) throw e;
-      return probe('modping').then(function () { role = 'mod'; });
-    }).then(function () {
-      var keyRef = F.ref(db, 'cursorKeys/' + myId);
-      F.onDisconnect(keyRef).remove().catch(noop);
-      return F.set(keyRef, { key: code });
+    var imp = new Function('u', 'return import(u)');
+    return Promise.all([imp(SDK_URL + 'firebase-app.js'), imp(SDK_URL + 'firebase-auth.js')]).then(function (m) {
+      var app;
+      try { app = m[0].initializeApp({ apiKey: API_KEY, authDomain: PROJECT_ID + '.firebaseapp.com', databaseURL: DB_URL, projectId: PROJECT_ID }, 'inkriot'); }
+      catch (e) { app = m[0].getApp('inkriot'); }
+      var auth = m[1].getAuth(app);
+      return auth.authStateReady().then(function () {
+        var u = auth.currentUser;
+        if (!u) return;
+        var adb = F.getDatabase(app);
+        var mod = u.uid === OWNER_UID ? Promise.resolve(false) : F.get(F.ref(adb, 'staff/' + u.uid)).then(function (s) { return s.val() === true; });
+        return mod.then(function (isMod) {
+          var is = u.uid === OWNER_UID ? 'owner' : isMod ? 'mod' : '';
+          if (!is) return;
+          var keyRef = F.ref(adb, 'cursorKeys/' + myId);
+          F.onDisconnect(keyRef).remove().catch(noop);
+          return F.set(keyRef, { key: u.uid }).then(function () { role = is; });
+        });
+      });
     }).catch(function () { role = ''; }).then(function () {
       window.jxCursorTag = role;
       window.dispatchEvent(new Event('jx-cursor-tag'));
@@ -598,50 +591,10 @@
     lastProfile = [myName(), myColor()].join('|');
 
     // signing in to (or out of) the admin panel in another part of the site changes the tag
-    window.addEventListener('storage', function (e) {
-      if (e.key !== SAVE_NAME || !F) return;
-      checkRole().then(pushProfile);
-    });
-
     window.jxCursors = { reserved: reserved, cleanName: cleanName, colors: COLORS, nameMax: NAME_MAX };
     sync();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
-  /* ── database rules ──
-   * Add these two blocks next to your other nodes in Firebase console > Realtime Database > Rules, then Publish.
-   * (Already have them? Only add the three lines for "k", "s" and "h" inside "$id". Without them the cursors still
-   * work, but fingers show as arrows and there are no tap ripples or waves.)
-   * A tag is only accepted when the code filed in cursorKeys/<id> is the admin code (adminKey, the same one "ping"
-   * checks) for "owner", or the moderator code for "mod" (written out the same way your modping rule writes it:
-   * replace YOUR_MOD_CODE; keep the real code out of this file, the repo is public).
-   *
-   *   "cursors": {
-   *     ".read": true,
-   *     ".indexOn": ["t"],
-   *     "$id": {
-   *       ".write": true,
-   *       ".validate": "newData.hasChildren(['x', 'y', 't'])",
-   *       "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1.5" },
-   *       "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 200000" },
-   *       "t": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
-   *       "n": { ".validate": "newData.isString() && newData.val().length <= 16" },
-   *       "c": { ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F]{6}$/)" },
-   *       "k": { ".validate": "newData.val() === 't'" },
-   *       "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000" },
-   *       "h": { ".validate": "newData.isString() && newData.val().length >= 6 && newData.val().length <= 20" },
-   *       "g": { ".validate": "(newData.val() === 'owner' && root.child('adminKey').exists() && root.child('cursorKeys').child($id).child('key').val() === root.child('adminKey').val()) || (newData.val() === 'mod' && root.child('cursorKeys').child($id).child('key').val() === 'YOUR_MOD_CODE')" },
-   *       "$other": { ".validate": false }
-   *     }
-   *   },
-   *   "cursorKeys": {
-   *     ".read": false,
-   *     "$id": {
-   *       ".write": true,
-   *       ".validate": "newData.hasChildren(['key']) && newData.child('key').isString() && newData.child('key').val().length < 100",
-   *       "key": { ".validate": "newData.isString()" },
-   *       "$other": { ".validate": false }
-   *     }
-   *   }
-   */
+  /* The database rules for cursors live in the Firebase console. */
 })();
