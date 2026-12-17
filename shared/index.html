@@ -915,7 +915,9 @@
           <details class="more">
             <summary>Add a picture to flash</summary>
             <p>In <b>Effects</b>, press "Upload your own picture". It is saved to the <code>flashes</code> folder on the <code>main</code> branch, and is ready to flash once the site updates (a minute or two).</p>
-            <p>It needs an upload key, once per visit: on GitHub go to Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; <b>Fine-grained tokens</b> &rarr; Generate new token. Under <b>Repository access</b> pick only <code>jaxxedarchive2</code>, and under <b>Permissions</b> set <b>Contents</b> to <b>Read and write</b>. Copy it, paste it into the box, and keep it to yourself: anyone who has it can change the site.</p>
+            <p>It needs an upload key, pasted only once: on GitHub go to Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; <b>Fine-grained tokens</b> &rarr; Generate new token. Under <b>Repository access</b> pick only <code>jaxxedarchive2</code>, and under <b>Permissions</b> set <b>Contents</b> to <b>Read and write</b>. Copy it, paste it into the box, and keep it to yourself: anyone who has it can change the site.</p>
+            <p>So the panel can remember it, add this in the Firebase console under Realtime Database &rarr; <b>Rules</b>, inside <code>"rules"</code>, with your admin code in place of <code>CODE</code> (both places), then press Publish:</p>
+            <p><code>"secrets": { "$code": { ".read": "$code === 'CODE'", ".write": "$code === 'CODE'" } },</code></p>
           </details>
           <details class="more">
             <summary>Add a sound</summary>
@@ -956,12 +958,12 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getDatabase, ref, onValue, set, push, update, serverTimestamp, increment, onDisconnect, goOffline, goOnline }
+  import { getDatabase, ref, get, onValue, set, push, update, serverTimestamp, increment, onDisconnect, goOffline, goOnline }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-12-16-a"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-16-b"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -2047,6 +2049,8 @@
       $("flashCount").textContent = "";
       $("flashNote").textContent = "";
       $("flashSearch").value = "";
+      $("flashKey").value = "";
+      $("flashUploadNote").textContent = "";
       flashAll = [];
       $("soundNote").textContent = "";
       $("onlineChip").textContent = "";
@@ -2157,7 +2161,7 @@
         else if (where === "tab") setStatus("Signed in. This browser only keeps the code until this tab is closed.", "ok");
         else setStatus("Signed in, but this browser blocked saving the code, so it will ask again after a refresh.", "err");
         if (!$("pane-message").hidden) msgInput.focus();
-        if (role === "admin") { loadSounds(); loadFlashes(); startLoadingWatch(); startSpecialWatch(); startBoostWatch(); }
+        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startBoostWatch(); }
         startTraffic();
         startVisits();
         startMsgWatch();
@@ -2971,9 +2975,33 @@
     }
     $("flashRefreshBtn").addEventListener("click", loadFlashes);
 
-    // ----- upload your own picture: saved into the flashes folder with a GitHub key the admin pastes in.
-    // The key is never saved by this page (every game on the site could read it if it were), only kept
-    // in the box while the panel is open. The browser's password manager can remember it. -----
+    // ----- upload your own picture: saved into the flashes folder with a GitHub upload key. -----
+    // The key is pasted once and kept in the database at secrets/<admin code>/github, so it fills itself in
+    // on every device after signing in. It is never in this file or in this browser's storage.
+    // Database rules it needs (put the admin code in place of CODE), beside the other top-level rules:
+    //   "secrets": { "$code": { ".read": "$code === 'CODE'", ".write": "$code === 'CODE'" } }
+    const uploadKeyRef = () => ref(db, "secrets/" + key + "/github");
+    async function loadUploadKey() {
+      try {
+        const snap = await withTimeout(get(uploadKeyRef()), 8000);
+        if (role === "admin" && snap.exists() && !$("flashKey").value) {
+          $("flashKey").value = snap.val();
+          uploadNote("Upload key filled in.");
+        }
+      } catch (e) { console.error(e); }   // no rules for it yet: the box just stays empty
+    }
+    async function saveUploadKey() {
+      const value = $("flashKey").value.trim();
+      if (role !== "admin" || !value) return;
+      try {
+        await withTimeout(set(uploadKeyRef(), value), 8000);
+        uploadNote("Key saved. It will fill itself in next time, on any device.");
+      } catch (e) {
+        console.error(e);
+        uploadNote("The key works for this visit, but couldn't be saved. See \"How to...\" for the database rule.");
+      }
+    }
+    $("flashKey").addEventListener("change", saveUploadKey);
     const FLASH_MAX_BYTES = 1024 * 1024;   // bigger pictures get shrunk, so they pop up quickly
     const uploadNote = (text) => { $("flashUploadNote").textContent = text; };
 
