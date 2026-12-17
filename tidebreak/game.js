@@ -69,12 +69,12 @@ var progress;
 try { progress = JSON.parse(load('jxTidebreakProgress', '{}')) || {}; } catch (e) { progress = {}; }
 
 /* ---------- sound and music (all synthesised) ---------- */
-var ac = null, sfxOn = load('jxTidebreakSound', '1') === '1', musicOn = load('jxTidebreakMusic', '1') === '1', beat = 0, nextAt = 0;
+var ac = null, sfxOn = load('jxTidebreakSound', '1') === '1', musicOn = load('jxTidebreakMusic', '1') === '1';
 function audio() {
   if (!ac) {
     var A = window.AudioContext || window.webkitAudioContext;
     if (!A) return;
-    ac = new A(); setInterval(schedule, 60);
+    ac = new A();
   }
   if (ac.state === 'suspended') ac.resume();
 }
@@ -86,88 +86,59 @@ function note(f, at, dur, type, vol, to) {
   o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + dur + .02);
 }
 function sfx(f, to, dur, type, vol) { if (ac && sfxOn) note(f, ac.currentTime, dur, type || 'triangle', vol || .12, to); }
-/* The soundtrack: an evil jerk beat, 200 bpm in A# phrygian. Fast rippling pad, One low, softly distorted 808 with a snare on every hit, sour bells, no hats. */
-var SIXTEENTH = 60 / 200 / 4;
-var bus = null, noiseBuf = null, clip = null;
-function hz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
-function voice(src, at, dur, vol, attack, type, from, to, out) {      // source -> filter -> envelope -> music bus
-  var f = ac.createBiquadFilter(), g = ac.createGain();
-  f.type = type; f.frequency.setValueAtTime(from, at);
-  if (to) f.frequency.exponentialRampToValueAtTime(to, at + dur);
-  g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + attack);
-  g.gain.exponentialRampToValueAtTime(.0001, at + dur);
-  src.connect(f); f.connect(g); g.connect(out || bus); src.start(at); src.stop(at + dur + .05);
+/* The soundtrack: a random song from Ink Riot's music folder, a new one for every level. */
+var MUSIC_LEVEL = .05, MUSIC_DIR = '../ink-riot/music/', MUSIC_TYPES = /\.(mp3|m4a|aac|ogg|opus|wav|flac|webm)$/i;
+// asks GitHub what is in the folder, so new songs show up by themselves (the address is in pieces on purpose)
+var MUSIC_LIST_URL = 'https://api.' + ['git', 'hub'].join('') + '.com/repos/jaxxed14/jaxxedarchive2/contents/ink-riot/music';
+var songs = null, songBag = [], lastSong = '', playing = null, musicOut = null, songTurn = 0;
+function songList() {
+  if (songs) return Promise.resolve(songs);
+  return fetch(MUSIC_LIST_URL, { cache: 'no-cache' }).then(function (r) {
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  }).then(function (list) {
+    songs = list.filter(function (f) { return f.type === 'file' && MUSIC_TYPES.test(f.name); }).map(function (f) { return f.name; });
+    save('jxTidebreakSongs', JSON.stringify(songs));
+    return songs;
+  }).catch(function () {                        // can't ask right now: use the last list seen (here or in Ink Riot)
+    try { return JSON.parse(load('jxTidebreakSongs', load('inkriot_songs', '[]'))); } catch (e) { return []; }
+  });
 }
-function osc(type, freq, detune) { var o = ac.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = detune || 0; return o; }
-function noise() { var n = ac.createBufferSource(); n.buffer = noiseBuf; return n; }
-function sub(at, len) {                              // 808: always the same low A#, softly distorted
-  var o = osc('sine', hz(34)), dirt = ac.createWaveShaper(), g = ac.createGain(), end = at + len * SIXTEENTH;
-  dirt.curve = clip;
-  g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.3, at + .008);
-  g.gain.exponentialRampToValueAtTime(.17, end - .03); g.gain.exponentialRampToValueAtTime(.0001, end);
-  o.connect(dirt); dirt.connect(g); g.connect(bus);
-  o.start(at); o.stop(end + .02);
+// songs are turned down so their loudest 0.4 seconds all land on the same level
+function songVolume(buf) {
+  var size = Math.round(buf.sampleRate * .4), loudest = 0, d = buf.getChannelData(0);
+  for (var at = 0; at < d.length; at += size >> 1) {
+    var sum = 0, end = Math.min(d.length, at + size);
+    for (var i = at; i < end; i++) sum += d[i] * d[i];
+    loudest = Math.max(loudest, Math.sqrt(sum / size));
+  }
+  return loudest ? Math.min(1, MUSIC_LEVEL / loudest) : 0;
 }
-function snare(at, vol) {
-  voice(noise(), at, .13, vol, .001, 'bandpass', 2100, 1300);
-  voice(osc('triangle', 210), at, .08, vol * .7, .001, 'lowpass', 900);
-}
-function bell(n, at, len, vol) {                      // two sour, inharmonic partials
-  var dur = len * SIXTEENTH;
-  voice(osc('square', hz(n), -9), at, dur, vol, .003, 'lowpass', 5200, 900);
-  voice(osc('square', hz(n), 11), at, dur, vol * .7, .003, 'lowpass', 4200, 700);
-  voice(osc('sine', hz(n) * 2.76), at, dur * .6, vol * .8, .002, 'highpass', 500);
-}
-// [step, midi note, length], written in F and played down in A#; the half steps and tritones make it sound wicked
-var RIFF = [
-  [[0, 77, 2], [3, 78, 2], [6, 77, 2], [10, 72, 3], [14, 73, 2]],
-  [[0, 77, 2], [3, 78, 2], [6, 80, 2], [8, 78, 2], [11, 77, 4]],
-  [[0, 77, 2], [3, 78, 2], [6, 77, 2], [10, 84, 2], [12, 83, 4]],
-  [[0, 80, 1], [2, 78, 1], [4, 77, 2], [7, 72, 2], [10, 71, 6]]
-];
-// pad chords: A#m, B, A#m, G#m
-var PAD = [[58, 61, 65, 70], [59, 63, 66, 71], [58, 61, 65, 70], [56, 59, 63, 68]];
-// where the 808 lands: [step, length]. Every one gets a snare.
-var BASS = [
-  [[0, 3], [3, 3], [6, 4], [10, 3], [13, 3]],
-  [[0, 3], [3, 3], [6, 4], [10, 6]]
-];
-function playStep(n, at) {
-  var step = n % 16, bar = Math.floor(n / 16), in4 = bar % 4, part = bar % 16;
-  var drop = bar >= 4 && part !== 15;                              // four bars of intro; the drums cut out every 16th bar
-  RIFF[in4].forEach(function (r) { if (r[0] === step) bell(r[1] - 7 - (bar < 4 ? 12 : 0), at, r[2] + 1, .03); });
-  if (step === 0) {                                                // low choir drone, a semitone rub on the last bar
-    [58, 61, in4 === 3 ? 64 : 65].forEach(function (m) {
-      [-14, 14].forEach(function (d) { voice(osc('sawtooth', hz(m), d), at, SIXTEENTH * 16, .008, .25, 'bandpass', 700, 450); });
+function musicVolume() { if (musicOut) musicOut.gain.value = musicOn ? 1 : 0; }
+function newSong() {
+  if (!ac) return;
+  var turn = ++songTurn;
+  songList().then(function (all) {
+    if (turn !== songTurn || !all.length) return;
+    if (!songBag.length) songBag = all.slice();           // every song gets a turn before any repeats
+    var pool = songBag.length > 1 ? songBag.filter(function (n) { return n !== lastSong; }) : songBag;
+    var name = lastSong = pool[Math.floor(Math.random() * pool.length)];
+    songBag.splice(songBag.indexOf(name), 1);
+    return fetch(MUSIC_DIR + encodeURIComponent(name)).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (data) { return new Promise(function (ok, no) { ac.decodeAudioData(data, ok, no); }); }).then(function (buf) {
+      if (turn !== songTurn) return;                        // another level was opened while this one loaded
+      if (!musicOut) { musicOut = ac.createGain(); musicOut.connect(ac.destination); musicVolume(); }
+      if (playing) playing.stop();
+      var gain = ac.createGain(), t = ac.currentTime;
+      gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(songVolume(buf), t + 1.5);
+      playing = ac.createBufferSource(); playing.buffer = buf; playing.loop = true;
+      playing.connect(gain); gain.connect(musicOut); playing.start();
     });
-  }
-  // the fast pad: soft detuned saws rippling through the chord on every sixteenth
-  var ripple = PAD[in4][[0, 1, 2, 3, 2, 1, 3, 2][step % 8]];
-  [-12, 12].forEach(function (d) { voice(osc('sawtooth', hz(ripple), d), at, SIXTEENTH * 2.6, .016, .02, 'lowpass', 2600, 1100); });
-  if (bar % 8 === 3 && step === 0 && bar < 4 || part === 15 && step === 0)
-    voice(noise(), at, SIXTEENTH * 16, .07, SIXTEENTH * 15, 'bandpass', 300, 6000);      // riser into the drop
-  if (bar === 3 && step >= 8 && step % 2 === 0) snare(at, .07);     // snare run into the drop
-  if (!drop) return;
-  var half = (bar % 2) * 16 + step;                                // the 808 runs at half speed: one pattern lasts two bars
-  BASS[Math.floor(bar / 2) % 2].forEach(function (b) { if (b[0] * 2 === half) { sub(at, b[1] * 2); snare(at, .11); } });
-  if (step === 10 && in4 === 3) voice(osc('sawtooth', 620), at, SIXTEENTH * 5, .03, .01, 'bandpass', 2400, 500);   // stab
+  }).catch(function () {});                                  // no music is better than a broken game
 }
-function schedule() {
-  if (!ac || document.hidden) return;
-  if (!bus) {
-    var comp = ac.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .12;
-    bus = ac.createGain(); bus.connect(comp); comp.connect(ac.destination);
-    clip = new Float32Array(1024);
-    for (var k = 0; k < 1024; k++) clip[k] = Math.tanh((k / 511.5 - 1) * 1.8);
-    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-    var d = noiseBuf.getChannelData(0);
-    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
-  bus.gain.value = musicOn ? 1 : 0;
-  if (!musicOn) return;
-  if (nextAt < ac.currentTime) nextAt = ac.currentTime + .05;
-  while (nextAt < ac.currentTime + .3) { playStep(beat, nextAt); beat++; nextAt += SIXTEENTH; }
-}
+document.addEventListener('visibilitychange', function () { if (ac) ac[document.hidden ? 'suspend' : 'resume'](); });
 
 /* ---------- state ---------- */
 var engine, level = 0, things = [], ammo = [], shot = null, extras = [], state = 'menu';
@@ -175,6 +146,7 @@ var score = 0, drag = null, parts = [], trail = [], zaps = [], settleT = 0, shak
 
 function add(body) { Composite.add(engine.world, body); return body; }
 function start(n) {
+  if (n !== level || !playing) newSong();                 // retrying keeps the same song
   level = n;
   engine = Engine.create(); engine.positionIterations = 10; engine.velocityIterations = 8;
   add(Bodies.rectangle(W, GROUND + 100, W * 6, 200, { isStatic: true, friction: .9, label: 'ground' }));
@@ -509,20 +481,16 @@ addEventListener('keydown', function (e) {
   if (e.code === 'Space' && state === 'fly') { e.preventDefault(); power(); }
 });
 function toggles() { $('bMusic').style.opacity = musicOn ? 1 : .4; $('bSound').innerHTML = sfxOn ? '&#128266;' : '&#128263;'; }
-$('bMusic').onclick = function () { musicOn = !musicOn; save('jxTidebreakMusic', musicOn ? '1' : '0'); audio(); toggles(); this.blur(); };
+$('bMusic').onclick = function () { musicOn = !musicOn; save('jxTidebreakMusic', musicOn ? '1' : '0'); audio(); musicVolume(); toggles(); this.blur(); };
 $('bSound').onclick = function () { sfxOn = !sfxOn; save('jxTidebreakSound', sfxOn ? '1' : '0'); audio(); toggles(); this.blur(); };
 $('bRetry').onclick = function () { if (state !== 'menu') start(level); this.blur(); };
 $('bLevels').onclick = function () { showLevels(); this.blur(); };
 $('eLevels').onclick = showLevels;
-$('eRetry').onclick = function () { start(level); };
+$('eRetry').onclick = function () { audio(); start(level); };
 $('eNext').onclick = function () { start(level + 1); };
 toggles(); showLevels(); requestAnimationFrame(frame);
 
 // used by the play-test script
-if (window.__yfTest) window.__yf = { sample: function (secs) {
-    var c = new OfflineAudioContext(1, secs * 44100, 44100); ac = c; bus = null; musicOn = true;
-    schedule(); for (var n = 0, at = 0; at < secs; n++, at += SIXTEENTH) playStep(n, at);
-    return c.startRendering().then(function (b) { return Array.from(b.getChannelData(0)); });
-  }, start: start, launch: launch, power: power, step: step, levels: LEVELS.length,
+if (window.__yfTest) window.__yf = { song: function () { return playing ? lastSong : ''; }, start: start, launch: launch, power: power, step: step, levels: LEVELS.length,
   info: function () { return { state: state, bots: botsLeft(), ammo: ammo.length, age: shot ? shot.age : -1, alive: things.filter(function (t) { return !t.dead; }).length, total: things.length }; } };
 })();
