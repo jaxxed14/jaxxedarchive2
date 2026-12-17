@@ -86,8 +86,8 @@ function note(f, at, dur, type, vol, to) {
   o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + dur + .02);
 }
 function sfx(f, to, dur, type, vol) { if (ac && sfxOn) note(f, ac.currentTime, dur, type || 'triangle', vol || .12, to); }
-/* The soundtrack: an evil jerk beat, 148 bpm in F phrygian. Bouncing distorted 808, claps, rim clicks, sour bells. */
-var SIXTEENTH = 60 / 148 / 4;
+/* The soundtrack: an evil jerk beat, 200 bpm in F phrygian. One low, softly distorted 808 with a snare on every hit, sour bells, no hats. */
+var SIXTEENTH = 60 / 200 / 4;
 var bus = null, noiseBuf = null, clip = null;
 function hz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
 function voice(src, at, dur, vol, attack, type, from, to, out) {      // source -> filter -> envelope -> music bus
@@ -100,28 +100,18 @@ function voice(src, at, dur, vol, attack, type, from, to, out) {      // source 
 }
 function osc(type, freq, detune) { var o = ac.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = detune || 0; return o; }
 function noise() { var n = ac.createBufferSource(); n.buffer = noiseBuf; return n; }
-function kick(at) {
-  var o = osc('sine', 165), g = ac.createGain();
-  o.frequency.exponentialRampToValueAtTime(45, at + .09);
-  g.gain.setValueAtTime(.34, at); g.gain.exponentialRampToValueAtTime(.001, at + .2);
-  o.connect(g); g.connect(bus); o.start(at); o.stop(at + .22);
-}
-function sub(n, at, len, slide) {                     // 808: a sine driven into clipping, sometimes sliding
-  var o = osc('sine', hz(n)), dirt = ac.createWaveShaper(), g = ac.createGain(), end = at + len * SIXTEENTH;
+function sub(at, len) {                              // 808: always the same low F, softly distorted
+  var o = osc('sine', hz(29)), dirt = ac.createWaveShaper(), g = ac.createGain(), end = at + len * SIXTEENTH;
   dirt.curve = clip;
-  o.frequency.setValueAtTime(hz(n + 12), at); o.frequency.exponentialRampToValueAtTime(hz(n), at + .035);
-  if (slide) { o.frequency.setValueAtTime(hz(n), end - SIXTEENTH * 1.5); o.frequency.exponentialRampToValueAtTime(hz(n + slide), end - .02); }
-  g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.2, at + .008);
-  g.gain.exponentialRampToValueAtTime(.09, end - .04); g.gain.exponentialRampToValueAtTime(.0001, end);
+  g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.3, at + .008);
+  g.gain.exponentialRampToValueAtTime(.17, end - .03); g.gain.exponentialRampToValueAtTime(.0001, end);
   o.connect(dirt); dirt.connect(g); g.connect(bus);
   o.start(at); o.stop(end + .02);
 }
-function clap(at, vol) {
-  [0, .011, .022].forEach(function (d) { voice(noise(), at + d, .03, vol, .001, 'bandpass', 1700); });
-  voice(noise(), at + .03, .17, vol * .8, .002, 'bandpass', 1400, 900);
+function snare(at, vol) {
+  voice(noise(), at, .13, vol, .001, 'bandpass', 2100, 1300);
+  voice(osc('triangle', 210), at, .08, vol * .7, .001, 'lowpass', 900);
 }
-function rim(at, vol) { voice(osc('square', 1750), at, .035, vol, .001, 'bandpass', 1750); voice(noise(), at, .02, vol, .001, 'highpass', 3500); }
-function hat(at, vol, len) { voice(noise(), at, len || .035, vol, .001, 'highpass', 8500); }
 function bell(n, at, len, vol) {                      // two sour, inharmonic partials
   var dur = len * SIXTEENTH;
   voice(osc('square', hz(n), -9), at, dur, vol, .003, 'lowpass', 5200, 900);
@@ -135,12 +125,10 @@ var RIFF = [
   [[0, 77, 2], [3, 78, 2], [6, 77, 2], [10, 84, 2], [12, 83, 4]],
   [[0, 80, 1], [2, 78, 1], [4, 77, 2], [7, 72, 2], [10, 71, 6]]
 ];
-// [step, midi note, length, slide in semitones]
+// where the 808 lands: [step, length]. Every one gets a snare.
 var BASS = [
-  [[0, 29, 3], [3, 29, 3], [6, 29, 4], [10, 30, 3], [13, 29, 3]],
-  [[0, 29, 3], [3, 29, 3], [6, 32, 4], [10, 30, 6, -1]],
-  [[0, 29, 3], [3, 29, 3], [6, 29, 4], [10, 36, 6, -1]],
-  [[0, 25, 3], [3, 25, 3], [6, 24, 4], [10, 23, 6, 6]]
+  [[0, 3], [3, 3], [6, 4], [10, 3], [13, 3]],
+  [[0, 3], [3, 3], [6, 4], [10, 6]]
 ];
 function playStep(n, at) {
   var step = n % 16, bar = Math.floor(n / 16), in4 = bar % 4, part = bar % 16;
@@ -153,14 +141,9 @@ function playStep(n, at) {
   }
   if (bar % 8 === 3 && step === 0 && bar < 4 || part === 15 && step === 0)
     voice(noise(), at, SIXTEENTH * 16, .07, SIXTEENTH * 15, 'bandpass', 300, 6000);      // riser into the drop
-  if (bar >= 2 && bar < 4 && (step === 4 || step === 12)) clap(at, .07);
-  if (bar === 3 && step >= 12) rim(at, .06);
+  if (bar === 3 && step >= 8 && step % 2 === 0) snare(at, .07);     // snare run into the drop
   if (!drop) return;
-  BASS[in4].forEach(function (b) { if (b[0] === step) { sub(b[1], at, b[2], b[3]); kick(at); } });
-  if (step === 4 || step === 12) clap(at, .13);
-  if (step === 3 || step === 6 || step === 11 || step === 14) rim(at, .06);             // the jerk bounce
-  if (step % 2 === 0) hat(at, step % 4 === 2 ? .05 : .028);
-  if (step === 15 && in4 % 2 === 1 || step === 7 && in4 === 2) for (var i = 0; i < 3; i++) hat(at + i * SIXTEENTH / 3, .035, .025);
+  BASS[bar % 2].forEach(function (b) { if (b[0] === step) { sub(at, b[1]); snare(at, .11); } });
   if (step === 10 && in4 === 3) voice(osc('sawtooth', 620), at, SIXTEENTH * 5, .03, .01, 'bandpass', 2400, 500);   // stab
 }
 function schedule() {
@@ -169,7 +152,7 @@ function schedule() {
     var comp = ac.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .12;
     bus = ac.createGain(); bus.connect(comp); comp.connect(ac.destination);
     clip = new Float32Array(1024);
-    for (var k = 0; k < 1024; k++) clip[k] = Math.tanh((k / 511.5 - 1) * 4);
+    for (var k = 0; k < 1024; k++) clip[k] = Math.tanh((k / 511.5 - 1) * 1.8);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     var d = noiseBuf.getChannelData(0);
     for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
