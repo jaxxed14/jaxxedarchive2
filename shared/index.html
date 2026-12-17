@@ -235,6 +235,10 @@
   #flashCount { font-weight: 600; }
   .btn.wide { width: 100%; }
   #flashSearch { margin-bottom: 8px; }
+  #flashUpload { margin-top: 10px; display: grid; gap: 8px; }
+  #flashKey { width: 100%; box-sizing: border-box; }
+  #flashUploadNote { font-size: 13px; color: #a0a0a0; }
+  #flashUploadNote:empty { display: none; }
   #soundNote, #flashNote { font-size: 13px; color: #a0a0a0; }
   #soundNote:not(:empty), #flashNote:not(:empty) { margin-top: 6px; }
   /* Help list (Site tab) */
@@ -775,6 +779,16 @@
           <div id="flashNote" role="status"></div>
           <div class="hint">Tap a picture to flash it on everyone's screen. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
             <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button></div>
+          <div id="flashUpload">
+            <form id="flashKeyForm" autocomplete="on">
+              <input type="text" name="username" value="github upload key" autocomplete="username" hidden>
+              <input id="flashKey" type="password" placeholder="Paste your GitHub upload key" aria-label="GitHub upload key"
+                     autocomplete="current-password">
+            </form>
+            <button id="flashUploadBtn" class="chip" type="button">&#11014;&#65039; Upload your own picture</button>
+            <input id="flashFile" type="file" accept="image/*" hidden>
+            <div id="flashUploadNote" role="status"></div>
+          </div>
         </div>
       </section>
 
@@ -900,7 +914,8 @@
           <h2>How to...</h2>
           <details class="more">
             <summary>Add a picture to flash</summary>
-            <p>Upload the picture to the <code>flashes</code> folder and save it to the <code>main</code> branch. Wait a minute or two for the site to update, then press refresh in <b>Effects</b>.</p>
+            <p>In <b>Effects</b>, press "Upload your own picture". It is saved to the <code>flashes</code> folder on the <code>main</code> branch, and is ready to flash once the site updates (a minute or two).</p>
+            <p>It needs an upload key, once per visit: on GitHub go to Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; <b>Fine-grained tokens</b> &rarr; Generate new token. Under <b>Repository access</b> pick only <code>jaxxedarchive2</code>, and under <b>Permissions</b> set <b>Contents</b> to <b>Read and write</b>. Copy it, paste it into the box, and keep it to yourself: anyone who has it can change the site.</p>
           </details>
           <details class="more">
             <summary>Add a sound</summary>
@@ -946,7 +961,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-12-03-d"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-16-a"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -2955,6 +2970,90 @@
       if (role === "admin") renderFlashes(names, note); // not if you signed out while it was loading
     }
     $("flashRefreshBtn").addEventListener("click", loadFlashes);
+
+    // ----- upload your own picture: saved into the flashes folder with a GitHub key the admin pastes in.
+    // The key is never saved by this page (every game on the site could read it if it were), only kept
+    // in the box while the panel is open. The browser's password manager can remember it. -----
+    const FLASH_MAX_BYTES = 1024 * 1024;   // bigger pictures get shrunk, so they pop up quickly
+    const uploadNote = (text) => { $("flashUploadNote").textContent = text; };
+
+    async function shrinkPicture(file) {
+      const okType = FLASH_TYPES.test(file.name);
+      if (okType && file.size <= FLASH_MAX_BYTES) return { blob: file, ext: file.name.split(".").pop().toLowerCase() };
+      if (/\.(gif|svg)$/i.test(file.name)) throw new Error("That file is over 1 MB and can't be shrunk. Pick a smaller one.");
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode().catch(() => { throw new Error("Couldn't open that picture. Try a png or jpg."); });
+        const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const blob = await new Promise((done) => c.toBlob(done, "image/webp", 0.85));
+        if (!blob) throw new Error("Couldn't shrink that picture.");
+        return { blob, ext: blob.type === "image/webp" ? "webp" : "png" };
+      } finally { URL.revokeObjectURL(url); }
+    }
+    const toBase64 = (blob) => new Promise((done, fail) => {
+      const r = new FileReader();
+      r.onload = () => done(String(r.result).split(",")[1]);
+      r.onerror = () => fail(new Error("Couldn't read that file."));
+      r.readAsDataURL(blob);
+    });
+
+    async function uploadFlash(file) {
+      const key = $("flashKey").value.trim();
+      uploadNote("Uploading...");
+      $("flashUploadBtn").disabled = true;
+      try {
+        const { blob, ext } = await shrinkPicture(file);
+        const base = file.name.replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N} ._'-]+/gu, " ").trim().slice(0, 50) || "picture";
+        let name = base + "." + ext;
+        if (flashAll.some((n) => n.toLowerCase() === name.toLowerCase())) name = base + " " + Date.now().toString(36) + "." + ext;
+        const r = await fetch(FLASH_LIST_URL + "/" + encodeURIComponent(name), {
+          method: "PUT",
+          headers: { Authorization: "Bearer " + key, Accept: "application/vnd.github+json" },
+          body: JSON.stringify({ message: "Add flash picture " + name, branch: "main", content: await toBase64(blob) })
+        });
+        if (r.status === 401) throw new Error("GitHub didn't accept that key. Check it, or make a new one.");
+        if (r.status === 403 || r.status === 404) throw new Error("That key can't write to the site. It needs Contents: Read and write on jaxxedarchive2.");
+        if (r.status === 422) throw new Error("A picture with that name is already there. Rename the file and try again.");
+        if (!r.ok) throw new Error("Upload failed (" + r.status + "). Try again.");
+        waitForPicture(name);
+      } catch (e) {
+        console.error(e);
+        uploadNote(e instanceof TypeError ? "Couldn't reach GitHub. Check the connection and try again." : e.message);
+      } finally { $("flashUploadBtn").disabled = false; }
+    }
+
+    // the site takes a minute or two to publish it: watch for it, then give it its button
+    async function waitForPicture(name) {
+      uploadNote("Saved " + name + ". Waiting for the site to update...");
+      for (let i = 0; i < 36; i++) {
+        await new Promise((done) => setTimeout(done, 5000));
+        const r = await fetch(FLASH_FOLDER + encodeURIComponent(name), { cache: "no-store" }).catch(() => null);
+        if (r && r.ok && /^image\//.test(r.headers.get("content-type") || "")) {
+          if (!flashAll.includes(name)) renderFlashes(flashAll.concat(name));
+          uploadNote(name + " is ready. Tap it to flash it.");
+          return;
+        }
+      }
+      uploadNote("Saved " + name + ", but the site hasn't updated yet. Press refresh in a few minutes.");
+    }
+
+    $("flashKeyForm").addEventListener("submit", (e) => e.preventDefault());
+    $("flashUploadBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      if (!$("flashKey").value.trim()) { uploadNote("Paste your upload key first. \"How to...\" shows how to get one."); $("flashKey").focus(); return; }
+      $("flashFile").click();
+    });
+    $("flashFile").addEventListener("change", () => {
+      const file = $("flashFile").files[0];
+      $("flashFile").value = "";
+      if (file && role === "admin") uploadFlash(file);
+    });
 
     // ----- online alerts: an optional notification from the browser when someone new comes online.
     // It says how many people are online in total, and pressing it brings you back to this panel
