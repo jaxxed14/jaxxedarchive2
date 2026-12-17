@@ -916,8 +916,8 @@
             <summary>Add a picture to flash</summary>
             <p>In <b>Effects</b>, press "Upload your own picture". It is saved to the <code>flashes</code> folder on the <code>main</code> branch, and is ready to flash once the site updates (a minute or two).</p>
             <p>It needs an upload key, pasted only once: on GitHub go to Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; <b>Fine-grained tokens</b> &rarr; Generate new token. Under <b>Repository access</b> pick only <code>jaxxedarchive2</code>, and under <b>Permissions</b> set <b>Contents</b> to <b>Read and write</b>. Copy it, paste it into the box, and keep it to yourself: anyone who has it can change the site.</p>
-            <p>So the panel can remember it, add this in the Firebase console under Realtime Database &rarr; <b>Rules</b>, inside <code>"rules"</code>, with your admin code in place of <code>CODE</code> (both places), then press Publish:</p>
-            <p><code>"secrets": { "$code": { ".read": "$code === 'CODE'", ".write": "$code === 'CODE'" } },</code></p>
+            <p>So the panel can remember it, the database rules need this inside <code>"rules"</code> (Firebase console &rarr; Realtime Database &rarr; <b>Rules</b> &rarr; Publish):</p>
+            <p><code>"secrets": { "$code": { ".read": "root.child('adminKey').exists() &amp;&amp; $code === root.child('adminKey').val()", ".write": "root.child('adminKey').exists() &amp;&amp; $code === root.child('adminKey').val()" } },</code></p>
           </details>
           <details class="more">
             <summary>Add a sound</summary>
@@ -963,7 +963,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-12-16-b"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-16-c"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -2978,8 +2978,9 @@
     // ----- upload your own picture: saved into the flashes folder with a GitHub upload key. -----
     // The key is pasted once and kept in the database at secrets/<admin code>/github, so it fills itself in
     // on every device after signing in. It is never in this file or in this browser's storage.
-    // Database rules it needs (put the admin code in place of CODE), beside the other top-level rules:
-    //   "secrets": { "$code": { ".read": "$code === 'CODE'", ".write": "$code === 'CODE'" } }
+    // Database rules it needs, beside the other top-level rules:
+    //   "secrets": { "$code": { ".read": "root.child('adminKey').exists() && $code === root.child('adminKey').val()",
+    //                           ".write": the same as .read } }
     const uploadKeyRef = () => ref(db, "secrets/" + key + "/github");
     async function loadUploadKey() {
       try {
