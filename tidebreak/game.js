@@ -143,7 +143,8 @@ function playStep(n, at) {
     voice(noise(), at, SIXTEENTH * 16, .07, SIXTEENTH * 15, 'bandpass', 300, 6000);      // riser into the drop
   if (bar === 3 && step >= 8 && step % 2 === 0) snare(at, .07);     // snare run into the drop
   if (!drop) return;
-  BASS[bar % 2].forEach(function (b) { if (b[0] === step) { sub(at, b[1]); snare(at, .11); } });
+  var half = (bar % 2) * 16 + step;                                // the 808 runs at half speed: one pattern lasts two bars
+  BASS[Math.floor(bar / 2) % 2].forEach(function (b) { if (b[0] * 2 === half) { sub(at, b[1] * 2); snare(at, .11); } });
   if (step === 10 && in4 === 3) voice(osc('sawtooth', 620), at, SIXTEENTH * 5, .03, .01, 'bandpass', 2400, 500);   // stab
 }
 function schedule() {
