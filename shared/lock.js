@@ -323,7 +323,7 @@
   }
 
   // ===========================================================================
-  // LOADING SCREEN: "Loading...", a spinner, a progress bar and a random sentence from the admin's list
+  // LOADING SCREEN: the site's spinning star logo, "Loading...", a progress bar and a random sentence from the admin's list
   // (loading/public = {id, text}, one sentence per line). The last list seen is saved on the
   // device, so a sentence still shows if the newest one can't be fetched quickly.
   //
@@ -361,6 +361,29 @@
     return s;
   }
 
+  // The site's logo (the four-point star in favicon.gif), drawn here so it needs no download. It rests,
+  // whips round once and settles, with two faded copies trailing it and a glow that swells on each turn.
+  var LOGO_SVG = "<svg viewBox='0 0 100 100' width='100%' height='100%' aria-hidden='true' style='display:block;overflow:visible'>" +
+    "<path fill='#9b30f8' d='M50 6L38 38L6 50L38 62L50 94Z'/><path fill='#c57dff' d='M50 6L62 38L94 50L62 62L50 94Z'/></svg>";
+  var LOGO_CSS =
+    "@keyframes jxSpin{0%,12%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(.82)}88%,100%{transform:rotate(360deg) scale(1)}}" +
+    "@keyframes jxGlow{0%,12%,88%,100%{opacity:.35;transform:scale(.85)}50%{opacity:.9;transform:scale(1.2)}}" +
+    ".jx-star{position:absolute;top:0;left:0;width:100%;height:100%;animation:jxSpin 1.9s cubic-bezier(.65,0,.35,1) infinite}" +
+    "@media (prefers-reduced-motion:reduce){.jx-star{animation:none}}";
+
+  function loadLogo() {
+    var box = el("div", "flex:none;position:relative;width:84px;height:84px;");
+    box.appendChild(el("div", "position:absolute;top:-30px;left:-30px;right:-30px;bottom:-30px;border-radius:50%;" +
+      "background:radial-gradient(circle,rgba(160,60,255,.55),rgba(160,60,255,0) 68%);animation:jxGlow 1.9s ease-in-out infinite;"));
+    [[".14s", ".16"], [".07s", ".32"], ["0s", "1"]].forEach(function (t) {   // trails first, the real star on top
+      var star = el("div", "opacity:" + t[1] + ";animation-delay:" + t[0] + ";");
+      star.className = "jx-star";
+      star.innerHTML = LOGO_SVG;
+      box.appendChild(star);
+    });
+    return box;
+  }
+
   function loadStart() {
     if (/^(off|false|no|0)$/i.test(opt("loading")) || !wants("loading")) return;
 
@@ -368,7 +391,7 @@
     font.rel = "stylesheet";
     font.href = "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap";
     var style = el("style");
-    style.textContent = "@keyframes snSpin{to{transform:rotate(360deg)}}";
+    style.textContent = LOGO_CSS;
     (document.head || root()).appendChild(font);
     (document.head || root()).appendChild(style);
 
@@ -379,9 +402,8 @@
       "background:" + (/^hsl\([\d ,.%-]+\)$/.test(pref("loadBg") || "") ? pref("loadBg") : "#0f0f0f") + ";" +
       "-webkit-user-select:none;user-select:none;touch-action:none;opacity:1;transition:opacity .4s ease;");
     loadEl.setAttribute("role", "status");
-    var spinner = el("div", "flex:none;width:48px;height:48px;box-sizing:border-box;border-radius:50%;" +
-      "border:4px solid rgba(255,255,255,.12);border-top-color:#f1f1f1;animation:snSpin .9s linear infinite;");
-    var title = el("div", text + "margin-top:24px;font-size:22px;font-weight:500;line-height:1.2;");
+    var logo = loadLogo();
+    var title = el("div", text + "margin-top:30px;font-size:22px;font-weight:500;line-height:1.2;");
     title.textContent = "Loading...";
     // progress bar: fills as the real loading tasks (see above) finish
     var bar = el("div", "flex:none;width:220px;max-width:70%;height:4px;margin-top:18px;border-radius:2px;overflow:hidden;" +
@@ -390,12 +412,12 @@
     bar.setAttribute("aria-valuemin", "0");
     bar.setAttribute("aria-valuemax", "100");
     bar.setAttribute("aria-valuenow", "0");
-    var fill = el("div", "width:0%;height:100%;border-radius:2px;background:#f1f1f1;transition:width .35s ease;");
+    var fill = el("div", "width:0%;height:100%;border-radius:2px;background:#b45cff;transition:width .35s ease;");
     bar.appendChild(fill);
     var what = el("div", text + "margin-top:10px;min-height:1.3em;font-size:13px;font-weight:400;line-height:1.3;color:#7d7d7d;");
     var line = el("div", text + "margin-top:16px;max-width:560px;min-height:3em;font-size:16px;font-weight:400;line-height:1.5;" +
       "color:#a0a0a0;overflow-wrap:anywhere;word-wrap:break-word;opacity:0;transition:opacity .3s ease;");
-    loadEl.appendChild(spinner); loadEl.appendChild(title); loadEl.appendChild(bar); loadEl.appendChild(what); loadEl.appendChild(line);
+    loadEl.appendChild(logo); loadEl.appendChild(title); loadEl.appendChild(bar); loadEl.appendChild(what); loadEl.appendChild(line);
     // Stop taps from reaching the page underneath
     ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu", "wheel"].forEach(function (t) {
       loadEl.addEventListener(t, stopEvent, { passive: false });

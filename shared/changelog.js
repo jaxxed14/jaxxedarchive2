@@ -77,6 +77,7 @@
         'Auto-update: the site reloads itself when there’s a new version'
       ],
       changed: [
+        'Loading screen: the spinning star logo, instead of a plain circle',
         'Menu: every button in the bottom left menu now animates the same way',
         'Chess: Duel Chess is now just Chess',
         'Chess: the Medium bot is a lot easier to beat',
