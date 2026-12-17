@@ -86,7 +86,7 @@ function note(f, at, dur, type, vol, to) {
   o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + dur + .02);
 }
 function sfx(f, to, dur, type, vol) { if (ac && sfxOn) note(f, ac.currentTime, dur, type || 'triangle', vol || .12, to); }
-/* The soundtrack: an evil jerk beat, 200 bpm in F phrygian. One low, softly distorted 808 with a snare on every hit, sour bells, no hats. */
+/* The soundtrack: an evil jerk beat, 200 bpm in A# phrygian. Fast rippling pad, One low, softly distorted 808 with a snare on every hit, sour bells, no hats. */
 var SIXTEENTH = 60 / 200 / 4;
 var bus = null, noiseBuf = null, clip = null;
 function hz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
@@ -100,8 +100,8 @@ function voice(src, at, dur, vol, attack, type, from, to, out) {      // source 
 }
 function osc(type, freq, detune) { var o = ac.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = detune || 0; return o; }
 function noise() { var n = ac.createBufferSource(); n.buffer = noiseBuf; return n; }
-function sub(at, len) {                              // 808: always the same low F, softly distorted
-  var o = osc('sine', hz(29)), dirt = ac.createWaveShaper(), g = ac.createGain(), end = at + len * SIXTEENTH;
+function sub(at, len) {                              // 808: always the same low A#, softly distorted
+  var o = osc('sine', hz(34)), dirt = ac.createWaveShaper(), g = ac.createGain(), end = at + len * SIXTEENTH;
   dirt.curve = clip;
   g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.3, at + .008);
   g.gain.exponentialRampToValueAtTime(.17, end - .03); g.gain.exponentialRampToValueAtTime(.0001, end);
@@ -118,13 +118,15 @@ function bell(n, at, len, vol) {                      // two sour, inharmonic pa
   voice(osc('square', hz(n), 11), at, dur, vol * .7, .003, 'lowpass', 4200, 700);
   voice(osc('sine', hz(n) * 2.76), at, dur * .6, vol * .8, .002, 'highpass', 500);
 }
-// [step, midi note, length]; F G-flat and B natural are what make it sound wicked
+// [step, midi note, length], written in F and played down in A#; the half steps and tritones make it sound wicked
 var RIFF = [
   [[0, 77, 2], [3, 78, 2], [6, 77, 2], [10, 72, 3], [14, 73, 2]],
   [[0, 77, 2], [3, 78, 2], [6, 80, 2], [8, 78, 2], [11, 77, 4]],
   [[0, 77, 2], [3, 78, 2], [6, 77, 2], [10, 84, 2], [12, 83, 4]],
   [[0, 80, 1], [2, 78, 1], [4, 77, 2], [7, 72, 2], [10, 71, 6]]
 ];
+// pad chords: A#m, B, A#m, G#m
+var PAD = [[58, 61, 65, 70], [59, 63, 66, 71], [58, 61, 65, 70], [56, 59, 63, 68]];
 // where the 808 lands: [step, length]. Every one gets a snare.
 var BASS = [
   [[0, 3], [3, 3], [6, 4], [10, 3], [13, 3]],
@@ -133,12 +135,15 @@ var BASS = [
 function playStep(n, at) {
   var step = n % 16, bar = Math.floor(n / 16), in4 = bar % 4, part = bar % 16;
   var drop = bar >= 4 && part !== 15;                              // four bars of intro; the drums cut out every 16th bar
-  RIFF[in4].forEach(function (r) { if (r[0] === step) bell(r[1] - (bar < 4 ? 12 : 0), at, r[2] + 1, .03); });
+  RIFF[in4].forEach(function (r) { if (r[0] === step) bell(r[1] - 7 - (bar < 4 ? 12 : 0), at, r[2] + 1, .03); });
   if (step === 0) {                                                // low choir drone, a semitone rub on the last bar
-    [53, 56, in4 === 3 ? 59 : 60].forEach(function (m) {
+    [58, 61, in4 === 3 ? 64 : 65].forEach(function (m) {
       [-14, 14].forEach(function (d) { voice(osc('sawtooth', hz(m), d), at, SIXTEENTH * 16, .008, .25, 'bandpass', 700, 450); });
     });
   }
+  // the fast pad: soft detuned saws rippling through the chord on every sixteenth
+  var ripple = PAD[in4][[0, 1, 2, 3, 2, 1, 3, 2][step % 8]];
+  [-12, 12].forEach(function (d) { voice(osc('sawtooth', hz(ripple), d), at, SIXTEENTH * 2.6, .016, .02, 'lowpass', 2600, 1100); });
   if (bar % 8 === 3 && step === 0 && bar < 4 || part === 15 && step === 0)
     voice(noise(), at, SIXTEENTH * 16, .07, SIXTEENTH * 15, 'bandpass', 300, 6000);      // riser into the drop
   if (bar === 3 && step >= 8 && step % 2 === 0) snare(at, .07);     // snare run into the drop
