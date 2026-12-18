@@ -87,3 +87,27 @@ test('home page blocks on live Firebase ban and reloads on removal', async () =>
   assert.equal(reloads,1);
 });
 
+
+test('sign-in links the verified UID and only the owner can check link status',async t=>{
+  const {access}=await import('./access.mjs');
+  const db=database();
+  let ban=null, identity='player';
+  t.mock.method(globalThis,'fetch',async url=>url.includes('lookup')
+    ? Response.json({users:[{localId:identity}]}) : Response.json(ban));
+  const check=async (path,uid)=>{
+    const headers={'CF-Connecting-IP':'2001:db8::1',Origin:'https://jaxxedarchive.com'};
+    if(uid)headers.Authorization='Bearer x.'+Buffer.from(JSON.stringify({
+      iss:'https://securetoken.google.com/jaxxedarchive',sub:uid,aud:'jaxxedarchive',auth_time:1
+    })).toString('base64url')+'.x';
+    return access({request:new Request('https://jaxxedarchive.pages.dev/api/access'+path,{method:'POST',headers}),env:{ACCESS:db}});
+  };
+  assert.equal((await check('','fake')).status,401);
+  assert.equal((await check('','player')).status,204);
+  assert.equal((await check('?status=player','player')).status,401);
+  identity='NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
+  assert.equal((await (await check('?status=player',identity)).json()).linked,true);
+  ban=Date.now();
+  assert.equal((await check('')).status,403);
+  ban=null;
+  assert.equal((await check('')).status,204);
+});

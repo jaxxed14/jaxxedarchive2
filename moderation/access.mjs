@@ -21,7 +21,7 @@ async function identify(header) {
   const idToken = header.slice(7);
   const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyC7_n5f5x1a1bz8Cko_3E7nzhX4sBp362w', {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({idToken}),
-    redirect:'error', signal:AbortSignal.timeout(6000)
+    redirect:'manual', signal:AbortSignal.timeout(6000)
   });
   if (!r.ok) return null;
   const u = (await r.json()).users[0];
@@ -33,7 +33,7 @@ async function identify(header) {
 
 async function active(uid, seen) {
   const r = await fetch('https://jaxxedarchive-default-rtdb.firebaseio.com/bans/' + uid + '.json',
-    { cache:'no-store', redirect:'error', signal:AbortSignal.timeout(5000) });
+    { headers:{'Cache-Control':'no-cache'}, redirect:'manual', signal:AbortSignal.timeout(5000) });
   if (!r.ok) throw Error('Ban check unavailable');
   const ban = await r.json();
   return !!ban && seen >= Number(ban) - month;
@@ -105,7 +105,8 @@ export async function access({request,env,next}) {
     if (!blocked) return next();
     headers['Content-Type'] = 'text/html; charset=utf-8';
     return reply(403,page);
-  } catch {
+  } catch (err) {
+    console.error('Site access check unavailable',err.name);
     return reply(503,'Access check unavailable. Try again shortly.');
   }
 }
