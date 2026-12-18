@@ -1187,6 +1187,29 @@
     dbg("last glitch", "page (" + targets.length + "), " + plan.steps.length + " effects");
   }
 
+  var glitchInterval = null, loopRun = null;
+  function setGlitchLoop(on) {
+    if (!on) {
+      clearInterval(glitchInterval);
+      glitchInterval = null;
+      if (loopRun === glitchRun) glitchStop();
+      loopRun = null;
+      return;
+    }
+    if (glitchInterval !== null || isExempt()) return;
+    function repeat() {
+      if (document.hidden || locked || !wants("motion") ||
+          (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+      // Leave one-shot glitches and any other in-progress effect alone.
+      if (glitchTimers.length || glitchUndo.length) return;
+      var before = glitchRun;
+      glitchStart("loop-" + Date.now());
+      if (glitchRun !== before) loopRun = glitchRun;
+    }
+    glitchInterval = setInterval(repeat, 6000);
+    repeat();
+  }
+
   function glitchStart(id) {
     // not on exempt pages, the lock screen, a jumpscare or a hidden tab
     if (isExempt() || locked || document.hidden || (jsBox && jsBox.style.display === "flex")) {
@@ -1642,6 +1665,7 @@
     setLocked(!!msg && msg.locked === true);
     blurSet(!!msg && msg.blur === true);
     discoSet(!!msg && msg.disco === true);
+    setGlitchLoop(!!msg && msg.glitchLoop === true);
     renderNotice();
   }
 

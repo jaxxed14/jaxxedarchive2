@@ -287,6 +287,16 @@
     display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px;
     border: 1px solid #3d3d3d; border-radius: 10px; background: #1c1c1c; color: #f1f1f1; text-align: left;
   }
+  .glitchPair { display:flex; gap:5px; min-width:0; }
+  .glitchPair .fx { flex:1; min-width:0; }
+  #glitchRepeat { display:grid; justify-items:center; align-content:center; gap:5px; min-width:78px; border:1px solid #3d3d3d; border-radius:10px; background:#1c1c1c; color:#ccc; font-size:12px; }
+  #glitchRepeat span { width:34px; height:19px; padding:3px; box-sizing:border-box; background:#555; border-radius:20px; }
+  #glitchRepeat span::after { content:""; display:block; background:white; width:13px; height:13px; border-radius:50%; }
+  #glitchRepeat[aria-checked="true"] { color:#fff; background:#48202a; border-color:#b6435a; }
+  #glitchRepeat[aria-checked="true"] span { background:#df3658; }
+  #glitchRepeat[aria-checked="true"] span::after { transform:translateX(15px); }
+  #glitchRepeat:focus-visible { outline:2px solid white; outline-offset:2px; }
+  @media(prefers-reduced-motion:no-preference) { #glitchRepeat span::after { transition:transform .17s ease; } }
   .fx:hover { background: #272727; }
   .fx:focus-visible { outline: 3px solid #8a8a8a; outline-offset: 2px; }
   .fxIcon { flex: none; font-size: 24px; line-height: 1; }
@@ -804,7 +814,7 @@
       <section class="tabPane" id="pane-effects" role="tabpanel" aria-labelledby="tab-effects" hidden>
         <div class="block">
           <button id="stopAllBtn" class="btn danger wide" type="button">&#9632; Stop everything</button>
-          <div class="hint">Clears the notification and poll, ends admin abuse, stops any sound, turns the blur and disco off and unlocks all pages.</div>
+          <div class="hint">Clears the notification and poll, ends admin abuse, stops any sound, turns off repeat glitch, blur and disco and unlocks all pages.</div>
         </div>
 
         <div class="block">
@@ -812,7 +822,12 @@
           <div id="fxGrid">
             <button id="lockBtn" class="fx" type="button"><span class="fxIcon" id="lockIcon">&#128274;</span><span class="fxText"><b id="lockLabel">Lock all pages</b><small>Black screen on every page</small></span></button>
             <button id="jumpscareBtn" class="fx" type="button"><span class="fxIcon">&#128561;</span><span class="fxText"><b>Jumpscare everyone</b><small>Loud picture and sound</small></span></button>
-            <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>The screen flickers</small></span></button>
+            <div class="glitchPair">
+              <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>Play once</small></span></button>
+              <button id="glitchRepeat" role="switch" aria-checked="false" aria-label="Repeat glitch every 6 seconds" type="button" disabled>
+                <span aria-hidden="true"></span><b id="glitchRepeatText">Repeat off</b>
+              </button>
+            </div>
             <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink everyone</b><small>The screen shuts like an eye</small></span></button>
             <button id="blurBtn" class="fx" type="button"><span class="fxIcon">&#127787;&#65039;</span><span class="fxText"><b id="blurLabel">Blur all pages</b><small id="blurSub">Fades to blurry over 1 second</small></span></button>
             <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b id="discoLabel">Disco all pages</b><small id="discoSub">Strobing party colors until you stop it</small></span></button>
@@ -2181,6 +2196,7 @@
       $("blurBtn").classList.remove("on");
       $("blurLabel").textContent = "Blur all pages";
       $("blurSub").textContent = "Fades to blurry over 1 second";
+      updateGlitchUi(false);
       $("discoBtn").classList.remove("on");
       $("discoLabel").textContent = "Disco all pages";
       $("discoSub").textContent = "Strobing party colors until you stop it";
@@ -2548,6 +2564,13 @@
     let stopMsg = null;    // call this to stop watching it
     const isLocked = () => !!(msgState && msgState.locked === true);
     const isBlurred = () => !!(msgState && msgState.blur === true);
+    const isRepeating = () => msgState?.glitchLoop === true;
+    function updateGlitchUi(ready) {
+      const active = ready && isRepeating();
+      $("glitchRepeat").disabled = !ready;
+      $("glitchRepeat").setAttribute("aria-checked", String(active));
+      $("glitchRepeatText").textContent = active ? "Repeat on" : "Repeat off";
+    }
     const isDisco = () => !!(msgState && msgState.disco === true);
 
     function updateLockUi() {
@@ -2582,6 +2605,7 @@
       const states = [];
       if (isLocked()) states.push("locked");
       if (isBlurred()) states.push("blurred");
+      if (isRepeating()) states.push("glitching");
       if (isDisco()) states.push("in disco mode");
       const dot = $("effectsDot");
       dot.classList.toggle("hidden", !states.length);
@@ -2601,15 +2625,16 @@
       $("nowText").textContent = "Checking...";
       stopMsg = onValue(
         ref(db, "message/public"),
-        (snap) => { msgState = snap.val(); updateLockUi(); updateBlurUi(); updateDiscoUi(); updateNow(); },
-        (err) => { console.error(err); updateNow(true); }
+        (snap) => { msgState = snap.val(); updateGlitchUi(true); updateLockUi(); updateBlurUi(); updateDiscoUi(); updateNow(); },
+        (err) => { console.error(err); updateGlitchUi(false); updateNow(true); }
       );
     }
 
     const keepLock = () => (msgState && typeof msgState.locked === "boolean" ? { locked: msgState.locked } : {});
     const keepBlur = () => (isBlurred() ? { blur: true } : {});   // only written while it's on
     const keepDisco = () => (isDisco() ? { disco: true } : {});
-    const keepFx = () => Object.assign(keepBlur(), keepDisco());  // both toggles, for writes that don't change them
+    const keepGlitch = () => isRepeating() ? { glitchLoop: true } : {};
+    const keepFx = () => Object.assign(keepBlur(), keepDisco(), keepGlitch());
 
     // Buttons that are easy to hit by accident ask for a second tap: the first one turns the button red and
     // says "Tap again to confirm", and it goes back to normal after 3 seconds. needsConfirm() can say a
@@ -4204,6 +4229,20 @@
       publish("sound", { file: GLITCH_SIGNAL, id: Date.now() }, "Glitch sent to all pages!", soundDenied);
     });
 
+    $("glitchRepeat").addEventListener("click", async () => {
+      if (role !== "admin" || $("glitchRepeat").disabled) return;
+      const next = !isRepeating();
+      try {
+        if (!msgState) {
+          await publish("message", { text: "", id: Date.now(), glitchLoop: true }, "Repeat glitch on.");
+          return;
+        }
+        // Change just this flag so a concurrent notice or effect stays intact.
+        await withTimeout(set(ref(db, "message/public/glitchLoop"), next ? true : null), 8000);
+        setStatus(next ? "Repeating glitch every 6 seconds." : "Repeat glitch off.", "ok");
+      } catch { setStatus("Could not confirm the glitch toggle. Check the connection.", "err"); }
+    });
+
     // Blink: every page's screen shuts like an eye and opens again. Sent the same way as the glitch.
     $("blinkBtn").addEventListener("click", () => {
       if (role !== "admin") return;
@@ -4219,7 +4258,7 @@
       const cur = msgState || {};
       const next = !isDisco();
       const data = { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now() };
-      Object.assign(data, keepLock(), keepBlur());
+      Object.assign(data, keepLock(), keepBlur(), keepGlitch());
       if (next) data.disco = true;
       publish(
         "message",
@@ -4237,7 +4276,7 @@
       const cur = msgState || {};
       const next = !isBlurred();
       const data = { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now() };
-      Object.assign(data, keepLock(), keepDisco());
+      Object.assign(data, keepLock(), keepDisco(), keepGlitch());
       if (next) data.blur = true;
       publish(
         "message",
