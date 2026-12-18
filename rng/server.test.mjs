@@ -44,6 +44,24 @@ test('thousandths past safe integer precision, record ties, and crown transfer',
   add.run('c','C','9'.repeat(100)+'.999',5);
   assert.equal((await board(db,'crown')).champion,'c');
 });
+test('one leaderboard entry per player (latest roll) and recent rolls list',async()=>{
+  const db=database(),add=db.sql.prepare('INSERT INTO rng_scores(uid,name,value,at) VALUES(?,?,?,?)');
+  add.run('a','Alex','1.000',1);
+  add.run('a','Alex','2.000',2);
+  add.run('b','Bob','5.000',3);
+  add.run('b','Bob','1.500',4);
+  for(const sort of ['high','low']) {
+    const rows=(await board(db,sort)).rows;
+    assert.equal(rows.length,2);
+    assert.equal(new Set(rows.map(r=>r.uid)).size,2);
+  }
+  assert.deepEqual((await board(db,'high')).rows.map(r=>r.value),['2.000','1.500']);
+  assert.equal((await board(db,'crown')).champion,'a');
+  for(let i=0;i<12;i++) add.run('a','Alex',(3+i)+'.000',10+i);
+  const {recent}=await playerState(db,{uid:'a'},false);
+  assert.equal(recent.length,10);
+  assert.equal(recent[0].value,'14.000');
+});
 test('authenticated roll endpoint ignores submitted scores and IDs, refuses guests and banned IPs',async t=>{
   const db=database(),access=database();
   access.sql.exec(readFileSync(new URL('../moderation/schema.sql',import.meta.url),'utf8'));

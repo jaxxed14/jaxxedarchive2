@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS rng_scores (
 );
 CREATE INDEX IF NOT EXISTS rng_high ON rng_scores(length(value) DESC, value DESC, id ASC);
 CREATE INDEX IF NOT EXISTS rng_low ON rng_scores(length(value), value, id);
+CREATE INDEX IF NOT EXISTS rng_latest_high ON rng_players(length(last_value) DESC, last_value DESC, last_at, uid);
+CREATE INDEX IF NOT EXISTS rng_latest_low ON rng_players(length(last_value), last_value, last_at, uid);
+CREATE INDEX IF NOT EXISTS rng_recent ON rng_scores(uid, id DESC);
 CREATE INDEX IF NOT EXISTS rng_count ON rng_players(rolls DESC, last_at, uid);
 CREATE TRIGGER IF NOT EXISTS rng_record AFTER INSERT ON rng_scores
 BEGIN

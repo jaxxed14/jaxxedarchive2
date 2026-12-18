@@ -49,7 +49,8 @@
       version: '1.5.0',
       date: '2026-12-18',
       added: [
-        'RNG: Roll one number per hour. Compare the 100 highest and lowest numbers, or see who has rolled the most.',
+        'RNG: Roll one number per hour. Everyone appears once on the board with their latest roll, so compare the highest and lowest, or see who has rolled the most.',
+        'RNG: See your 10 most recent rolls under your stats.',
         'RNG crown: The player with the highest roll gets a gold tag in Ink Riot, Chess, Duel Wordle and on the menu.'
       ],
       changed: ['Notifications and polls: smoother entrances, exits and results.'],

@@ -1,7 +1,8 @@
 import { accountFor, allowed, denied } from '../moderation/access.mjs';
 
 export const HOUR = 3600000;
-const championSQL = 'SELECT uid FROM rng_scores ORDER BY length(value) DESC,value DESC,id LIMIT 1';
+// One entry per player: the board ranks each player's latest roll, so a new roll replaces the old one.
+const championSQL = 'SELECT uid FROM rng_players ORDER BY length(last_value) DESC,last_value DESC,last_at,uid LIMIT 1';
 
 // Reject incomplete groups of bytes, so every digit is equally likely.
 export function draw(fill = bytes => crypto.getRandomValues(bytes)) {
@@ -22,10 +23,10 @@ export function draw(fill = bytes => crypto.getRandomValues(bytes)) {
 export async function board(db, sort) {
   const top = await db.prepare(championSQL).first();
   if (sort === 'crown') return {champion:top?.uid || null};
-  const order = sort === 'low' ? 'length(value),value,id' : 'length(value) DESC,value DESC,id';
+  const order = sort === 'low' ? 'length(last_value),last_value,last_at,uid' : 'length(last_value) DESC,last_value DESC,last_at,uid';
   const sql = sort === 'rolls'
     ? 'SELECT uid,name,rolls FROM rng_players ORDER BY rolls DESC,last_at,uid LIMIT 100'
-    : 'SELECT uid,name,value,at FROM rng_scores ORDER BY ' + order + ' LIMIT 100';
+    : 'SELECT uid,name,last_value AS value,last_at AS at FROM rng_players ORDER BY ' + order + ' LIMIT 100';
   const { results } = await db.prepare(sql).all();
   return {champion:top?.uid || null, rows:results};
 }
@@ -42,8 +43,9 @@ export async function playerState(db, player, roll, now = Date.now()) {
     accepted = !!row;
   }
   const state = await db.prepare('SELECT rolls,last_at,last_value,best,low FROM rng_players WHERE uid=?').bind(player.uid).first();
+  const { results: recent } = await db.prepare('SELECT value,at FROM rng_scores WHERE uid=? ORDER BY id DESC LIMIT 10').bind(player.uid).all();
   return {now,accepted,rolls:state?.rolls||0,latest:state?.last_value||null,best:state?.best||null,
-    low:state?.low||null,next:state ? state.last_at+HOUR : 0};
+    low:state?.low||null,next:state ? state.last_at+HOUR : 0,recent};
 }
 
 export async function rng({request,env}) {

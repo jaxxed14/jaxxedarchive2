@@ -176,7 +176,25 @@
     if(!response.ok)throw Error(data.error||'Could not connect.');
     return data;
   }
+  function paintRecent(){
+    const box=$('recent'), list=state?.recent||[];
+    if(!list.length){
+      const p=document.createElement('p');p.className='none';
+      p.textContent=player?'Roll to start your history.':'Sign in to see your rolls.';
+      box.replaceChildren(p);return;
+    }
+    const fragment=document.createDocumentFragment();
+    list.forEach((r,i)=>{
+      const row=document.createElement('div'),num=document.createElement('strong'),when=document.createElement('span');
+      row.className='rr'+(i?'':' newest');
+      num.textContent=fmt(r.value);
+      when.textContent=new Date(r.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+      row.append(num,when);fragment.appendChild(row);
+    });
+    box.replaceChildren(fragment);
+  }
   function paintStats(){
+    paintRecent();
     text('best',fmt(state?.best));text('low',fmt(state?.low));text('count',state?state.rolls.toLocaleString():'—');
   }
   function controls(){

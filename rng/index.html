@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RNG · Jaxxed Archive</title>
-<link rel="stylesheet" href="style.css?v=lab1">
+<link rel="stylesheet" href="style.css?v=lab2">
 <link rel="preload" as="image" href="orbit.svg">
 </head>
 <body>
@@ -45,6 +45,10 @@
       <div><label>Lowest</label><b id="low">—</b></div>
       <div><label>Rolls</label><b id="count">—</b></div>
     </div>
+    <div class="recent">
+      <label>Recent rolls</label>
+      <div id="recent"><p class="none">Roll to start your history.</p></div>
+    </div>
   </section>
   <aside>
     <div class="heading"><h2>Leaderboard</h2><span>TOP 100</span><button id="refresh" aria-label="Refresh leaderboard" title="Refresh leaderboard">↻</button></div>
@@ -55,7 +59,7 @@
     </div>
     <div class="tableTitle"><span>#</span><span>Player</span><span id="metric">Number</span></div>
     <div id="board" tabindex="0" aria-label="Rankings">Loading records…</div>
-    <footer>♛ &nbsp;Highest roll holds the RNG crown across the site.</footer>
+    <footer>♛ &nbsp;Highest latest roll holds the RNG crown across the site.</footer>
   </aside>
 </main>
 <dialog id="guide">
@@ -63,11 +67,11 @@
   <p>Sign in with your site account and roll once every hour. The server saves your number immediately, even if you leave during the reveal. Your username and scores appear on the public boards.</p>
   <p>Numbers start at <b>1.000</b>. The first digit is 1–9. Each extra digit has a <b>40%</b> chance to appear, up to 100 whole digits. Three random decimal places finish the number.</p>
   <p>A million or more is about 1 in 244. A billion or more is about 1 in 3,815.</p>
-  <p>Highest and Lowest each show 100 individual rolls. Most rolls counts turns per player. Earlier rolls win ties. Replays never change your score.</p>
+  <p>Each player appears once on the Highest and Lowest boards, with their latest roll, so a new roll replaces your old one. Most rolls counts turns per player. Earlier rolls win ties. Your last 10 rolls are listed under your stats. Replays never change your score.</p>
   <form method="dialog"><button>Got it</button></form>
 </dialog>
 <script src="../shared/account.js?v=rng1"></script>
-<script src="game.js?v=lab1"></script>
+<script src="game.js?v=lab2"></script>
 <script src="../shared/lock.js" data-name="RNG"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
