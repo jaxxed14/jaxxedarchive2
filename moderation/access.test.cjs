@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {handler} = require('../api/access.js');
+const {handler} = require('./service.cjs');
 process.env.JX_IP_KEY = 'x'.repeat(32);
 process.env.JX_FIREBASE_JSON = '{}';
 process.env.JX_EDGE_KEY = 'server-secret';
@@ -103,4 +103,11 @@ test('home page blocks on live Firebase ban and reloads on removal', async () =>
   events['bans/abc'](null);
   assert.equal(storage.get('jxBanned'),'');
   assert.equal(reloads,1);
+});
+
+test('unconfigured endpoint returns 503 without connecting to Firebase',async()=>{
+  delete process.env.JX_IP_KEY;
+  const endpoint = require('../api/access.js');
+  const res = { setHeader(){}, status(n){this.n=n;return this}, end(){return this.n} };
+  assert.equal(await endpoint({method:'POST',headers:{}},res),503);
 });
