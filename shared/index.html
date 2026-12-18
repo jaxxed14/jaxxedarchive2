@@ -2250,7 +2250,22 @@
       if (!owner) box.append(el("div", "hint", "Only the owner can change accounts."));
       if (a.id !== OWNER_UID && owner) {
         const banned = !!bans[a.id];
-        box.append(actionButton(banned ? "Unban" : "Ban", !banned, () => act(banned ? a.name + " is unbanned." : a.name + " is banned.", async () => {
+        const info = el("div", "hint", "Checking site-wide IP protection...");
+        box.append(info);
+        const endpoint = "https://jaxxedarchive.vercel.app/api/access";
+        fetch(endpoint, { method: "POST", redirect: "error", cache: "no-store" }).then(probe => {
+          if (probe.headers.get("X-JX-Access") !== "1") throw Error();
+          return auth.currentUser.getIdToken();
+        }).then(token => fetch(endpoint + "?status=" + encodeURIComponent(a.id), {
+          method: "POST", headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error"
+        })).then(async response => {
+          if (!response.ok) throw Error();
+          const status = await response.json();
+          info.textContent = status.linked
+            ? "Site-wide ban includes linked IPs. Everyone sharing an IP may lose access. Unban releases this account's restrictions."
+            : "No IP linked yet. A site ban also blocks the next IP verified for this account.";
+        }).catch(() => { info.textContent = "IP protection unavailable or unverified. Account bans still apply site-wide."; });
+        box.append(actionButton(banned ? "Unban" : "Ban site-wide", !banned, () => act(banned ? a.name + " is unbanned." : a.name + " is banned.", async () => {
           if (banned) { await set(ref(db, "bans/" + a.id), null); delete bans[a.id]; return; }
           await set(ref(db, "bans/" + a.id), Date.now()); bans[a.id] = Date.now();
           await Promise.all(["inkriot/online/", "inkriot/board/"].map((p) => set(ref(db, p + a.id), null).catch(() => {})));

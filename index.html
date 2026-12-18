@@ -153,6 +153,7 @@
 </style>
 </head>
 <body>
+<script defer src="/shared/account.js?v=site-ban-1" data-site-access></script>
 
 <header class="top">
   <div class="wrap">
@@ -602,7 +603,7 @@
     if (tc) tc.setAttribute('content', '#0f0f0f');
   }
   function openFrame(src, siteLook) {
-    if (frame) return;
+    if (frame || document.querySelector('dialog[data-ban]')) return;
     if (siteLook) showSiteTab();
     Array.prototype.forEach.call(document.querySelectorAll('dialog[open]'), function (d) { try { d.close(); } catch (e) {} });
     frame = document.createElement('iframe');

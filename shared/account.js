@@ -48,45 +48,86 @@
   }
   /* ---------- moderation: what the owner set for this account in the admin panel ---------- */
   var modRefs = [];
-  var ONLINE_GAME = /\/(chess|duel-wordle|ink-riot)\//.test(location.pathname);
   function watch(path, f) {
     var r = DB.ref(path);
     r.on('value', function (s) { f(s.val()); }, function () {});     // refused = the new rules aren't published yet
     modRefs.push(r);
   }
+  var shell = document.currentScript && document.currentScript.hasAttribute('data-site-access');
+  var wall, generation = 0, retry;
+  function blocked() {
+    if (wall) return;
+    wall = document.createElement('dialog');
+    wall.style.cssText = 'background:#16181d;color:#fff;padding:32px;border:1px solid #555;border-radius:18px;text-align:center;max-width:min(80vw,400px);font:16px/1.5 system-ui';
+    wall.innerHTML = '<style>dialog[data-ban]::backdrop{background:#101115}</style><h1>You are banned</h1><p>Access to Jaxxed Archive has been blocked. This page will reopen when the ban is lifted.</p><button type="button">Check again</button>';
+    wall.dataset.ban = '';
+    wall.querySelector('button').onclick = function () { location.reload(); };
+    wall.addEventListener('cancel', function (e) { e.preventDefault(); });
+    document.body.appendChild(wall);
+    wall.showModal();
+    if (shell) document.querySelectorAll('iframe').forEach(function (f) { f.remove(); });
+  }
+
   function moderate() {
     if (!DB) return;
+    var current = ++generation, u = user;
     modRefs.forEach(function (r) { r.off('value'); }); modRefs = [];
-    var u = user;
-    if (!u) {
-      // a device that had a banned account stays out of the online games until that account is unbanned
-      var was = get('l', 'jxBanned');
-      if (was) watch('bans/' + was, function (v) { if (v) blocked(); else { put('l', 'jxBanned', ''); unblock(); } });
-      return;
+    clearTimeout(retry);
+    var previous = get('l', 'jxBanned');
+    var pending = new Set(), denied = new Set();
+    if (previous && /^[a-zA-Z0-9_-]+$/.test(previous) && previous !== OWNER_UID) pending.add(previous);
+    if (u && u.uid !== OWNER_UID) pending.add(u.uid);
+    function render() {
+      if (denied.size) blocked();
+      else if (!pending.size && wall) location.reload();
     }
-    DB.ref('directory/' + u.uid).set({ name: u.name, seen: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
-    watch('bans/' + u.uid, function (v) {
-      if (!v || u.uid === OWNER_UID) return;
-      put('l', 'jxBanned', u.uid);
-      signOut().then(blocked, blocked);
+    Array.from(pending).forEach(function (uid) {
+      watch('bans/' + uid, function (v) {
+        if (current !== generation) return;
+        pending.delete(uid);
+        if (v) {
+          denied.add(uid);
+          put('l', 'jxBanned', uid);
+        } else {
+          denied.delete(uid);
+          if (get('l', 'jxBanned') === uid) put('l', 'jxBanned', '');
+        }
+        render();
+      });
     });
+    var enabled;
+    if (shell || u) checkNetwork();
+    if (shell) return;
+    async function checkNetwork() {
+      try {
+        var endpoint = 'https://jaxxedarchive.vercel.app/api/access';
+        if (u && !enabled) {
+          var probe = await fetch(endpoint, { method: 'POST', cache: 'no-store', redirect: 'error' });
+          if (probe.headers.get('X-JX-Access') !== '1') throw Error('Unavailable');
+          enabled = true;
+        }
+        var headers = {};
+        if (u && AUTH.currentUser) headers.Authorization = 'Bearer ' + await AUTH.currentUser.getIdToken();
+        if (current !== generation) return;
+        var response = await fetch(endpoint, { method: 'POST', headers: headers, cache: 'no-store', redirect: 'error' });
+        if (current !== generation) return;
+        if (response.headers.get('X-JX-Access') !== '1') throw Error('Access service unavailable');
+        if (response.status === 403) denied.add('network');
+        else if (response.ok) denied.delete('network');
+        render();
+      } catch (_) {
+        if (current !== generation) return;
+      }
+      retry = setTimeout(checkNetwork, wall ? 15000 : 120000);
+    }
+    if (!u) return;
+    DB.ref('directory/' + u.uid).set({ name: u.name, seen: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
     watch('mustRename/' + u.uid, function (old) {
       if (!old || !user) return;
       if (String(old).toLowerCase() !== user.name.toLowerCase()) ['mustRename/', 'renameTo/'].forEach(function (p) { DB.ref(p + u.uid).remove().catch(function () {}); });
       else forceRename();
     });
   }
-  var wall = null;
-  function blocked() {
-    if (!ONLINE_GAME || wall) return;
-    wall = document.createElement('dialog');
-    wall.style.cssText = 'border:1px solid #633;border-radius:16px;background:#1c1c1c;color:#f1f1f1;padding:24px;max-width:340px;text-align:center;font:400 15px/1.5 system-ui,sans-serif';
-    wall.innerHTML = '<h2 style="margin:0 0 8px">You are banned</h2><p>The owner has banned this account from online games.</p><a href="../archive/" style="color:#8ab4ff">Back to the menu</a>';
-    wall.addEventListener('cancel', function (e) { e.preventDefault(); });
-    document.body.appendChild(wall);
-    wall.showModal();
-  }
-  function unblock() { if (wall) { wall.close(); wall.remove(); wall = null; } }
 
   function script(part, have) {
     if (have()) return Promise.resolve();
@@ -108,7 +149,7 @@
       .then(function () {
         var app = firebase.apps.filter(function (a) { return a.name === 'inkriot'; })[0] || firebase.initializeApp(CFG, 'inkriot');
         AUTH = app.auth(); DB = app.database();
-        DB.ref('.info/serverTimeOffset').on('value', function (s) { offset = s.val() || 0; });
+        if (!shell) DB.ref('.info/serverTimeOffset').on('value', function (s) { offset = s.val() || 0; });
         AUTH.onAuthStateChanged(function (u) {
           if (signingUp) return;      // wait until the new account has its name
           // lock.js only starts reporting "who is online" for browsers that have an account (guests cost nothing)
