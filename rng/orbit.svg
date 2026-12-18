@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 600" width="800" height="600">
+<defs>
+ <radialGradient id="space"><stop stop-color="#132965"/><stop offset=".49" stop-color="#152557"/><stop offset=".72" stop-color="#0c153e"/><stop offset="1" stop-color="#070c21" stop-opacity="0"/></radialGradient>
+ <radialGradient id="planet" cx=".42" cy=".34" r=".68"><stop stop-color="#142e65"/><stop offset=".72" stop-color="#091032"/><stop offset=".91" stop-color="#0a1954"/><stop offset="1" stop-color="#4031a5"/></radialGradient>
+ <linearGradient id="a" x1="0" y1="0" x2="1" y2=".65"><stop stop-color="#b3fff3"/><stop offset=".23" stop-color="#31e9ff"/><stop offset=".53" stop-color="#438aff"/><stop offset=".81" stop-color="#9670ff"/><stop offset="1" stop-color="#ff90fc"/></linearGradient>
+ <linearGradient id="b" x1="0" y1="1" x2=".88" y2="0"><stop stop-color="#62eefa"/><stop offset=".58" stop-color="#d9ffff"/><stop offset="1" stop-color="#a58fff"/></linearGradient>
+ <filter id="glow" x="-90%" y="-120%" width="280%" height="340%"><feGaussianBlur stdDeviation="15"/></filter>
+ <filter id="soft" x="-90%" y="-120%" width="280%" height="340%"><feGaussianBlur stdDeviation="4"/></filter>
+ <path id="loop" d="M400 300C350 241 315 219 273 219C164 219 164 381 273 381C355 381 426 219 527 219C636 219 636 381 527 381C482 381 445 353 400 300Z"/>
+ <path id="flare" d="M0-28Q2-2 21 0Q2 2 0 28Q-2 2-21 0Q-2-2 0-28" fill="#e6fbff"/>
+ <g id="dots" fill="#b3e0ff"><circle r="2" cx="30" cy="77"/><circle r="1" cx="95" cy="36"/><circle r="1.2" cx="41" cy="15"/><circle r=".8" cx="148" cy="96"/><circle r="1.8" cx="92" cy="143"/><circle r=".9" cx="120" cy="53"/><circle r=".8" cx="11" cy="112"/></g>
+ <pattern id="stars" width="167" height="151" patternUnits="userSpaceOnUse" patternTransform="rotate(22)"><use xlink:href="#dots"/></pattern>
+</defs>
+<style>#draw:target #symbol{display:none}#draw:target #sky{fill:transparent}</style>
+<g id="draw">
+ <path id="sky" fill="#070c21" d="M0 0H800V600H0Z"/>
+ <ellipse cx="400" cy="300" rx="450" ry="335" fill="url(#space)"/>
+ <path fill="url(#stars)" opacity=".68" d="M0 0H800V600H0Z"/>
+ <g transform="translate(400 300)" fill="none" stroke="url(#a)">
+  <circle r="289" stroke-opacity=".22"/><circle r="273" stroke-width="2" stroke-dasharray="2 16" opacity=".64"/>
+  <circle r="253" opacity=".55"/><circle r="249" stroke-width="5" stroke-dasharray="2 9" opacity=".36"/>
+  <circle r="259" stroke-width="4" stroke-dasharray="118 46 23 120 326 174 6 80 202 650" transform="rotate(16)" stroke-linecap="round"/>
+  <ellipse rx="387" ry="106" transform="rotate(-22)" stroke-width="8" filter="url(#soft)" opacity=".62"/>
+  <ellipse rx="387" ry="106" transform="rotate(-22)" stroke-width="2.6"/>
+  <ellipse rx="364" ry="89" transform="rotate(-22)" opacity=".6"/>
+  <ellipse rx="330" ry="94" transform="rotate(29)" opacity=".4"/>
+  <circle r="222" stroke-width="22" filter="url(#glow)" opacity=".54"/>
+  <circle r="222" fill="url(#planet)" stroke-width="3"/>
+  <circle r="211" stroke-width="1.4" opacity=".65"/>
+  <circle r="204" stroke-width="4" stroke-dasharray="1 10" opacity=".48"/>
+  <circle r="186" stroke-width="1" stroke-dasharray="150 430" opacity=".45"/>
+  <path d="M-387 0 A387 106 0 0 0 387 0" transform="rotate(-22)" stroke-width="2" opacity=".36"/>
+  <path d="M-278 0h35M243 0h35M0-278v35M0 243v35" stroke-width="4"/>
+  <g fill="#9ffaff" stroke="none"><circle r="6" cx="-259"/><circle r="6" cx="259"/><circle r="5" cy="259"/><circle r="5" cy="-259"/></g>
+ </g>
+ <use xlink:href="#flare" transform="translate(94 475) scale(.85)"/><use xlink:href="#flare" transform="translate(666 126) scale(.95)"/>
+ <use xlink:href="#flare" transform="translate(231 103) scale(.52)"/><use xlink:href="#flare" transform="translate(550 511) scale(.58)"/>
+ <g id="symbol" transform="rotate(-9 400 300) scale(.92) translate(35 26)" fill="none" stroke-linejoin="round">
+  <use xlink:href="#loop" stroke="url(#a)" stroke-width="64" filter="url(#glow)"/>
+  <use xlink:href="#loop" stroke="#080f37" stroke-width="51"/>
+  <use xlink:href="#loop" stroke="url(#a)" stroke-width="43"/>
+  <use xlink:href="#loop" stroke="url(#b)" stroke-width="19" transform="translate(0 -5)"/>
+  <path d="M342 239L453 357" stroke="#0b1c55" stroke-width="50" opacity=".6" filter="url(#soft)"/>
+  <path d="M324 232C363 252 410 325 468 361" stroke="#548aff" stroke-width="42"/>
+  <path d="M324 227C363 247 410 320 468 356" stroke="#d0fdff" stroke-width="18"/>
+  <use xlink:href="#flare" transform="translate(228 227)"/>
+ </g>
+</g></svg>

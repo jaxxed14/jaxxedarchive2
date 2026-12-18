@@ -6,3 +6,8 @@ compatibility_date = "2026-11-30"
 binding = "ACCESS"
 database_name = "jaxxed-site-access"
 database_id = "5b794839-778b-48d7-97c1-dd7e9572fa49"
+
+[[env.production.d1_databases]]
+binding = "RNG"
+database_name = "jaxxed-rng"
+database_id = "89174886-c83f-4f50-88d8-60ce487b82bd"

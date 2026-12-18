@@ -1,5 +1,5 @@
 const owner = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
-const allowed = new Set(['jaxxedarchive.com', 'www.jaxxedarchive.com', 'jaxxed.cc',
+export const allowed = new Set(['jaxxedarchive.com', 'www.jaxxedarchive.com', 'jaxxed.cc',
   'www.jaxxed.cc', 'jaxxedarchive.pages.dev', 'jaxxedarchive.vercel.app',
   'jaxxedarchive.hostless.site'].map(h => 'https://' + h));
 const valid = id => /^[a-zA-Z0-9_-]{1,128}$/.test(id);
@@ -16,7 +16,7 @@ async function networkKey(ip, db) {
   return btoa(String.fromCharCode(...new Uint8Array(hash)));
 }
 
-async function identify(header) {
+export async function accountFor(header) {
   if (!header.startsWith('Bearer ')) return null;
   const idToken = header.slice(7);
   const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyC7_n5f5x1a1bz8Cko_3E7nzhX4sBp362w', {
@@ -28,7 +28,7 @@ async function identify(header) {
   const claims = JSON.parse(atob(idToken.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
   return claims.aud === 'jaxxedarchive' && claims.iss === 'https://securetoken.google.com/jaxxedarchive'
     && claims.sub === u.localId && valid(u.localId) && !u.disabled
-    && !(claims.auth_time < Number(u.validSince)) ? u.localId : null;
+    && !(claims.auth_time < Number(u.validSince)) ? { uid:u.localId, email:u.email, displayName:u.displayName } : null;
 }
 
 async function active(uid, seen) {
@@ -86,7 +86,7 @@ export async function access({request,env,next}) {
       if (!db) return reply(503);
       const auth = request.headers.get('Authorization');
       if (auth) {
-        uid = await identify(auth);
+        uid = (await accountFor(auth))?.uid;
         if (!uid) return reply(401);
       }
       if (url.searchParams.has('status')) {

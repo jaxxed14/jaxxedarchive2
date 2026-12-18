@@ -1,0 +1,266 @@
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const api = 'https://jaxxedarchive.pages.dev/api/rng';
+  const stage = $('stage'), display = $('display'), roll = $('roll');
+  const fx = $('fx'), ctx = fx.getContext('2d');
+  let player, state, mode='high', epoch=0, boardVersion=0, busy=false, revealing=false;
+  let audio, gain, sound=true, skip=false, until=0, finalText='', lastCheck=0;
+  const motion = () => {
+    try { if (JSON.parse(localStorage.getItem('jxSettings') || '{}').motion === false) return false; } catch {}
+    return !matchMedia('(prefers-reduced-motion:reduce)').matches;
+  };
+  const fmt = value => value ? value.replace(/\B(?=(\d{3})+\.)/g,',') : '—';
+  function status(s) { $('status').textContent=s; }
+  function text(id,s) { const el=$(id); if(el.textContent!==s) el.textContent=s; }
+
+  // Synthesize every sound locally. Only a user gesture starts audio.
+  try {sound=localStorage.getItem('rng-sound')!=='off';} catch {}
+  function mixer() {
+    if(!sound) return;
+    try {
+      if(!audio) {
+        audio=new (window.AudioContext||window.webkitAudioContext)();
+        gain=audio.createGain();gain.gain.value=.34;gain.connect(audio.destination);
+      }
+      if(audio.state==='suspended') audio.resume().catch(()=>{});
+    } catch {}
+  }
+  function tone(hz,duration=.18,volume=.16,offset=0,type='sine') {
+    if(!sound||!gain) return;
+    const t=audio.currentTime+offset, wave=audio.createOscillator(), envelope=audio.createGain();
+    wave.type=type;wave.frequency.value=hz;
+    envelope.gain.setValueAtTime(0,t);envelope.gain.linearRampToValueAtTime(volume,t+.009);
+    envelope.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    wave.connect(envelope);envelope.connect(gain);wave.start(t);wave.stop(t+duration+.04);
+  }
+  const notes=[0,2,4,7,9,12,14,16,19,21,24,26];
+  function pitch(i) {return 220*Math.pow(2,notes[Math.min(i,11)]/12);}
+  function soundUI(){
+    text('sound',sound?'Sound on':'Muted');$('sound').setAttribute('aria-pressed',String(sound));
+    if(gain) gain.gain.value=sound ? .34 : 0;
+  }
+  soundUI();
+  $('sound').onclick=()=>{sound=!sound;mixer();soundUI();tone(660);
+    try {localStorage.setItem('rng-sound',sound?'on':'off');} catch {} };
+  $('how').onclick=()=>$('guide').showModal();
+  $('account').onclick=()=>JXAccount.open();
+  $('skip').onclick=()=>{skip=true;};
+
+  // A single canvas for orbiting motes, radial trails and expanding rings.
+  let w,h,last=0,motes=[],rings=[],pointerX=0,pointerY=0;
+  const stars=Array.from({length:82},()=>[Math.random()*6.283,.22+Math.random()*.65,Math.random()+.2]);
+  function resize() {
+    w=stage.clientWidth;h=stage.clientHeight;
+    const ratio=Math.min(2,devicePixelRatio||1);
+    fx.width=Math.round(w*ratio);fx.height=Math.round(h*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
+    if(finalText) fit(finalText);
+  }
+  new ResizeObserver(resize).observe(stage);resize();
+  const colors=['#76f7ff','#9cb6ff','#d58aff','#ffca6f','#ff92d3','#fff3c0','#fbfcff'];
+  function burst(power,color,x=w/2,y=h/2) {
+    if(!motion()) return;
+    const amount=Math.floor(12+power*16);
+    for(let i=0;i<amount;i++){
+      const a=Math.random()*Math.PI*2,s=(.18+Math.random()*.63)*Math.min(w,h)*(1+power*.13);
+      motes.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,age:0,life:.34+Math.random()*(.4+power*.08),color:i%4?color:'#fff'});
+    }
+    if(power>=1) rings.push({x,y,age:0,color});
+    if(motes.length>650)motes.splice(0,motes.length-650);
+  }
+  stage.onpointermove=e=>{const r=stage.getBoundingClientRect();pointerX=(e.clientX-r.left)/w-.5;pointerY=(e.clientY-r.top)/h-.5;};
+  stage.onpointerleave=()=>{pointerX=pointerY=0;};
+  stage.onpointerdown=e=>{if(revealing)return;const r=stage.getBoundingClientRect();burst(.6,colors[1],e.clientX-r.left,e.clientY-r.top);};
+  let animate=motion();
+  setInterval(()=>{animate=motion();},1500);
+  function frame(t){
+    requestAnimationFrame(frame);
+    if(document.hidden||t-last<(revealing||motes.length?14:32))return;
+    const dt=Math.min(.05,(t-last)/1000);last=t;ctx.clearRect(0,0,w,h);
+    if(!animate){motes=[];rings=[];return;}
+    ctx.globalCompositeOperation='lighter';
+    const size=Math.min(w*.75,h);
+    for(const [ang,orbit,k] of stars){
+      const a=ang+t*.00019*k,r=size*orbit;
+      const x=w/2+Math.cos(a)*r+pointerX*20*k, y=h/2+Math.sin(a)*r*.63+pointerY*16*k;
+      ctx.globalAlpha=(.35+.28*Math.sin(ang*10+t*.002))*k;
+      ctx.fillStyle='#9adfff';ctx.fillRect(x,y,k*2,k*2);
+    }
+    for(const p of motes){
+      p.age+=dt;const f=Math.max(0,1-p.age/p.life);
+      p.x+=p.vx*dt*f;p.y+=p.vy*dt*f;
+      ctx.globalAlpha=f;ctx.strokeStyle=p.color;ctx.lineWidth=1+1.5*f;
+      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*.042*f,p.y-p.vy*.042*f);ctx.stroke();
+    }
+    motes=motes.filter(p=>p.age<p.life);
+    for(const ring of rings){
+      ring.age+=dt;ctx.globalAlpha=Math.max(0,1-ring.age*1.6);ctx.strokeStyle=ring.color;
+      ctx.lineWidth=2;ctx.beginPath();ctx.arc(ring.x,ring.y,size*(.12+ring.age*.88),0,Math.PI*2);ctx.stroke();
+    }
+    rings=rings.filter(r=>r.age<.63);ctx.globalAlpha=1;
+  }
+  requestAnimationFrame(frame);
+
+  function idle() {
+    finalText='';display.className='';display.style.cssText='';display.textContent='';
+    text('trail','');text('reaction','');$('sphere').style.filter='';$('sphere').src='orbit.svg';
+    display.getAnimations().forEach(a=>a.cancel());rings=[];motes=[];
+  }
+  function fit(str){
+    const length=str.length;
+    display.style.width='94%';
+    const px=Math.min(h*.22,w*.88/(length*.6),98);
+    display.style.fontSize=Math.max(14,px)+'px';
+    if(length>28)display.style.fontSize=Math.min(20,w/20)+'px';
+  }
+  const levels=['First light','Pulse','Surge','Nova','Supernova','Hypernova','Million club','Starbreaker','Event horizon','Billion club','Galaxy shift','Quasar','Trillion club'];
+  function result(value,celebrate){
+    const digits=value.indexOf('.'), tier=Math.min(12,digits-1);
+    const color=colors[Math.min(colors.length-1,Math.floor(tier/2))];
+    $('sphere').src='orbit.svg#draw';$('sphere').style.filter='hue-rotate('+tier*18+'deg)';
+    finalText=fmt(value);display.className='final';display.textContent=finalText;fit(finalText);
+    text('trail','');text('reaction',tier===12&&digits>13 ? digits+' digits' : levels[tier]);
+    $('reaction').style.color=color;
+    if(!celebrate)return;
+    if(motion()) display.animate([{opacity:0,scale:'.66'},{opacity:1,scale:'1.06',offset:.62},{scale:'1'}],{duration:480,easing:'cubic-bezier(.22,.8,.25,1)'});
+    burst(1+tier*.8,color);
+    const session=epoch;
+    for(let i=1;i<=Math.floor(tier/2);i++)setTimeout(()=>{
+      if(session===epoch && finalText===fmt(value))burst(1+tier*.42,i%2?color:'#a7faff',w*(.15+.7*Math.random()),h*(.12+.76*Math.random()));
+    },190*i);
+    const chord=[0,4,7,12,16,19,24,28,31,36];
+    chord.slice(0,2+Math.floor(tier*.7)).forEach((n,i)=>tone(196*2**(n/12),.72+tier*.065,.18,i*.096));
+    if(tier>=3)tone(98,1.8,.25,0,'triangle');
+    if(tier>=6)tone(146.83,2.4,.2,.24);
+    if(tier>=9)tone(293.66,2.5,.18,.48);
+  }
+  async function reveal(value,session){
+    idle();revealing=true;skip=false;controls();
+    $('sphere').src='orbit.svg#draw';$('skip').hidden=false;
+    status('Revealing your number…');
+    let revealed='';
+    for(const char of value){
+      if(session!==epoch)return;
+      if(skip||document.hidden)break;
+      const i=revealed.length;
+      // No unrevealed characters, slots or final-width layout enter the DOM.
+      text('trail',revealed.length>16?'…'+revealed.slice(-16):revealed);
+      text('display',char);
+      const ms=motion()?Math.max(165,475-i*14):210;
+      if(motion()){
+        display.animate([{opacity:.1,scale:'1.45',filter:'blur(7px)'},{opacity:1,scale:'1',filter:'blur(0)',offset:.48},{opacity:1}],{duration:ms*.9,easing:'ease-out'});
+        burst(.35,colors[Math.floor(i/3)%colors.length]);
+      }
+      tone(char==='.'?147:pitch(i),.29,.15,0,'triangle');
+      revealed+=char;
+      await new Promise(done=>setTimeout(done,ms));
+    }
+    if(session!==epoch)return;
+    revealing=false;$('skip').hidden=true;result(value,!skip&&!document.hidden);
+    status('Your roll · '+fmt(value));controls();
+  }
+
+  async function request(query,authUser){
+    const headers={};
+    if(authUser){
+      const current=firebase.app('inkriot').auth().currentUser;
+      if(!current||authUser.uid!==current.uid)throw Error('Account changed. Please try again.');
+      headers.Authorization='Bearer '+await current.getIdToken();
+    }
+    const response=await fetch(api+query,{method:authUser?'POST':'GET',headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(16000)});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error||'Could not connect.');
+    return data;
+  }
+  function paintStats(){
+    text('best',fmt(state?.best));text('low',fmt(state?.low));text('count',state?state.rolls.toLocaleString():'—');
+  }
+  function controls(){
+    const left=Math.max(0,Math.ceil((until-performance.now())/1000));
+    roll.disabled=busy||revealing||!!left;
+    const clock=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(n=>String(n).padStart(2,'0')).join(':');
+    text('roll',revealing?'Revealing…':busy?'Connecting…':!player?'Sign in to roll':!state?'Retry connection':left?'Next roll · '+clock:'Roll number  ✦');
+    $('replay').hidden=busy||revealing||!state?.latest;
+    $('account').disabled=busy||revealing;$('refresh').disabled=busy||revealing;
+    document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=busy||revealing);
+  }
+  async function sync(action){
+    const session=epoch, user=player;
+    busy=true;controls();
+    if(action==='roll') {boardVersion++;tone(164,.3);status('Saving your roll…');}
+    try{
+      const data=await request('?action='+action,user);
+      if(session!==epoch)return;
+      state=data;until=performance.now()+Math.max(0,data.next-data.now);lastCheck=Date.now();
+      if(data.accepted)await reveal(data.latest,session);
+      else if(data.latest){
+        result(data.latest,false);
+        status(data.next>data.now?'Last roll · Saved to your account':'Your next roll is ready.');
+      }else status('One roll per hour · Three decimal places');
+      if(session!==epoch)return;
+      paintStats();
+    }catch(e){
+      if(session!==epoch)return;
+      state=null;until=0;status('Could not sync. Retry to check your saved roll.');
+    }finally{
+      if(session===epoch){busy=false;controls();loadBoard();}
+    }
+  }
+  roll.onclick=()=>{
+    if(busy||revealing)return;
+    if(!player)return JXAccount.open();
+    mixer();sync(state?'roll':'state');
+  };
+  $('replay').onclick=async()=>{
+    if(!state?.latest||busy||revealing)return;
+    mixer();boardVersion++;const session=epoch;
+    await reveal(state.latest,session);if(session===epoch)loadBoard();
+  };
+  function empty(msg){
+    const p=document.createElement('p');p.className='empty';p.textContent=msg;$('board').replaceChildren(p);
+  }
+  async function loadBoard(){
+    if(busy||revealing||document.hidden)return;
+    const version=++boardVersion;
+    try{
+      const data=await request('?board='+mode);
+      if(version!==boardVersion||revealing)return;
+      const board=$('board');
+      if(!data.rows.length){empty('No rolls recorded yet.');return;}
+      const fragment=document.createDocumentFragment();
+      data.rows.forEach((r,i)=>{
+        const row=document.createElement('div'),name=document.createElement('div');
+        const rank=document.createElement('em'),score=document.createElement('strong');
+        row.className='score'+(player?.uid===r.uid?' mine':'')+(mode==='high'&&!i?' champ':'');
+        rank.textContent=i+1;name.textContent=r.name;
+        if(r.uid===data.champion){
+          const badge=document.createElement('small');badge.textContent='♛ RNG #1';name.appendChild(badge);
+        }
+        score.textContent=mode==='rolls'?r.rolls.toLocaleString():fmt(r.value);
+        row.append(rank,name,score);fragment.appendChild(row);
+      });
+      board.replaceChildren(fragment);
+    }catch{if(version===boardVersion)empty('Rankings unavailable. Use ↻ to retry.');}
+  }
+  $('refresh').onclick=loadBoard;
+  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+    mode=b.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+    text('metric',mode==='rolls'?'Rolls':'Number');
+    empty('Loading…');$('board').scrollTop=0;loadBoard();
+  });
+  JXAccount.onChange(user=>{
+    epoch++;boardVersion++;busy=false;revealing=false;state=null;until=0;player=user;
+    idle();$('skip').hidden=true;text('account',user?.name||'Log in');paintStats();
+    status('One roll per hour · Three decimal places');
+    if(player)sync('state');else{controls();loadBoard();}
+  });
+  setInterval(()=>{if(player&&!busy&&!revealing)controls();},500);
+  setInterval(loadBoard,60000);
+  function resume(){
+    if(document.hidden||busy||revealing)return;
+    if(player&&Date.now()-lastCheck>5000)sync('state');else loadBoard();
+  }
+  document.addEventListener('visibilitychange',resume);
+  window.addEventListener('pageshow',e=>{if(e.persisted)resume();});
+})();

@@ -382,6 +382,7 @@
     '.jx-prev-tag { padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }',
     '.jx-prev-tag.owner { background: #ffd54a; color: #2a2100; }',
     '.jx-prev-tag.admin { background: #b33939; color: #fff; }',
+    '.jx-prev-tag.rng { background:#ffcf65; color:#302006; }',
     '.jx-prev-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-reset { width: 100%; margin-top: 20px; }',
     '.jx-panel button:focus-visible, .jx-panel input:focus-visible, .jx-gear:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }'
@@ -545,10 +546,11 @@
     if (C && C.reserved(name)) name = '';
     var tag = window.jxCursorTag === 'owner' || window.jxCursorTag === 'admin' || window.jxCursorTag === 'mod' ? window.jxCursorTag : '';
     preview.innerHTML = '<svg viewBox="0 0 16 22" aria-hidden="true"><path d="M1.5 1.5v15.2l3.9-3.7 2.8 6.3 2.6-1.2-2.8-6.2h5.3z" fill="' + color + '" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg>';
-    if (name || tag) {
+    if (name || tag || window.jxCursorCrown) {
       var label = make('span', 'jx-prev-label' + (name ? '' : ' jx-tagonly'));
       label.style.background = color;
       label.style.color = inkFor(color);
+      if (window.jxCursorCrown) label.appendChild(make('b', 'jx-prev-tag rng', '♛ RNG #1'));
       if (tag) label.appendChild(make('b', 'jx-prev-tag ' + tag, tag.toUpperCase()));
       if (name) label.appendChild(document.createTextNode(name));
       preview.appendChild(label);

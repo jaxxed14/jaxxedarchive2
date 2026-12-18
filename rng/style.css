@@ -1,0 +1,78 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ice:#7cf6f1;--muted:#a4afcd;--line:#253151}
+body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 25% 34%,#101e43,transparent 58%),#060916;color:#f4f8ff;font:15px system-ui,sans-serif}
+button{color:inherit;cursor:pointer;font:inherit;font-weight:650;touch-action:manipulation}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #80e9ff;outline-offset:3px}
+button:disabled{cursor:default}
+button,dialog{border:1px solid var(--line);border-radius:12px;background:#101931}
+button:not(:disabled):hover{border-color:#68ccd8;color:var(--ice)}
+header,main{max-width:1260px;margin:auto;padding:0 26px}
+header,.controls,.heading,.tools{display:flex;align-items:center;gap:10px}
+header{height:76px;padding-left:max(26px,calc(110px - (100vw - 1260px)/2));justify-content:space-between}
+@media(max-width:1260px){header{padding-left:110px}}
+h1,h2,p{margin:0}
+h1{font:italic 1000 32px/1 Arial,sans-serif;letter-spacing:-2px}
+h1 span{font-size:17px;color:var(--ice);vertical-align:top;margin-left:5px}
+h2{font-size:21px;letter-spacing:-.6px}
+.controls button{padding:9px 14px;font-size:13px;max-width:26vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#account{background:#213457;color:#c6ecff}
+main{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(340px,1fr);gap:22px;padding-bottom:24px}
+.game,aside{border:1px solid var(--line);border-radius:26px;overflow:hidden;background:#0b1024;box-shadow:0 20px 60px #0003}
+.game{display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 34%,#14295b,#070c21 70%)}
+.stage{position:relative;height:clamp(306px,53vh,580px);isolation:isolate;display:grid;place-items:center;overflow:hidden;touch-action:pan-y}
+#sphere,#fx{position:absolute;pointer-events:none;width:100%;height:100%;object-fit:contain}
+#sphere{mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 135%)}
+#display,#reaction,#trail{position:absolute;text-align:center;pointer-events:none}
+#display{top:50%;left:50%;transform:translate(-50%,-50%);font:900 clamp(84px,17vh,180px)/1 'Arial Black',Arial,sans-serif;color:#fff;text-shadow:0 0 20px #6ccaff,0 0 68px #5d6fff;font-variant-numeric:tabular-nums}
+#display.final{letter-spacing:-.05em;max-width:94%;overflow-wrap:anywhere;pointer-events:auto;text-shadow:0 0 18px #429fff,0 4px 22px #020820;line-height:1.12}
+#reaction{top:21%;font-size:clamp(11px,1.4vw,16px);color:var(--ice);font-weight:900;text-transform:uppercase;letter-spacing:.17em;text-shadow:0 2px 9px #000,0 0 4px #000}
+#trail{top:72%;color:#bfdbff;font:600 17px ui-monospace,monospace;letter-spacing:.18em;max-width:92%;overflow-wrap:anywhere}
+.console{display:grid;justify-items:center;gap:10px;padding:10px 16px 19px}
+#roll{position:relative;min-height:60px;width:min(100%,354px);font-size:21px;letter-spacing:.02em;background:linear-gradient(113deg,#98ffe6,#78deff 65%,#abb4ff);color:#091333;border:1px solid #cefff7;border-radius:18px;box-shadow:0 0 34px #4fdef540,inset 0 -4px 0 #17286b30;transition:transform .2s,box-shadow .2s}
+#roll:enabled:hover{transform:translateY(-2px);box-shadow:0 0 42px #4fdef565}
+#roll:active:enabled{transform:scale(.975)}
+#roll:disabled{background:#132043;border-color:#304977;color:#d5e8ff;box-shadow:none;font-variant-numeric:tabular-nums}
+#status{text-align:center;font-size:13px;color:var(--muted);overflow-wrap:anywhere;max-width:100%}
+.tools button{background:transparent;color:#93e5ff;border:0;text-decoration:underline;text-underline-offset:4px;font-size:13px;padding:5px}
+.records{display:grid;grid-template-columns:1.3fr 1.15fr .6fr;margin-top:auto;padding:18px 8px;border-top:1px solid var(--line);background:#ffffff04}
+.records div{text-align:center;padding:0 6px;min-width:0}
+.records div+div{border-left:1px solid var(--line)}
+.records label,.tableTitle,.heading span{font-size:11px;letter-spacing:.09em;font-weight:700;text-transform:uppercase;color:var(--muted)}
+.records b{display:block;margin-top:5px;overflow-wrap:anywhere;font-size:clamp(13px,1.5vw,18px)}
+aside{padding:22px;display:flex;flex-direction:column;min-width:0}
+.heading span{margin-left:auto;color:#aebbff;font-size:10px}
+#refresh{width:34px;height:34px;font-size:20px}
+#modes{display:flex;background:#05091a;padding:4px;gap:3px;border-radius:12px;margin:20px 0 12px}
+#modes button{flex:1;border:0;background:transparent;color:var(--muted);font-size:13px;padding:10px 0;border-radius:9px}
+#modes button[aria-pressed=true]{background:#263758;color:white}
+.tableTitle,.score{display:grid;grid-template-columns:27px 1fr minmax(0,1.2fr);gap:6px;align-items:center;padding:10px 6px}
+.tableTitle span:last-child,.score strong{text-align:right}
+#board{flex:1;height:0;min-height:220px;overflow:auto;scrollbar-width:thin;scrollbar-color:#334366 transparent;overscroll-behavior:contain}
+.score{font-size:14px;border-bottom:1px solid #ffffff0d;min-height:54px;overflow-wrap:anywhere}
+.score strong{font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+.score em{color:var(--muted);font:600 13px monospace}
+.score.mine{background:#72fbe412}
+.score.champ{background:linear-gradient(90deg,#ffc14b1c,transparent);border-radius:10px;color:#ffdc88}
+.score small{display:block;color:#ffdb77;font-size:10px;letter-spacing:.04em}
+.empty{color:var(--muted);text-align:center;padding:52px 12px;line-height:1.7}
+footer{border-top:1px solid var(--line);padding-top:14px;color:#d7c399;font-size:12px;line-height:1.6}
+dialog{color:#eef4ff;width:min(90vw,440px);padding:26px;border-radius:20px}
+dialog p{margin:15px 0;line-height:1.55;color:#c2cde6}
+dialog button{width:100%;padding:10px;background:#2b4268}
+dialog::backdrop{background:#000a}
+@media(max-width:800px){
+  main{display:flex;flex-direction:column;padding:0 12px 20px;gap:14px}
+  header{height:65px;padding-right:12px;padding-left:104px}
+  h1{font-size:23px}h1 span{display:none}
+  .controls{gap:5px}.controls button{padding:8px;font-size:12px}
+  .stage{height:clamp(250px,78vw,440px)}
+  #display{font-size:clamp(70px,20vw,120px)}
+  aside{height:520px;padding:16px}
+  .records label{font-size:9px}
+  .game,aside{border-radius:18px}
+  .console{grid-template-columns:minmax(0,1fr)}
+  #reaction{letter-spacing:.11em}
+  #roll{min-height:54px}
+  .console{padding-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){button{transition:none!important}}

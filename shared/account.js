@@ -287,7 +287,7 @@
     var b = view('<h2></h2><p>Your progress is saved to your account.</p>' +
       '<p data-note></p><button class="go" data-x>Done</button><button data-ren>Change username</button>' +
       '<button data-pw>Change password</button><button data-out>Log out</button><button data-del>Delete account</button>');
-    b.querySelector('h2').textContent = user.name;
+    b.querySelector('h2').textContent = user.name + (user.uid === window.jxRngChampion ? '  ♛ RNG #1' : '');
     q('[data-note]').textContent = note || '';
     q('[data-note]').style.display = note ? '' : 'none';
     q('[data-x]').onclick = function () { shut(true); };
@@ -693,5 +693,25 @@
     beforeSignOut: function (f) { outHooks.push(f); }, beforeDelete: function (f) { delHooks.push(f); }, signOut: signOut, guestName: guestName, friendly: friendly,
     validName: validName, validPass: validPass, rank: rank, matchmake: matchmake
   };
+  // The title is independent of staff permissions. Only the winning UID is returned here.
+  if (!shell && !/\/rng\//.test(location.pathname)) {
+    let checkingCrown = false;
+    async function refreshCrown() {
+      if (document.hidden || checkingCrown) return;
+      checkingCrown = true;
+      try {
+        const response = await fetch('https://jaxxedarchive.pages.dev/api/rng?board=crown', {cache:'no-store',signal:AbortSignal.timeout(10000)});
+        if (!response.ok) return;
+        const id = (await response.json()).champion || null;
+        if (window.jxRngChampion !== id) {
+          window.jxRngChampion = id;
+          window.dispatchEvent(new Event('jx-rng-leader'));
+        }
+      } catch (_) {} finally { checkingCrown = false; }
+    }
+    refreshCrown();
+    setInterval(refreshCrown,60000);
+    document.addEventListener('visibilitychange',refreshCrown);
+  }
   init();
 })();

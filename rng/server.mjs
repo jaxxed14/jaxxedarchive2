@@ -1,0 +1,74 @@
+import { accountFor, allowed, denied } from '../moderation/access.mjs';
+
+export const HOUR = 3600000;
+const championSQL = 'SELECT uid FROM rng_scores ORDER BY length(value) DESC,value DESC,id LIMIT 1';
+
+// Reject incomplete groups of bytes, so every digit is equally likely.
+export function draw(fill = bytes => crypto.getRandomValues(bytes)) {
+  const bytes = new Uint8Array(128);
+  let index = bytes.length;
+  function below(n) {
+    for (;;) {
+      if (index === bytes.length) { fill(bytes); index = 0; }
+      const b = bytes[index++];
+      if (b < 256 - 256 % n) return b % n;
+    }
+  }
+  let str = String(1 + below(9));
+  while (str.length < 100 && below(5) < 2) str += below(10);
+  return str + '.' + below(10) + below(10) + below(10);
+}
+
+export async function board(db, sort) {
+  const top = await db.prepare(championSQL).first();
+  if (sort === 'crown') return {champion:top?.uid || null};
+  const order = sort === 'low' ? 'length(value),value,id' : 'length(value) DESC,value DESC,id';
+  const sql = sort === 'rolls'
+    ? 'SELECT uid,name,rolls FROM rng_players ORDER BY rolls DESC,last_at,uid LIMIT 100'
+    : 'SELECT uid,name,value,at FROM rng_scores ORDER BY ' + order + ' LIMIT 100';
+  const { results } = await db.prepare(sql).all();
+  return {champion:top?.uid || null, rows:results};
+}
+
+export async function playerState(db, player, roll, now = Date.now()) {
+  let accepted = false;
+  if (roll) {
+    // One conditional write, including the trigger. Simultaneous tabs cannot
+    // both win the same hour. No client score or clock enters this statement.
+    const row = await db.prepare(
+      'INSERT INTO rng_scores(uid,name,value,at) SELECT ?,?,?,? WHERE NOT EXISTS ' +
+      '(SELECT 1 FROM rng_players WHERE uid=? AND last_at>?) RETURNING value'
+    ).bind(player.uid,player.name,draw(),now,player.uid,now-HOUR).first();
+    accepted = !!row;
+  }
+  const state = await db.prepare('SELECT rolls,last_at,last_value,best,low FROM rng_players WHERE uid=?').bind(player.uid).first();
+  return {now,accepted,rolls:state?.rolls||0,latest:state?.last_value||null,best:state?.best||null,
+    low:state?.low||null,next:state ? state.last_at+HOUR : 0};
+}
+
+export async function rng({request,env}) {
+  const origin = request.headers.get('Origin');
+  if (origin && !allowed.has(origin)) return new Response(null,{status:403});
+  const headers = { 'Cache-Control':'no-store', 'Vary':'Origin',
+    'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization' };
+  if (origin) headers['Access-Control-Allow-Origin'] = origin;
+  const json = (data,status=200) => Response.json(data,{headers,status});
+  if (request.method === 'OPTIONS') return new Response(null,{status:204,headers});
+  if (!env.RNG || !env.ACCESS) return json({error:'Service unavailable'},503);
+  const params = new URL(request.url).searchParams;
+  try {
+    if (request.method === 'GET') return json(await board(env.RNG,params.get('board')));
+    if (request.method !== 'POST') return json({error:'Method not allowed'},405);
+    const action = params.get('action');
+    if (!['roll','state'].includes(action)) return json({error:'Unknown action'},400);
+    const profile = await accountFor(request.headers.get('Authorization') || '');
+    if (!profile) return json({error:'Sign in again to play.'},401);
+    const {uid,email,displayName} = profile;
+    if (await denied(env.ACCESS,request.headers.get('CF-Connecting-IP'),uid)) return json({error:'Site access blocked.'},403);
+    // Accept the verified account username, never a client-provided leaderboard name.
+    const login = /^([a-z0-9_]{1,20})@players\.inkriot\.example$/i.exec(email||'')?.[1];
+    if (!login) return json({error:'Use a Jaxxed Archive player account.'},403);
+    const name = displayName?.toLowerCase() === login.toLowerCase() ? displayName : login;
+    return json(await playerState(env.RNG,{uid,name},action === 'roll'));
+  } catch { return json({error:'Could not reach the game server. Check your last roll before retrying.'},503); }
+}

@@ -62,7 +62,7 @@
 
   var F = null, db = null;             // the Firebase functions and database, once loaded
   var loading = false, broken = false; // broken: the database refused even a plain cursor (rules not published)
-  var roleChecked = false;
+  var roleChecked = false, crownUID = '', roleRequest = 0;
   var role = '';                       // '', 'owner', 'admin' or 'mod': what the admin panel sign-in is worth
   var tagRejected = false;             // the database refused the tag: send the cursor without it
   var announced = false;               // our full cursor is in the database
@@ -123,6 +123,7 @@
     '.jx-cur-tag { padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }',
     '.jx-cur-tag.owner { background: #ffd54a; color: #2a2100; }',
     '.jx-cur-tag.admin { background: #b33939; color: #fff; }',
+    '.jx-cur-tag.rng { background:#ffcf65; color:#302006; }',
     '.jx-cur-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-cur-label.tagonly { padding: 2px 3px; }',
     /* a finger: a dot centred on the spot that was touched */
@@ -216,7 +217,8 @@
     el.className = 'jx-cur' + (finger ? ' touch' : '');
     if (finger) el.innerHTML = '<span class="jx-dot" style="background:' + color + '"></span>';
     else el.innerHTML = arrow(color);
-    if (name || tag) {
+    var crown = d.rng && d.rng === window.jxRngChampion;
+    if (name || tag || crown) {
       var label = document.createElement('span');
       label.className = 'jx-cur-label' + (name ? '' : ' tagonly');
       label.style.background = color;
@@ -226,6 +228,12 @@
         t.className = 'jx-cur-tag ' + tag;
         t.textContent = tag.toUpperCase();
         label.appendChild(t);
+      }
+      if (crown) {
+        var prize = document.createElement('b');
+        prize.className = 'jx-cur-tag rng';
+        prize.textContent = '♛ RNG #1';
+        label.appendChild(prize);
       }
       if (name) label.appendChild(document.createTextNode(name));
       el.appendChild(label);
@@ -357,7 +365,7 @@
 
   function showPeer(id, d) {
     if (id === myId || !layer || !d || !num(d.x, 0, 1.5) || !num(d.y, 0, 200000)) return;
-    var p = peers[id], sig = [d.c, d.n, d.g, d.k].join('|'), before = null;
+    var p = peers[id], sig = [d.c, d.n, d.g, d.k, d.rng].join('|'), before = null;
     if (!p) {
       p = peers[id] = { el: document.createElement('div'), d: d, seen: Date.now(), sig: '' };
       p.el.className = 'jx-cur';
@@ -414,6 +422,8 @@
   // The tag follows the logged-in account: owner first, then admin, then moderator.
   // cursorKeys/<id> records which account this cursor is, and the database only lets an account record itself.
   function checkRole() {
+    var version = ++roleRequest;
+    crownUID = '';
     role = '';
     tagRejected = false;
     var imp = new Function('u', 'return import(u)');
@@ -431,13 +441,19 @@
         }));
         return roles.then(function (flags) {
           var is = u.uid === OWNER_UID ? 'owner' : flags[0] ? 'admin' : flags[1] ? 'mod' : '';
-          if (!is) return;
+          if (version !== roleRequest) return;
+          var crown = window.jxRngChampion === u.uid;
+          if (!is && !crown) return;
           var keyRef = F.ref(adb, 'cursorKeys/' + myId);
           F.onDisconnect(keyRef).remove().catch(noop);
-          return F.set(keyRef, { key: u.uid }).then(function () { role = is; });
+          return F.set(keyRef, { key: u.uid }).then(function () {
+            if (version === roleRequest) { role = is; crownUID = crown ? u.uid : ''; }
+          });
         });
       });
-    }).catch(function () { role = ''; }).then(function () {
+    }).catch(function () { if (version === roleRequest) role = ''; }).then(function () {
+      if (version !== roleRequest) return;
+      window.jxCursorCrown = !!crownUID;
       window.jxCursorTag = role;
       window.dispatchEvent(new Event('jx-cursor-tag'));
     });
@@ -447,6 +463,7 @@
     var d = { c: myColor() }, n = myName(), g = myTag();
     if (n) d.n = n;
     if (g) d.g = g;
+    if (crownUID && !tagRejected && window.jxRngChampion === crownUID) d.rng = crownUID;
     return d;
   }
 
@@ -456,7 +473,7 @@
     if (!denied(e)) return;
     // plain cursors still work without them (a tap sends two writes, so the second refusal lands here too)
     if (extras) { extrasRejected = true; last = null; queue(); return; }
-    if (myTag()) { tagRejected = true; window.jxCursorTag = ''; window.dispatchEvent(new Event('jx-cursor-tag')); queue(); }   // try again without the tag
+    if (myTag() || (crownUID && !tagRejected)) { tagRejected = true; window.jxCursorTag = ''; window.dispatchEvent(new Event('jx-cursor-tag')); queue(); }   // try again without the tag
     else broken = true;   // the cursor rules are not published (see the bottom of this file)
   }
 
@@ -499,7 +516,7 @@
   function pushProfile() {
     if (!announced || !F) return;
     var d = profile();
-    F.update(F.ref(db, 'cursors/' + myId), { n: d.n || null, c: d.c, g: d.g || null }).catch(failed);
+    F.update(F.ref(db, 'cursors/' + myId), { n: d.n || null, c: d.c, g: d.g || null, rng: d.rng || null }).catch(failed);
   }
 
   function position() { return { x: Math.round(mouse.x / docW() * 10000) / 10000, y: Math.round(mouse.y + (window.pageYOffset || 0)) }; }
@@ -593,7 +610,12 @@
     });
     lastProfile = [myName(), myColor()].join('|');
 
-    // signing in to (or out of) the admin panel in another part of the site changes the tag
+    function refreshTags() {
+      Object.keys(peers).forEach(function (id) { fillCursor(peers[id].el, peers[id].d); });
+      if (F && roleChecked) checkRole().then(pushProfile);
+    }
+    window.addEventListener('jx-rng-leader', refreshTags);
+    window.addEventListener('jx-account', refreshTags);
     window.jxCursors = { reserved: reserved, cleanName: cleanName, colors: COLORS, nameMax: NAME_MAX };
     sync();
   }

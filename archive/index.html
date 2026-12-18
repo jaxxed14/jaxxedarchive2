@@ -362,10 +362,10 @@
 <body>
 <!-- loading screen + notifications: same script the other pages use. It sits at the very top so the loading screen
      covers the page right away. The admin buttons apply here too. -->
-<script src="../shared/settings.js?v=2026-12-16"></script>
+<script src="../shared/settings.js?v=rng-1"></script>
 <script src="../shared/lock.js?v=2026-12-17b" data-name="Menu" data-style="site"></script>
-<script src="../shared/cursors.js?v=2026-12-17a"></script>
-<script src="../shared/account.js?v=2026-12-17b"></script>
+<script src="../shared/cursors.js?v=rng-1"></script>
+<script src="../shared/account.js?v=rng-1"></script>
 
 <a class="brand" href="./"><img src="../favicon.gif" alt=""><span>jaxxed</span></a>
 
@@ -376,6 +376,7 @@
     <h1 class="welcome" aria-label="Welcome!">
       <span class="ch" style="--i:0" aria-hidden="true">W</span><span class="ch" style="--i:1" aria-hidden="true">e</span><span class="ch" style="--i:2" aria-hidden="true">l</span><span class="ch" style="--i:3" aria-hidden="true">c</span><span class="ch" style="--i:4" aria-hidden="true">o</span><span class="ch" style="--i:5" aria-hidden="true">m</span><span class="ch" style="--i:6" aria-hidden="true">e</span><span class="ch" style="--i:7" aria-hidden="true">!</span>
     </h1>
+    <div id="rngChampion" hidden style="margin:8px auto;color:#ffdb81;font-weight:800;letter-spacing:.08em;font-size:13px">♛ RNG #1</div>
     <script>
     /* The heading greets you by name when you're logged in. A theme can change the greeting (shared/settings.js). */
     (function () {
@@ -398,11 +399,13 @@
         if (h.scrollWidth > room && room) h.style.fontSize = (parseFloat(getComputedStyle(h).fontSize) * room / h.scrollWidth * .96) + 'px';
       }
       function greet() {
+        document.getElementById('rngChampion').hidden = !user || user.uid !== window.jxRngChampion;
         var base = h.getAttribute('data-greeting') || 'Welcome!';
         // "Ahoy!" becomes "Ahoy, name!"
         write(user ? base.replace(/^(.*?)([!.?]*)$/, function (all, words, end) { return words + ', ' + user.name + end; }) : base);
       }
       window.addEventListener('jx-greeting', greet);
+      window.addEventListener('jx-rng-leader', greet);
       if (window.JXAccount) JXAccount.onChange(function (u) { user = u; greet(); });
     })();
     </script>
@@ -772,6 +775,13 @@
 </div>
 
 <main class="catalog" id="catalog">
+  <a class="card" href="../rng/" data-live="RNG" data-alias="rng roll number random leaderboard" style="--h:220">
+    <span class="card-media">
+      <span class="ph" aria-hidden="true"><span>∞</span></span>
+      <img src="../rng/orbit.svg" alt="" width="800" height="600" loading="lazy" decoding="async" onerror="this.remove()">
+    </span>
+    <span class="card-body"><span class="card-title">RNG</span><span class="card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a>
   <a class="card" href="../skyward/" data-live="Skyward" data-alias="skyward sky ward" style="--h:220">
     <span class="card-media">
       <span class="ph" aria-hidden="true"><span>SW</span></span>
@@ -1690,7 +1700,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
-<script src="../shared/changelog.js?v=2026-12-16-p"></script>
+<script src="../shared/changelog.js?v=rng-1"></script>
 
 <!-- One button, bottom left, that opens into Account, What's new, Settings and Info. The last three are the same
      buttons as before, moved inside it (Holding that button also pops out a hidden one for the admin page. -->
