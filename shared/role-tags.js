@@ -1,0 +1,58 @@
+// Game names are untrusted. Only display tags for account IDs checked by Firebase rules.
+(function () {
+  'use strict';
+  const style = document.createElement('style');
+  style.textContent = '.jx-role:not(:empty){display:inline-block;vertical-align:middle;margin-inline-start:5px;padding:2px 6px;border-radius:6px;color:white;background:#0369a1;font:800 10px/1.25 system-ui;letter-spacing:.5px;white-space:nowrap;text-shadow:none}.jx-role[data-role=OWNER]{background:#7537cc}.jx-role[data-role=ADMIN]{background:#b33939}';
+  document.head.appendChild(style);
+  const watchers = new Map();
+  function paint(slot, label) {
+    if (slot.dataset.role === label) return;
+    slot.dataset.role = label;
+    slot.textContent = label;
+  }
+  function refresh() {
+    const visible = new Map();
+    for (const slot of document.querySelectorAll('[data-jx-uid]')) {
+      const uid = slot.dataset.jxUid;
+      if (uid === JXAccount.OWNER_UID) { paint(slot, 'OWNER'); continue; }
+      if (!visible.has(uid)) visible.set(uid, []);
+      visible.get(uid).push(slot);
+    }
+    for (const [uid, entry] of watchers) {
+      if (!visible.has(uid)) {
+        entry.stop.forEach(off => off());
+        watchers.delete(uid);
+      }
+    }
+    for (const [uid, slots] of visible) {
+      const existing = watchers.get(uid);
+      if (existing) {
+        existing.slots = slots;
+        existing.render();
+        continue;
+      }
+      const entry = {slots, stop:[]};
+      watchers.set(uid, entry);
+      entry.render = () => entry.slots.forEach(s => paint(s, entry.admins ? 'ADMIN' : entry.staff ? 'MOD' : ''));
+      for (const group of ['admins','staff']) {
+        const ref = firebase.app('inkriot').database().ref(group + '/' + uid);
+        const update = snap => { entry[group] = snap.val() === true; entry.render(); };
+        ref.on('value', update, () => { entry[group] = false; entry.render(); });
+        entry.stop.push(() => ref.off('value', update));
+      }
+    }
+  }
+  let queued = false;
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; refresh(); });
+  }
+  window.jxRole = uid => {
+    if (typeof uid !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid) || uid === 'guest') return '';
+    schedule();
+    return '<span class="jx-role" data-jx-uid="' + uid + '"></span>';
+  };
+  // A match can end without another name being drawn.
+  setInterval(() => { if (watchers.size) schedule(); }, 15000);
+})();

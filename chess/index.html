@@ -193,6 +193,7 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="../shared/account.js?v=2026-12-17b"></script>
+<script src="../shared/role-tags.js"></script>
 <script>
 /* ===================== FIREBASE CONFIG (same project as Duel Wordle) ===================== */
 window.FIREBASE_CONFIG = {
@@ -505,7 +506,7 @@ async function claimName(name) {
   const r = R('users/' + name.toLowerCase());
   // an account's name is its own, whatever is sitting in the list
   // u (the account id) is what the owner's Kick button aims at; older database rules may not take it
-  if (account) await r.set({ id: me.id, name: name, u: account.uid }).catch(() => r.set({ id: me.id, name: name }));
+  if (account) await firebase.app('inkriot').database().ref('wordle/chess/users/' + name.toLowerCase()).set({ id: me.id, name: name, u: account.uid }).catch(() => r.set({ id: me.id, name: name }));
   else {
     const res = await r.transaction(c => (c && c.id !== me.id) ? undefined : { id: me.id, name: name }, undefined, false);
     if (!res.committed) return false;
@@ -532,8 +533,13 @@ async function setIdentity(user) {
   if (!user && !entered) JXAccount.nudge({ once: true, guest: 'Keep playing as guest' });
   entered = true;
 }
+function playerTag(id, name) {
+  if (id === me.id) return jxRole(account && account.uid);
+  const row = usersData[String(name).toLowerCase()];
+  return row && row.id === id && row.name === name ? jxRole(row.u) : '';
+}
 function renderMe() {
-  $('hello').textContent = 'Hi, ' + me.name + '!';
+  $('hello').innerHTML = 'Hi, ' + esc(me.name) + '!' + jxRole(account && account.uid);
   $('renameBtn').textContent = account ? 'Account' : 'Sign up / Log in';
   $('acctLine').textContent = !account ? 'Playing as a guest: nothing is saved once you leave.'
     : rec ? 'Rating ' + rec.r + ' \u00b7 ' + rec.w + 'W ' + rec.l + 'L ' + rec.d + 'D' : '';
@@ -602,7 +608,7 @@ function renderUsers() {
   const l = all.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   const nw = {}; l.forEach(u => { nw[u.id] = !seenU[u.id]; });
   $('ulist').innerHTML = l.length ? l.map(u =>
-    '<div class="urow' + (nw[u.id] ? ' new' : '') + '"><span class="uav">' + esc(u.name[0].toUpperCase()) + '</span><span class="un">' + esc(u.name) + '</span>' +
+    '<div class="urow' + (nw[u.id] ? ' new' : '') + '"><span class="uav">' + esc(u.name[0].toUpperCase()) + '</span><span class="un">' + esc(u.name) + jxRole(u.u) + '</span>' +
     (u.g ? '<span class="tag">In match</span>' : '') +
     '<button class="btn sm p" data-inv="' + esc(u.id) + '"' + (u.g || out ? ' disabled' : '') + '>Invite</button>' +
     (JXAccount.isOwner() ? '<button class="btn sm" data-kick="' + esc(u.id) + '">Kick</button>' : '') + '</div>').join('')
@@ -651,7 +657,7 @@ function onChallenges(s) {
 function canInv() { return mode === 'lobby' || (mode === 'match' && G && (G.ai || G.res)); }
 function renderInv() {
   const html = canInv() ? invList.map(i =>
-    '<div class="inv"><div><b>' + esc(i.name) + '</b> invited you to play chess</div><div>' +
+    '<div class="inv"><div><b>' + esc(i.name) + playerTag(i.id, i.name) + '</b> invited you to play chess</div><div>' +
     '<button class="btn p sm" data-acc="' + esc(i.id) + '">Accept</button><button class="btn sm" data-dec="' + esc(i.id) + '">Decline</button></div></div>').join('') : '';
   if (html === lastInv) return; lastInv = html; $('invBox').innerHTML = html;
 }
@@ -806,7 +812,7 @@ function draw(an) {
   const oc = G.my === 'w' ? 'b' : 'w';
   const bar = (id, c) => {
     const e = $(id); e.classList.toggle('act', s.t === c && !G.res);
-    e.innerHTML = '<span class="pdot" style="background:' + (c === 'w' ? 'var(--wp)' : 'var(--bp)') + '"></span><span>' + esc(G.names[c]) + (c === G.my ? ' (you)' : '') + '</span>' +
+    e.innerHTML = '<span class="pdot" style="background:' + (c === 'w' ? 'var(--wp)' : 'var(--bp)') + '"></span><span>' + esc(G.names[c]) + (c === G.my ? jxRole(account && account.uid) : G.on ? playerTag(G.ids[c], G.names[c]) : '') + (c === G.my ? ' (you)' : '') + '</span>' +
       (G.think && c !== G.my ? '<span class="muted small">thinking&hellip;</span>' : '');
   };
   bar('pTop', oc); bar('pBot', G.my);

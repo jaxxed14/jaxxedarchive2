@@ -216,6 +216,10 @@
     white-space: nowrap;
   }
   .pill.bad { border-color: #7f1d1d; color: #fca5a5; }
+  #staffLock { min-height:36px; padding:4px 12px; font-size:14px; }
+  #staffLock[aria-pressed="true"] { background:#79272e; color:#fff; }
+  #flashKey:read-only { opacity:.8; cursor:default; }
+  #editFlashKey { margin-top:6px; }
   #signOutBtn { min-height: 36px; margin-left: auto; padding: 4px 12px; font-size: 14px; }
   #tabs { display: flex; gap: 2px; border-bottom: 1px solid #303030; }
   .tab {
@@ -693,6 +697,7 @@
       <div id="topBar">
         <span id="whoChip" class="pill"><span id="whoName"></span><span id="onlineChip"></span></span>
         <span id="lockChip" class="pill bad hidden">Locked</span>
+        <button id="staffLock" class="btn hidden" type="button" disabled aria-pressed="false">Lock staff panel</button>
         <button id="signOutBtn" class="btn" type="button">Sign out</button>
       </div>
       <div id="tabs" role="tablist" aria-label="Admin sections">
@@ -793,10 +798,10 @@
             <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button>
             <button id="flashRenameBtn" class="linkBtn" type="button" aria-pressed="false">rename</button></div>
           <div id="flashUpload">
-            <form id="flashKeyForm" autocomplete="on">
-              <input type="text" name="username" value="github upload key" autocomplete="username" hidden>
-              <input id="flashKey" type="password" placeholder="Paste your GitHub upload key" aria-label="GitHub upload key"
-                     autocomplete="current-password">
+            <form id="flashKeyForm" autocomplete="off">
+              <input id="flashKey" type="password" placeholder="Checking for saved key…" aria-label="GitHub upload key"
+                     autocomplete="off" spellcheck="false" readonly>
+              <button id="editFlashKey" class="linkBtn hidden" type="button">Unlock key</button>
             </form>
             <button id="flashUploadBtn" class="chip" type="button">&#11014;&#65039; Upload your own picture</button>
             <input id="flashFile" type="file" accept="image/*" hidden>
@@ -948,7 +953,7 @@
             <summary>Add a picture to flash</summary>
             <p>In <b>Effects</b>, press "Upload your own picture". It is saved to the <code>flashes</code> folder on the <code>main</code> branch, and is ready to flash once the site updates (a minute or two).</p>
             <p>It needs an upload key, pasted only once: on GitHub go to Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; <b>Fine-grained tokens</b> &rarr; Generate new token. Under <b>Repository access</b> pick only <code>jaxxedarchive2</code>, and under <b>Permissions</b> set <b>Contents</b> to <b>Read and write</b>. Copy it, paste it into the box, and keep it to yourself: anyone who has it can change the site.</p>
-            <p>The panel remembers it for your account only. The database rules need to be up to date.</p>
+            <p>Paste the key or press Enter after typing. It locks automatically. Use Unlock key to replace it. Only the owner’s key is saved across visits.</p>
           </details>
           <details class="more">
             <summary>Add a sound</summary>
@@ -2028,6 +2033,49 @@
       next.focus();
     });
 
+    const accessRef = ref(db, "adminPanelLocked");
+    const staffLock = $("staffLock");
+    let stopAccess = null;
+    function stopAccessWatch() {
+      if (stopAccess) stopAccess();
+      stopAccess = null;
+      staffLock.classList.add("hidden");
+      staffLock.disabled = true;
+    }
+    function watchAccess() {
+      stopAccessWatch();
+      staffLock.classList.toggle("hidden", !owner);
+      stopAccess = onValue(accessRef, snap => {
+        const locked = snap.val() === true;
+        if (!owner) {
+          if (locked) {
+            resetKey();
+            panel.classList.remove("signedIn");
+            menuView.classList.add("hidden");
+            location.reload();
+          }
+          return;
+        }
+        staffLock.disabled = false;
+        staffLock.setAttribute("aria-pressed", String(locked));
+        staffLock.textContent = locked ? "Staff locked · Unlock" : "Lock staff panel";
+      }, () => {
+        if (!owner) location.reload();
+        else setStatus("Could not read the staff lock.", "err");
+      });
+    }
+    staffLock.addEventListener("click", async () => {
+      if (!owner || auth.currentUser?.uid !== OWNER_UID || staffLock.disabled) return;
+      const lock = staffLock.getAttribute("aria-pressed") !== "true";
+      if (!confirm(lock ? "Close the admin panel for all admins and mods? You will keep access." : "Restore panel access for all admins and mods?")) return;
+      staffLock.disabled = true;
+      try {
+        await withTimeout(set(accessRef, lock), 8000);
+        setStatus(lock ? "Staff panel locked. Only you have access." : "Staff panel unlocked.");
+      } catch { setStatus("Could not confirm the staff lock. Check your connection.", "err"); }
+      finally { staffLock.disabled = false; }
+    });
+
     function applyRole() {
       const isAdmin = role === "admin";
       for (const t of allTabs) t.classList.toggle("hidden", !tabAllowed(t.dataset.tab));
@@ -2044,6 +2092,7 @@
     }
 
     function signOut() {
+      stopAccessWatch();
       authApi.signOut(auth).catch(() => {});
       key = null;
       role = null;
@@ -2065,7 +2114,7 @@
       $("flashCount").textContent = "";
       $("flashNote").textContent = "";
       $("flashSearch").value = "";
-      $("flashKey").value = "";
+      resetKey();
       setRenaming(false);
       $("flashUploadNote").textContent = "";
       flashAll = [];
@@ -2153,6 +2202,11 @@
         await auth.authStateReady();
         const user = auth.currentUser;
         if (!user) { showLocked("Log in with an account that has access.", true); return; }
+        goOnline(db);
+        if (user.uid !== OWNER_UID && (await withTimeout(get(accessRef), 8000)).val() === true) {
+          showLocked("The owner has locked the admin panel for admins and mods. Try again after it’s unlocked.", true);
+          return;
+        }
         try { await deviceCheck(); }
         catch (e) { showLocked("Locked. Verify with Face ID, your fingerprint or your passkey.", true); return; }
         setStatus("Checking...");
@@ -2171,6 +2225,7 @@
         }
         key = "account";   // the database checks who is logged in; this only fills the old "key" field
         applyRole();
+        watchAccess();
         lockView.classList.add("hidden");
         menuView.classList.remove("hidden");
         panel.classList.add("signedIn");
@@ -3182,27 +3237,78 @@
     // on every device after signing in. It is never in this file or in this browser's storage.
     // The database rules only let the owner's account read it.
     const uploadKeyRef = () => ref(db, "secrets/" + key + "/github");
+    const field = $("flashKey"), editKey = $("editFlashKey");
+    let uploadKey = "", keySession = 0;
+    function lockKey() {
+      field.value = "";
+      field.readOnly = true;
+      field.placeholder = uploadKey ? "••••••••  Key locked" : "Checking for saved key…";
+      editKey.disabled = false;
+      editKey.textContent = "Unlock key";
+      editKey.classList.toggle("hidden", !uploadKey);
+    }
+    function resetKey() {
+      ++keySession;
+      uploadKey = "";
+      lockKey();
+    }
+    function editUploadKey() {
+      field.readOnly = false;
+      field.placeholder = uploadKey ? "Paste a replacement or leave blank to keep the key" : "Paste your GitHub upload key";
+      editKey.classList.toggle("hidden", !uploadKey);
+      editKey.textContent = "Keep current key";
+    }
     async function loadUploadKey() {
-      try {
-        const snap = await withTimeout(get(uploadKeyRef()), 8000);
-        if (role === "admin" && snap.exists() && !$("flashKey").value) {
-          $("flashKey").value = snap.val();
-          uploadNote("Upload key filled in.");
+      resetKey();
+      const session = keySession;
+      if (owner) {
+        try {
+          const snap = await withTimeout(get(uploadKeyRef()), 8000);
+          if (session !== keySession) return;
+          if (snap.exists() && typeof snap.val() === "string") uploadKey = snap.val().trim();
+        } catch {
+          if (session !== keySession) return;
+          field.placeholder = "Could not check saved key";
+          editKey.textContent = "Retry";
+          editKey.classList.remove("hidden");
+          return;
         }
-      } catch (e) { console.error(e); }   // no rules for it yet: the box just stays empty
+      }
+      if (uploadKey) lockKey();
+      else editUploadKey();
     }
     async function saveUploadKey() {
-      const value = $("flashKey").value.trim();
-      if (role !== "admin" || !value) return;
+      if (field.readOnly || role !== "admin") return;
+      const value = field.value.trim();
+      if (!value) { if (uploadKey) lockKey(); return; }
+      uploadKey = value;
+      lockKey();
+      if (!owner) { uploadNote("Key locked for this visit."); return; }
+      const session = keySession;
+      editKey.disabled = true;
       try {
         await withTimeout(set(uploadKeyRef(), value), 8000);
-        uploadNote("Key saved. It will fill itself in next time, on any device.");
-      } catch (e) {
-        console.error(e);
-        uploadNote("The key works for this visit, but couldn't be saved. See \"How to...\" for the database rule.");
+        if (session === keySession) uploadNote("Key saved and locked.");
+      } catch {
+        if (session === keySession) uploadNote("Key locked for this visit. Could not confirm it was saved.");
+      } finally {
+        if (session === keySession) editKey.disabled = false;
       }
     }
-    $("flashKey").addEventListener("change", saveUploadKey);
+    editKey.addEventListener("mousedown", e => e.preventDefault());
+    editKey.addEventListener("click", () => {
+      if (!uploadKey) return loadUploadKey();
+      if (!field.readOnly) { lockKey(); return; }
+      editUploadKey();
+      field.focus();
+    });
+    field.addEventListener("input", e => {
+      if (e.inputType === "insertFromPaste") saveUploadKey();
+    });
+    field.addEventListener("change", saveUploadKey);
+    field.addEventListener("keydown", e => {
+      if (e.key === "Escape" && uploadKey) { e.preventDefault(); lockKey(); }
+    });
     const FLASH_MAX_BYTES = 1024 * 1024;   // bigger pictures get shrunk, so they pop up quickly
     const uploadNote = (text) => { $("flashUploadNote").textContent = text; };
     // letters, digits, spaces and . _ ' - only: safe in a file name and in an address
@@ -3218,7 +3324,7 @@
     }
     async function renameFlash(oldName) {
       if (renameBusy) return;
-      const token = $("flashKey").value.trim();
+      const token = uploadKey;
       if (!token) { uploadNote("Renaming needs your upload key. Paste it in the box first."); $("flashKey").focus(); return; }
       const dot = oldName.lastIndexOf("."), ext = oldName.slice(dot);
       const typed = prompt("New name for " + oldName, oldName.slice(0, dot));
@@ -3293,7 +3399,7 @@
     async function uploadFlash(file) {
       const typed = prompt("Name this picture", cleanPicName(file.name.replace(/\.[^.]*$/, "")));
       if (typed === null) { uploadNote("Upload cancelled."); return; }
-      const token = $("flashKey").value.trim();
+      const token = uploadKey;
       uploadNote("Uploading...");
       $("flashUploadBtn").disabled = true;
       try {
@@ -3332,10 +3438,10 @@
       uploadNote("Saved " + name + ", but the site hasn't updated yet. Press refresh in a few minutes.");
     }
 
-    $("flashKeyForm").addEventListener("submit", (e) => e.preventDefault());
+    $("flashKeyForm").addEventListener("submit", (e) => { e.preventDefault(); saveUploadKey(); });
     $("flashUploadBtn").addEventListener("click", () => {
       if (role !== "admin") return;
-      if (!$("flashKey").value.trim()) { uploadNote("Paste your upload key first. \"How to...\" shows how to get one."); $("flashKey").focus(); return; }
+      if (!uploadKey) { uploadNote("Paste your upload key first. \"How to...\" shows how to get one."); $("flashKey").focus(); return; }
       $("flashFile").click();
     });
     $("flashFile").addEventListener("change", () => {
