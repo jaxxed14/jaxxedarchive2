@@ -55,7 +55,6 @@
     box-shadow: none;
     font-size: 16px;
     font-weight: 600;
-    animation: pop .3s ease-out;
   }
   #bannerText { overflow-wrap: anywhere; }
   #bannerClose {
@@ -476,9 +475,9 @@
     border: 1px solid #3d3d3d;
     border-radius: 12px;
     box-shadow: none;
-    animation: pop .3s ease-out;
   }
-  #banner:not(.hidden) + #pollCard { margin-top: 8px; }
+  #noticeStack { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; }
+  #noticeStack > div { grid-area:1 / 1; min-width:0; }
   #pollCard .pollTop { display: flex; align-items: flex-start; gap: 8px; }
   #pollQ { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
   #pollTime { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -673,13 +672,14 @@
 <div id="jumpscare" class="hidden" aria-hidden="true"><div id="jumpscareShake"><img id="jumpscareImg" alt=""></div></div>
 
 <!-- Banner mode: ?mode=banner (or no mode at all) -->
-<div id="banner" class="hidden" role="status" aria-live="polite">
+<div id="noticeStack">
+<div id="banner" style="display:none" role="status" aria-live="polite">
   <span id="bannerText"></span>
   <button id="bannerClose" type="button" aria-label="Dismiss">&#10005;</button>
 </div>
 
 <!-- Poll card: shown while an admin poll is running -->
-<div id="pollCard" class="hidden" role="group" aria-label="Poll">
+<div id="pollCard" style="display:none" role="group" aria-label="Poll">
   <div class="pollTop">
     <span id="pollQ"></span>
     <span id="pollTime"></span>
@@ -688,6 +688,7 @@
   <div id="pollOpts"></div>
   <div id="pollMsg" class="hidden"></div>
   <div id="pollBar"><div id="pollBarFill"></div></div>
+</div>
 </div>
 
 <!-- Admin mode: ?mode=admin -->
@@ -992,7 +993,9 @@
 
 <div id="debug" class="hidden"></div>
 
+<script src="notice-motion.js"></script>
 <script type="module">
+  const showNoticeCard = window.jxNoticeMotion || ((card, display) => { card.style.display = display || "none"; });
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getDatabase, ref, get, onValue, set, push, update, serverTimestamp, increment, onDisconnect, goOffline, goOnline }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -1244,17 +1247,17 @@
     }
 
     function render(v) {
-      if (applyLock(v)) { banner.classList.add("hidden"); return; }
-      if (!v || !v.text) { banner.classList.add("hidden"); return; }
-      if (isDismissed(v.id)) { banner.classList.add("hidden"); return; }
-      if (pollUi && pollUi.showing()) { banner.classList.add("hidden"); return; } // a poll replaces the notification while it's up
+      if (applyLock(v)) { showNoticeCard(banner); return; }
+      if (!v || !v.text) { showNoticeCard(banner); return; }
+      if (isDismissed(v.id)) { showNoticeCard(banner); return; }
+      if (pollUi && pollUi.showing()) { showNoticeCard(banner); return; } // a poll replaces the notification while it's up
       bannerText.textContent = v.text; // textContent, so messages can't inject HTML
-      banner.classList.remove("hidden");
+      showNoticeCard(banner, "flex", v.id);
     }
 
     $("bannerClose").addEventListener("click", () => {
       if (lastData) addDismissed(lastData.id);
-      banner.classList.add("hidden");
+      showNoticeCard(banner);
     });
 
     // Polls (the card is hidden while the lock screen is up)
@@ -1358,7 +1361,7 @@
       try { localStorage.setItem("sitePollChoice", memChoice); } catch (e) {}
     }
 
-    function hide() { card.classList.add("hidden"); }
+    function hide() { showNoticeCard(card); }
 
     // A poll the visitor closed with the X stays closed after a reload too
     function closedBefore(id) {
@@ -1419,7 +1422,7 @@
       else if (voteState === "sent") msg = "Vote sent. You can change it until time runs out.";
       msgEl.textContent = msg;
       msgEl.classList.toggle("hidden", !msg);
-      card.classList.remove("hidden");
+      showNoticeCard(card, "block", data.id, optsEl);
     }
 
     async function vote(i) {

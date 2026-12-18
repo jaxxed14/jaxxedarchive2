@@ -48,6 +48,12 @@
   if (window.__siteNoticeLoaded) return;
   window.__siteNoticeLoaded = true;
 
+  // Load motion alongside Firebase. Notices still work if the animation file is unavailable.
+  function showNoticeCard(card, display, id, items) {
+    if (window.jxNoticeMotion) window.jxNoticeMotion(card, display, id, items, cover && card === box);
+    else card.style.display = display || "none";
+  }
+
   var BUILD = "2026-12-07-e";
 
   // The Menu button gets a new ?v= on every press. With the same address the browser can reuse the copy of the
@@ -107,6 +113,10 @@
   var baseOrigin = "";
   try { baseOrigin = new URL(base).origin; } catch (e) {}
   function assetUrl(name) { try { return new URL(name, base).href; } catch (e) { return name; } }
+  var motionScript = document.createElement("script");
+  motionScript.src = assetUrl("notice-motion.js");
+  motionScript.async = true;
+  (document.head || document.documentElement).appendChild(motionScript);
 
   // Options come from data-xxx="..." on the script tag (or ?xxx=... on its address)
   function opt(name) {
@@ -1474,7 +1484,7 @@
     "color:#f1f1f1;font-size:16px;font-weight:600;overflow-wrap:anywhere;cursor:pointer;font-family:" + FONT + ";";
   var builtFor = null, pollDismissed = null, myChoice = null, voteState = "";
   var memVoter = null, memChoice = null, memDismissed = null;
-  var resultsDismissed = null, memResultsDismissed = null, resultsBuiltFor = null, resultsRows = [], resultsMine = null, resultsShown = false;
+  var resultsDismissed = null, memResultsDismissed = null, resultsBuiltFor = null, resultsRows = [], resultsMine = null;
   var countsFor = null, counts = null, countsTries = 0, countsNext = 0, countsBusy = false, countsFailed = false;
 
   // Every notification the player has closed is remembered (the last 30), so a closed one never
@@ -1514,7 +1524,7 @@
     uiBuilt = true;
 
     // The notification bar and the poll card share one stack at the top of the page.
-    stack = el("div", "position:fixed;top:8px;left:8px;right:8px;z-index:" + (Z - 1) + ";pointer-events:none;font-family:" + FONT + ";");
+    stack = el("div", "display:grid;grid-template-columns:minmax(0,1fr);align-items:start;position:fixed;top:8px;left:8px;right:8px;z-index:" + (Z - 1) + ";pointer-events:none;font-family:" + FONT + ";");
     box = el("div", cover
       ? "position:fixed;top:0;left:0;right:0;bottom:0;z-index:" + (Z - 1) + ";display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.75);font-family:" + FONT + ";"
       : "display:none;margin-bottom:8px;pointer-events:none;font-family:" + FONT + ";");
@@ -1529,7 +1539,7 @@
     noteClose.setAttribute("aria-label", "Dismiss");
     noteClose.addEventListener("click", function () {
       if (msg) { dismissedMsgId = msg.id; addDismissed(msg.id); }
-      box.style.display = "none";
+      showNoticeCard(box);
     });
     if (siteStyle) { bar.style.boxShadow = "none"; }
     bar.appendChild(noteText);
@@ -1549,7 +1559,7 @@
     pollX.setAttribute("aria-label", "Dismiss poll");
     pollX.addEventListener("click", function () {
       if (pollData) { pollDismissed = pollData.id; setPollDismissed(pollData.id); }
-      pollCard.style.display = "none";
+      showNoticeCard(pollCard);
       renderNotice();   // the notification comes back (unless it was closed earlier)
     });
     pollOpts = el("div", "display:flex;flex-wrap:wrap;margin-top:10px;");
@@ -1576,8 +1586,7 @@
     resultsX.setAttribute("aria-label", "Close poll results");
     resultsX.addEventListener("click", function () {
       if (pollData) { resultsDismissed = pollData.id; setResultsDismissed(pollData.id); }
-      resultsCard.style.display = "none";
-      resultsShown = false;
+      showNoticeCard(resultsCard);
       renderPoll();   // the notification comes back (unless it was closed earlier)
     });
     resultsList = el("div", "");
@@ -1588,6 +1597,11 @@
     resTop.appendChild(resHead); resTop.appendChild(resultsX);
     resultsCard.appendChild(resTop); resultsCard.appendChild(resultsList); resultsCard.appendChild(resultsMsg); resultsCard.appendChild(resTrack);
 
+    // Overlay outgoing and incoming cards so the second never jumps down a row.
+    [box, pollCard, resultsCard].forEach(function (card) {
+      card.style.gridArea = "1 / 1";
+      card.style.minWidth = "0";
+    });
     if (cover) root().appendChild(box); else stack.appendChild(box);
     stack.appendChild(pollCard);
     stack.appendChild(resultsCard);
@@ -1634,11 +1648,11 @@
   function renderNotice() {
     if (!uiBuilt) return;
     var v = msg;
-    if (locked || !v || !v.text || !wants("notices")) { box.style.display = "none"; return; }
-    if (String(v.id) === String(dismissedMsgId) || isDismissed(v.id)) { box.style.display = "none"; return; }
-    if (pollShowing()) { box.style.display = "none"; return; }   // a poll replaces the notification while it's up
+    if (locked || !v || !v.text || !wants("notices")) { showNoticeCard(box); return; }
+    if (String(v.id) === String(dismissedMsgId) || isDismissed(v.id)) { showNoticeCard(box); return; }
+    if (pollShowing()) { showNoticeCard(box); return; }   // a poll replaces the notification while it's up
     noteText.textContent = String(v.text);                  // textContent: messages can't inject HTML
-    box.style.display = cover ? "flex" : "block";
+    showNoticeCard(box, cover ? "flex" : "block", v.id);
     layoutNotice();
   }
 
@@ -1698,9 +1712,9 @@
     var running = pollRunning(), results = resultsShowing();
     var showing = running || results;
     if (showing !== lastPollShowing) { lastPollShowing = showing; renderNotice(); }   // swap poll <-> notification
-    if (!results) { resultsCard.style.display = "none"; resultsShown = false; }
+    if (!results) showNoticeCard(resultsCard);
     if (results) renderResults();
-    if (!running) { pollCard.style.display = "none"; return; }
+    if (!running) { showNoticeCard(pollCard); return; }
 
     var d = pollData, opts = toArr(d.options);
     var now = Date.now() + serverOffset;
@@ -1739,7 +1753,7 @@
     else if (voteState === "sent") m = "Vote sent. You can change it until time runs out.";
     pollMsg.textContent = m;
     pollMsg.style.display = m ? "block" : "none";
-    pollCard.style.display = "block";
+    showNoticeCard(pollCard, "block", d.id, pollOpts);
     layoutNotice();
   }
 
@@ -1821,15 +1835,7 @@
     var left = Math.max(0, Math.min(d.endsAt + RESULTS_MS - now, RESULTS_MS));
     resultsFill.style.width = ((left / RESULTS_MS) * 100) + "%";
 
-    resultsCard.style.display = "block";
-    if (!resultsShown) {   // just popped up
-      resultsShown = true;
-      try {
-        if (resultsCard.animate && wants("motion")) {
-          resultsCard.animate([{ opacity: 0, transform: "translateY(-10px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" });
-        }
-      } catch (e) {}
-    }
+    showNoticeCard(resultsCard, "block", d.id, resultsList);
     layoutNotice();
   }
 
