@@ -1976,6 +1976,76 @@
   }
 
   // ===========================================================================
+  // WHO IS ONLINE (logged-in accounts only). The admin panel's Accounts tab lists each signed-in person
+  // and the page they are on. While this tab is the one being used (the same turn as LIVE TRAFFIC below),
+  // it saves whoOnline/<account id> = { n: name, p: page, t: server time } now and every 45 seconds.
+  // These are plain web requests, so it doesn't use an extra connection to the database, and the panel
+  // counts anybody who hasn't refreshed it for 2.5 minutes as gone. Guests do nothing here: the firebase
+  // sign-in code is only loaded in a browser that account.js has marked as signed in (jxSignedIn).
+  // ===========================================================================
+  var API_KEY = "AIzaSyC7_n5f5x1a1bz8Cko_3E7nzhX4sBp362w";
+  var WHO_BEAT_MS = 45000;
+  var who = { user: null, token: "", want: false, timer: 0, loading: false, loaded: false };
+  function whoName(u) {
+    var low = String(u.email || "").split("@")[0], shown = u.displayName;
+    return shown && shown.toLowerCase() === low ? shown : low;
+  }
+  function whoUrl(uid, token) { return DB_URL + "/whoOnline/" + encodeURIComponent(uid) + ".json?auth=" + encodeURIComponent(token); }
+  function whoSend() {
+    var u = who.user;
+    if (!u || !who.want || document.hidden) return;
+    u.getIdToken().then(function (tok) {
+      if (!who.want || who.user !== u) return;
+      who.token = tok;
+      return fetch(whoUrl(u.uid, tok), { method: "PUT", body: JSON.stringify({ n: whoName(u), p: pageName(), t: { ".sv": "timestamp" } }) })
+        .then(function (r) { dbg("who is online", r.ok ? "reported on " + pageName() : "refused (" + r.status + ")"); });
+    }).catch(function () {});
+  }
+  // gone: the page was left (or the account signed out), so take the entry away right now
+  function whoRemove() {
+    var u = who.user;
+    if (!u || !who.token) return;
+    var url = whoUrl(u.uid, who.token) + "&x-http-method-override=DELETE";
+    try {
+      if (!(navigator.sendBeacon && navigator.sendBeacon(url))) fetch(url, { method: "POST", keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+  function whoSet(want, leaving) {
+    who.want = want;
+    clearInterval(who.timer);
+    who.timer = 0;
+    if (want) {
+      whoStart();
+      whoSend();
+      who.timer = setInterval(whoSend, WHO_BEAT_MS);
+    } else if (leaving) whoRemove();
+  }
+  function whoStart() {
+    if (who.loaded || who.loading) return;
+    var signedIn = false;
+    try { signedIn = localStorage.getItem("jxSignedIn") === "1"; } catch (e) {}
+    if (!signedIn) return;
+    var imp;
+    try { imp = new Function("u", "return import(u)"); } catch (e) { return; }
+    who.loading = true;
+    Promise.all([imp(SDK_URL + "firebase-app.js"), imp(SDK_URL + "firebase-auth.js")]).then(function (m) {
+      var app;
+      try { app = m[0].initializeApp({ apiKey: API_KEY, authDomain: PROJECT_ID + ".firebaseapp.com", databaseURL: DB_URL, projectId: PROJECT_ID }, "inkriot"); }
+      catch (e) { app = m[0].getApp("inkriot"); }
+      var auth = m[1].getAuth(app);
+      who.loaded = true;
+      who.loading = false;
+      m[1].onAuthStateChanged(auth, function (u) {
+        if (!u && who.user) whoRemove();   // signed out here
+        who.user = u || null;
+        if (who.want) whoSend();
+      });
+    }).catch(function () { who.loading = false; });
+  }
+  window.addEventListener("jx-account", function () { if (who.want) whoStart(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && who.want) whoSend(); });
+
+  // ===========================================================================
   // LIVE TRAFFIC: each browser is counted once, under the tab being used right now. That tab adds
   // one entry at presence/<page name>/<random id>. All tabs of the site share localStorage, so
   // that's where the tab whose turn it is gets written down. A tab taking the turn also deletes the
@@ -2008,7 +2078,7 @@
       listed = true;
       L.onDisconnect(me).remove().then(function () {
         if (gone || !listed || !myTurn()) return;   // the turn moved on while we were waiting
-        return L.set(me, true).then(function () { dbg("presence", "reported as " + name); });
+        return L.set(me, true).then(function () { dbg("presence", "reported as " + name); whoSet(true); });
       }).catch(function (e) { dbg("presence", "failed: " + ((e && (e.code || e.message)) || e)); });
     }
     // A game tab says "still open" with a lock, which the browser frees by itself if the tab closes or crashes
@@ -2053,6 +2123,7 @@
       if (!listed || myTurn()) return;
       listed = false;
       dbg("presence", "not listed (another tab is being used)");
+      whoSet(false);   // the tab that has the turn now writes the same entry
       L.set(me, null).catch(function () {});
     }
 
@@ -2075,6 +2146,7 @@
       gone = true;
       listed = false;
       if (release) { release(); release = null; }
+      whoSet(false, true);
       L.set(me, null).catch(function () {});
       var url = DB_URL + "/presence/" + encodeURIComponent(name) + "/" + me.key + ".json?x-http-method-override=DELETE";
       try {

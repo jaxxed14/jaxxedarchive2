@@ -117,6 +117,10 @@
   .acct > button.who:focus-visible { outline: 2px solid #888; }
   .acct .flag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #333; color: #ddd; }
   .acct .flag.bad { background: #7f1d1d; color: #fff; }
+  .acct .flag.on { background: #14532d; color: #fff; }
+  #whoList .trow { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #303030; font-size: 14px; }
+  #whoList .trow:last-child { border-bottom: 0; }
+  #whoList .trow b { color: #8fd19e; font-weight: 600; }
   .acct .more { margin-top: 10px; display: grid; gap: 8px; }
   .acct .more input { width: 90px; }
 
@@ -837,8 +841,13 @@
         </div>
       </section>
 
-      <!-- ACCOUNTS (owner only) -->
+      <!-- ACCOUNTS (the owner changes accounts; admins can look) -->
       <section class="tabPane" id="pane-accounts" role="tabpanel" aria-labelledby="tab-accounts" hidden>
+        <div class="block">
+          <h2 id="whoTitle">Online now</h2>
+          <div id="whoList"></div>
+          <div id="whoNote" role="status" class="hint"></div>
+        </div>
         <div class="block">
           <h2>Accounts <span id="acctCount"></span></h2>
           <div class="searchWrap">
@@ -1962,6 +1971,7 @@
     let allSounds = []; // every audio file found in the sounds folder (the search filters this list)
     let key = null; // set once signed in
     let role = null; // "admin" (everything) or "mod" (notifications + live traffic only)
+    let owner = false; // true only for the owner's own account. Admins get every tab but can't change accounts.
     let stopTraffic = null; // call this to stop watching live traffic
     let stopVisits = null;  // call this to stop watching recent traffic
 
@@ -2024,7 +2034,7 @@
       let saved = "message";
       try { saved = localStorage.getItem(TAB_KEY) || "message"; } catch (e) {}
       showTab(saved);   // the tab this browser had open last time (Message if that one isn't allowed)
-      $("whoName").textContent = isAdmin ? "Admin" : "Moderator";
+      $("whoName").textContent = owner ? "Owner" : isAdmin ? "Admin" : "Moderator";
       $("buildTag").textContent = BUILD;
       $("loadingSection").classList.toggle("hidden", !isAdmin);
       $("specialSection").classList.toggle("hidden", !isAdmin);   // moderators can't post to the update log
@@ -2037,10 +2047,15 @@
       authApi.signOut(auth).catch(() => {});
       key = null;
       role = null;
+      owner = false;
+      if (stopWho) { stopWho(); stopWho = null; }
+      online = {};
       updateSendCooldown(); // role is null now: stops the timer and resets the button
       msgInput.value = "";
       showLocked("Log in with an account that has access.", true);
       $("acctList").textContent = "";
+      $("whoList").textContent = "";
+      $("whoTitle").textContent = "Online now";
       soundList.textContent = "";
       soundSearch.value = "";
       allSounds = [];
@@ -2129,7 +2144,7 @@
       $("unlockBtn").textContent = auth.currentUser ? "Unlock" : "Log in";
     }
 
-    // Who gets in: the owner's account, and accounts on the mod list. The database checks the same thing.
+    // Who gets in: the owner's account, accounts on the admin list (everything but changing accounts) and accounts on the mod list. The database checks the same thing.
     let unlocking = false;
     async function unlock() {
       if (unlocking) return;
@@ -2142,11 +2157,17 @@
         catch (e) { showLocked("Locked. Verify with Face ID, your fingerprint or your passkey.", true); return; }
         setStatus("Checking...");
         goOnline(db);
-        if (user.uid === OWNER_UID) role = "admin";
+        owner = user.uid === OWNER_UID;
+        if (owner) role = "admin";
         else {
-          const s = await withTimeout(get(ref(db, "staff/" + user.uid)), 8000);
-          if (s.val() !== true) { showLocked("This account doesn't have access to the panel.", false); setStatus(""); return; }
-          role = "mod";
+          // admins/<id> = true is set from the owner's Accounts tab. If the rules for it aren't published yet the read is refused: not an admin.
+          const a = await withTimeout(get(ref(db, "admins/" + user.uid)).then((x) => x.val() === true, () => false), 8000);
+          if (a) role = "admin";
+          else {
+            const s = await withTimeout(get(ref(db, "staff/" + user.uid)), 8000);
+            if (s.val() !== true) { showLocked("This account doesn't have access to the panel.", false); setStatus(""); return; }
+            role = "mod";
+          }
         }
         key = "account";   // the database checks who is logged in; this only fills the old "key" field
         applyRole();
@@ -2156,7 +2177,7 @@
         readRecent();
         renderRecent();
         setStatus("");
-        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startBoostWatch(); loadAccounts(); }
+        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startBoostWatch(); loadAccounts(); startWho(); }
         startTraffic();
         startVisits();
         startMsgWatch();
@@ -2170,7 +2191,7 @@
       const go = () => window.JXAccount.open().then((ok) => { if (ok) location.reload(); });
       if (window.JXAccount) return go();
       const s = document.createElement("script");
-      s.src = "account.js?v=2026-12-17a";
+      s.src = "account.js?v=2026-12-17b";
       s.onload = go;
       s.onerror = () => setStatus("Couldn't load the log in window.", "err");
       document.head.appendChild(s);
@@ -2180,16 +2201,19 @@
     // ----- accounts (owner only): ban, ask for a new name, mods, coins and level -----
     // Names come from the directory (written each time somebody logs in) plus Ink Riot's board and profiles.
     // Passwords can't be seen, reset or deleted from here.
-    let accounts = [], bans = {}, renames = {}, staff = {}, openAcct = "";
+    let accounts = [], bans = {}, renames = {}, staff = {}, admins = {}, openAcct = "";
+    let online = {}, stopWho = null;   // online: whoOnline/<id> = { n: name, p: page, t: time }, see startWho()
     const FIRST_MODS = ["MB9zWezmy1ZCrDey1xMoPAhY1c73", "uTPxF4eKwOPyh5yzDZEbdDs1W2A2", "9cc6rLFBXuVCBnYGUHhavWWXIhD3"];
     const read = async (path) => (await withTimeout(get(ref(db, path)), 10000)).val();
     const acctNote = (t) => { $("acctNote").textContent = t || ""; };
     async function loadAccounts() {
       acctNote("Loading...");
       try {
-        const [dir, board, profiles, b, m, st] = await Promise.all(["directory", "inkriot/board", "inkriot/profiles", "bans", "mustRename", "staff"].map(read));
-        bans = b || {}; renames = m || {}; staff = st || {};
-        if (!st) {   // first time: the accounts that already have MOD tags in Ink Riot
+        // an admin who isn't the owner may be refused some of these by the rules: they just see less
+        const rd = owner ? read : (p) => read(p).catch(() => null);
+        const [dir, board, profiles, b, m, st, ad] = await Promise.all(["directory", "inkriot/board", "inkriot/profiles", "bans", "mustRename", "staff", "admins"].map(rd));
+        bans = b || {}; renames = m || {}; staff = st || {}; admins = ad || {};
+        if (!st && owner) {   // first time: the accounts that already have MOD tags in Ink Riot
           const first = {};
           FIRST_MODS.forEach((id) => { first[id] = true; });
           await set(ref(db, "staff"), first);
@@ -2197,7 +2221,7 @@
         }
         const names = {};
         [board, profiles, dir].forEach((src) => Object.entries(src || {}).forEach(([id, v]) => { if (v && v.name) names[id] = v.name; }));
-        Object.keys(Object.assign({}, bans, staff)).forEach((id) => { if (!names[id]) names[id] = "(no name yet) " + id.slice(0, 6); });
+        Object.keys(Object.assign({}, bans, staff, admins)).forEach((id) => { if (!names[id]) names[id] = "(no name yet) " + id.slice(0, 6); });
         accounts = Object.entries(names).map(([id, name]) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name));
         acctNote("");
         renderAccounts();
@@ -2223,7 +2247,8 @@
     function accountDetails(a) {
       const box = el("div", "more");
       box.append(el("div", "hint", "Account id: " + a.id));
-      if (a.id !== OWNER_UID) {
+      if (!owner) box.append(el("div", "hint", "Only the owner can change accounts."));
+      if (a.id !== OWNER_UID && owner) {
         const banned = !!bans[a.id];
         box.append(actionButton(banned ? "Unban" : "Ban", !banned, () => act(banned ? a.name + " is unbanned." : a.name + " is banned.", async () => {
           if (banned) { await set(ref(db, "bans/" + a.id), null); delete bans[a.id]; return; }
@@ -2257,7 +2282,13 @@
           await set(ref(db, "staff/" + a.id), mod ? null : true);
           if (mod) delete staff[a.id]; else staff[a.id] = true;
         })));
+        const adm = !!admins[a.id];
+        box.append(actionButton(adm ? "Remove admin" : "Make admin", true, () => act(adm ? a.name + " is no longer an admin." : a.name + " is now an admin.", async () => {
+          await set(ref(db, "admins/" + a.id), adm ? null : true);
+          if (adm) delete admins[a.id]; else admins[a.id] = true;
+        })));
       }
+      if (!owner) return box;
       const stats = el("div", "row");
       stats.append(el("span", "hint", "Loading Ink Riot stats..."));
       box.append(stats);
@@ -2279,17 +2310,49 @@
       }).catch(() => { stats.textContent = "Couldn't read their stats."; });
       return box;
     }
+    // who is online and on what: each logged-in browser refreshes whoOnline/<id> every 45 seconds (lock.js)
+    const WHO_FRESH_MS = 150000;
+    const pageLabel = (p) => { const n = shownName(p); return /^([a-z]+ )?menu$/i.test(n) ? n + " (choosing)" : n; };
+    function onlineNow(id) {
+      const v = online[id];
+      return v && Math.abs(serverNow() - Number(v.t)) < WHO_FRESH_MS ? pageLabel(String(v.p || "?")) : "";
+    }
+    function startWho() {
+      if (stopWho) stopWho();
+      const off = onValue(ref(db, "whoOnline"), (snap) => {
+        online = snap.val() || {};
+        renderAccounts();
+      }, () => { $("whoNote").textContent = "Can't read who is online. Publish the new database rules."; });
+      const tick = setInterval(renderAccounts, 20000);   // so somebody who left drops off the list
+      stopWho = () => { off(); clearInterval(tick); };
+    }
     function renderAccounts() {
       const q = $("acctSearch").value.trim().toLowerCase(), list = $("acctList");
       list.textContent = "";
       $("acctCount").textContent = accounts.length;
+      const live = Object.keys(online).filter(onlineNow)
+        .map((id) => ({ id, name: (online[id] && online[id].n) || id.slice(0, 6), page: onlineNow(id) }))
+        .sort((x, y) => x.name.localeCompare(y.name));
+      $("whoNote").textContent = "";
+      $("whoTitle").textContent = "Online now" + (live.length ? " \u00b7 " + live.length : "");
+      const wl = $("whoList");
+      wl.textContent = "";
+      if (!live.length) wl.append(el("div", "hint", "Nobody with an account is on the site right now."));
+      live.forEach((p) => {
+        const row = el("div", "trow");
+        row.append(el("span", "", p.name), el("b", "", p.page));
+        wl.append(row);
+      });
       const found = accounts.filter((a) => a.name.toLowerCase().includes(q));
       found.slice(0, 60).forEach((a) => {
         const row = el("div", "acct"), head = el("button", "who");
         head.type = "button";
         head.append(el("span", "", a.name));
         if (a.id === OWNER_UID) head.append(el("span", "flag", "OWNER"));
+        if (admins[a.id]) head.append(el("span", "flag", "ADMIN"));
         if (staff[a.id]) head.append(el("span", "flag", "MOD"));
+        const here = onlineNow(a.id);
+        if (here) head.append(el("span", "flag on", "ONLINE \u00b7 " + here));
         if (bans[a.id]) head.append(el("span", "flag bad", "BANNED"));
         if (renames[a.id]) head.append(el("span", "flag bad", "RENAME WAITING"));
         head.addEventListener("click", () => { openAcct = openAcct === a.id ? "" : a.id; renderAccounts(); });

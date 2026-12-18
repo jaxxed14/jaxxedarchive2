@@ -111,6 +111,9 @@
         DB.ref('.info/serverTimeOffset').on('value', function (s) { offset = s.val() || 0; });
         AUTH.onAuthStateChanged(function (u) {
           if (signingUp) return;      // wait until the new account has its name
+          // lock.js only starts reporting "who is online" for browsers that have an account (guests cost nothing)
+          put('l', 'jxSignedIn', u ? '1' : '');
+          try { window.dispatchEvent(new Event('jx-account')); } catch (e) {}
           emit(u);
           // made in another tab a moment ago: the capital letters arrive shortly after
           if (u && !u.displayName) setTimeout(function () { u.reload().then(function () { emit(AUTH.currentUser); }, function () {}); }, 2000);
