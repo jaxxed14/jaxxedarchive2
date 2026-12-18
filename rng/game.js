@@ -10,7 +10,10 @@
     try { if (JSON.parse(localStorage.getItem('jxSettings') || '{}').motion === false) return false; } catch {}
     return !matchMedia('(prefers-reduced-motion:reduce)').matches;
   };
-  const fmt = value => value ? value.replace(/\B(?=(\d{3})+\.)/g,',') : '—';
+  let testing=false;
+  const owner=()=>!!player && player.uid===JXAccount.OWNER_UID;
+  // Keep arbitrary precision in the input. Abbreviate only the final overlay.
+  const fmt = value => value && value.length>108 ? value.slice(0,12)+'…'+value.slice(-10) : value ? value.replace(/\B(?=(\d{3})+\.)/g,',') : '—';
   function status(s) { $('status').textContent=s; }
   function text(id,s) { const el=$(id); if(el.textContent!==s) el.textContent=s; }
 
@@ -156,8 +159,9 @@
       await new Promise(done=>setTimeout(done,ms));
     }
     if(session!==epoch)return;
-    revealing=false;$('skip').hidden=true;result(value,!skip&&!document.hidden);
-    status('Your roll · '+fmt(value));controls();
+    if(testing && skip)display.getAnimations().forEach(a=>a.cancel());
+    revealing=false;$('skip').hidden=true;result(value,(testing||!skip)&&!document.hidden);
+    status((testing?'Test only · ':'Your roll · ')+fmt(value));controls();
   }
 
   async function request(query,authUser){
@@ -177,10 +181,14 @@
   }
   function controls(){
     const left=Math.max(0,Math.ceil((until-performance.now())/1000));
-    roll.disabled=busy||revealing||!!left;
+    $('testing').hidden=!owner();
+    $('testing').disabled=busy||revealing;
+    $('custom').readOnly=revealing;
+    for(const btn of $('presets').children)btn.disabled=revealing;
+    roll.disabled=busy||revealing||(!testing&&!!left);
     const clock=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(n=>String(n).padStart(2,'0')).join(':');
-    text('roll',revealing?'Revealing…':busy?'Connecting…':!player?'Sign in to roll':!state?'Retry connection':left?'Next roll · '+clock:'Roll number  ✦');
-    $('replay').hidden=busy||revealing||!state?.latest;
+    text('roll',revealing?'Revealing…':busy?'Connecting…':testing?'Test number  ✦':!player?'Sign in to roll':!state?'Retry connection':left?'Next roll · '+clock:'Roll number  ✦');
+    $('replay').hidden=testing||busy||revealing||!state?.latest;
     $('account').disabled=busy||revealing;$('refresh').disabled=busy||revealing;
     document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=busy||revealing);
   }
@@ -206,13 +214,45 @@
       if(session===epoch){busy=false;controls();loadBoard();}
     }
   }
+  function setTesting(on){
+    testing=on && owner();
+    document.body.classList.toggle('testing',testing);
+    $('lab').hidden=!testing;
+    text('testing',testing?'Exit testing':'Testing Grounds');
+    idle();
+    if(testing){
+      status('Enter a number of at least 1 with up to three decimal places.');
+    }else{
+      if(state?.latest)result(state.latest,false);
+      status(state?.latest?'Last roll · '+fmt(state.latest):'One roll per hour · Three decimal places');
+    }
+    controls();
+  }
+  $('testing').onclick=()=>{if(owner()&&!busy&&!revealing)setTesting(!testing);};
+  for(const btn of $('presets').children)btn.onclick=()=>{
+    $('custom').value='1'+'0'.repeat(Number(btn.dataset.power))+'.000';
+  };
+  function preview(){
+    if(!owner())return;
+    const raw=$('custom').value.trim();
+    const parts=/^([0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.([0-9]{1,3}))?$/.exec(raw);
+    const whole=parts && parts[1].replaceAll(',','').replace(/^0+/,'');
+    if(!whole){
+      status('Enter 1 or higher, with up to three decimal places.');
+      $('custom').focus();return;
+    }
+    const value=whole+'.'+(parts[2]||'').padEnd(3,'0');
+    mixer();
+    reveal(value,epoch);
+  }
   roll.onclick=()=>{
     if(busy||revealing)return;
+    if(testing)return preview();
     if(!player)return JXAccount.open();
     mixer();sync(state?'roll':'state');
   };
   $('replay').onclick=async()=>{
-    if(!state?.latest||busy||revealing)return;
+    if(testing||!state?.latest||busy||revealing)return;
     mixer();boardVersion++;const session=epoch;
     await reveal(state.latest,session);if(session===epoch)loadBoard();
   };
@@ -251,14 +291,14 @@
   });
   JXAccount.onChange(user=>{
     epoch++;boardVersion++;busy=false;revealing=false;state=null;until=0;player=user;
-    idle();$('skip').hidden=true;text('account',user?.name||'Log in');paintStats();
+    setTesting(false);$('custom').value='1000000000.000';$('skip').hidden=true;text('account',user?.name||'Log in');paintStats();
     status('One roll per hour · Three decimal places');
     if(player)sync('state');else{controls();loadBoard();}
   });
   setInterval(()=>{if(player&&!busy&&!revealing)controls();},500);
   setInterval(loadBoard,60000);
   function resume(){
-    if(document.hidden||busy||revealing)return;
+    if(document.hidden||busy||revealing||testing)return;
     if(player&&Date.now()-lastCheck>5000)sync('state');else loadBoard();
   }
   document.addEventListener('visibilitychange',resume);

@@ -76,3 +76,13 @@ dialog::backdrop{background:#000a}
   .console{padding-bottom:12px}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none!important}}
+#testing{color:#ffda91}
+#lab{width:min(100%,430px);padding:14px;background:#141b37;border:1px solid #695a46;border-radius:16px;text-align:center}
+#lab label{font-weight:750;color:#ffda91}
+#custom{display:block;width:100%;resize:vertical;font:16px/1.4 monospace;margin:10px 0;padding:8px;border-radius:8px;color:#fff;background:#080d20;border:1px solid #435479}
+#presets{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#presets button{font-size:12px;padding:6px 9px}
+#lab small{display:block;margin-top:10px;color:#c6cce6}
+.testing .records{display:none}
+.testing #roll{background:linear-gradient(110deg,#ffe59b,#ffbc83);color:#261909;border-color:#ffedb9}
+.testing .stage::after{content:'TESTING GROUNDS';position:absolute;bottom:3%;background:#100d22de;color:#ffe197;padding:5px 12px;border-radius:12px;font:700 10px system-ui;letter-spacing:.16em}
