@@ -394,6 +394,37 @@
   .soundBtn:active { background: #333333; }
   .soundBtn mark { background: #555555; color: #ffffff; border-radius: 3px; padding: 0 1px; }
 
+  #siteStats { font-variant-numeric:tabular-nums; }
+  .statsHead,.statsAxis,.statsFoot { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .statsHead h2 { margin:0; }
+  #statsLink { font-size:12px; color:#aaa; }
+  #statsLink::before { content:""; display:inline-block; margin-right:6px; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  #statsLink.live { color:#73dfbc; }
+  .statsGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px; }
+  .statsGrid > div,.statsPlot { background:#1b1b1d; border:1px solid #363638; padding:15px; border-radius:13px; }
+  .statsGrid span,.statsFoot { color:#ccc; font-size:13px; }
+  .statsGrid b { display:block; font-size:clamp(19px,3.4vw,28px); letter-spacing:-.04em; margin:6px 0 4px; }
+  .statsGrid small,.statsAxis { color:#aaa; font-size:12px; }
+  #statPing { color:#8ce5ce; }
+  #siteStats .statsHelp { margin:8px 0 16px; }
+  #statVisits { font-size:20px; font-weight:700; }
+  #statBars { display:flex; gap:3px; height:86px; margin:16px 0 6px; background:linear-gradient(transparent 49%,#ffffff0c 49%,#ffffff0c 50%,transparent 50%); }
+  #statBars button { flex:1; display:flex; align-items:flex-end; min-width:0; background:none; padding:0; border:none; border-radius:4px; }
+  #statBars button i { display:block; width:100%; background:#a99af7; border-radius:4px 4px 1px 1px; min-height:3px; }
+  #statBars button.empty i { background:#454549; }
+  #statBars button:is(:hover,:focus-visible,[aria-pressed=true]) i { background:#8ce5ce; }
+  #statBars button:focus-visible { outline:2px solid white; }
+  #statDetail { margin-top:10px; font-size:13px; color:#d5cff9; }
+  .statsFoot { padding-top:12px; margin-top:12px; border-top:1px solid #353537; }
+  .statsFoot b { color:#fff; margin-left:5px; overflow-wrap:anywhere; }
+  @media(max-width:540px) {
+    .statsGrid { grid-template-columns:1fr 1fr; gap:7px; }
+    .statsGrid > div { padding:11px; }
+    .statsGrid > div:first-child { grid-column:1/-1; display:flex; align-items:center; gap:10px; }
+    .statsGrid > div:first-child small { margin-left:auto; }
+    #statBars { gap:2px; }
+  }
+
   #trafficList {
     max-height: 260px;
     overflow-y: auto;
@@ -887,6 +918,23 @@
 
       <!-- TRAFFIC -->
       <section class="tabPane" id="pane-traffic" role="tabpanel" aria-labelledby="tab-traffic" hidden>
+        <section class="block" id="siteStats" aria-labelledby="statsHeading">
+          <div class="statsHead"><h2 id="statsHeading">Site statistics</h2><span id="statsLink">Connecting…</span></div>
+          <div class="statsGrid">
+            <div><span>Online now</span><b id="statOnline">—</b><small id="statPages">Waiting for traffic</small></div>
+            <div><span>Average ping</span><b id="statPing">—</b><small id="statSamples">Waiting for samples</small></div>
+            <div><span>Median ping</span><b id="statMedian">—</b><small id="statRange">Firebase round trip</small></div>
+          </div>
+          <p class="hint statsHelp">Ping measures each reporting visitor’s latest round trip to Firebase. Active tabs refresh about once a minute.</p>
+          <div class="statsPlot">
+            <div class="statsHead"><strong>Visits · Last 24 hours</strong><span id="statVisits">—</span></div>
+            <div id="statBars" role="group" aria-label="Hourly visits, oldest first"></div>
+            <div class="statsAxis"><span>24h ago</span><span>12h ago</span><span>Now</span></div>
+            <div id="statDetail" aria-live="polite">Loading visits…</div>
+            <div class="statsFoot"><span>Unique browsers <b id="statBrowsers">—</b></span><span>Most visited <b id="statTop">—</b></span></div>
+            <p class="hint">Visits exclude menu opens. Unique browsers include the menu. Select a bar for its hourly count.</p>
+          </div>
+        </section>
         <div class="block" id="trafficSection">
           <h2>Live traffic <span id="trafficTotal"></span></h2>
           <label id="onlineAlertRow"><input type="checkbox" id="onlineAlertToggle"> Notify me when someone comes online</label>
@@ -1564,8 +1612,13 @@
     onValue(ref(db, ".info/connected"), (snap) => {
       if (snap.val() !== true) return;
       // Runs every time the connection (re)opens. Same id each time, so no duplicates.
+      const start = performance.now();
       onDisconnect(me).remove()
-        .then(() => { if (!gone) return set(me, true); })
+        .then(() => {
+          if (gone) return;
+          const elapsed = Math.max(1,Math.round(performance.now()-start));
+          return set(me, elapsed <= 30000 ? elapsed : true);
+        })
         .then(
           () => dbg("presence", "reported as " + PAGE_NAME),
           (e) => dbg("presence", "failed: " + ((e && (e.code || e.message)) || e))
@@ -2141,6 +2194,7 @@
       lockView.classList.remove("hidden");
       panel.classList.remove("signedIn");
       if (stopTraffic) { stopTraffic(); stopTraffic = null; }
+      if (stopStatsLink) { stopStatsLink(); stopStatsLink = null; }
       stopVisitsWatch();
       if (stopMsg) { stopMsg(); stopMsg = null; }
       msgState = null;
@@ -3537,7 +3591,87 @@
     const shownName = (name) => Object.prototype.hasOwnProperty.call(RENAMED, name) ? RENAMED[name] : name;
 
     // ----- live traffic: how many people have each page (or the menu) open right now -----
+    // Site statistics use the existing presence and recent traffic subscriptions.
+    let stopStatsLink = null, selectedHour = 23, hourlyLabels = [];
+    function showConnections(total, pages, samples) {
+      const ready = total !== null;
+      $("statOnline").textContent = ready ? total.toLocaleString() : "—";
+      $("statPages").textContent = ready ? pages + (pages === 1 ? " active page" : " active pages") : "Waiting for traffic";
+      const n = samples.length;
+      samples.sort((a,b) => a-b);
+      const ms = v => Math.round(v).toLocaleString() + " ms";
+      $("statPing").textContent = n ? ms(samples.reduce((a,b) => a+b,0)/n) : "—";
+      $("statSamples").textContent = ready ? n + " of " + total + " reporting" : "Waiting for samples";
+      $("statMedian").textContent = n ? ms((samples[Math.floor((n-1)/2)] + samples[Math.floor(n/2)])/2) : "—";
+      $("statRange").textContent = n > 1 ? samples[0] + "–" + samples[n-1] + " ms range" : "Firebase round trip";
+    }
+
+    function selectHour(i) {
+      selectedHour = i;
+      Array.from($("statBars").children).forEach((bar,j) => bar.setAttribute("aria-pressed", String(i === j)));
+      const label = hourlyLabels[i];
+      if (label && $("statDetail").textContent !== label) $("statDetail").textContent = label;
+    }
+    const hourBars = Array.from({length:24}, (_,i) => {
+      const bar = document.createElement("button");
+      bar.type = "button";
+      bar.appendChild(document.createElement("i"));
+      bar.addEventListener("click", () => selectHour(i));
+      bar.addEventListener("focus", () => selectHour(i));
+      bar.addEventListener("mouseenter", () => selectHour(i));
+      $("statBars").appendChild(bar);
+      return bar;
+    });
+    function showDayStats() {
+      const ready = !!visitData && !visitError;
+      $("statBars").hidden = !ready;
+      $("statBars").style.display = ready ? "flex" : "none";
+      $("statBars").nextElementSibling.style.display = ready ? "flex" : "none";
+      if (!ready) {
+        for (const id of ["statVisits","statBrowsers","statTop"]) $(id).textContent = "—";
+        $("statDetail").textContent = visitError ? "Visit history unavailable" : "Loading visits…";
+        return;
+      }
+      const hours = Array(24).fill(0), pages = new Map(), browsers = new Set();
+      const now = serverNow(), from = now - VISIT_KEEP_MS;
+      let missing = false, sum = 0;
+      for (const [key, visits] of Object.entries(visitData)) {
+        const name = shownName(key);
+        const menu = /^([a-z]+[ _-]?)?menu$/i.test(name);
+        for (const v of visits) {
+          if (v.t < from || v.t > now) continue;
+          const who = /^-v([a-z0-9]{12})-/.exec(v.id);
+          if (who) browsers.add(who[1]); else missing = true;
+          if (menu) continue; // Match the recent traffic section's visit count.
+          hours[Math.min(23,Math.floor((v.t-from)/3600000))]++;
+          pages.set(name,(pages.get(name)||0)+1);
+          sum++;
+        }
+      }
+      const best = Array.from(pages).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))[0];
+      $("statVisits").textContent = sum.toLocaleString();
+      $("statBrowsers").textContent = browsers.size.toLocaleString() + (missing ? "+" : "");
+      $("statTop").textContent = best ? best[0] + " · " + best[1].toLocaleString() : "—";
+      const max = Math.max(1,...hours);
+      const clock = new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit"});
+      const times = Array.from({length:25},(_,i) => clock.format(from+i*3600000));
+      hourlyLabels = hours.map((n,i) => times[i] + " – " + times[i+1] + " · " + n.toLocaleString() + (n === 1 ? " visit" : " visits"));
+      hourBars.forEach((bar,i) => {
+        bar.firstChild.style.height = hours[i]/max*100 + "%";
+        bar.classList.toggle("empty",!hours[i]);
+        bar.setAttribute("aria-label",hourlyLabels[i]);
+      });
+      selectHour(selectedHour);
+    }
+
     function startTraffic() {
+      if (stopStatsLink) stopStatsLink();
+      showConnections(null,0,[]);
+      stopStatsLink = onValue(ref(db, ".info/connected"), snap => {
+        const up = snap.val() === true;
+        $("statsLink").textContent = up ? "Live" : "Offline · last update";
+        $("statsLink").classList.toggle("live", up);
+      });
       if (stopTraffic) stopTraffic();
       onlineHistory = [];
       lastOnline = null;
@@ -3556,9 +3690,13 @@
         ref(db, "presence"),
         (snap) => {
           try {
-            const rows = [];
+            const rows = [], samples = [];
             let sum = 0;
             snap.forEach((g) => {
+              g.forEach(client => {
+                const ms = client.val();
+                if (Number.isInteger(ms) && ms >= 1 && ms <= 30000) samples.push(ms);
+              });
               // In the current Firebase SDK a snapshot has a .size property
               // (the old g.numChildren() no longer exists and threw an error here).
               const n = g.size;
@@ -3570,6 +3708,7 @@
             });
             total.textContent = sum ? "· " + sum + " online" : "";
             $("onlineChip").textContent = " \u00b7 " + sum + " online";
+            showConnections(sum,rows.length,samples);
             checkOnlineAlert(sum);
             if (!rows.length) { note("Nobody is online right now."); return; }
             rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
@@ -3592,6 +3731,7 @@
         },
         (err) => {
           console.error(err);
+          showConnections(null,0,[]);
           dbg("traffic error", (err && (err.code || err.message)) || String(err));
           $("onlineChip").textContent = "";
           note("Can't read traffic. Make sure you published the updated database rules.");
@@ -3640,6 +3780,7 @@
     } catch (e) {}
 
     function renderVisits() {
+      showDayStats();
       renderClear();   // keeps the Clear button's label and count up to date
       backfillPeople();
       const list = $("visitsList"), total = $("visitsTotal"), label = $("visitsLabel");

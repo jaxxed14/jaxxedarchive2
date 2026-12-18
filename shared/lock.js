@@ -2079,13 +2079,29 @@
       try { t = localStorage.getItem(ACTIVE_KEY); } catch (e) {}
       return !t || t === myPath;
     }
+    // Measure a round trip on the same Firebase connection as the game.
+    // Keep the sample in the temporary presence entry so it disappears on disconnect.
+    var refreshing = false;
+    function publishPresence(initial) {
+      var start = performance.now();
+      return L.onDisconnect(me).remove().then(function () {
+        if (!connected || gone || !listed || !myTurn()) return;
+        var ms = Math.max(1, Math.round(performance.now() - start));
+        if (!initial && (document.hidden || ms > 30000)) return;
+        return L.set(me, ms <= 30000 ? ms : true).then(function () {
+          if (initial && listed && !gone && myTurn()) { dbg("presence", "reported as " + name); whoSet(true); }
+        });
+      });
+    }
+    setInterval(function () {
+      if (refreshing || !connected || gone || !listed || document.hidden || !myTurn()) return;
+      refreshing = true;
+      publishPresence(false).catch(function () {}).then(function () { refreshing = false; });
+    }, 60000);
     function report() {
       if (!connected || gone || !used || listed || !myTurn()) return;
       listed = true;
-      L.onDisconnect(me).remove().then(function () {
-        if (gone || !listed || !myTurn()) return;   // the turn moved on while we were waiting
-        return L.set(me, true).then(function () { dbg("presence", "reported as " + name); whoSet(true); });
-      }).catch(function (e) { dbg("presence", "failed: " + ((e && (e.code || e.message)) || e)); });
+      publishPresence(true).catch(function (e) { dbg("presence", "failed: " + ((e && (e.code || e.message)) || e)); });
     }
     // A game tab says "still open" with a lock, which the browser frees by itself if the tab closes or crashes
     var release = null;
