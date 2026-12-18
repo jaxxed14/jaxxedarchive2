@@ -2252,7 +2252,7 @@
         const banned = !!bans[a.id];
         const info = el("div", "hint", "Checking site-wide IP protection...");
         box.append(info);
-        const endpoint = "https://jaxxedarchive.vercel.app/api/access";
+        const endpoint = "https://jaxxedarchive.pages.dev/api/access";
         fetch(endpoint, { method: "POST", redirect: "error", cache: "no-store" }).then(probe => {
           if (probe.headers.get("X-JX-Access") !== "1") throw Error();
           return auth.currentUser.getIdToken();

@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, salt TEXT NOT NULL);
+INSERT OR IGNORE INTO settings VALUES (1, hex(randomblob(32)));
+CREATE TABLE IF NOT EXISTS visits (network TEXT NOT NULL, uid TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY (network,uid));
+CREATE INDEX IF NOT EXISTS by_account ON visits(uid, seen);

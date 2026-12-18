@@ -1,76 +1,58 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {handler} = require('./service.cjs');
-process.env.JX_IP_KEY = 'x'.repeat(32);
-process.env.JX_FIREBASE_JSON = '{}';
-process.env.JX_EDGE_KEY = 'server-secret';
-const ip = '192.0.2.1', other = '192.0.2.2';
-const db = { bans: {} };
-const run = handler(() => ({
-  verify: async token => {
-    if (token === 'bad') throw Error();
-    return {uid: token};
-  },
-  read: async path => path.split('/').reduce((v,k) => v?.[k], db),
-  update: async changes => {
-    for (const [path, v] of Object.entries(changes)) {
-      const keys = path.split('/'), key = keys.pop();
-      keys.reduce((obj,k) => obj[k] ||= {},db)[key] = v;
-    }
-  }
-}));
-async function check(uid, address = ip, headers = {}, query = {}) {
-  const req = {method: 'POST', query, headers: {'x-vercel-forwarded-for':address,...headers}};
-  if (uid) req.headers.authorization = 'Bearer ' + uid;
-  const res = { setHeader(){}, status(n){this.n=n;return this}, end(){return this.n},json(v){return v} };
-  return run(req,res);
+const {DatabaseSync} = require('node:sqlite');
+const fs = require('node:fs');
+function database(){
+  const sql = new DatabaseSync(':memory:');
+  sql.exec(fs.readFileSync(__dirname+'/schema.sql','utf8'));
+  return {prepare(query){
+    const stmt=sql.prepare(query);
+    let args=[];
+    return {bind(...a){args=a;return this},first(col){return stmt.get(...args)[col]},
+      all(){return {results:stmt.all(...args)}},run(){return stmt.run(...args)}};
+  }};
 }
-test('account, guest, new account, shared IP and unban', async () => {
-  assert.equal(await check('a'),204);
-  assert.equal(await check('b'),204);
-  assert.equal(JSON.stringify(db).includes(ip),false);
-  db.bans.a = Date.now();
-  assert.equal(await check(),403);
-  assert.equal(await check('new'),403);
-  assert.equal(await check(null,other),204);
-  assert.equal(await check('a',other),403);
-  assert.equal(await check(null,other),403);
-  db.bans.b = Date.now();
-  delete db.bans.a;
-  assert.equal(await check(),403);
-  assert.equal(await check(null,other),204);
-  delete db.bans.b;
-  assert.equal(await check(),204);
-  assert.equal(await check('a'),204);
-  assert.equal(await check('new'),204);
+
+test('verified IP links, shared address, alternate account and complete unban',async t=>{
+  const {denied}=await import('./access.mjs');
+  const bans={},db=database(),ip='192.0.2.1',other='192.0.2.2';
+  t.mock.method(globalThis,'fetch',async url=>Response.json(bans[url.split('/').pop().split('.')[0]]||null));
+  assert.equal(await denied(db,ip,'alice'),false);
+  assert.equal(await denied(db,ip,'bob'),false);
+  assert.notEqual(db.prepare('SELECT network FROM visits').first('network'),ip);
+  bans.alice=Date.now();
+  assert.equal(await denied(db,ip),true);
+  assert.equal(await denied(db,ip,'alt'),true);
+  assert.equal(await denied(db,other),false);
+  assert.equal(await denied(db,other,'alice'),true);
+  bans.bob=Date.now();
+  delete bans.alice;
+  assert.equal(await denied(db,other),false);
+  assert.equal(await denied(db,ip),true);
+  delete bans.bob;
+  assert.equal(await denied(db,ip),false);
 });
-test('only verified accounts, owner status, trusted proxy and allowed origins', async () => {
-  assert.equal(await check('bad'),401);
-  assert.equal(await check('a',ip,{}, {status:'a'}),401);
-  assert.equal(await check(null,ip,{origin:'https://other.example'}),400);
-  assert.equal(await check(null,ip,{'x-jx-ip':other}),401);
-  db.bans.b = Date.now();
-  assert.equal(await check(null,ip,{'x-forwarded-for':other}),403);
-  assert.equal(await check(null,other,{'x-jx-ip':ip,'x-jx-key':'server-secret'}),403);
-  delete db.bans.b;
-});
-test('edge denies before serving content and recovers on unban', async t => {
-  const {guard} = await import('./edge.mjs');
-  const req = new Request('https://jaxxed.cc/archive/');
-  const next = () => new Response('archive');
-  let status = 403;
-  t.mock.method(globalThis,'fetch',async (url, opts) => {
-    assert.equal(opts.headers['X-JX-IP'],ip);
-    return new Response(null,{status,headers:{'X-JX-Access':'1'}});
-  });
-  const go = () => guard(req,'server-secret',ip,next);
-  const page = await go();
-  assert.equal(page.status,403);
-  assert.match(await page.text(),/You are banned/);
-  status = 204;
-  assert.equal(await (await go()).text(),'archive');
-  status = 503;
-  assert.equal((await go()).status,503);
+
+test('Cloudflare checks before serving, validates origin, ignores forged addresses',async t=>{
+  const {access,denied}=await import('./access.mjs');
+  const db=database();
+  let ban=null;
+  t.mock.method(globalThis,'fetch',async url=>url.includes('lookup')?new Response(null,{status:400}):Response.json(ban));
+  const ip='192.0.2.3';
+  await denied(db,ip,'alice');
+  const go=(path,headers={})=>access({request:new Request('https://jaxxed.cc'+path,{
+    method:path.startsWith('/api/')?'POST':'GET',headers:{'CF-Connecting-IP':ip,'X-Forwarded-For':'192.0.2.45',...headers}}),
+    env:{ACCESS:db},next:()=>new Response('allowed')});
+  assert.equal((await go('/')).status,200);
+  ban=Date.now();
+  assert.match(await (await go('/archive/')).text(),/You are banned/);
+  assert.equal((await go('/api/access')).status,403);
+  assert.equal((await go('/api/access',{Origin:'https://unknown.example'})).status,400);
+  assert.equal((await go('/api/access',{Authorization:'Bearer bad'})).status,401);
+  assert.equal((await go('/api/access?status=alice')).status,401);
+  ban=null;
+  assert.equal((await go('/api/access')).status,204);
+  assert.equal((await go('/')).status,200);
 });
 
 test('home page blocks on live Firebase ban and reloads on removal', async () => {
@@ -105,9 +87,3 @@ test('home page blocks on live Firebase ban and reloads on removal', async () =>
   assert.equal(reloads,1);
 });
 
-test('unconfigured endpoint returns 503 without connecting to Firebase',async()=>{
-  delete process.env.JX_IP_KEY;
-  const endpoint = require('../api/access.js');
-  const res = { setHeader(){}, status(n){this.n=n;return this}, end(){return this.n} };
-  assert.equal(await endpoint({method:'POST',headers:{}},res),503);
-});

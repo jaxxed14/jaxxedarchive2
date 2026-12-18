@@ -1,0 +1,8 @@
+name = "jaxxedarchive"
+pages_build_output_dir = "."
+compatibility_date = "2026-11-30"
+
+[[env.production.d1_databases]]
+binding = "ACCESS"
+database_name = "jaxxed-site-access"
+database_id = "5b794839-778b-48d7-97c1-dd7e9572fa49"

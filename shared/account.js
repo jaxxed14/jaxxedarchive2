@@ -100,7 +100,7 @@
     if (shell) return;
     async function checkNetwork() {
       try {
-        var endpoint = 'https://jaxxedarchive.vercel.app/api/access';
+        var endpoint = 'https://jaxxedarchive.pages.dev/api/access';
         if (u && !enabled) {
           var probe = await fetch(endpoint, { method: 'POST', cache: 'no-store', redirect: 'error' });
           if (probe.headers.get('X-JX-Access') !== '1') throw Error('Unavailable');
