@@ -16,7 +16,7 @@
  *   - Settings: "Show other cursors", "Cursor opacity", "Show my cursor to others",
  *     "Your cursor" (name, colour).
  *
- * Tags (OWNER / MOD): from the logged-in account, see checkRole().
+ * Tags (OWNER / ADMIN / MOD): from the logged-in account, see checkRole().
  *
  * Data (Firebase Realtime Database)
  *   cursors/<id>     { x, y, t, n?, c?, g?, k?, s?, h? }
@@ -63,7 +63,7 @@
   var F = null, db = null;             // the Firebase functions and database, once loaded
   var loading = false, broken = false; // broken: the database refused even a plain cursor (rules not published)
   var roleChecked = false;
-  var role = '';                       // '', 'owner' or 'mod': what the admin panel sign-in is worth
+  var role = '';                       // '', 'owner', 'admin' or 'mod': what the admin panel sign-in is worth
   var tagRejected = false;             // the database refused the tag: send the cursor without it
   var announced = false;               // our full cursor is in the database
   var sentAt = 0, last = null, sendTimer = null, idleTimer = null;
@@ -122,6 +122,7 @@
     '  font: 500 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255, 255, 255, .3), 0 1px 4px rgba(0, 0, 0, .4); }',
     '.jx-cur-tag { padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }',
     '.jx-cur-tag.owner { background: #ffd54a; color: #2a2100; }',
+    '.jx-cur-tag.admin { background: #b33939; color: #fff; }',
     '.jx-cur-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-cur-label.tagonly { padding: 2px 3px; }',
     /* a finger: a dot centred on the spot that was touched */
@@ -210,7 +211,7 @@
   }
 
   function fillCursor(el, d) {
-    var color = validColor(d.c) ? d.c : colorFor('x'), name = cleanName(d.n), tag = d.g === 'owner' || d.g === 'mod' ? d.g : '';
+    var color = validColor(d.c) ? d.c : colorFor('x'), name = cleanName(d.n), tag = d.g === 'owner' || d.g === 'admin' || d.g === 'mod' ? d.g : '';
     var finger = d.k === 't';
     el.className = 'jx-cur' + (finger ? ' touch' : '');
     if (finger) el.innerHTML = '<span class="jx-dot" style="background:' + color + '"></span>';
@@ -223,7 +224,7 @@
       if (tag) {
         var t = document.createElement('b');
         t.className = 'jx-cur-tag ' + tag;
-        t.textContent = tag === 'owner' ? 'OWNER' : 'MOD';
+        t.textContent = tag.toUpperCase();
         label.appendChild(t);
       }
       if (name) label.appendChild(document.createTextNode(name));
@@ -280,7 +281,7 @@
   var me = null;
   function showSelf(pos) {
     if (!layer) return;
-    // just the dot: your own name and OWNER / MOD tag are only for other people to see
+    // just the dot: your own name and OWNER / ADMIN / MOD tag are only for other people to see
     var d = { x: pos.x, y: pos.y, c: myColor(), k: 't' };
     if (!me) {
       me = { el: document.createElement('div'), d: d, sig: '', gone: false };
@@ -410,7 +411,7 @@
     }).catch(function () { loading = false; broken = true; });
   }
 
-  // The tag follows the logged-in account: the owner, or an account on the admin panel's mod list.
+  // The tag follows the logged-in account: owner first, then admin, then moderator.
   // cursorKeys/<id> records which account this cursor is, and the database only lets an account record itself.
   function checkRole() {
     role = '';
@@ -425,9 +426,11 @@
         var u = auth.currentUser;
         if (!u) return;
         var adb = F.getDatabase(app);
-        var mod = u.uid === OWNER_UID ? Promise.resolve(false) : F.get(F.ref(adb, 'staff/' + u.uid)).then(function (s) { return s.val() === true; });
-        return mod.then(function (isMod) {
-          var is = u.uid === OWNER_UID ? 'owner' : isMod ? 'mod' : '';
+        var roles = u.uid === OWNER_UID ? Promise.resolve([]) : Promise.all(['admins', 'staff'].map(function (list) {
+          return F.get(F.ref(adb, list + '/' + u.uid)).then(function (s) { return s.val() === true; });
+        }));
+        return roles.then(function (flags) {
+          var is = u.uid === OWNER_UID ? 'owner' : flags[0] ? 'admin' : flags[1] ? 'mod' : '';
           if (!is) return;
           var keyRef = F.ref(adb, 'cursorKeys/' + myId);
           F.onDisconnect(keyRef).remove().catch(noop);
