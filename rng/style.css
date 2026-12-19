@@ -64,6 +64,7 @@ aside{padding:22px;display:flex;flex-direction:column;min-width:0}
 .score.mine{background:#72fbe412}
 .score.champ{background:linear-gradient(90deg,#ffc14b1c,transparent);border-radius:10px;color:#ffdc88}
 .score small{display:block;color:#ffdb77;font-size:10px;letter-spacing:.04em}
+.score strong small.when{color:var(--muted);font-weight:600;letter-spacing:0;margin-top:2px}
 .empty{color:var(--muted);text-align:center;padding:52px 12px;line-height:1.7}
 footer{border-top:1px solid var(--line);padding-top:14px;color:#d7c399;font-size:12px;line-height:1.6}
 dialog{color:#eef4ff;width:min(90vw,440px);padding:26px;border-radius:20px}

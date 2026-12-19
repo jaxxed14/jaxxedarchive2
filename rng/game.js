@@ -313,6 +313,11 @@
           const badge=document.createElement('small');badge.textContent='♛ RNG #1';name.appendChild(badge);
         }
         score.textContent=mode==='rolls'?r.rolls.toLocaleString():fmt(r.value);
+        if(mode!=='rolls'&&r.at){
+          const when=document.createElement('small');when.className='when';
+          when.textContent=new Date(r.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+          score.appendChild(when);
+        }
         row.append(rank,name,score);fragment.appendChild(row);
       });
       board.replaceChildren(fragment);
