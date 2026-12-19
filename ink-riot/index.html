@@ -1095,7 +1095,7 @@ function makeFighter(info, side, uid) {
   return f;
 }
 function resetFighter(f) {
-  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, chain:null, chainRev:0, impact:null, linkStep:0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, soakT: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, wetT: 0, poisonN: 0, poisonT: 0, sick: false });
+  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, chain:null, chainRev:0, impact:null, linkStep:0, pose: null, winFloat:null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, soakT: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, wetT: 0, poisonN: 0, poisonT: 0, sick: false });
 }
 function setAct(f, a, dur) { f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
 const phases = (f, a) => {
@@ -2326,16 +2326,30 @@ function drawAura(c, f, time) {
 }
 /* ---------- the owner's levitation (looks only: the hitbox, reach and physics are exactly the same as everyone's) ---------- */
 // The owner never quite touches the ground: a slow hover with legs dangling, gliding instead of running, glowing ripples on
-// the floor, runes orbiting the waist, purple afterimages when moving fast, and a cross-legged, arms-crossed float on a win.
+// the floor, runes orbiting the waist, purple afterimages when moving fast, and a relaxed, arms-crossed float on a win.
 function floatPose(f, p, time) {
   if (f.act !== 'idle' && f.act !== 'run' && f.act !== 'win') return p;
   const idle = f.act === 'idle' ? p : targetPose(Object.assign({}, f, { act: 'idle' }), time), sway = Math.sin(time * 2.2) * .06;
   if (f.act === 'idle') return Object.assign({}, p, { l1: [.16 + sway, .02 + sway], l2: [-.1 - sway, -.34 - sway] });       // legs hanging loose, knees bending the natural way
   if (f.act === 'run') return Object.assign({}, idle, { lean: .2, hip: 0, l1: [-.2, -.5], l2: [-.42, -.85] });     // a glide, legs trailing with soft knees
-  return P(0, 0, [.5, -1.5], [-.35, 1.5], [1.4, -1.35], [1.05, -1.6], idle.wa);                                       // win: arms crossed, legs folded under
+  // Angles are absolute from vertical. Keep each shin behind its thigh.
+  // The lift pulls the hips up first, then the knees soften as the body settles.
+  const t = f.winFloat.t, phase = 2.35 * t;
+  const settle = Math.sin(6.4*t) * Math.exp(-2.6*t);
+  const front = .21 + .045*Math.sin(phase-.5) - .12*settle;
+  const back = -.13 + .035*Math.sin(phase-1.1) - .15*settle;
+  const frontBend = .29 + .055*Math.sin(phase-1.2) + .09*settle;
+  const backBend = .42 + .07*Math.sin(phase-1.8) + .14*settle;
+  return P(-.035 + .018*Math.sin(phase), 0, [.5, -1.5], [-.35, 1.5],
+    [front, front-frontBend], [back, back-backBend], idle.wa);
 }
 function levHeight(f, time, dt) {
-  const tgt = f.act === 'ko' ? 0 : f.act === 'win' ? 34 + 6 * Math.sin(time * 1.6) : onGround(f) ? 15 + 5 * Math.sin(time * 2.2) : 6;
+  if (f.winFloat) {
+    const {t,start} = f.winFloat, u = Math.min(1,t/.72);
+    const lift = u*u*(3-2*u);
+    return f.levH = lerp(start, 34 + 4*Math.cos(2.35*(t-.72)), lift);
+  }
+  const tgt = f.act === 'ko' ? 0 : onGround(f) ? 15 + 5 * Math.sin(time * 2.2) : 6;
   f.levH = f.levH === undefined ? tgt : lerp(f.levH, tgt, Math.min(1, dt * 6));
   return f.levH;
 }
@@ -2385,12 +2399,16 @@ function levGhosts(c, f, p, lev, dt) {        // afterimages: faint purple copie
 }
 function drawStick(c, f, time, dt) {
   if (f.act === 'run') f.walk += dt * 13;
+  if (f.owner && f.act === 'win') {
+    if (!f.winFloat) f.winFloat = {t:0, start:f.levH ?? 15};
+    f.winFloat.t += dt;
+  } else f.winFloat = null;
   if (f.act === 'ko') return drawRag(c, f, time, dt);
   f.rag = null;
   let want = targetPose(f, time);
   if (f.owner) want = floatPose(f, want, time);
   const quick = f.act === 'light' || f.act === 'heavy' || f.act === 'ban' ? 38 : 20;
-  f.pose = f.pose ? mix(f.pose, want, Math.min(1, dt * quick)) : want;
+  f.pose = f.pose ? mix(f.pose, want, f.winFloat ? 1-Math.exp(-9*dt) : Math.min(1, dt * quick)) : want;
   let p = f.pose;
   const col = inkColor(f.look, time), aiming = f.shotT > 0 && f.ab === 'crossbow';
   if (aiming) p = Object.assign({}, p, { a1: [1.5, 1.57], a2: [1.35, 1.5], lean: .14 });      // arms out holding the crossbow just after a shot
