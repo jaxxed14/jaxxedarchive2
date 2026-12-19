@@ -198,6 +198,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
       <button id="boardB" class="btn big">Leaderboard</button>
       <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b> &middot; Ability <b>E</b> (buy one in the Shop)</p>
       <p class="muted small"><b>Combos</b> · Ink Rush (J → K → J) launches your rival. Page Break (K → J → K) sends them flying. Alternate Hit and Heavy within 1.25s. Hold forward to step in. Land in the gold zone for extra damage. Repeats deal 25% less.</p>
+      <p class="muted small"><b>Ink Surge</b> · Tap Hit → Block → Hit → Heavy (J → S → J → K). Keep each gap under half a second. No incoming attack needed. 4s cooldown.</p>
       <div class="links"><button id="inB" class="btn link hidden">Sign up / Log in</button><button id="acctB" class="btn link">Account</button></div>
     </div>
     <div class="card">
@@ -1095,10 +1096,34 @@ function makeFighter(info, side, uid) {
   return f;
 }
 function resetFighter(f) {
-  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, chain:null, chainRev:0, impact:null, linkStep:0, pose: null, winFloat:null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, soakT: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, wetT: 0, poisonN: 0, poisonT: 0, sick: false });
+  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, chain:null, chainRev:0, impact:null, surgeIndex:0, surgeAt:0, surgeUntil:0, surgeReady:0, surgeStrike:false, linkStep:0, pose: null, winFloat:null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, soakT: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, wetT: 0, poisonN: 0, poisonT: 0, sick: false });
 }
-function setAct(f, a, dur) { f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
+function setAct(f, a, dur) {
+  f.surgeStrike=false;
+  if (a==='hurt'||a==='ko'||a==='win') { f.surgeIndex=0; f.surgeUntil=0; }
+  f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
+const SURGE_KEYS=['light','block','light','heavy'];
+function surgeInput(f,k) {
+  const t=now();
+  if (t<f.surgeReady || f.act==='hurt'||f.act==='ko'||f.act==='win') return;
+  if (t-f.surgeAt>500) f.surgeIndex=0;
+  f.surgeAt=t;
+  f.surgeIndex = k===SURGE_KEYS[f.surgeIndex] ? f.surgeIndex+1 : k==='light'?1:0;
+  if (f.surgeIndex===3) {
+    tone(740,.1,'triangle',.085);
+    tone(988,.14,'sine',.08,.04);
+  }
+  if (f.surgeIndex===4) {
+    f.surgeIndex=0;
+    f.surgeUntil=t+450;
+    // Consume the final Heavy so it never fires twice.
+    presses.light=presses.heavy=0;
+    return true;
+  }
+  return false;
+}
 const phases = (f, a) => {
+  if (a==='heavy' && f.surgeStrike) return [.105,.135,.36];
   const p = W[f.look.weapon][a === 'heavy' ? 'h' : 'l'];
   return f.wind ? [p[0] * f.wind, p[1], p[2]] : p;      // wind: a slower wind-up (the bot has one)
 };
@@ -1119,7 +1144,19 @@ function stepFighter(f, foe, inp, dt) {
   if (f.shield > 0) f.shield -= dt;
   if (f.comboT <= 0) f.combo = 0;
   if (f.act === 'heal' && f.t < f.dur) f.hp = Math.min(f.maxHp, f.hp + f.healRate * dt);       // Healing: health trickles back while you stand still
-  if (f.act === 'ko' || f.act === 'win') { f.vx *= .9; }
+  const surge = f===G.mine && G.phase==='fight' && f.surgeUntil>now() &&
+    (!busyAct(f) || (f.act==='light' && f.t>=phases(f,'light')[0]+phases(f,'light')[1]));
+  if (surge) {
+    f.surgeUntil=0;
+    f.surgeReady=now()+4000;
+    f.surgeIndex=0;
+    inp.light=inp.heavy=0;
+    if (!!inp.left!==!!inp.right) f.face=inp.left?-1:1;
+    setAct(f,'heavy',.6);
+    f.surgeStrike=true;
+    f.linkStep=.12;
+    surgeStrikeSound();
+  } else if (f.act === 'ko' || f.act === 'win') { f.vx *= .9; }
   else if (!busyAct(f)) {
     const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), g = onGround(f);
     // you face the way you last moved (so you can aim at a clone, or turn your back); the Sketchbot and the clone still face their target
@@ -1186,6 +1223,7 @@ function checkAttack(f, foe) {
   if (d < -18 || d > w.reach + 20 || Math.abs(f.y - foe.y) > 84) return null;
   f.hitDone = true;
   const h = f.act === 'heavy';
+  if (h && f.surgeStrike) return {dmg:Math.min(28,Math.round(19*f.dmgK)),heavy:true,dir:f.face,kb:.85,surgeStrike:true};
   return { dmg: Math.round(w.dmg[h ? 1 : 0] * f.dmgK * 10) / 10, heavy: h, dir: f.face, kb: (h && w.hkb) || w.kb };
 }
 // one drop from the Water Blaster
@@ -1216,12 +1254,12 @@ function sickTick(f, d) {
 }
 // what a hit looks like on the wire: the kind of hit rides in "bolt" (1 bolt, 2 hit on a clone, 3 water, +4 poisoned)
 function packHit(h) {
-  const o = Object.assign({}, h), code = (h.water ? 3 : h.bolt ? 1 : 0) + (h.poison ? 4 : 0);
-  delete o.water; delete o.poison; delete o.bolt;
+  const o = Object.assign({}, h), code = (h.water ? 3 : h.bolt ? 1 : 0) + (h.poison ? 4 : 0) + (h.surgeStrike ? 8 : 0);
+  delete o.surgeStrike; delete o.water; delete o.poison; delete o.bolt;
   if (code) o.bolt = code;
   return o;
 }
-function unpackHit(h) { const c = h.bolt | 0; if (c !== 2) { h.water = (c & 3) === 3; h.poison = !!(c & 4); h.bolt = (c & 3) === 1 ? 1 : 0; } return h; }
+function unpackHit(h) { const c = h.bolt | 0; if (c !== 2) { h.surgeStrike = c===8 && h.heavy===true; h.water = (c & 3) === 3; h.poison = !!(c & 4); h.bolt = (c & 3) === 1 ? 1 : 0; } return h; }
 // E: use the ability you picked. Returns true when something started.
 function useAbility(f, foe) {
   if (f.ab === 'crossbow') {
@@ -1460,6 +1498,45 @@ function readChain(f,v) {
   if (mine.chain && mine.chain.at < v.ct) { mine.chain=null; mine.chainRev++; }
   if (G.phase==='fight') chainFX(f,f.chain);
 }
+function surgeStrikeSound() {
+  noise(.27,'bandpass',430,.13,0,3600);
+  tone(118,.23,'triangle',.16,0,780);
+  tone(330,.19,'sine',.09,.08,990);
+}
+function surgeArc(f) {
+  if (!f.surgeStrike || f.act!=='heavy' || f.t>.45) return;
+  const t=clamp((f.t-.045)/.25,0,1);
+  const tip=1.12-2.64*(1-(1-t)**2);
+  cx.save();
+  cx.translate(f.x,f.y-58-(f.levH||0)); cx.scale(f.face,1);
+  cx.globalAlpha=clamp((.45-f.t)*6,0,1);
+  cx.shadowColor='#ff9b0e';cx.shadowBlur=10;cx.lineCap='round';
+  for(let j=0;j<3;j++){
+    cx.strokeStyle=['#ef6500','#ffce33','#fff8cc'][j];
+    cx.lineWidth=[5,10,3][j];
+    cx.beginPath();cx.arc(0,0,[78,67,64][j],tip,tip+t*(1.45+j*.3));cx.stroke();
+  }
+  cx.restore();
+}
+function surgeHud(f) {
+  const t=now(),cool=(f.surgeReady-t)/1000;
+  const index=t-f.surgeAt<=500?f.surgeIndex:0;
+  const active=f.surgeStrike && f.act==='heavy';
+  if(!active && index<2 && cool<=0)return;
+  const label=active?'INK SURGE!':cool>0?'SURGE  '+cool.toFixed(1)+'s':index===3?'→ HEAVY  /  K':'→ HIT  /  J';
+  cx.save();
+  cx.translate(WW/2,108);
+  cx.fillStyle=active||index===3?'#ffca39':'#241e36';
+  cx.fillRect(-77,-15,154,30);
+  cx.fillStyle=active||index===3?'#241e36':'#ffda70';
+  cx.font='italic 900 17px "Trebuchet MS",sans-serif';cx.textAlign='center';
+  cx.fillText(label,0,6);
+  if(index>=2 && !active) {
+    cx.fillStyle='#ed6a19';
+    cx.fillRect(-77,15,154*clamp(1-(t-f.surgeAt)/500,0,1),4);
+  }
+  cx.restore();
+}
 function inkBurst(f) {
   const b = f.impact;
   if (!b) return;
@@ -1557,6 +1634,12 @@ function takeHit(f, h) {
     else { f.vy = -325; f.y = Math.min(f.y,FLOOR-1); }
     if (!away) { f.inv=.6; f.combo=0; }
   }
+  if (h.surgeStrike && !blocking) {
+    f.vy=-535;
+    shake=15;
+    f.impact={at:performance.now(),x:f.x,y:f.y-55,color:'#e58b00',finish:true};
+    tone(145,.23,'sine',.18,0,39);
+  }
   chainFX(f,link);
   if (f.hp <= 0) { setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1); return 'ko'; }
   if (h.poison) poisonUp(f);
@@ -1648,7 +1731,7 @@ let G = null, gk = 0, shake = 0, parts = [], bolts = [], lastFrame = 0;
 const held = { left: false, right: false, block: false, fire: false }, presses = { light: 0, heavy: 0, jump: 0, dash: 0, ability: 0 };
 const noPress = () => ({ left: false, right: false, block: false, light: 0, heavy: 0, jump: 0, dash: 0, ability: 0 });
 const now = () => Date.now() + serverOffset;
-function clearInput() { held.left = held.right = held.block = false; held.fire = false; presses.fire = false; presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on')); }
+function clearInput() { if(G?.mine){G.mine.surgeIndex=0;G.mine.surgeUntil=0;} held.left = held.right = held.block = false; held.fire = false; presses.fire = false; presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on')); }
 
 function newMatch(o) {
   closeMatch(true);
@@ -1696,7 +1779,7 @@ async function enterMatch(mid) {
     function receiveState(v,at) {
       if (!v || v.r !== g.round) return;
       const f = g.foe;
-      if (v.n !== f.netN) { f.netN = v.n; f.act = v.a; f.t = 0; f.hitDone = false; f.dur = (v.a === 'light' || v.a === 'heavy') ? phases(f, v.a).reduce((x, y) => x + y) : v.a === 'dash' ? .2 : v.a === 'hurt' ? .3 : v.a === 'heal' ? HEAL_TIME : v.a === 'ban' ? BAN_PH[0] + BAN_PH[1] + BAN_PH[2] : 0; if (v.a === 'light' || v.a === 'heavy') sfx.swing(); }
+      if (v.n !== f.netN) { f.netN = v.n; f.act = v.a; f.surgeStrike=v.surge===1 && v.a==='heavy'; if(f.surgeStrike) surgeStrikeSound(); f.t = 0; f.hitDone = false; f.dur = (v.a === 'light' || v.a === 'heavy') ? phases(f, v.a).reduce((x, y) => x + y) : v.a === 'dash' ? .2 : v.a === 'hurt' ? .3 : v.a === 'heal' ? HEAL_TIME : v.a === 'ban' ? BAN_PH[0] + BAN_PH[1] + BAN_PH[2] : 0; if (!f.surgeStrike && (v.a === 'light' || v.a === 'heavy')) sfx.swing(); }
       // their health went down: that's a hit of mine landing, unless it is a tick of poison
       if (v.hp < f.hp && g.phase === 'fight') {
         const lost = f.hp - v.hp;
@@ -1732,6 +1815,7 @@ async function enterMatch(mid) {
       if (h.ban) { if (g.oid === OWNER_UID) bannedByOwner(g); return; }
       if (h.bolt === 2) { if (g.clone && g.clone.mine && g.clone.f.act !== 'ko') takeHit(g.clone.f, h); return; }
       h.dmg = clamp(+h.dmg || 0, 0, 33); unpackHit(h);
+      if (h.surgeStrike) { h.dmg=Math.min(28,h.dmg); h.kb=.85; }
       takeHit(g.mine, h); sendState(true); if (g.mine.hp <= 0) roundResult(g.oid);
     }
     listen('state/'+oid,'value',s=>{if(!g.edge?.ready)receiveState(s.val())});
@@ -1882,6 +1966,7 @@ function sendState(force) {
   if (!G || !G.online) return;
   const f = G.mine;
   const v = { r: G.round, x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), f: f.face, a: f.act, n: f.seq, hp: Math.round(f.hp * 10) / 10, ab: f.ab, sh: f.shot % 1000 + f.squirt * 1000, hl: f.healLeft, sd: (f.shield > 0 ? 1 : 0) + (f.poisonN > 0 ? 2 : 0), bk: f.blinks };
+  if (f.surgeStrike) v.surge=1;
   v.cr = f.chainRev;
   if (f.chain) {
     v.ck=f.chain.keys; v.ct=f.chain.at; v.cp=f.chain.perfect ? 1 : f.chain.repeat ? 2 : 0;
@@ -2255,7 +2340,10 @@ function targetPose(f, time) {
     case 'light': case 'heavy': {
       const heavy = f.act === 'heavy', ph = phases(f, f.act);
       let wind, strike;
-      if (!heavy) {
+      if (f.surgeStrike) {
+        wind=P(.28,13,[-.48,.83],[.84,2.4],[.92,-.28],[-.53,-.89],.45);
+        strike=P(-.13,-7,[2.06,2.83],[-.45,.84],[.4,.16],[-.55,-.44],2.76);
+      } else if (!heavy) {
         wind = P(-.05, 2, [-.7, 1.5], [.9, 2.3], [.3, 0], [-.45, -.3], fists ? 1.6 : 3.7);
         strike = P(.26, 3, [1.55, 1.62], [-.3, 1.2], [.7, .1], [-.6, -.45], f.look.weapon === 'spear' ? 1.57 : 1.35);
       } else if (fists) {       // heavy with bare hands is a kick
@@ -2956,11 +3044,13 @@ function render(time, dt) {
   [g.foe, g.mine].forEach(f => { if (f.act === 'heal' && f.t < f.dur + .2 && Math.random() < dt * 16) parts.push({ x: f.x + (Math.random() - .5) * 56, y: f.y - 24 - Math.random() * 70, vx: 0, vy: -70, g: 0, life: .7, text: '+', c: '#2f9e55' }); });
   const hot = isOwner() ? '#7c3aed' : '#d9352b';          // the owner's banners and marker are violet instead of red
   if (g.phase !== 'done') { const h = g.mine.rag && g.mine.rag.p[0]; text('▼', h ? h.x : g.mine.x, h ? h.y - 30 : g.mine.y - 164 - (g.mine.levH || 0), 14, hot); }
+  surgeArc(g.mine); surgeArc(g.foe);
   inkBurst(g.mine); inkBurst(g.foe);
   drawParts(dt);
   cx.restore();
   cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, 0);      // the health bars stay at the top of the screen
   hud(time);
+  if(g.phase==='fight') surgeHud(g.mine);
   if(g.phase==='fight'||g.phase==='done'){
     chainHud(g.foe,g.mine.side); chainHud(g.mine,g.foe.side);
   }
@@ -3103,6 +3193,8 @@ async function shopClick(e) {
 /* ---------- controls ---------- */
 const KEYS = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'block', ArrowDown: 'block', KeyW: 'jump', ArrowUp: 'jump', Space: 'jump', KeyJ: 'light', KeyK: 'heavy', KeyL: 'dash', ShiftLeft: 'dash', KeyZ: 'light', KeyX: 'heavy', KeyC: 'dash', KeyE: 'ability', KeyI: 'ability' };
 function press(k, down) {
+  if (down && G && G.phase==='fight' && k!=='left' && k!=='right' &&
+      !(k==='block' && held.block) && surgeInput(G.mine,k)) return;
   if (k in held) held[k] = down; else if (down) presses[k] = .16;
   if (k === 'light') held.fire = down;
   if (down && G && !G.online && G.phase === 'fight') { const h = k === 'left' || k === 'right' ? null : k; if (h && h in G.habits) G.habits[h]++; }
