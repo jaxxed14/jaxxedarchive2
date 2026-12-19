@@ -1282,6 +1282,22 @@
     } catch (e) {}
   }
 
+  function showSender(target, sender) {
+    if (!sender || typeof sender.name !== "string" || !["owner","admin","mod"].includes(sender.role)) return;
+    const line = document.createElement("span");
+    line.style.cssText = "display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:inherit;margin:0 0 5px;font:600 13px/1.3 system-ui;letter-spacing:normal;text-transform:none";
+    const name = document.createElement("bdi");
+    name.textContent = sender.name;
+    name.style.cssText = "min-width:0;overflow-wrap:anywhere";
+    const badge = document.createElement("span");
+    const colors = { owner:"#ffda86", admin:"#a6dbff", mod:"#9ef4cf" };
+    badge.style.cssText = "border-radius:99px;padding:2px 7px;color:#101725;text-shadow:none;font:800 10px/1.3 system-ui;letter-spacing:.07em;background:"+colors[sender.role];
+    badge.textContent = sender.role.toUpperCase();
+    line.append(name,badge);
+    if (target.id === "bannerText" || !target.id && target.style.textAlign === "center") line.style.justifyContent = "center";
+    target.prepend(line);
+  }
+
   function startBanner(db, dbUrl) {
     const banner = $("banner");
     const bannerText = $("bannerText");
@@ -1316,6 +1332,7 @@
       if (isDismissed(v.id)) { showNoticeCard(banner); return; }
       if (pollUi && pollUi.showing()) { showNoticeCard(banner); return; } // a poll replaces the notification while it's up
       bannerText.textContent = v.text; // textContent, so messages can't inject HTML
+      showSender(bannerText, v.sender);
       showNoticeCard(banner, "flex", v.id);
     }
 
@@ -1470,6 +1487,7 @@
           optsEl.appendChild(b);
         });
         qEl.textContent = data.question;
+        showSender(qEl, data.sender);
       }
 
       const total = (Number(data.seconds) || 30) * 1000;
@@ -2513,7 +2531,16 @@
     $("acctRefresh").addEventListener("click", loadAccounts);
 
     // Writes to /message or /sound. Firebase checks the account on its side.
+    function currentSender() {
+      const user = auth.currentUser;
+      const login = user.email.split("@")[0].toLowerCase();
+      const name = user.displayName?.toLowerCase() === login ? user.displayName : login;
+      return { name, role: owner ? "owner" : role };
+    }
     async function publish(node, publicData, okText, deniedText) {
+      if (node === "message" && publicData?.text && publicData.id === msgState?.id && msgState?.sender) {
+        publicData.sender = msgState.sender;
+      }
       setStatus("Sending...");
       try {
         goOnline(db);
@@ -2701,6 +2728,7 @@
           "poll",
           {
             id: Date.now(),
+            sender: currentSender(),
             question: poll.question,
             options: poll.options,
             seconds: poll.seconds,
@@ -2718,7 +2746,7 @@
 
       if (text.length > 300) { setStatus("Notifications can be up to 300 characters (polls can be longer).", "err"); return; }
       sendingNow = true;
-      const sent = await publish("message", Object.assign({ text, id: Date.now() }, keepLock(), keepFx()), "Sent! Everyone will see it in a few seconds.");
+      const sent = await publish("message", Object.assign({ text, id: Date.now(), sender: currentSender() }, keepLock(), keepFx()), "Sent! Everyone will see it in a few seconds.");
       sendingNow = false;
       if (sent) rememberMsg(text);
       if (sent && role === "mod") startModCooldown();
@@ -3112,6 +3140,7 @@
       lastPollSig = sig;
 
       $("pollAdminQ").textContent = p.question;
+      showSender($("pollAdminQ"), p.sender);
       const box = $("pollAdminRes");
       box.textContent = "";
       if (voteError) {

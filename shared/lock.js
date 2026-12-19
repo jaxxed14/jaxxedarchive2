@@ -1669,6 +1669,22 @@
     renderNotice();
   }
 
+  function showSender(target, sender) {
+    if (!sender || typeof sender.name !== "string" || !["owner","admin","mod"].includes(sender.role)) return;
+    const line = document.createElement("span");
+    line.style.cssText = "display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:inherit;margin:0 0 5px;font:600 13px/1.3 system-ui;letter-spacing:normal;text-transform:none";
+    const name = document.createElement("bdi");
+    name.textContent = sender.name;
+    name.style.cssText = "min-width:0;overflow-wrap:anywhere";
+    const badge = document.createElement("span");
+    const colors = { owner:"#ffda86", admin:"#a6dbff", mod:"#9ef4cf" };
+    badge.style.cssText = "border-radius:99px;padding:2px 7px;color:#101725;text-shadow:none;font:800 10px/1.3 system-ui;letter-spacing:.07em;background:"+colors[sender.role];
+    badge.textContent = sender.role.toUpperCase();
+    line.append(name,badge);
+    if (target.id === "bannerText" || !target.id && target.style.textAlign === "center") line.style.justifyContent = "center";
+    target.prepend(line);
+  }
+
   function renderNotice() {
     if (!uiBuilt) return;
     var v = msg;
@@ -1676,6 +1692,7 @@
     if (String(v.id) === String(dismissedMsgId) || isDismissed(v.id)) { showNoticeCard(box); return; }
     if (pollShowing()) { showNoticeCard(box); return; }   // a poll replaces the notification while it's up
     noteText.textContent = String(v.text);                  // textContent: messages can't inject HTML
+    showSender(noteText, v.sender);
     showNoticeCard(box, cover ? "flex" : "block", v.id);
     layoutNotice();
   }
@@ -1757,6 +1774,7 @@
         pollOpts.appendChild(b);
       });
       pollQ.textContent = d.question;
+      showSender(pollQ, d.sender);
     }
 
     var total = (Number(d.seconds) || 30) * 1000;
@@ -1822,6 +1840,7 @@
       resultsBuiltFor = d.id;
       resultsMine = readChoice(d.id);
       resultsQ.textContent = d.question;
+      showSender(resultsQ, d.sender);
       resultsList.textContent = "";
       resultsRows = opts.map(function (label, i) {
         var row = el("div", "margin-top:10px;");
