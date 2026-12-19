@@ -1991,6 +1991,24 @@
     });
   }
 
+  function subscribeEdge() {
+    ["message","poll","sound","boost"].forEach(function(node,i){
+      window.JXRealtime.watch(node,function(v){
+        liveAt[node+"/public"]=Date.now();
+        [gotMessage,gotPoll,gotSound,gotBoost][i](v);
+      });
+    });
+    window.JXRealtime.watch("glitchLoop",function(value){
+      if(msg)gotMessage(Object.assign({},msg,{glitchLoop:value}));
+    });
+  }
+  if(window.JXRealtime)subscribeEdge();
+  else {
+    var edgeScript=document.createElement("script");
+    edgeScript.onload=subscribeEdge;
+    edgeScript.src=assetUrl("realtime.js");
+    document.head.appendChild(edgeScript);
+  }
   function startLive() {
     var L = live;
     function watch(path, cb) {

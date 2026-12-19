@@ -1056,6 +1056,7 @@
 
 <div id="debug" class="hidden"></div>
 
+<script src="realtime.js"></script>
 <script src="notice-motion.js"></script>
 <script type="module">
   const showNoticeCard = window.jxNoticeMotion || ((card, display) => { card.style.display = display || "none"; });
@@ -1331,6 +1332,7 @@
       connected = snap.val() === true;
       dbg("live connection", connected ? "connected" : "not connected");
     });
+    window.JXRealtime?.watch("message", v=>{lastData=v;render(v)});
     onValue(
       ref(db, "message/public"),
       (snap) => {
@@ -1529,6 +1531,7 @@
     });
 
     onValue(ref(db, ".info/serverTimeOffset"), (snap) => { offset = Number(snap.val()) || 0; });
+    window.JXRealtime?.watch("poll",setData);
     onValue(
       ref(db, "poll/public"),
       (snap) => setData(snap.val()),
@@ -1987,6 +1990,7 @@
       }
     }
 
+    window.JXRealtime?.watch("sound",handleSound);
     onValue(
       ref(db, "sound/public"),
       (snap) => handleSound(snap.val()),
@@ -2513,7 +2517,8 @@
       setStatus("Sending...");
       try {
         goOnline(db);
-        await withTimeout(set(ref(db, node), { key, public: publicData }), 8000);
+        const direct=()=>withTimeout(set(ref(db, node), { key, public: publicData }), 8000);
+        await (window.JXRealtime ? JXRealtime.publish(auth?.currentUser,node,publicData,key,direct) : direct());
         setStatus(okText, "ok");
         return true;
       } catch (e) {
@@ -4238,7 +4243,8 @@
           return;
         }
         // Change just this flag so a concurrent notice or effect stays intact.
-        await withTimeout(set(ref(db, "message/public/glitchLoop"), next ? true : null), 8000);
+        const direct=()=>withTimeout(set(ref(db, "message/public/glitchLoop"), next ? true : null), 8000);
+        await (window.JXRealtime ? JXRealtime.publish(auth?.currentUser,"glitchLoop",next?true:null,key,direct) : direct());
         setStatus(next ? "Repeating glitch every 6 seconds." : "Repeat glitch off.", "ok");
       } catch { setStatus("Could not confirm the glitch toggle. Check the connection.", "err"); }
     });

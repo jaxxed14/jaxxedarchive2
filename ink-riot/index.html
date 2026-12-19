@@ -1562,8 +1562,8 @@ async function enterMatch(mid) {
     listen('start', 'value', s => { g.starts = s.val() || {}; maybeStart(); });
     listen('rounds', 'value', s => { g.results = s.val() || {}; onResults(); });
     listen('loadout', 'value', s => { g.loads = s.val() || {}; foeLoadout(g); checkPick(g); });
-    listen('state/' + oid, 'value', s => {
-      const v = s.val(); if (!v || v.r !== g.round) return;
+    function receiveState(v,at) {
+      if (!v || v.r !== g.round) return;
       const f = g.foe;
       if (v.n !== f.netN) { f.netN = v.n; f.act = v.a; f.t = 0; f.hitDone = false; f.dur = (v.a === 'light' || v.a === 'heavy') ? phases(f, v.a).reduce((x, y) => x + y) : v.a === 'dash' ? .2 : v.a === 'hurt' ? .3 : v.a === 'heal' ? HEAL_TIME : v.a === 'ban' ? BAN_PH[0] + BAN_PH[1] + BAN_PH[2] : 0; if (v.a === 'light' || v.a === 'heavy') sfx.swing(); }
       // their health went down: that's a hit of mine landing, unless it is a tick of poison
@@ -1589,18 +1589,48 @@ async function enterMatch(mid) {
       const bk = v.bk | 0;            // a new Blink: puff of ink where they were, then snap to where they landed
       if (f.netBk === undefined) f.netBk = bk;
       else if (bk > f.netBk) { f.netBk = bk; if (f.ab === 'wet') { f.abCd = WET_CD; if (g.phase === 'fight') { soak(g.mine); sfx.wet(); } } else if (f.ab === 'blackout') { f.abCd = BLACK_CD; if (g.phase === 'fight') { blind = BLACK_TIME; sfx.blackout(); } } else if (f.ab === 'poison') { f.abCd = POISON_CD; if (g.phase === 'fight') throwFlask(f, false); } else if (f.ab === 'clone') { f.cloneUsed = true; f.abCd = CLONE_CD; if (g.phase === 'fight') spawnClone(g, f, false); } else { f.abCd = BLINK_CD; blinkFx(f.x, f.y); f.x = clamp(v.x, 34, WW - 34); blinkFx(f.x, f.y); sfx.blink(); } }
-      f.net = { x: v.x, y: v.y, vx: v.vx, vy: v.vy, age: 0 };
-    });
-    listen('hits/' + me.id, 'child_added', s => {
-      const h = s.val(); s.ref.remove().catch(() => {});
+      f.net = { x: v.x, y: v.y, vx: v.vx, vy: v.vy, age: at ? clamp((now()-at)/1000,0,.09) : 0 };
+    }
+    const seenHits=new Set();
+    function receiveHit(id,h){
+      if(seenHits.has(id))return;
+      seenHits.add(id);
       maybeFight(g);          // a background tab stops animating, so catch up here
       if (!h || h.r !== g.round || g.phase !== 'fight') return;
       if (h.ban) { if (g.oid === OWNER_UID) bannedByOwner(g); return; }
       if (h.bolt === 2) { if (g.clone && g.clone.mine && g.clone.f.act !== 'ko') takeHit(g.clone.f, h); return; }
       h.dmg = clamp(+h.dmg || 0, 0, 33); unpackHit(h);
       takeHit(g.mine, h); sendState(true); if (g.mine.hp <= 0) roundResult(g.oid);
+    }
+    listen('state/'+oid,'value',s=>{if(!g.edge?.ready)receiveState(s.val())});
+    listen('hits/'+me.id,'child_added',s=>{
+      s.ref.remove().catch(()=>{});receiveHit(s.key,s.val());
     });
+    if(window.JXRealtime){
+      const route=ready=>{
+        if(G!==g)return;
+        g.edge.ready=ready;perf.pings=[];sendState(true);
+      };
+      g.edge=JXRealtime.connect('fight/'+mid,p=>{
+        if(G!==g)return;
+        if(p.t==='ready'||p.t==='wait')route(p.t==='ready');
+        if(p.t==='state'&&g.edge.ready)receiveState(p.v,p.at);
+        if(p.t==='hit')receiveHit(p.id,p.v);
+        if(p.t==='pong'&&g.edge.pong)g.edge.pong();
+      },async socket=>{
+        try{
+          const token=await AUTH.currentUser.getIdToken();
+          if(G===g&&socket.readyState===1)socket.send(JSON.stringify({t:'auth',token}));
+        }catch{socket.close()}
+      },()=>route(false));
+      g.off.push(()=>{g.edge.stop();perf.pings=[]});
+    }
   } catch (e) { flash(friendly(e)); }
+}
+function sendImpact(g,v){
+  const ref=R('matches/'+g.mid+'/hits/'+g.oid).push();
+  if(g.edge?.ready)g.edge.send({t:'hit',id:ref.key,v});
+  ref.set(v).catch(()=>{});
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
 function setAbBtn() {
@@ -1723,6 +1753,7 @@ function sendState(force) {
   const str = JSON.stringify(v);
   if (!force && str === G.lastSent) return;
   G.lastSent = str;
+  if(G.edge?.ready&&G.edge.send({t:'state',v,at:now()}))return;
   R('matches/' + G.mid + '/state/' + me.id).set(v).catch(() => {});
 }
 const startRound = (g, n) => R('matches/' + g.mid + '/start/' + n).transaction(c => c ? undefined : Math.round(now()), undefined, false).catch(() => {});
@@ -1927,7 +1958,11 @@ function samplePing() {
   if (perf.pinging || !DB || !me.id || !$('status').classList.contains('on')) return;
   perf.pinging = true;
   const t0 = performance.now();
-  withTimeout(R('board/' + me.id).get(), 5000)
+  const edge=G?.edge;
+  withTimeout(edge?.ready ? new Promise(resolve=>{
+    edge.pong=()=>{edge.pong=null;resolve()};
+    edge.send({t:'ping'});
+  }) : R('board/' + me.id).get(), 5000)
     .then(() => { perf.pings.push(performance.now() - t0); if (perf.pings.length > 10) perf.pings.shift(); })
     .catch(() => { perf.pings = []; })
     .then(() => { perf.pinging = false; });
@@ -1951,6 +1986,7 @@ function perfTick(ts, work) {
     ['Frame', avg(recent).toFixed(1) + ' ms'],
     ['Worst', Math.max(...recent).toFixed(1) + ' ms'],
     ['Game work', avg(perf.work.slice(-60)).toFixed(1) + ' ms'],
+    ['Route', G?.edge?.ready ? 'Cloudflare' : on ? 'Firebase' : 'offline'],
     ['Ping', on ? ms(ping) : 'offline'],
     ['Jitter', ms(jitter)],
     ['Particles', parts.length]
@@ -2000,7 +2036,7 @@ function update(dt) {
     const n = f.net;
     if (n) {
       n.age += dt;
-      const e = Math.min(n.age, .12), k = Math.min(1, dt * 18);
+      const e = Math.min(n.age, .12), k = Math.min(1, dt * (g.edge?.ready ? 24 : 18));
       f.x = lerp(f.x, clamp(n.x + n.vx * e, 34, WW - 34), k);
       f.y = lerp(f.y, Math.min(FLOOR, n.y + n.vy * e), k);
       f.vx = n.vx; f.vy = n.vy;
@@ -2017,14 +2053,14 @@ function update(dt) {
     const hc = cl && Math.abs(cl.x - m.x) < Math.abs(f.x - m.x) ? checkAttack(m, cl) : null;
     if (hc) {
       takeHit(cl, hc);
-      R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, hc, { bolt: 2 })).catch(() => {});
+      sendImpact(g,Object.assign({ r: g.round }, hc, { bolt: 2 }));
     }
     const hits = [checkAttack(m, f), checkBan(m, f)].concat(stepBolts(g, dt, true)).filter(Boolean);
     if (g.online) {
       // the attacker decides: if it connects on your screen, it counts
       hits.forEach(h => {
         if (h.ban) g.banWait = h;
-        else R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, packHit(h))).catch(() => {});
+        else sendImpact(g,Object.assign({ r: g.round }, packHit(h)));
       });
     } else {
       const cl2 = g.clone && g.clone.mine && g.clone.f.act !== 'ko' ? g.clone.f : null;
@@ -2043,7 +2079,7 @@ function update(dt) {
       if (g.phase === 'fight' && f.act !== 'ko') {
         spark(f, 'heavy'); shake = 20; sfx.heavy();
         f.hp = 0; setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1);
-        if (g.online) { g.banHit = true; g.banner = 'BANNED'; R('matches/' + g.mid + '/hits/' + g.oid).push(Object.assign({ r: g.round }, h)).catch(() => {}); }
+        if (g.online) { g.banHit = true; g.banner = 'BANNED'; sendImpact(g,Object.assign({ r: g.round }, h)); }
         else roundResult(me.id);
       }
     }
@@ -2057,7 +2093,7 @@ function update(dt) {
       if (!g.online || w !== me.id || now() > g.endAt + 9000) { g.claimT = Date.now(); roundResult(w); }
     }
   }
-  if (g.online) { g.sendT -= dt; if (g.sendT <= 0) { g.sendT = .05; sendState(false); } }
+  if (g.online) { g.sendT -= dt; if (g.sendT <= 0) { g.sendT = g.edge?.ready ? 1/30 : .05; sendState(false); } }
 }
 
 /* ---------- drawing ---------- */
@@ -2972,6 +3008,7 @@ setStats(store('l', 'inkriot_stats') === '1');
 boot();
 })();
 </script>
+<script src="../shared/realtime.js"></script>
 <script src="../shared/lock.js" data-name="Ink Riot" data-boost="money,xp,bot"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
