@@ -824,8 +824,8 @@
             <button id="jumpscareBtn" class="fx" type="button"><span class="fxIcon">&#128561;</span><span class="fxText"><b>Jumpscare everyone</b><small>Loud picture and sound</small></span></button>
             <div class="glitchPair">
               <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>Play once</small></span></button>
-              <button id="glitchRepeat" role="switch" aria-checked="false" aria-label="Repeat glitch every 6 seconds" type="button" disabled>
-                <span aria-hidden="true"></span><b id="glitchRepeatText">Repeat off</b>
+              <button id="glitchRepeat" role="switch" aria-checked="false" aria-label="Run glitch continuously" type="button" disabled>
+                <span aria-hidden="true"></span><b id="glitchRepeatText">Loop off</b>
               </button>
             </div>
             <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink everyone</b><small>The screen shuts like an eye</small></span></button>
@@ -2601,7 +2601,7 @@
       const active = ready && isRepeating();
       $("glitchRepeat").disabled = !ready;
       $("glitchRepeat").setAttribute("aria-checked", String(active));
-      $("glitchRepeatText").textContent = active ? "Repeat on" : "Repeat off";
+      $("glitchRepeatText").textContent = active ? "Loop on" : "Loop off";
     }
     const isDisco = () => !!(msgState && msgState.disco === true);
 
@@ -4268,13 +4268,13 @@
       const next = !isRepeating();
       try {
         if (!msgState) {
-          await publish("message", { text: "", id: Date.now(), glitchLoop: true }, "Repeat glitch on.");
+          await publish("message", { text: "", id: Date.now(), glitchLoop: true }, "Continuous glitch on.");
           return;
         }
         // Change just this flag so a concurrent notice or effect stays intact.
         const direct=()=>withTimeout(set(ref(db, "message/public/glitchLoop"), next ? true : null), 8000);
         await (window.JXRealtime ? JXRealtime.publish(auth?.currentUser,"glitchLoop",next?true:null,key,direct) : direct());
-        setStatus(next ? "Repeating glitch every 6 seconds." : "Repeat glitch off.", "ok");
+        setStatus(next ? "Continuous glitch on." : "Continuous glitch off.", "ok");
       } catch { setStatus("Could not confirm the glitch toggle. Check the connection.", "err"); }
     });
 

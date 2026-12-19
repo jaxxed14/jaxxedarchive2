@@ -1043,7 +1043,7 @@
         });
       });
     });
-    later(mine, plan.end, glitchStop);
+    later(mine, plan.end, finishGlitch);
     dbg("last glitch", "canvas (" + layers.length + "), " + plan.steps.length + " effects");
   }
 
@@ -1183,13 +1183,18 @@
       var run = s.effect();
       later(mine, s.at, function () { run(s.hold); });
     });
-    later(mine, plan.end, glitchStop);
+    later(mine, plan.end, finishGlitch);
     dbg("last glitch", "page (" + targets.length + "), " + plan.steps.length + " effects");
   }
 
-  var glitchInterval = null, loopRun = null;
+  var glitchInterval = null, loopRun = null, resumeGlitch = null;
+  function finishGlitch() {
+    glitchStop();
+    if (resumeGlitch) resumeGlitch();
+  }
   function setGlitchLoop(on) {
     if (!on) {
+      resumeGlitch = null;
       clearInterval(glitchInterval);
       glitchInterval = null;
       if (loopRun === glitchRun) glitchStop();
@@ -1206,7 +1211,9 @@
       glitchStart("loop-" + Date.now());
       if (glitchRun !== before) loopRun = glitchRun;
     }
-    glitchInterval = setInterval(repeat, 6000);
+    resumeGlitch = repeat;
+    // Normal cycles restart on completion. Recover after hidden tabs or interrupted effects.
+    glitchInterval = setInterval(repeat, 1000);
     repeat();
   }
 
