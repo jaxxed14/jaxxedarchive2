@@ -2351,7 +2351,8 @@
     // ----- accounts (owner only): ban, ask for a new name, mods, coins and level -----
     // Names come from the directory (written each time somebody logs in) plus Ink Riot's board and profiles.
     // Passwords can't be seen, reset or deleted from here.
-    let accounts = [], bans = {}, renames = {}, staff = {}, admins = {}, openAcct = "";
+    const reasonDrafts = new Map();
+    let accounts = [], reasons = {}, bans = {}, renames = {}, staff = {}, admins = {}, openAcct = "";
     let online = {}, stopWho = null;   // online: whoOnline/<id> = { n: name, p: page, t: time }, see startWho()
     const FIRST_MODS = ["MB9zWezmy1ZCrDey1xMoPAhY1c73", "uTPxF4eKwOPyh5yzDZEbdDs1W2A2", "9cc6rLFBXuVCBnYGUHhavWWXIhD3"];
     const read = async (path) => (await withTimeout(get(ref(db, path)), 10000)).val();
@@ -2361,8 +2362,8 @@
       try {
         // an admin who isn't the owner may be refused some of these by the rules: they just see less
         const rd = owner ? read : (p) => read(p).catch(() => null);
-        const [dir, board, profiles, b, m, st, ad] = await Promise.all(["directory", "inkriot/board", "inkriot/profiles", "bans", "mustRename", "staff", "admins"].map(rd));
-        bans = b || {}; renames = m || {}; staff = st || {}; admins = ad || {};
+        const [dir, board, profiles, b, m, st, ad, why] = await Promise.all(["directory", "inkriot/board", "inkriot/profiles", "bans", "mustRename", "staff", "admins", "banReasons"].map(rd));
+        reasons = why || {}; bans = b || {}; renames = m || {}; staff = st || {}; admins = ad || {};
         if (!st && owner) {   // first time: the accounts that already have MOD tags in Ink Riot
           const first = {};
           FIRST_MODS.forEach((id) => { first[id] = true; });
@@ -2415,9 +2416,35 @@
             ? "Site-wide ban includes linked IPs. Everyone sharing an IP may lose access. Unban releases this account's restrictions."
             : "No IP linked yet. A site ban also blocks the next IP verified for this account.";
         }).catch(() => { info.textContent = "IP protection unavailable or unverified. Account bans still apply site-wide."; });
+        const label = el("label", "hint", "Ban reason (optional)");
+        const reason = el("input");
+        reason.type = "text";
+        reason.maxLength = 180;
+        reason.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:5px";
+        reason.placeholder = "Why is access blocked?";
+        reason.value = reasonDrafts.get(a.id) ?? (banned ? reasons[a.id] || "" : "");
+        reason.oninput = () => reasonDrafts.set(a.id, reason.value);
+        label.append(reason);
+        box.append(label, el("div", "hint", "Visible on blocked networks. Leave out personal details."),
+          actionButton("Prohibited name", false, () => {
+            reason.value = "Prohibited name";
+            reason.oninput();
+            reason.focus();
+          }));
+        if (banned) box.append(actionButton("Save reason", false, () => act("Ban reason updated.", async () => {
+          const value = reason.value.trim() || null;
+          await set(ref(db, "banReasons/" + a.id), value);
+          reasons[a.id] = value;
+          reasonDrafts.delete(a.id);
+        })));
         box.append(actionButton(banned ? "Unban" : "Ban site-wide", !banned, () => act(banned ? a.name + " is unbanned." : a.name + " is banned.", async () => {
-          if (banned) { await set(ref(db, "bans/" + a.id), null); delete bans[a.id]; return; }
-          await set(ref(db, "bans/" + a.id), Date.now()); bans[a.id] = Date.now();
+          const stamp = banned ? null : Date.now();
+          const value = banned ? null : reason.value.trim() || null;
+          await update(ref(db), { ["bans/" + a.id]: stamp, ["banReasons/" + a.id]: value });
+          reasonDrafts.delete(a.id);
+          if (banned) { delete bans[a.id]; delete reasons[a.id]; return; }
+          bans[a.id] = stamp;
+          reasons[a.id] = value;
           await Promise.all(["inkriot/online/", "inkriot/board/"].map((p) => set(ref(db, p + a.id), null).catch(() => {})));
         })));
         if (renames[a.id]) {

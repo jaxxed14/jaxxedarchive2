@@ -59,7 +59,7 @@
     if (wall) return;
     wall = document.createElement('dialog');
     wall.style.cssText = 'background:#16181d;color:#fff;padding:32px;border:1px solid #555;border-radius:18px;text-align:center;max-width:min(80vw,400px);font:16px/1.5 system-ui';
-    wall.innerHTML = '<style>dialog[data-ban]::backdrop{background:#101115}</style><h1>You are banned</h1><p>Access to Jaxxed Archive has been blocked. This page will reopen when the ban is lifted.</p><button type="button">Check again</button>';
+    wall.innerHTML = '<style>dialog[data-ban]::backdrop{background:#101115}</style><h1>You are banned</h1><p>Access to Jaxxed Archive has been blocked. This page will reopen when the ban is lifted.</p><p data-reason hidden style="overflow-wrap:anywhere;font-weight:600"></p><button type="button">Check again</button>';
     wall.dataset.ban = '';
     wall.querySelector('button').onclick = function () { location.reload(); };
     wall.addEventListener('cancel', function (e) { e.preventDefault(); });
@@ -74,14 +74,26 @@
     modRefs.forEach(function (r) { r.off('value'); }); modRefs = [];
     clearTimeout(retry);
     var previous = get('l', 'jxBanned');
-    var pending = new Set(), denied = new Set();
+    var pending = new Set(), denied = new Set(), reasons = new Map();
     if (previous && /^[a-zA-Z0-9_-]+$/.test(previous) && previous !== OWNER_UID) pending.add(previous);
     if (u && u.uid !== OWNER_UID) pending.add(u.uid);
     function render() {
-      if (denied.size) blocked();
+      if (denied.size) {
+        blocked();
+        var reason = u && denied.has(u.uid) && reasons.get(u.uid);
+        denied.forEach(function (id) { reason = reason || reasons.get(id); });
+        var line = wall.querySelector('[data-reason]');
+        line.hidden = !reason;
+        line.textContent = reason ? 'Reason: ' + reason : '';
+      }
       else if (!pending.size && wall) location.reload();
     }
     Array.from(pending).forEach(function (uid) {
+      watch('banReasons/' + uid, function (value) {
+        if (current !== generation) return;
+        reasons.set(uid, value);
+        if (denied.has(uid)) render();
+      });
       watch('bans/' + uid, function (v) {
         if (current !== generation) return;
         pending.delete(uid);
@@ -112,7 +124,12 @@
         var response = await fetch(endpoint, { method: 'POST', headers: headers, cache: 'no-store', redirect: 'error' });
         if (current !== generation) return;
         if (response.headers.get('X-JX-Access') !== '1') throw Error('Access service unavailable');
-        if (response.status === 403) denied.add('network');
+        if (response.status === 403) {
+          var detail = await response.json().catch(function () { return null; });
+          if (current !== generation) return;
+          reasons.set('network', detail && detail.reason);
+          denied.add('network');
+        }
         else if (response.ok) denied.delete('network');
         render();
       } catch (_) {

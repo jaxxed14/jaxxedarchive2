@@ -39,7 +39,7 @@ async function active(uid, seen) {
   return !!ban && seen >= Number(ban) - month;
 }
 
-export async function denied(db, ip, uid) {
+export async function denied(db, ip, uid, detail) {
   const network = await networkKey(ip,db);
   const {results} = await db.prepare('SELECT uid,seen FROM visits WHERE network=? ORDER BY seen DESC').bind(network).all();
   const now = Date.now();
@@ -52,17 +52,31 @@ export async function denied(db, ip, uid) {
       else results.unshift({uid,seen:now});
     }
   }
+  if (uid) results.sort((a,b) => Number(b.uid === uid) - Number(a.uid === uid));
   for (let i=0; i<results.length; i+=5) {
     const checks = await Promise.all(results.slice(i,i+5).map(r => active(r.uid,r.seen)));
-    if (checks.some(Boolean)) return true;
+    const index = checks.findIndex(Boolean);
+    if (index >= 0) {
+      if (detail) {
+        try {
+          const id = results[i+index].uid;
+          const res = await fetch('https://jaxxedarchive-default-rtdb.firebaseio.com/banReasons/' + id + '.json',
+            {headers:{'Cache-Control':'no-cache'},redirect:'manual',signal:AbortSignal.timeout(2500)});
+          const value = res.ok && await res.json();
+          if (typeof value === 'string') detail.reason = value;
+        } catch { /* A missing explanation must never lift a ban. */ }
+      }
+      return true;
+    }
   }
   return false;
 }
 
-const page = `<!doctype html><html lang="en"><meta charset="utf-8">
+const page = reason => `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="30">
 <title>You are banned</title><body style="background:#101115;color:white;text-align:center;padding:15vh 5%;font:16px/1.6 system-ui">
 <h1>You are banned</h1><p>Access to Jaxxed Archive is blocked for this network.</p>
+${reason ? '<p style="overflow-wrap:anywhere"><strong>Reason: </strong>' + reason.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;') + '</p>' : ''}
 <p>This page checks again every 30 seconds.</p><a style="color:#add8ff" href="/">Check now</a></body></html>`;
 
 export async function access({request,env,next}) {
@@ -97,14 +111,15 @@ export async function access({request,env,next}) {
         return Response.json({linked},{headers});
       }
     }
-    const blocked = await denied(db,request.headers.get('CF-Connecting-IP'),uid);
+    const detail = {};
+    const blocked = await denied(db,request.headers.get('CF-Connecting-IP'),uid,detail);
     if (api) {
       headers['X-JX-Access'] = '1';
-      return reply(blocked ? 403 : 204);
+      return blocked ? Response.json(detail,{status:403,headers}) : reply(204);
     }
     if (!blocked) return next();
     headers['Content-Type'] = 'text/html; charset=utf-8';
-    return reply(403,page);
+    return reply(403,page(detail.reason));
   } catch (err) {
     console.error('Site access check unavailable',err.name);
     return reply(503,'Access check unavailable. Try again shortly.');
