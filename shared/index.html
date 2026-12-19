@@ -895,6 +895,12 @@
 
       <!-- ACCOUNTS (the owner changes accounts; admins can look) -->
       <section class="tabPane" id="pane-accounts" role="tabpanel" aria-labelledby="tab-accounts" hidden>
+        <div class="block" id="banReview" hidden>
+          <h2>Possible ban evasion</h2>
+          <div id="reviewStatus" class="hint" role="status"></div>
+          <div id="reviewRows"></div>
+          <button type="button" id="reviewRefresh" class="linkBtn">Refresh warnings</button>
+        </div>
         <div class="block">
           <h2 id="whoTitle">Online now</h2>
           <div id="whoList"></div>
@@ -1056,6 +1062,7 @@
 
 <div id="debug" class="hidden"></div>
 
+<script src="ban-review.js"></script>
 <script src="realtime.js"></script>
 <script src="notice-motion.js"></script>
 <script type="module">
@@ -2171,6 +2178,7 @@
 
     function applyRole() {
       const isAdmin = role === "admin";
+      if (!owner) clearReview();
       for (const t of allTabs) t.classList.toggle("hidden", !tabAllowed(t.dataset.tab));
       let saved = "message";
       try { saved = localStorage.getItem(TAB_KEY) || "message"; } catch (e) {}
@@ -2190,6 +2198,7 @@
       key = null;
       role = null;
       owner = false;
+      clearReview();
       if (stopWho) { stopWho(); stopWho = null; }
       online = {};
       updateSendCooldown(); // role is null now: stops the timer and resets the button
@@ -2376,6 +2385,7 @@
         accounts = Object.entries(names).map(([id, name]) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name));
         acctNote("");
         renderAccounts();
+        refreshReview();
       } catch (e) {
         acctNote(isDenied(e) ? "The database refused. Publish the new database rules." : "Couldn't load accounts. Try refresh.");
       }
@@ -2383,7 +2393,7 @@
     function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
     async function act(text, run) {
       acctNote("Saving...");
-      try { await run(); renderAccounts(); acctNote(text); }
+      try { await run(); renderAccounts(); refreshReview(); acctNote(text); }
       catch (e) { acctNote(isDenied(e) ? "The database refused that." : "Couldn't save. Try again."); }
     }
     function actionButton(label, confirmFirst, run) {
@@ -2395,6 +2405,82 @@
       });
       return b;
     }
+    let reviewGeneration = 0;
+    function clearReview() {
+      reviewGeneration++;
+      $("banReview").hidden = true;
+      $("reviewRows").replaceChildren();
+      $("tab-accounts").textContent = "Accounts";
+    }
+    async function reviewRequest(data) {
+      if (!owner || auth.currentUser?.uid !== OWNER_UID) throw Error();
+      const url = "https://jaxxedarchive.pages.dev/api/access";
+      const probe = await fetch(url,{method:"POST",redirect:"error",cache:"no-store"});
+      if (probe.headers.get("X-JX-Access") !== "1") throw Error();
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch(url+"?review", {method:"POST",redirect:"error",cache:"no-store",
+        headers:{Authorization:"Bearer "+token},body:JSON.stringify(data)});
+      if (!res.ok || !owner || auth.currentUser?.uid !== OWNER_UID) throw Error();
+      return res.json();
+    }
+    async function refreshReview() {
+      if (!owner) return clearReview();
+      const generation=++reviewGeneration, list=$("reviewRows");
+      $("banReview").hidden=false;
+      $("reviewStatus").textContent="Checking recent activity…";
+      try {
+        const result=Object.keys(bans).length ? await reviewRequest({bans}) : {pairs:[],created:[],dismissed:[]};
+        if (!owner || generation!==reviewGeneration) return;
+        const alerts=window.jxBanReview(result,bans,accounts,OWNER_UID);
+        list.replaceChildren();
+        $("tab-accounts").textContent=alerts.length ? "Accounts ⚠ "+alerts.length : "Accounts";
+        $("reviewStatus").textContent=alerts.length ? "Review before acting. Shared browsers can cause false alarms. No automatic bans." : "No unresolved warnings.";
+        for(const a of alerts){
+          const original=accounts.find(x=>x.id===a.original);
+          let suspect=accounts.find(x=>x.id===a.candidate);
+          if(!suspect){
+            suspect={id:a.candidate,name:"(no name yet) "+a.candidate.slice(0,6)};
+            accounts.push(suspect);
+          }
+          const card=el("div","acct"), label=el("strong","",["","Low","Medium","High"][a.level]+" · "+suspect.name);
+          label.style.color=["","#ffe199","#ffb77c","#ff939f"][a.level];
+          card.style.cssText="padding:14px;margin-top:10px;overflow-wrap:anywhere";
+          const actions=el("div","row");
+          function view(account,ban){
+            if(!owner || !account)return;
+            openAcct=account.id;
+            $("acctSearch").value=account.name;
+            renderAccounts();
+            const box=$("acctList").querySelector(".more");
+            if(box){
+              box.scrollIntoView({block:"center"});
+              if(ban)box.querySelector("input")?.focus({preventScroll:true});
+            }
+          }
+          actions.append(actionButton("View account",false,()=>view(suspect)),
+            actionButton("Ban account + device…",false,()=>view(suspect,true)),
+            actionButton("Dismiss",false,async()=>{
+              if(!owner)return;
+              try {
+                const {original,candidate,stamp}=a;
+                const response=await reviewRequest({dismiss:{original,candidate,stamp}});
+                if(!response.ok)throw Error();
+                refreshReview();
+              } catch { $("reviewStatus").textContent="Couldn't dismiss this warning. Try again."; }
+            }));
+          card.append(label,el("p","",a.evidence),el("div","hint","Activity · "+new Date(a.when).toLocaleString()),
+            el("div","hint","Banned account · "+(original?.name || a.original)+" · "+new Date(a.stamp).toLocaleString()),
+            el("div","hint","Reason · "+(reasons[a.original] || "None supplied")),actions);
+          list.append(card);
+        }
+      } catch {
+        if(generation===reviewGeneration)$("reviewStatus").textContent="Couldn't update warnings. Refresh to retry.";
+      }
+    }
+    $("reviewRefresh").addEventListener("click",loadAccounts);
+    setInterval(()=>{
+      if (owner && !document.hidden && !$("acctList").contains(document.activeElement) && !reasonDrafts.size) loadAccounts();
+    }, 90000);
     function accountDetails(a) {
       const box = el("div", "more");
       box.append(el("div", "hint", "Account id: " + a.id));
@@ -2425,12 +2511,7 @@
         reason.value = reasonDrafts.get(a.id) ?? (banned ? reasons[a.id] || "" : "");
         reason.oninput = () => reasonDrafts.set(a.id, reason.value);
         label.append(reason);
-        box.append(label, el("div", "hint", "Visible on blocked browsers. Leave out personal details."),
-          actionButton("Prohibited name", false, () => {
-            reason.value = "Prohibited name";
-            reason.oninput();
-            reason.focus();
-          }));
+        box.append(label, el("div", "hint", "Visible on blocked browsers. Leave out personal details."));
         if (banned) box.append(actionButton("Save reason", false, () => act("Ban reason updated.", async () => {
           const value = reason.value.trim() || null;
           await set(ref(db, "banReasons/" + a.id), value);

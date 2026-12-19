@@ -35,7 +35,7 @@ export async function accountFor(header) {
   const claims = JSON.parse(atob(idToken.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
   return claims.aud === 'jaxxedarchive' && claims.iss === 'https://securetoken.google.com/jaxxedarchive'
     && claims.sub === u.localId && valid(u.localId) && !u.disabled
-    && !(claims.auth_time < Number(u.validSince)) ? { uid:u.localId, email:u.email, displayName:u.displayName } : null;
+    && !(claims.auth_time < Number(u.validSince)) ? { uid:u.localId, created:Number(u.createdAt), email:u.email, displayName:u.displayName } : null;
 }
 
 async function active(uid, seen) {
@@ -46,13 +46,18 @@ async function active(uid, seen) {
   return !!ban && seen >= Number(ban) - month;
 }
 
-export async function denied(db, device, uid, detail) {
+export async function denied(db, device, uid, detail, created) {
   const key = device ? await deviceKey(device,db) : null;
   const {results} = key ? await db.prepare('SELECT uid,seen FROM visits WHERE network=? ORDER BY seen DESC').bind(key).all() : {results:[]};
   const now = Date.now();
   if (uid && uid !== owner) {
     const row = results.find(r => r.uid === uid);
     if (!row || now - row.seen > 3600000) {
+      if (Number.isSafeInteger(created) && created > 0) {
+        try {
+          await db.prepare('INSERT OR IGNORE INTO review_accounts(uid,created) VALUES(?,?)').bind(uid,created).run();
+        } catch { /* Review data must never prevent a ban check. */ }
+      }
       if (key) await db.prepare('INSERT INTO visits(network,uid,seen) VALUES (?,?,?) ON CONFLICT(network,uid) DO UPDATE SET seen=excluded.seen')
         .bind(key,uid,now).run();
       if (row) row.seen = now;
@@ -94,7 +99,7 @@ export async function access({request,env,next}) {
   const headers = {'Cache-Control':'private, no-store', Vary:'Origin'};
   const reply = (status,body=null) => new Response(body,{status,headers});
   try {
-    let uid;
+    let uid, created;
     if (api) {
       const origin = request.headers.get('Origin');
       if (origin && !allowed.has(origin)) return reply(400);
@@ -107,8 +112,38 @@ export async function access({request,env,next}) {
       if (!db) return reply(503);
       const auth = request.headers.get('Authorization');
       if (auth) {
-        uid = (await accountFor(auth))?.uid;
+        const user = await accountFor(auth);
+        uid = user?.uid;
+        created = user?.created;
         if (!uid) return reply(401);
+      }
+      if (url.searchParams.has('review')) {
+        if (uid !== owner) return reply(403);
+        const body = await request.json();
+        if (body.dismiss) {
+          const {original,candidate,stamp} = body.dismiss;
+          if (!original || !candidate || !valid(original) || !valid(candidate) || !Number.isSafeInteger(stamp)) return reply(400);
+          await db.prepare('INSERT OR IGNORE INTO review_dismissals VALUES(?,?,?)').bind(original,candidate,stamp).run();
+          return Response.json({ok:true},{headers});
+        }
+        const bans = body.bans;
+        if (!bans || typeof bans !== 'object' || Object.entries(bans).some(([k,t])=>!valid(k)||!Number.isSafeInteger(t))) return reply(400);
+        // Return only account pairs, never browser keys. Only device-prefixed links qualify.
+        const pairs = await db.prepare(`
+          WITH banned AS (SELECT key AS original, value AS stamp FROM json_each(?)),
+          links AS (
+            SELECT b.original,b.stamp,v.network,v.uid candidate,v.seen
+            FROM banned b JOIN visits old ON old.uid=b.original
+            JOIN visits v ON old.network=v.network AND v.uid!=old.uid
+            WHERE old.network LIKE 'device:%' AND old.seen>=b.stamp-2592000000 AND v.seen>=b.stamp
+          )
+          SELECT original,stamp,candidate,MAX(seen) seen,MAX(changes) changes FROM (
+            SELECT *,SUM(CASE WHEN seen<=stamp+3600000 THEN 1 ELSE 0 END)
+              OVER (PARTITION BY original,network) changes FROM links
+          ) GROUP BY original,stamp,candidate`).bind(JSON.stringify(bans)).all();
+        const createdRows = await db.prepare('SELECT uid,created FROM review_accounts WHERE created>=?').bind(Math.min(Date.now(),...Object.values(bans))).all();
+        const dismissed = await db.prepare('SELECT original,candidate,stamp FROM review_dismissals').all();
+        return Response.json({pairs:pairs.results,created:createdRows.results,dismissed:dismissed.results},{headers});
       }
       if (url.searchParams.has('status')) {
         const target = url.searchParams.get('status');
@@ -121,7 +156,7 @@ export async function access({request,env,next}) {
     const detail = {};
     const device = deviceFor(request);
     if (!api && !device) return next();
-    const blocked = await denied(db,device,uid,detail);
+    const blocked = await denied(db,device,uid,detail,created);
     if (api) {
       headers['X-JX-Access'] = '1';
       detail.scope = 'device';
