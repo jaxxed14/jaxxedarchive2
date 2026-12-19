@@ -44,7 +44,7 @@ test('thousandths past safe integer precision, record ties, and crown transfer',
   add.run('c','C','9'.repeat(100)+'.999',5);
   assert.equal((await board(db,'crown')).champion,'c');
 });
-test('one leaderboard entry per player (latest roll) and recent rolls list',async()=>{
+test('one leaderboard entry per player (best roll) and recent rolls list',async()=>{
   const db=database(),add=db.sql.prepare('INSERT INTO rng_scores(uid,name,value,at) VALUES(?,?,?,?)');
   add.run('a','Alex','1.000',1);
   add.run('a','Alex','2.000',2);
@@ -55,8 +55,9 @@ test('one leaderboard entry per player (latest roll) and recent rolls list',asyn
     assert.equal(rows.length,2);
     assert.equal(new Set(rows.map(r=>r.uid)).size,2);
   }
-  assert.deepEqual((await board(db,'high')).rows.map(r=>r.value),['2.000','1.500']);
-  assert.equal((await board(db,'crown')).champion,'a');
+  assert.deepEqual((await board(db,'high')).rows.map(r=>r.value),['5.000','2.000']);
+  assert.deepEqual((await board(db,'low')).rows.map(r=>r.value),['1.000','1.500']);
+  assert.equal((await board(db,'crown')).champion,'b');
   for(let i=0;i<12;i++) add.run('a','Alex',(3+i)+'.000',10+i);
   const {recent}=await playerState(db,{uid:'a'},false);
   assert.equal(recent.length,10);

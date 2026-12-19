@@ -1,8 +1,9 @@
 import { accountFor, allowed, denied, deviceFor } from '../moderation/access.mjs';
 
 export const HOUR = 3600000;
-// One entry per player: the board ranks each player's latest roll, so a new roll replaces the old one.
-const championSQL = 'SELECT uid FROM rng_players ORDER BY length(last_value) DESC,last_value DESC,last_at,uid LIMIT 1';
+// One entry per player: the Highest board ranks each player's biggest roll and the Lowest board their smallest,
+// so a later, worse roll never pushes you down.
+const championSQL = 'SELECT uid FROM rng_players ORDER BY length(best) DESC,best DESC,last_at,uid LIMIT 1';
 
 // Reject incomplete groups of bytes, so every digit is equally likely.
 export function draw(fill = bytes => crypto.getRandomValues(bytes)) {
@@ -23,10 +24,11 @@ export function draw(fill = bytes => crypto.getRandomValues(bytes)) {
 export async function board(db, sort) {
   const top = await db.prepare(championSQL).first();
   if (sort === 'crown') return {champion:top?.uid || null};
-  const order = sort === 'low' ? 'length(last_value),last_value,last_at,uid' : 'length(last_value) DESC,last_value DESC,last_at,uid';
+  const order = sort === 'low' ? 'length(low),low,last_at,uid' : 'length(best) DESC,best DESC,last_at,uid';
+  const col = sort === 'low' ? 'low' : 'best';
   const sql = sort === 'rolls'
     ? 'SELECT uid,name,rolls FROM rng_players ORDER BY rolls DESC,last_at,uid LIMIT 100'
-    : 'SELECT uid,name,last_value AS value,last_at AS at FROM rng_players ORDER BY ' + order + ' LIMIT 100';
+    : 'SELECT uid,name,' + col + ' AS value,last_at AS at FROM rng_players ORDER BY ' + order + ' LIMIT 100';
   const { results } = await db.prepare(sql).all();
   return {champion:top?.uid || null, rows:results};
 }
