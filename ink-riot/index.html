@@ -197,6 +197,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
       <button id="lockerB" class="btn big">Shop</button>
       <button id="boardB" class="btn big">Leaderboard</button>
       <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b> &middot; Ability <b>E</b> (buy one in the Shop)</p>
+      <p class="muted small"><b>Combos</b> · Ink Rush (J → K → J) launches your rival. Page Break (K → J → K) sends them flying. Alternate Hit and Heavy within 1.25s. Hold forward to step in. Land in the gold zone for extra damage. Repeats deal 25% less.</p>
       <div class="links"><button id="inB" class="btn link hidden">Sign up / Log in</button><button id="acctB" class="btn link">Account</button></div>
     </div>
     <div class="card">
@@ -1094,7 +1095,7 @@ function makeFighter(info, side, uid) {
   return f;
 }
 function resetFighter(f) {
-  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, soakT: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, wetT: 0, poisonN: 0, poisonT: 0, sick: false });
+  Object.assign(f, { x: f.side ? 700 : 260, y: FLOOR, vx: 0, vy: 0, face: f.side ? -1 : 1, hp: f.maxHp, act: 'idle', t: 0, dur: 0, hitDone: false, dashCd: 0, inv: 0, combo: 0, comboT: 0, chain:null, chainRev:0, impact:null, linkStep:0, pose: null, walk: 0, net: null, abCd: 0, shotT: 0, shield: 0, slip: 0, soakT: 0, healLeft: HEAL_USES, healRate: 0, rag: null, ammo: GUN_AMMO, fireCd: 0, sprayT: 0, wetT: 0, poisonN: 0, poisonT: 0, sick: false });
 }
 function setAct(f, a, dur) { f.act = a; f.t = 0; f.dur = dur || 0; f.hitDone = false; f.seq++; }
 const phases = (f, a) => {
@@ -1132,6 +1133,11 @@ function stepFighter(f, foe, inp, dt) {
     } else if (inp.light > 0 || inp.heavy > 0) {
       const a = inp.heavy > 0 ? 'heavy' : 'light', p = phases(f, a);
       inp.light = inp.heavy = 0; setAct(f, a, p[0] + p[1] + p[2]); sfx.swing();
+      // A short advancing step rewards chasing a confirmed hit with the opposite strike.
+      const chain = foe.chain;
+      f.linkStep = g && dir && dir===f.face && (foe.x-f.x)*dir>0 &&
+        (f===G.mine || f===G.foe) && chain && chain.keys.length<3 &&
+        now()-chain.at<LINK_MS && chain.keys.endsWith(a==='light'?'H':'L') ? .115 : 0;
     } else if (inp.ability > 0 && useAbility(f, foe)) {
       inp.ability = 0;
     } else if (inp.jump > 0 && g) {
@@ -1151,6 +1157,14 @@ function stepFighter(f, foe, inp, dt) {
   if (wet && f.act !== 'dash') {
     f.vx = lerp(v0, f.vx * 1.15, 1 - Math.exp(-(onGround(f) ? 1.4 : 3) * dt));
     if (onGround(f) && Math.abs(f.vx) > 90 && Math.random() < dt * 14) parts.push({ x: f.x - Math.sign(f.vx) * 14, y: f.y - 2, vx: -f.vx * .3, vy: -60 - Math.random() * 60, g: 700, life: .4, r: 2, c: '#5aa9e6' });
+  }
+  if (f.linkStep>0) {
+    if ((f.act==='light'||f.act==='heavy') && !f.hitDone && onGround(f)) {
+      const gap = (foe.x-f.x)*f.face - 36;
+      const step = Math.max(0,Math.min(gap,620*Math.min(dt,f.linkStep)));
+      f.x += step*f.face;
+    }
+    f.linkStep = Math.max(0,f.linkStep-dt);
   }
   f.vy += GRAV * dt;
   f.x = clamp(f.x + f.vx * dt, 34, WW - 34);
@@ -1325,6 +1339,7 @@ function stepClone(g, dt, c) {
   stepFighter(cf, tg, c.inp, dt);
   const h = checkAttack(cf, tg);
   if (!h) return;
+  h.clone = true;
   if (tg === ef) { takeHit(ef, h); return; }          // shadow against shadow: each screen plays that fight out itself
   if (!g.online) { takeHit(pl, h); if (pl.hp <= 0) roundResult(me.id); }
   else if (!c.mine) { takeHit(g.mine, h); sendState(true); if (g.mine.hp <= 0) roundResult(g.oid); }          // their clone swung at me: my screen decides if it reached
@@ -1395,9 +1410,111 @@ function bannedByOwner(g) {
 const awayNow = () => document.hidden || performance.now() - lastFrame > 400;
 document.addEventListener('visibilitychange', () => { if (document.hidden && G) clearInput(); });
 // the fighter being hit decides what the hit does
+// The player receiving a hit resolves its damage. Only confirmed melee hits
+// enter the string. The existing three-hit escape counter stays independent.
+const LINK_MS = 1250, BEAT_START = 440, BEAT_END = 760;
+function strikeChain(prev, heavy, at) {
+  const key = heavy ? 'H' : 'L';
+  const age = prev ? at - prev.at : Infinity;
+  const open = age >= 0 && age < LINK_MS && prev.keys.length < 3;
+  const repeat = open && prev.keys.endsWith(key);
+  const keys = open && !repeat ? prev.keys + key : key;
+  const perfect = keys.length > 1 && age >= BEAT_START && age <= BEAT_END;
+  return { keys, at, perfect, repeat };
+}
+function chainFactor(c) {
+  if (!c) return 1;
+  if (c.repeat) return .75;
+  return (c.keys.length === 3 ? 1.3 : c.keys.length === 2 ? 1.15 : 1) + (c.perfect ? .1 : 0);
+}
+function chainFX(target,c) {
+  if (!c || c.keys.length < 2) return;
+  const finish = c.keys.length === 3, heavy = c.keys.endsWith('H');
+  const color = finish ? (heavy ? '#fa3d59' : '#7841ed') : '#067aa3';
+  const count = finish ? 24 : 10;
+  for (let i=0;i<count;i++) {
+    const a = i * Math.PI * 2 / count, speed = (finish ? 365 : 225) * (.6 + Math.random() * .5);
+    parts.push({ x:target.x, y:target.y-65, vx:Math.cos(a)*speed, vy:Math.sin(a)*speed-55,
+      g:460, r:2+Math.random()*4, life:finish ? .48 : .31, c:i%3 ? color : '#fbbf24' });
+  }
+  target.impact = { at:performance.now(), x:target.x, y:target.y-65, color, finish };
+  const notes = finish ? (heavy ? [330,494,660,988] : [440,659,880,1319]) : [392,587];
+  notes.forEach((hz,i)=>tone(hz,.16,'triangle',.12,i*.046,hz*1.025));
+  if (c.perfect) tone(1568,.24,'sine',.065,.09);
+  if (finish) {
+    tone(148,.26,'sine',.19,0,42);
+    noise(.18,'bandpass',2100,.14,0,350);
+    shake = Math.max(shake,14);
+  }
+}
+function readChain(f,v) {
+  // Echo the defender's result once, including on the Firebase fallback.
+  if (!Number.isSafeInteger(v.cr) || v.cr <= f.chainRev) return;
+  f.chainRev = v.cr;
+  f.chain = null;
+  if (typeof v.ck !== 'string' || !/^(L|H|LH|HL|LHL|HLH)$/.test(v.ck) ||
+      !Number.isFinite(v.ct) || Math.abs(now()-v.ct)>LINK_MS) return;
+  f.chain = {keys:v.ck, at:v.ct, perfect:v.cp===1, repeat:v.cp===2};
+  // A confirmed counter-hit breaks the other player's string.
+  const mine = G.mine;
+  if (mine.chain && mine.chain.at < v.ct) { mine.chain=null; mine.chainRev++; }
+  if (G.phase==='fight') chainFX(f,f.chain);
+}
+function inkBurst(f) {
+  const b = f.impact;
+  if (!b) return;
+  const k = (performance.now()-b.at)/(b.finish?360:240);
+  if (k>=1) { f.impact=null; return; }
+  cx.save(); cx.translate(b.x,b.y);
+  cx.globalAlpha = (1-k)*.9;
+  const r = 12 + (b.finish?100:60)*(1-(1-k)**3);
+  cx.strokeStyle = b.color; cx.lineWidth = 1+6*(1-k);
+  for(let i=0;i<9;i++){
+    cx.rotate(Math.PI*2/9);
+    cx.beginPath(); cx.moveTo(r*.73,0); cx.lineTo(r*(i%2?1.18:1.44),-5); cx.stroke();
+  }
+  cx.beginPath();cx.arc(0,0,r*.7,0,Math.PI*2);cx.stroke();cx.restore();
+}
+function chainHud(target,side) {
+  const c = target.chain;
+  if (!c) return;
+  const age = Math.max(0,now()-c.at), finish = c.keys.length===3;
+  if (age>=LINK_MS) return;
+  const accent = finish ? '#ff78a3' : '#68e7fe';
+  const next = c.keys.endsWith('H') ? 'HIT' : 'HEAVY';
+  const title = finish ? (c.keys==='LHL' ? 'INK RUSH' : 'PAGE BREAK') :
+    c.repeat ? 'REPEAT  −25%' : c.keys.length===2 ? '2 HIT' : '1 HIT';
+  const right = finish ? '3 HIT' : '→ '+next;
+  cx.save();
+  cx.translate(side ? WW-144 : 144,124);
+  cx.globalAlpha = Math.min(1,(LINK_MS-age)/180);
+  const pop = 1+(finish ? .16 : .07)*Math.sin(Math.min(1,age/190)*Math.PI);
+  cx.scale(pop,pop);
+  cx.fillStyle='#191729';
+  cx.beginPath();cx.moveTo(-117,-18);cx.lineTo(120,-18);cx.lineTo(111,18);cx.lineTo(-124,18);cx.fill();
+  cx.font='italic 900 17px "Trebuchet MS",sans-serif';
+  cx.textAlign='left';cx.fillStyle=c.repeat?'#ff9c88':accent;
+  cx.fillText(title,-108,5);
+  cx.fillStyle='#fff';cx.textAlign='right';cx.fillText(right,101,5);
+  if (!finish) {
+    cx.fillStyle='#48475d';cx.fillRect(-116,11,220,5);
+    cx.fillStyle='#ffcb4c';cx.fillRect(-116+220*BEAT_START/LINK_MS,11,220*(BEAT_END-BEAT_START)/LINK_MS,5);
+    cx.fillStyle='#fff';cx.fillRect(-116+220*age/LINK_MS,8,4,11);
+  }
+  if (c.perfect) {
+    cx.font='italic 900 14px "Trebuchet MS",sans-serif';cx.textAlign='center';
+    cx.fillStyle='#ffcb4c';cx.fillRect(-51,18,102,20);
+    cx.fillStyle='#181522';cx.fillText('PERFECT',0,33);
+  }
+  cx.restore();
+}
 function takeHit(f, h) {
   const away = !!G && f === G.mine && awayNow();
   if (f.act === 'ko' || (f.inv > 0 && !away)) return 'miss';
+  const melee = G && (f===G.mine || f===G.foe) && !h.clone && !h.bolt && !h.water && !h.ban;
+  if (melee && (f.shield>0 && !away || !away && f.act==='block' && f.face===-h.dir)) {
+    f.chain=null; f.chainRev++;
+  }
   if (f.shield > 0 && !h.ban && !away) {          // Ink Shield: the whole hit is soaked up and the bubble pops
     f.shield = 0; f.inv = .3; shake = 6;
     spark(f, 'block');
@@ -1419,7 +1536,15 @@ function takeHit(f, h) {
     return 'hit';
   }
   if (blocking && !h.heavy) { f.hp = Math.max(1, f.hp - 1); f.x = clamp(f.x + h.dir * 14, 34, WW - 34); spark(f, 'block'); sfx.block(); return 'block'; }
-  const dmg = blocking ? h.dmg * .5 : h.dmg;
+  let link = null;
+  if (melee && !blocking) {
+    link = f.chain = strikeChain(f.chain, h.heavy, now());
+    f.chainRev++;
+    const other = f===G.mine ? G.foe : G.mine;
+    if (!G.online && other.chain) { other.chain=null; other.chainRev++; }
+  }
+  const finisher = link && link.keys.length===3;
+  const dmg = blocking ? h.dmg * .5 : Math.round(h.dmg * chainFactor(link) * 10)/10;
   f.hp = Math.max(0, f.hp - dmg);
   f.combo++; f.comboT = 1.1;
   f.vx = h.dir * (h.heavy ? 430 : 210) * h.kb;
@@ -1427,6 +1552,12 @@ function takeHit(f, h) {
   spark(f, blocking ? 'break' : h.heavy ? 'heavy' : 'hit', Math.round(dmg));
   if (G && f === G.foe) sfx.land(h.heavy); else (h.heavy ? sfx.heavy : sfx.hit)();
   shake = h.heavy ? 12 : 5;
+  if (finisher) {
+    if (h.heavy) f.vx *= 1.45;
+    else { f.vy = -325; f.y = Math.min(f.y,FLOOR-1); }
+    if (!away) { f.inv=.6; f.combo=0; }
+  }
+  chainFX(f,link);
   if (f.hp <= 0) { setAct(f, 'ko'); f.vy = -330; f.y = Math.min(f.y, FLOOR - 1); return 'ko'; }
   if (h.poison) poisonUp(f);
   setAct(f, 'hurt', blocking ? .6 : h.heavy ? .42 : .24);
@@ -1573,6 +1704,7 @@ async function enterMatch(mid) {
         else if (lost <= 3.2) sfx.splat();
         else { spark(f, v.a === 'block' ? 'block' : 'hit', Math.round(lost)); if (v.a === 'block') sfx.block(); else sfx.land(lost >= 12); }
       }
+      readChain(f,v);
       f.hp = v.hp; f.face = v.f;
       f.ab = abOk(v.ab, f); if (v.hl >= 0 && v.hl <= HEAL_USES) f.healLeft = v.hl;
       // "sh" counts crossbow shots, plus 1000 for every drop of water
@@ -1750,6 +1882,10 @@ function sendState(force) {
   if (!G || !G.online) return;
   const f = G.mine;
   const v = { r: G.round, x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), f: f.face, a: f.act, n: f.seq, hp: Math.round(f.hp * 10) / 10, ab: f.ab, sh: f.shot % 1000 + f.squirt * 1000, hl: f.healLeft, sd: (f.shield > 0 ? 1 : 0) + (f.poisonN > 0 ? 2 : 0), bk: f.blinks };
+  v.cr = f.chainRev;
+  if (f.chain) {
+    v.ck=f.chain.keys; v.ct=f.chain.at; v.cp=f.chain.perfect ? 1 : f.chain.repeat ? 2 : 0;
+  }
   const str = JSON.stringify(v);
   if (!force && str === G.lastSent) return;
   G.lastSent = str;
@@ -2802,10 +2938,14 @@ function render(time, dt) {
   [g.foe, g.mine].forEach(f => { if (f.act === 'heal' && f.t < f.dur + .2 && Math.random() < dt * 16) parts.push({ x: f.x + (Math.random() - .5) * 56, y: f.y - 24 - Math.random() * 70, vx: 0, vy: -70, g: 0, life: .7, text: '+', c: '#2f9e55' }); });
   const hot = isOwner() ? '#7c3aed' : '#d9352b';          // the owner's banners and marker are violet instead of red
   if (g.phase !== 'done') { const h = g.mine.rag && g.mine.rag.p[0]; text('▼', h ? h.x : g.mine.x, h ? h.y - 30 : g.mine.y - 164 - (g.mine.levH || 0), 14, hot); }
+  inkBurst(g.mine); inkBurst(g.foe);
   drawParts(dt);
   cx.restore();
   cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, 0);      // the health bars stay at the top of the screen
   hud(time);
+  if(g.phase==='fight'||g.phase==='done'){
+    chainHud(g.foe,g.mine.side); chainHud(g.mine,g.foe.side);
+  }
   cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, view.y * view.s);
   let b = g.banner;
   if (g.phase === 'wait') b = 'Waiting for opponent…';
