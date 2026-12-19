@@ -616,6 +616,59 @@
   }
   function isScareFile(f) { return typeof f === "string" && f.replace(/^\s+|\s+$/g, "").toLowerCase() === JS_AUDIO; }
 
+  // Opaque addresses let the panel target sessions without broadcasting login IDs.
+  var fxAddress="", fxGuestName="", fxGuestId="", fxGuestRef=null, fxVersion=0;
+  function hexId(bytes) {
+    return Array.from(bytes,function(n){ return ("0"+n.toString(16)).slice(-2); }).join("");
+  }
+  function fxIncludes(list) {
+    return !!fxAddress && typeof list==="string" && list.split(",").includes(fxAddress);
+  }
+  function fxEnabled(data,kind) {
+    return !!data && (data[kind+"For"]!=null ? fxIncludes(data[kind+"For"]) : data[kind]===true);
+  }
+  function fxIdentity(u) {
+    var version=++fxVersion;
+    function ready(id) {
+      if(version!==fxVersion)return;
+      fxAddress=id;
+      window.jxFxAddress=id;
+      try {sessionStorage.setItem("jxFxCurrent",id);} catch(_){}
+      if(msg)gotMessage(msg);
+      fxReport();
+      if(u && who.want)whoSend();
+    }
+    if(u) {
+      ready("");
+      crypto.subtle.digest("SHA-256",new TextEncoder().encode("jx-effects/"+u.uid)).then(function(hash){
+        ready("u"+hexId(new Uint8Array(hash,0,16)));
+      }).catch(function(){});
+    } else {
+      try {
+        fxGuestName=sessionStorage.getItem("jxGuest");
+        fxGuestId=sessionStorage.getItem("jxFxGuest");
+      } catch(_){}
+      if(!/^Guest_[0-9]{4}$/.test(fxGuestName))fxGuestName="Guest_"+(1000+Math.floor(Math.random()*9000));
+      if(!/^g[a-f0-9]{32}$/.test(fxGuestId))fxGuestId="g"+hexId(crypto.getRandomValues(new Uint8Array(16)));
+      try {sessionStorage.setItem("jxGuest",fxGuestName);sessionStorage.setItem("jxFxGuest",fxGuestId);} catch(_){}
+      ready(fxGuestId);
+    }
+  }
+  function fxReport() {
+    if(!fxGuestRef || !live)return;
+    var ref=fxGuestRef;
+    if(!who.want || fxAddress[0]!=="g") {
+      if(fxGuestListed)live.set(ref,null).catch(function(){});
+      fxGuestListed=false;
+      return;
+    }
+    fxGuestListed=true;
+    live.onDisconnect(ref).remove().then(function(){
+      if(!who.want || fxAddress[0]!=="g" || document.hidden)return;
+      return live.set(ref,{fx:fxAddress,n:fxGuestName,p:pageName().slice(0,60),t:{".sv":"timestamp"}});
+    }).catch(function(){});
+  }
+  var fxGuestListed=false;
   var soundBaseline = false, lastSoundId = null;
 
   function gotSound(v) {
@@ -625,6 +678,10 @@
     if (!soundBaseline) { soundBaseline = true; lastSoundId = id; return; }
     if (id === null || id === lastSoundId) return;
     lastSoundId = id;
+    if(v.audience!=null || v.selectedFile!=null){
+      if(!fxIncludes(v.audience) || !v.selectedFile)return;
+      v=Object.assign({},v,{file:v.selectedFile});
+    }
     if (!v.file) { stopSound(); return; }                                   // "Stop sound" was pressed
     if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
     if (v.file === GLITCH_SIGNAL) { glitchStart(id); return; }              // silent: a sound that's playing carries on
@@ -1669,10 +1726,10 @@
   function gotMessage(v) {
     msg = v && typeof v === "object" ? v : null;
     dbg("message", msg ? JSON.stringify(msg) : "(none)");
-    setLocked(!!msg && msg.locked === true);
-    blurSet(!!msg && msg.blur === true);
-    discoSet(!!msg && msg.disco === true);
-    setGlitchLoop(!!msg && msg.glitchLoop === true);
+    setLocked(fxEnabled(msg,"locked"));
+    blurSet(fxEnabled(msg,"blur"));
+    discoSet(fxEnabled(msg,"disco"));
+    setGlitchLoop(fxEnabled(msg,"glitchLoop"));
     renderNotice();
   }
 
@@ -2067,11 +2124,11 @@
   function whoUrl(uid, token) { return DB_URL + "/whoOnline/" + encodeURIComponent(uid) + ".json?auth=" + encodeURIComponent(token); }
   function whoSend() {
     var u = who.user;
-    if (!u || !who.want || document.hidden) return;
+    if (!u || !who.want || document.hidden || fxAddress[0]!=="u") return;
     u.getIdToken().then(function (tok) {
       if (!who.want || who.user !== u) return;
       who.token = tok;
-      return fetch(whoUrl(u.uid, tok), { method: "PUT", body: JSON.stringify({ n: whoName(u), p: pageName(), t: { ".sv": "timestamp" } }) })
+      return fetch(whoUrl(u.uid, tok), { method: "PUT", body: JSON.stringify({ fx:fxAddress, n: whoName(u), p: pageName(), t: { ".sv": "timestamp" } }) })
         .then(function (r) { dbg("who is online", r.ok ? "reported on " + pageName() : "refused (" + r.status + ")"); });
     }).catch(function () {});
   }
@@ -2086,19 +2143,20 @@
   }
   function whoSet(want, leaving) {
     who.want = want;
+    fxReport();
     clearInterval(who.timer);
     who.timer = 0;
     if (want) {
       whoStart();
       whoSend();
-      who.timer = setInterval(whoSend, WHO_BEAT_MS);
+      who.timer = setInterval(function(){whoSend();fxReport();}, WHO_BEAT_MS);
     } else if (leaving) whoRemove();
   }
   function whoStart() {
     if (who.loaded || who.loading) return;
     var signedIn = false;
     try { signedIn = localStorage.getItem("jxSignedIn") === "1"; } catch (e) {}
-    if (!signedIn) return;
+    if (!signedIn) { if(!fxAddress)fxIdentity(null); return; }
     var imp;
     try { imp = new Function("u", "return import(u)"); } catch (e) { return; }
     who.loading = true;
@@ -2112,12 +2170,12 @@
       m[1].onAuthStateChanged(auth, function (u) {
         if (!u && who.user) whoRemove();   // signed out here
         who.user = u || null;
-        if (who.want) whoSend();
+        fxIdentity(who.user);
       });
     }).catch(function () { who.loading = false; });
   }
   window.addEventListener("jx-account", function () { if (who.want) whoStart(); });
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && who.want) whoSend(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && who.want) {whoSend();fxReport();} });
 
   // ===========================================================================
   // LIVE TRAFFIC: each browser is counted once, under the tab being used right now. That tab adds
@@ -2134,6 +2192,7 @@
     if (!live) return;
     var L = live, name = pageName();
     var me = L.push(L.ref(L.db, "presence/" + name));   // makes a unique id, writes nothing yet
+    fxGuestRef=L.ref(L.db,"effectGuests/"+me.key);
     var myPath = "presence/" + name + "/" + me.key;
     var connected = false;
     var used = false;     // true once this tab has had the turn

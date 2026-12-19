@@ -110,6 +110,20 @@
   #abuseTimes.hidden { display: none; }
   #abuseKinds, #abuseMults, #abuseMode, #abuseTimes { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 
+  #fxAudience { background:#19191e; border:1px solid #36363f; padding:16px; border-radius:16px; }
+  #fxAudience h2 { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px }
+  #fxSummary,#flashAudience { color:#8ee4cb;font-size:13px;font-weight:600 }
+  #fxSearch { flex:1;min-width:140px;width:140px }
+  @media(max-width:500px){ #fxSearch { flex-basis:100% } #fxAll,#fxNone { flex:1 } }
+  #fxPeople { margin-top:12px;max-height:234px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:6px }
+  label.fxPerson {color:#f5f5fc;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#24242b;padding:10px 12px;border-radius:10px;cursor:pointer;margin:0;overflow-wrap:anywhere}
+  .fxPerson small {display:block;font-weight:400;color:#b8b8c6;margin-top:3px}
+  .fxPerson input[type=checkbox] {appearance:none;flex:0 0 38px;width:38px;height:22px;border:0;background:#555562;border-radius:22px;padding:3px;margin:0;cursor:pointer}
+  .fxPerson input:checked[type=checkbox] {background:#36a383}
+  .fxPerson input::before {content:"";display:block;width:16px;height:16px;background:white;border-radius:50%;transition:transform .16s}
+  .fxPerson input:checked::before {transform:translateX(16px)}
+  .fxPerson input:focus-visible {outline:2px solid white;outline-offset:2px}
+  #fxFeedback {color:#ffbc86;font-size:13px}
   #acctList { display: grid; gap: 8px; margin-top: 10px; }
   .acct { border: 1px solid #333; border-radius: 12px; padding: 10px 12px; }
   .acct > button.who { all: unset; display: flex; gap: 8px; align-items: center; width: 100%; cursor: pointer; font-weight: 700; }
@@ -813,24 +827,35 @@
       <!-- EFFECTS: stop everything, screen effects, pictures -->
       <section class="tabPane" id="pane-effects" role="tabpanel" aria-labelledby="tab-effects" hidden>
         <div class="block">
-          <button id="stopAllBtn" class="btn danger wide" type="button">&#9632; Stop everything</button>
+          <button id="stopAllBtn" class="btn danger wide" type="button">&#9632; Stop everything for everyone</button>
           <div class="hint">Clears the notification and poll, ends admin abuse, stops any sound, turns off repeat glitch, blur and disco and unlocks all pages.</div>
         </div>
 
+        <div class="block" id="fxAudience">
+          <h2>Effect audience <span id="fxSummary" aria-live="polite">Everyone</span></h2>
+          <div class="hint">Choose who gets the next effect or picture. Select all includes new arrivals. Running effects keep their original audience.</div>
+          <div class="row">
+            <input id="fxSearch" type="search" aria-label="Find people or games" placeholder="Find a player or game…">
+            <button type="button" class="btn" id="fxAll">Select all</button>
+            <button type="button" class="btn" id="fxNone">Clear all</button>
+          </div>
+          <div id="fxPeople"></div>
+          <div id="fxFeedback" role="status"></div>
+        </div>
         <div class="block">
           <h2>Screen effects</h2>
           <div id="fxGrid">
-            <button id="lockBtn" class="fx" type="button"><span class="fxIcon" id="lockIcon">&#128274;</span><span class="fxText"><b id="lockLabel">Lock all pages</b><small>Black screen on every page</small></span></button>
-            <button id="jumpscareBtn" class="fx" type="button"><span class="fxIcon">&#128561;</span><span class="fxText"><b>Jumpscare everyone</b><small>Loud picture and sound</small></span></button>
+            <button id="lockBtn" class="fx" type="button"><span class="fxIcon" id="lockIcon">&#128274;</span><span class="fxText"><b id="lockLabel">Lock screens</b><small>Black screen for the audience</small></span></button>
+            <button id="jumpscareBtn" class="fx" type="button"><span class="fxIcon">&#128561;</span><span class="fxText"><b>Jumpscare</b><small>Loud picture and sound</small></span></button>
             <div class="glitchPair">
-              <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch everyone</b><small>Play once</small></span></button>
+              <button id="glitchBtn" class="fx" type="button"><span class="fxIcon">&#128250;</span><span class="fxText"><b>Glitch</b><small>Play once</small></span></button>
               <button id="glitchRepeat" role="switch" aria-checked="false" aria-label="Run glitch continuously" type="button" disabled>
                 <span aria-hidden="true"></span><b id="glitchRepeatText">Loop off</b>
               </button>
             </div>
-            <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink everyone</b><small>The screen shuts like an eye</small></span></button>
-            <button id="blurBtn" class="fx" type="button"><span class="fxIcon">&#127787;&#65039;</span><span class="fxText"><b id="blurLabel">Blur all pages</b><small id="blurSub">Fades to blurry over 1 second</small></span></button>
-            <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b id="discoLabel">Disco all pages</b><small id="discoSub">Strobing party colors until you stop it</small></span></button>
+            <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink</b><small>The screen shuts like an eye</small></span></button>
+            <button id="blurBtn" class="fx" type="button"><span class="fxIcon">&#127787;&#65039;</span><span class="fxText"><b id="blurLabel">Blur screens</b><small id="blurSub">Fades to blurry over 1 second</small></span></button>
+            <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b id="discoLabel">Disco</b><small id="discoSub">Strobing party colors until you stop it</small></span></button>
           </div>
           <div id="lockState"></div>
         </div>
@@ -841,7 +866,7 @@
                  autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
           <div id="flashList"></div>
           <div id="flashNote" role="status"></div>
-          <div class="hint">Tap a picture to flash it on everyone's screen. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
+          <div class="hint"><span id="flashAudience">Everyone</span> · Tap a picture to flash it to this audience. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
             <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button>
             <button id="flashRenameBtn" class="linkBtn" type="button" aria-pressed="false">rename</button></div>
           <div id="flashUpload">
@@ -1306,6 +1331,12 @@
     target.prepend(line);
   }
 
+  function fxRecipient(list) {
+    try {
+      const id=window.parent.jxFxAddress || sessionStorage.getItem("jxFxCurrent");
+      return !!id && typeof list==="string" && list.split(",").includes(id);
+    } catch { return false; }
+  }
   function startBanner(db, dbUrl) {
     const banner = $("banner");
     const bannerText = $("bannerText");
@@ -1327,7 +1358,7 @@
     setInterval(() => { if (lockedNow) postLock(); }, 3000); // in case the page loaded late
 
     function applyLock(v) {
-      lockedNow = !EXEMPT && !!v && v.locked === true;
+      lockedNow = !EXEMPT && !!v && (v.lockedFor!=null ? fxRecipient(v.lockedFor) : v.locked===true);
       $("lockScreen").classList.toggle("hidden", !lockedNow);
       dbg("locked", lockedNow ? "yes" : (EXEMPT ? "no (menu is exempt)" : "no"));
       if (lockedNow !== lastPosted) postLock();
@@ -1989,6 +2020,10 @@
       if (!baselineSet) { baselineSet = true; lastId = id; return; }
       if (id === null || id === lastId) return;
       lastId = id;
+      if (v.audience!=null || v.selectedFile!=null) {
+        if(!fxRecipient(v.audience)||!v.selectedFile)return;
+        v={...v,file:v.selectedFile};
+      }
 
       if (!v.file) { audio.pause(); jump.stop(); tellParentStop(); return; }  // admin pressed Stop
       if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL || String(v.file).startsWith(FLASH_SIGNAL)) return;  // visual only, and lock.js on the page shows it
@@ -2199,6 +2234,7 @@
       key = null;
       role = null;
       owner = false;
+      fxReset();
       clearReview();
       if (stopWho) { stopWho(); stopWho = null; }
       online = {};
@@ -2226,11 +2262,11 @@
       $("lockChip").classList.add("hidden");
       $("effectsDot").classList.add("hidden");
       $("blurBtn").classList.remove("on");
-      $("blurLabel").textContent = "Blur all pages";
+      $("blurLabel").textContent = "Blur screens";
       $("blurSub").textContent = "Fades to blurry over 1 second";
       updateGlitchUi(false);
       $("discoBtn").classList.remove("on");
-      $("discoLabel").textContent = "Disco all pages";
+      $("discoLabel").textContent = "Disco";
       $("discoSub").textContent = "Strobing party colors until you stop it";
       $("nowText").textContent = "Checking...";
       $("nowText").classList.add("empty");
@@ -2337,7 +2373,7 @@
         readRecent();
         renderRecent();
         setStatus("");
-        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startBoostWatch(); loadAccounts(); startWho(); }
+        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startBoostWatch(); loadAccounts(); startWho(); fxStart(); }
         startTraffic();
         startVisits();
         startMsgWatch();
@@ -2595,6 +2631,7 @@
       if (stopWho) stopWho();
       const off = onValue(ref(db, "whoOnline"), (snap) => {
         online = snap.val() || {};
+        renderPeople();
         renderAccounts();
       }, () => { $("whoNote").textContent = "Can't read who is online. Publish the new database rules."; });
       const tick = setInterval(renderAccounts, 20000);   // so somebody who left drops off the list
@@ -2699,20 +2736,118 @@
       updateSendCooldown();
     }
 
+    // Everyone is an explicit mode. A manual selection never expands on a new join.
+    const fxPicked=new Set();
+    let fxEveryone=true, guestRows={}, fxPeople=[], stopGuests=null;
+    function fxReset() {
+      if(stopGuests)stopGuests();
+      stopGuests=null; fxPicked.clear(); fxEveryone=true; guestRows={}; fxPeople=[];
+      $("fxPeople").replaceChildren(); $("fxSearch").value="";
+      $("fxSummary").textContent="Everyone";
+    }
+    function fxStart(){
+      fxReset();
+      const off=onValue(ref(db,"effectGuests"),snap=>{
+        guestRows=snap.val()||{}; renderPeople();
+      },()=>{ $("fxFeedback").textContent="Guest list unavailable. Refresh the panel."; });
+      const timer=setInterval(renderPeople,15000);
+      stopGuests=()=>{off();clearInterval(timer);};
+    }
+    function fxCount(){
+      const n=fxPeople.filter(a=>fxEveryone||fxPicked.has(a.fx)).length;
+      const label=fxEveryone?"Everyone · "+n+" online":n+" of "+fxPeople.length+" selected";
+      $("fxSummary").textContent=label;
+      $("flashAudience").textContent=label;
+      $("fxFeedback").textContent=!n&&!fxEveryone?"Select at least one person to send an effect.":"";
+    }
+    function renderPeople(){
+      if(role!=="admin")return;
+      const rows=new Map();
+      for(const [uid,v] of Object.entries(online)){
+        if(onlineNow(uid) && /^u[a-f0-9]{32}$/.test(v.fx))rows.set(v.fx,{...v,guest:false});
+      }
+      for(const v of Object.values(guestRows)){
+        if(v && /^g[a-f0-9]{32}$/.test(v.fx) && Math.abs(serverNow()-v.t)<110000)rows.set(v.fx,{...v,guest:true});
+      }
+      fxPeople=[...rows.values()].sort((a,b)=>Number(a.guest)-Number(b.guest)||a.n.localeCompare(b.n));
+      const q=$("fxSearch").value.trim().toLowerCase(), list=$("fxPeople");
+      const focus=document.activeElement?.dataset?.fx;
+      const scroll=list.scrollTop;
+      const frag=document.createDocumentFragment();
+      for(const person of fxPeople){
+        const name=person.n, page=pageLabel(person.p);
+        if(q && !(name+" "+page).toLowerCase().includes(q))continue;
+        const label=el("label","fxPerson");
+        const desc=el("span","");
+        desc.append(el("strong","",name),el("small","", (person.guest?"Guest · "+person.fx.slice(-4):"Account")+" · "+page));
+        const toggle=el("input","");
+        toggle.type="checkbox";toggle.setAttribute("role","switch");toggle.dataset.fx=person.fx;
+        toggle.checked=fxEveryone||fxPicked.has(person.fx);
+        toggle.onchange=()=>{
+          if(fxEveryone){fxEveryone=false;fxPeople.forEach(a=>fxPicked.add(a.fx));}
+          if(toggle.checked)fxPicked.add(person.fx);else fxPicked.delete(person.fx);
+          fxCount();
+        };
+        label.append(desc,toggle);frag.append(label);
+      }
+      if(!frag.childNodes.length)frag.append(el("div","hint",q?"No matching players.":"Waiting for online players…"));
+      list.replaceChildren(frag);list.scrollTop=scroll;
+      if(focus)Array.from(list.querySelectorAll("input")).find(e=>e.dataset.fx===focus)?.focus({preventScroll:true});
+      fxCount();
+    }
+    $("fxAll").onclick=()=>{fxEveryone=true;fxPicked.clear();renderPeople();};
+    $("fxNone").onclick=()=>{fxEveryone=false;fxPicked.clear();renderPeople();};
+    $("fxSearch").oninput=renderPeople;
+    function audience(){
+      if(fxEveryone)return null;
+      const ids=fxPeople.filter(v=>fxPicked.has(v.fx)).map(v=>v.fx).join(",");
+      if(!ids || ids.length>12000){
+        const note=ids?"Choose fewer people or use Select all.":"Select at least one person first.";
+        $("fxFeedback").textContent=note;setStatus(note,"err");return false;
+      }
+      return ids;
+    }
+    function sendEffect(file,label){
+      if(role!=="admin")return;
+      const ids=audience();
+      if(ids===false)return;
+      const data=ids?{file:"fx:targeted",selectedFile:file,audience:ids,id:Date.now()}:{file,id:Date.now()};
+      return publish("sound",data,label+" sent to "+(ids?ids.split(",").length+" selected":"everyone")+".",soundDenied);
+    }
+    function ongoing(kind){
+      return msgState?.[kind]===true || !!msgState?.[kind+"For"];
+    }
+    function toggleEffect(kind,label){
+      if(role!=="admin")return;
+      const enable=!ongoing(kind);
+      const ids=enable?audience():null;
+      if(ids===false)return;
+      const data={text:"",id:Date.now(),...msgState};
+      delete data[kind];delete data[kind+"For"];
+      if(enable) {
+        if(ids)data[kind+"For"]=ids;
+        else data[kind]=true;
+      }
+      return publish("message",data,label+(enable?" on.":" off."));
+    }
+    function keepEffect(kind){
+      if(msgState?.[kind+"For"])return {[kind+"For"]:msgState[kind+"For"]};
+      return msgState?.[kind]===true?{[kind]:true}:{};
+    }
     // ----- lock: stored inside message/public as "locked", so sending or clearing a
     // message keeps whatever lock state is currently set -----
     let msgState = null;   // latest message/public value
     let stopMsg = null;    // call this to stop watching it
-    const isLocked = () => !!(msgState && msgState.locked === true);
-    const isBlurred = () => !!(msgState && msgState.blur === true);
-    const isRepeating = () => msgState?.glitchLoop === true;
+    const isLocked = () => ongoing("locked");
+    const isBlurred = () => ongoing("blur");
+    const isRepeating = () => ongoing("glitchLoop");
     function updateGlitchUi(ready) {
       const active = ready && isRepeating();
       $("glitchRepeat").disabled = !ready;
       $("glitchRepeat").setAttribute("aria-checked", String(active));
       $("glitchRepeatText").textContent = active ? "Loop on" : "Loop off";
     }
-    const isDisco = () => !!(msgState && msgState.disco === true);
+    const isDisco = () => ongoing("disco");
 
     function updateLockUi() {
       const on = isLocked();
@@ -2721,7 +2856,7 @@
       lockReset();       // puts the label back (Lock / Unlock) and drops a half-finished confirm
       $("lockChip").classList.toggle("hidden", !on);      // visible from every tab
       $("lockState").textContent = on
-        ? "Pages are LOCKED (black screen), the menu too. To get back here from the locked menu, press and hold its bottom left corner."
+        ? "The lock is active for the original audience. Hold the bottom left corner of a locked menu to return here."
         : "Pages are unlocked.";
     }
 
@@ -2730,14 +2865,14 @@
     function updateBlurUi() {
       const on = isBlurred();
       $("blurBtn").classList.toggle("on", on);
-      $("blurLabel").textContent = on ? "Unblur all pages" : "Blur all pages";
+      $("blurLabel").textContent = on ? "Stop blur" : "Blur screens";
       $("blurSub").textContent = on ? "Blurry now. Fades back out over 1 second" : "Fades to blurry over 1 second";
       updateFxDot();
     }
     function updateDiscoUi() {
       const on = isDisco();
       $("discoBtn").classList.toggle("on", on);
-      $("discoLabel").textContent = on ? "Stop disco" : "Disco all pages";
+      $("discoLabel").textContent = on ? "Stop disco" : "Disco";
       $("discoSub").textContent = on ? "Disco is on. Tap to stop it" : "Strobing party colors until you stop it";
       updateFxDot();
     }
@@ -2771,11 +2906,8 @@
       );
     }
 
-    const keepLock = () => (msgState && typeof msgState.locked === "boolean" ? { locked: msgState.locked } : {});
-    const keepBlur = () => (isBlurred() ? { blur: true } : {});   // only written while it's on
-    const keepDisco = () => (isDisco() ? { disco: true } : {});
-    const keepGlitch = () => isRepeating() ? { glitchLoop: true } : {};
-    const keepFx = () => Object.assign(keepBlur(), keepDisco(), keepGlitch());
+    const keepLock = () => keepEffect("locked");
+    const keepFx = () => Object.assign({},keepEffect("blur"),keepEffect("disco"),keepEffect("glitchLoop"));
 
     // Buttons that are easy to hit by accident ask for a second tap: the first one turns the button red and
     // says "Tap again to confirm", and it goes back to normal after 3 seconds. needsConfirm() can say a
@@ -2800,21 +2932,8 @@
       return reset;
     }
 
-    const lockReset = twoTap(
-      $("lockBtn"),
-      () => (isLocked() ? "Unlock all pages" : "Lock all pages"),
-      () => !isLocked(),
-      () => {
-        const cur = msgState || {};
-        const next = !isLocked();
-        publish(
-          "message",
-          Object.assign({ text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now(), locked: next }, keepFx()),
-          next ? "Pages locked." : "Pages unlocked.",
-          "Rejected. The database rules may need to allow a \"locked\" field in message/public."
-        );
-      }
-    );
+    const lockReset = twoTap($("lockBtn"),()=>isLocked()?"Unlock screens":"Lock screens",
+      ()=>!isLocked(),()=>toggleEffect("locked","Lock"));
 
     let sendingNow = false;
     $("sendBtn").addEventListener("click", async () => {
@@ -3428,7 +3547,7 @@
         b.addEventListener("click", () => {
           if (role !== "admin") return;
           if (renaming) { renameFlash(name); return; }
-          publish("sound", { file: FLASH_SIGNAL + name + ".mp3", id: Date.now() }, "Flashed " + name + " on all pages!", soundDenied);
+          sendEffect(FLASH_SIGNAL + name + ".mp3",name);
         });
         list.appendChild(b);
       });
@@ -4397,79 +4516,12 @@
       else setStatus("Some of it didn't go through. Check your connection and try again.", "err");
     });
 
-    // Jumpscare: sends jumpscare.mp3 to everyone through the sound node. Every page shows the
-    // picture for as long as the audio lasts. "Stop sound" cuts it short.
-    twoTap(
-      $("jumpscareBtn"),
-      () => "Jumpscare everyone",
-      () => true,
-      () => publish("sound", { file: JUMPSCARE_AUDIO, id: Date.now() }, "Jumpscare sent to everyone!", soundDenied)
-    );
-
-    // Glitch: a silent visual hiccup on every page. It travels through the sound node like the
-    // jumpscare, so no database rule changes are needed. A sound that is playing carries on.
-    $("glitchBtn").addEventListener("click", () => {
-      if (role !== "admin") return;
-      publish("sound", { file: GLITCH_SIGNAL, id: Date.now() }, "Glitch sent to all pages!", soundDenied);
-    });
-
-    $("glitchRepeat").addEventListener("click", async () => {
-      if (role !== "admin" || $("glitchRepeat").disabled) return;
-      const next = !isRepeating();
-      try {
-        if (!msgState) {
-          await publish("message", { text: "", id: Date.now(), glitchLoop: true }, "Continuous glitch on.");
-          return;
-        }
-        // Change just this flag so a concurrent notice or effect stays intact.
-        const direct=()=>withTimeout(set(ref(db, "message/public/glitchLoop"), next ? true : null), 8000);
-        await (window.JXRealtime ? JXRealtime.publish(auth?.currentUser,"glitchLoop",next?true:null,key,direct) : direct());
-        setStatus(next ? "Continuous glitch on." : "Continuous glitch off.", "ok");
-      } catch { setStatus("Could not confirm the glitch toggle. Check the connection.", "err"); }
-    });
-
-    // Blink: every page's screen shuts like an eye and opens again. Sent the same way as the glitch.
-    $("blinkBtn").addEventListener("click", () => {
-      if (role !== "admin") return;
-      publish("sound", { file: BLINK_SIGNAL, id: Date.now() }, "Blink sent to all pages!", soundDenied);
-    });
-
-    // Disco: one tap puts every page into strobing disco mode (the whole screen jumps from colour to colour
-    // with spotlight beams, 2.5 flashes a second), the next tap ends it. Like the blur it stays on, so it is kept
-    // in message/public as "disco": true, which means new pages that open while it's on strobe too.
-    // Switching it off leaves the field out.
-    $("discoBtn").addEventListener("click", () => {
-      if (role !== "admin") return;
-      const cur = msgState || {};
-      const next = !isDisco();
-      const data = { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now() };
-      Object.assign(data, keepLock(), keepBlur(), keepGlitch());
-      if (next) data.disco = true;
-      publish(
-        "message",
-        data,
-        next ? "Disco on." : "Disco off.",
-        "Rejected. The database rules may need to allow a \"disco\" field in message/public, the same way as \"locked\" and \"blur\"."
-      );
-    });
-
-    // Blur: one tap fades every page's screen to blurry over 1 second, the next tap fades it back out.
-    // Unlike glitch and blink it stays on, so it is kept in message/public as "blur": true (like "locked"),
-    // which means new pages that open while it's on are blurry too. Switching it off leaves the field out.
-    $("blurBtn").addEventListener("click", () => {
-      if (role !== "admin") return;
-      const cur = msgState || {};
-      const next = !isBlurred();
-      const data = { text: cur.text || "", id: typeof cur.id === "number" ? cur.id : Date.now() };
-      Object.assign(data, keepLock(), keepDisco(), keepGlitch());
-      if (next) data.blur = true;
-      publish(
-        "message",
-        data,
-        next ? "Blur on. Pages fade to blurry over 1 second." : "Blur off. Pages fade back to normal over 1 second.",
-        "Rejected. The database rules may need to allow a \"blur\" field in message/public, the same way as \"locked\"."
-      );
-    });
+    twoTap($("jumpscareBtn"),()=>"Jumpscare",()=>true,()=>sendEffect(JUMPSCARE_AUDIO,"Jumpscare"));
+    $("glitchBtn").onclick=()=>sendEffect(GLITCH_SIGNAL,"Glitch");
+    $("blinkBtn").onclick=()=>sendEffect(BLINK_SIGNAL,"Blink");
+    $("glitchRepeat").onclick=()=>toggleEffect("glitchLoop","Continuous glitch");
+    $("discoBtn").onclick=()=>toggleEffect("disco","Disco");
+    $("blurBtn").onclick=()=>toggleEffect("blur","Blur");
 
     // go straight in when this browser is already logged in to an account with access
     unlock();
