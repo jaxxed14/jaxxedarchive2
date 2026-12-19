@@ -2166,7 +2166,7 @@ function riftWinner(g,dt) {
   }
   const f=r.victor;
   f.elapsed+=dt;
-  const u=f.flight=clamp((f.elapsed-.06)/.72,0,1);
+  const u=f.flight=clamp(f.elapsed-.06,0,1);
   if(r.t<.33){
     if(r.x<205)f.sideOut=1;
     if(r.x>WW-205)f.sideOut=-1;
