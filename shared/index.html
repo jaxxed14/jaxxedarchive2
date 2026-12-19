@@ -2401,7 +2401,7 @@
       if (!owner) box.append(el("div", "hint", "Only the owner can change accounts."));
       if (a.id !== OWNER_UID && owner) {
         const banned = !!bans[a.id];
-        const info = el("div", "hint", "Checking site-wide IP protection...");
+        const info = el("div", "hint", "Checking linked browsers…");
         box.append(info);
         const endpoint = "https://jaxxedarchive.pages.dev/api/access";
         fetch(endpoint, { method: "POST", redirect: "error", cache: "no-store" }).then(probe => {
@@ -2413,9 +2413,9 @@
           if (!response.ok) throw Error();
           const status = await response.json();
           info.textContent = status.linked
-            ? "Site-wide ban includes linked IPs. Everyone sharing an IP may lose access. Unban releases this account's restrictions."
-            : "No IP linked yet. A site ban also blocks the next IP verified for this account.";
-        }).catch(() => { info.textContent = "IP protection unavailable or unverified. Account bans still apply site-wide."; });
+            ? "Bans apply to this account and its linked browser profiles. Other devices on the same Wi-Fi stay online."
+            : "No browser linked yet. Signing in with this banned account will block that browser profile.";
+        }).catch(() => { info.textContent = "Browser link status unavailable. Account bans still apply site-wide."; });
         const label = el("label", "hint", "Ban reason (optional)");
         const reason = el("input");
         reason.type = "text";
@@ -2425,7 +2425,7 @@
         reason.value = reasonDrafts.get(a.id) ?? (banned ? reasons[a.id] || "" : "");
         reason.oninput = () => reasonDrafts.set(a.id, reason.value);
         label.append(reason);
-        box.append(label, el("div", "hint", "Visible on blocked networks. Leave out personal details."),
+        box.append(label, el("div", "hint", "Visible on blocked browsers. Leave out personal details."),
           actionButton("Prohibited name", false, () => {
             reason.value = "Prohibited name";
             reason.oninput();
@@ -2437,7 +2437,7 @@
           reasons[a.id] = value;
           reasonDrafts.delete(a.id);
         })));
-        box.append(actionButton(banned ? "Unban" : "Ban site-wide", !banned, () => act(banned ? a.name + " is unbanned." : a.name + " is banned.", async () => {
+        box.append(actionButton(banned ? "Unban" : "Ban account + device", !banned, () => act(banned ? a.name + " is unbanned." : a.name + " is banned.", async () => {
           const stamp = banned ? null : Date.now();
           const value = banned ? null : reason.value.trim() || null;
           await update(ref(db), { ["bans/" + a.id]: stamp, ["banReasons/" + a.id]: value });

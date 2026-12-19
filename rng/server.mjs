@@ -1,4 +1,4 @@
-import { accountFor, allowed, denied } from '../moderation/access.mjs';
+import { accountFor, allowed, denied, deviceFor } from '../moderation/access.mjs';
 
 export const HOUR = 3600000;
 // One entry per player: the board ranks each player's latest roll, so a new roll replaces the old one.
@@ -52,7 +52,7 @@ export async function rng({request,env}) {
   const origin = request.headers.get('Origin');
   if (origin && !allowed.has(origin)) return new Response(null,{status:403});
   const headers = { 'Cache-Control':'no-store', 'Vary':'Origin',
-    'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization' };
+    'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization, X-JX-Device' };
   if (origin) headers['Access-Control-Allow-Origin'] = origin;
   const json = (data,status=200) => Response.json(data,{headers,status});
   if (request.method === 'OPTIONS') return new Response(null,{status:204,headers});
@@ -66,7 +66,7 @@ export async function rng({request,env}) {
     const profile = await accountFor(request.headers.get('Authorization') || '');
     if (!profile) return json({error:'Sign in again to play.'},401);
     const {uid,email,displayName} = profile;
-    if (await denied(env.ACCESS,request.headers.get('CF-Connecting-IP'),uid)) return json({error:'Site access blocked.'},403);
+    if (await denied(env.ACCESS,deviceFor(request),uid)) return json({error:'Site access blocked.'},403);
     // Accept the verified account username, never a client-provided leaderboard name.
     const login = /^([a-z0-9_]{1,20})@players\.inkriot\.example$/i.exec(email||'')?.[1];
     if (!login) return json({error:'Use a Jaxxed Archive player account.'},403);

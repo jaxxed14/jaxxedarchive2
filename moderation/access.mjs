@@ -6,14 +6,21 @@ const valid = id => /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 const month = 30 * 86400000;
 const utf8 = new TextEncoder();
 
-async function networkKey(ip, db) {
-  if (!ip) throw Error('Address unavailable');
+// Only a per-origin browser token can select a device. Never fall back to an address.
+export function deviceFor(request) {
+  const cookie = /(?:^|;\s*)__Host-jxDevice=([a-f0-9]{64})(?:;|$)/.exec(request.headers.get('Cookie') || '');
+  const key = cookie?.[1] || request.headers.get('X-JX-Device');
+  return /^[a-f0-9]{64}$/.test(key || '') ? key : null;
+}
+
+async function deviceKey(device, db) {
   const salt = await db.prepare('SELECT salt FROM settings WHERE id=1').first('salt');
   if (!salt) throw Error('Missing configuration');
   const key = await crypto.subtle.importKey('raw', utf8.encode(salt),
     { name:'HMAC', hash:'SHA-256' }, false, ['sign']);
-  const hash = await crypto.subtle.sign('HMAC',key,utf8.encode(ip));
-  return btoa(String.fromCharCode(...new Uint8Array(hash)));
+  const hash = await crypto.subtle.sign('HMAC',key,utf8.encode(device));
+  // The existing D1 column stores opaque keys. Legacy address hashes never have this prefix.
+  return 'device:' + btoa(String.fromCharCode(...new Uint8Array(hash)));
 }
 
 export async function accountFor(header) {
@@ -39,15 +46,15 @@ async function active(uid, seen) {
   return !!ban && seen >= Number(ban) - month;
 }
 
-export async function denied(db, ip, uid, detail) {
-  const network = await networkKey(ip,db);
-  const {results} = await db.prepare('SELECT uid,seen FROM visits WHERE network=? ORDER BY seen DESC').bind(network).all();
+export async function denied(db, device, uid, detail) {
+  const key = device ? await deviceKey(device,db) : null;
+  const {results} = key ? await db.prepare('SELECT uid,seen FROM visits WHERE network=? ORDER BY seen DESC').bind(key).all() : {results:[]};
   const now = Date.now();
   if (uid && uid !== owner) {
     const row = results.find(r => r.uid === uid);
     if (!row || now - row.seen > 3600000) {
-      await db.prepare('INSERT INTO visits(network,uid,seen) VALUES (?,?,?) ON CONFLICT(network,uid) DO UPDATE SET seen=excluded.seen')
-        .bind(network,uid,now).run();
+      if (key) await db.prepare('INSERT INTO visits(network,uid,seen) VALUES (?,?,?) ON CONFLICT(network,uid) DO UPDATE SET seen=excluded.seen')
+        .bind(key,uid,now).run();
       if (row) row.seen = now;
       else results.unshift({uid,seen:now});
     }
@@ -75,7 +82,7 @@ export async function denied(db, ip, uid, detail) {
 const page = reason => `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="30">
 <title>You are banned</title><body style="background:#101115;color:white;text-align:center;padding:15vh 5%;font:16px/1.6 system-ui">
-<h1>You are banned</h1><p>Access to Jaxxed Archive is blocked for this network.</p>
+<h1>You are banned</h1><p>Access to Jaxxed Archive is blocked on this browser.</p>
 ${reason ? '<p style="overflow-wrap:anywhere"><strong>Reason: </strong>' + reason.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;') + '</p>' : ''}
 <p>This page checks again every 30 seconds.</p><a style="color:#add8ff" href="/">Check now</a></body></html>`;
 
@@ -92,7 +99,7 @@ export async function access({request,env,next}) {
       const origin = request.headers.get('Origin');
       if (origin && !allowed.has(origin)) return reply(400);
       if (origin) headers['Access-Control-Allow-Origin'] = origin;
-      headers['Access-Control-Allow-Headers'] = 'Authorization';
+      headers['Access-Control-Allow-Headers'] = 'Authorization, X-JX-Device';
       headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
       headers['Access-Control-Expose-Headers'] = 'X-JX-Access';
       if (request.method === 'OPTIONS') return reply(204);
@@ -106,15 +113,18 @@ export async function access({request,env,next}) {
       if (url.searchParams.has('status')) {
         const target = url.searchParams.get('status');
         if (uid !== owner || !valid(target)) return reply(401);
-        const seen = await db.prepare('SELECT MAX(seen) AS seen FROM visits WHERE uid=?').bind(target).first('seen');
+        const seen = await db.prepare("SELECT MAX(seen) AS seen FROM visits WHERE uid=? AND network LIKE 'device:%'").bind(target).first('seen');
         const linked = !!seen && (seen >= Date.now()-month || await active(target,seen));
         return Response.json({linked},{headers});
       }
     }
     const detail = {};
-    const blocked = await denied(db,request.headers.get('CF-Connecting-IP'),uid,detail);
+    const device = deviceFor(request);
+    if (!api && !device) return next();
+    const blocked = await denied(db,device,uid,detail);
     if (api) {
       headers['X-JX-Access'] = '1';
+      detail.scope = 'device';
       return blocked ? Response.json(detail,{status:403,headers}) : reply(204);
     }
     if (!blocked) return next();

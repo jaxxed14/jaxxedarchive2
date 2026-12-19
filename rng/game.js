@@ -169,6 +169,7 @@
     if(authUser){
       const current=firebase.app('inkriot').auth().currentUser;
       if(!current||authUser.uid!==current.uid)throw Error('Account changed. Please try again.');
+      if(window.jxDeviceId)headers['X-JX-Device']=window.jxDeviceId;
       headers.Authorization='Bearer '+await current.getIdToken();
     }
     const response=await fetch(api+query,{method:authUser?'POST':'GET',headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(16000)});

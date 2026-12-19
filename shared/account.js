@@ -54,6 +54,22 @@
     modRefs.push(r);
   }
   var shell = document.currentScript && document.currentScript.hasAttribute('data-site-access');
+  // Same-origin frames share one random browser ID, independent of account and Wi-Fi.
+  function browserId() {
+    var cookie = /(?:^|;\s*)__Host-jxDevice=([a-f0-9]{64})(?:;|$)/.exec(document.cookie || '');
+    var id = (cookie && cookie[1]) || get('l', 'jxDeviceV1');
+    if (!/^[a-f0-9]{64}$/.test(id || '')) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(32)), function (b) {
+        return b.toString(16).padStart(2, '0');
+      }).join('');
+    }
+    put('l', 'jxDeviceV1', id);
+    try { document.cookie = '__Host-jxDevice=' + id + '; Path=/; Secure; SameSite=Lax; Max-Age=31536000'; } catch (_) {}
+    return id;
+  }
+  var deviceId;
+  try { deviceId = browserId(); } catch (_) {}
+  window.jxDeviceId = deviceId;
   var wall, generation = 0, retry;
   function blocked() {
     if (wall) return;
@@ -108,9 +124,9 @@
       });
     });
     var enabled;
-    if (shell || u) checkNetwork();
+    if (shell || u) checkDevice();
     if (shell) return;
-    async function checkNetwork() {
+    async function checkDevice() {
       try {
         var endpoint = 'https://jaxxedarchive.pages.dev/api/access';
         if (u && !enabled) {
@@ -118,7 +134,7 @@
           if (probe.headers.get('X-JX-Access') !== '1') throw Error('Unavailable');
           enabled = true;
         }
-        var headers = {};
+        var headers = deviceId ? { "X-JX-Device": deviceId } : {};
         if (u && AUTH.currentUser) headers.Authorization = 'Bearer ' + await AUTH.currentUser.getIdToken();
         if (current !== generation) return;
         var response = await fetch(endpoint, { method: 'POST', headers: headers, cache: 'no-store', redirect: 'error' });
@@ -127,15 +143,17 @@
         if (response.status === 403) {
           var detail = await response.json().catch(function () { return null; });
           if (current !== generation) return;
-          reasons.set('network', detail && detail.reason);
-          denied.add('network');
+          if (detail && detail.scope === 'device') {
+            reasons.set('device', detail.reason);
+            denied.add('device');
+          }
         }
-        else if (response.ok) denied.delete('network');
+        else if (response.ok) denied.delete('device');
         render();
       } catch (_) {
         if (current !== generation) return;
       }
-      retry = setTimeout(checkNetwork, wall ? 15000 : 120000);
+      retry = setTimeout(checkDevice, wall ? 15000 : 120000);
     }
     if (!u) return;
     DB.ref('directory/' + u.uid).set({ name: u.name, seen: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
