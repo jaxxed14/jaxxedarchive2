@@ -22,10 +22,11 @@ main{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(340px,1fr);gap:2
 .stage{position:relative;height:clamp(306px,53vh,580px);isolation:isolate;display:grid;place-items:center;overflow:hidden;touch-action:pan-y}
 #sphere,#fx{position:absolute;pointer-events:none;width:100%;height:100%;object-fit:contain}
 #sphere{mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 135%)}
-#display,#reaction,#trail{position:absolute;text-align:center;pointer-events:none}
+#display,#reaction,#rarity,#trail{position:absolute;text-align:center;pointer-events:none}
 #display{top:50%;left:50%;transform:translate(-50%,-50%);font:900 clamp(84px,17vh,180px)/1 'Arial Black',Arial,sans-serif;color:#fff;text-shadow:0 0 20px #6ccaff,0 0 68px #5d6fff;font-variant-numeric:tabular-nums}
 #display.final{letter-spacing:-.05em;max-width:94%;overflow-wrap:anywhere;pointer-events:auto;text-shadow:0 0 18px #429fff,0 4px 22px #020820;line-height:1.12}
 #reaction{top:21%;font-size:clamp(11px,1.4vw,16px);color:var(--ice);font-weight:900;text-transform:uppercase;letter-spacing:.17em;text-shadow:0 2px 9px #000,0 0 4px #000}
+#rarity{top:calc(21% + 2.1em);font-size:clamp(12px,1.5vw,17px);color:#fff;font-weight:800;letter-spacing:.06em;font-variant-numeric:tabular-nums;text-shadow:0 2px 9px #000,0 0 4px #000}
 #trail{top:72%;color:#bfdbff;font:600 17px ui-monospace,monospace;letter-spacing:.18em;max-width:92%;overflow-wrap:anywhere}
 .console{display:grid;justify-items:center;gap:10px;padding:10px 16px 19px}
 #roll{position:relative;min-height:60px;width:min(100%,354px);font-size:21px;letter-spacing:.02em;background:linear-gradient(113deg,#98ffe6,#78deff 65%,#abb4ff);color:#091333;border:1px solid #cefff7;border-radius:18px;box-shadow:0 0 34px #4fdef540,inset 0 -4px 0 #17286b30;transition:transform .2s,box-shadow .2s}

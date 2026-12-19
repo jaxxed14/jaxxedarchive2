@@ -14,6 +14,21 @@
   const owner=()=>!!player && player.uid===JXAccount.OWNER_UID;
   // Keep arbitrary precision in the input. Abbreviate only the final overlay.
   const fmt = value => value && value.length>108 ? value.slice(0,12)+'…'+value.slice(-10) : value ? value.replace(/\B(?=(\d{3})+\.)/g,',') : '—';
+  // Chance of rolling this number or higher, from the same rules the server uses
+  // (first digit 1-9, each extra digit 40%, up to 100 whole digits, then 3 decimals).
+  function rarity(value) {
+    const n=value.indexOf('.');
+    const lead=value.replace('.','').slice(0,15).padEnd(15,'0');
+    const frac=((+lead[0]-1)+Number('0.'+lead.slice(1)))/9;
+    const longer=n>=100?0:Math.pow(.4,n);
+    const odds=1/(longer+Math.pow(.4,n-1)*.6*(1-frac));
+    if(!isFinite(odds))return '';
+    if(odds<1.05)return 'Every roll';
+    if(odds<1e6)return '1 in '+(odds<10?odds.toFixed(1).replace(/\.0$/,''):Math.round(odds).toLocaleString());
+    const exp=Math.floor(Math.log10(odds)), m=(odds/Math.pow(10,exp)).toFixed(1).replace(/\.0$/,'');
+    const sup=String(exp).replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+    return '1 in '+m+' × 10'+sup;
+  }
   function status(s) { $('status').textContent=s; }
   function text(id,s) { const el=$(id); if(el.textContent!==s) el.textContent=s; }
 
@@ -106,7 +121,7 @@
 
   function idle() {
     finalText='';display.className='';display.style.cssText='';display.textContent='';
-    text('trail','');text('reaction','');$('sphere').style.filter='';$('sphere').src='orbit.svg';
+    text('trail','');text('reaction','');text('rarity','');$('sphere').style.filter='';$('sphere').src='orbit.svg';
     display.getAnimations().forEach(a=>a.cancel());rings=[];motes=[];
   }
   function fit(str){
@@ -124,6 +139,7 @@
     finalText=fmt(value);display.className='final';display.textContent=finalText;fit(finalText);
     text('trail','');text('reaction',tier===12&&digits>13 ? digits+' digits' : levels[tier]);
     $('reaction').style.color=color;
+    text('rarity',rarity(value));
     if(!celebrate)return;
     if(motion()) display.animate([{opacity:0,scale:'.66'},{opacity:1,scale:'1.06',offset:.62},{scale:'1'}],{duration:480,easing:'cubic-bezier(.22,.8,.25,1)'});
     burst(1+tier*.8,color);
@@ -189,6 +205,7 @@
       const row=document.createElement('div'),num=document.createElement('strong'),when=document.createElement('span');
       row.className='rr'+(i?'':' newest');
       num.textContent=fmt(r.value);
+      num.title=rarity(r.value);
       when.textContent=new Date(r.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
       row.append(num,when);fragment.appendChild(row);
     });
