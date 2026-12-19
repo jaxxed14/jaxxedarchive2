@@ -2166,20 +2166,24 @@ function riftWinner(g,dt) {
   }
   const f=r.victor;
   f.elapsed+=dt;
-  const u=f.flight=clamp(f.elapsed-.06,0,1);
+  const u=f.flight=clamp((f.elapsed-.06)/1.18,0,1);
+  const settle=clamp((f.elapsed-1.04)/.52,0,1);
+  const rebound=Math.sin(Math.PI*settle)**2;
   if(r.t<.33){
     if(r.x<205)f.sideOut=1;
     if(r.x>WW-205)f.sideOut=-1;
   }
   const dir=f.sideOut;
   const toX=clamp(dir<0?Math.min(f.startX-146,r.x-212):Math.max(f.startX+146,r.x+212),47,WW-47);
-  const progress=u*u*(3-2*u);
-  f.x=lerp(f.startX,toX,progress);
+  const progress=u*u*(3-2*u)+.8*u*u*(1-u)*(1-u);
+  f.x=clamp(lerp(f.startX,toX,progress)+dir*6*rebound,42,WW-42);
   const lift=Math.min(138,Math.max(40,f.startY-182));
-  f.y=lerp(f.startY,FLOOR,u*u)-4*lift*u*(1-u);
+  const arc=u-.44*Math.sin(2*Math.PI*u)/(2*Math.PI);
+  f.y=lerp(f.startY,FLOOR,arc*arc)-4*lift*arc*(1-arc)+7*rebound;
   f.face=-dir;
   // Draw in toward the hips to spin faster, then open up before landing.
-  f.spin=dir*2*Math.PI*(u-Math.sin(2*Math.PI*u)/(2*Math.PI)*.74);
+  const turn=u*u*(3-2*u);
+  f.spin=dir*(2*Math.PI*(turn+.55*u*u*(1-u)*(1-u))+.105*rebound);
   if(u===1 && !f.settled) {
     f.settled=true;
     tone(196,.25,'sine',.075,0,392);
@@ -2675,7 +2679,7 @@ function drawStick(c, f, time, dt) {
   c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(f.x, groundY(f.x, f.y) + 4, 28 * (1 - Math.min(.6, (groundY(f.x, f.y) - f.y + lev) / 300)), 6, 0, 0, 7); c.fill();
   if (f.owner) levFloor(c, f, time);
   c.translate(f.x, f.y - lev);
-  if(f.spin && f.flight<1) { c.translate(0,-57); c.rotate(f.spin); c.translate(0,57); }
+  if(f.spin && f.elapsed<1.56) { c.translate(0,-57); c.rotate(f.spin); c.translate(0,57); }
   c.scale(f.face, 1);
   if (f.owner) levRunes(c, f, time, true);
   if (f.inv > 0 && f.act !== 'dash') c.globalAlpha = .55 + .45 * Math.sin(time * 40);
