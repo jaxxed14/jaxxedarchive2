@@ -2151,6 +2151,16 @@ function stepRift(g,dt) {
   }
 }
 // Keep the victory choreography separate from network and combat positions.
+function flipBlend(t) {
+  t=clamp(t,0,1);
+  return t*t*t*(10+t*(-15+6*t));
+}
+// Integrate cosine acceleration ramps for a smooth entry, steady spin and soft exit.
+function flipTravel(t) {
+  const ramp=.28, d=Math.min(t,1-t);
+  const part=d<ramp ? (d-ramp*Math.sin(Math.PI*d/ramp)/Math.PI)/2 : d-ramp/2;
+  return t<.5 ? part/(1-ramp) : 1-part/(1-ramp);
+}
 function riftWinner(g,dt) {
   const victim=g.riftTarget, r=victim?.rift;
   if (!r) return;
@@ -2166,8 +2176,8 @@ function riftWinner(g,dt) {
   }
   const f=r.victor;
   f.elapsed+=dt;
-  const u=f.flight=clamp((f.elapsed-.06)/1.18,0,1);
-  const settle=clamp((f.elapsed-1.04)/.52,0,1);
+  const u=f.flight=clamp(f.elapsed/.75,0,1);
+  const settle=clamp((f.elapsed-.64)/.36,0,1);
   const rebound=Math.sin(Math.PI*settle)**2;
   if(r.t<.33){
     if(r.x<205)f.sideOut=1;
@@ -2175,15 +2185,15 @@ function riftWinner(g,dt) {
   }
   const dir=f.sideOut;
   const toX=clamp(dir<0?Math.min(f.startX-146,r.x-212):Math.max(f.startX+146,r.x+212),47,WW-47);
-  const progress=u*u*(3-2*u)+.8*u*u*(1-u)*(1-u);
+  const progress=flipTravel(u);
   f.x=clamp(lerp(f.startX,toX,progress)+dir*6*rebound,42,WW-42);
   const lift=Math.min(138,Math.max(40,f.startY-182));
-  const arc=u-.44*Math.sin(2*Math.PI*u)/(2*Math.PI);
+  const arc=u*u*(3-2*u);
   f.y=lerp(f.startY,FLOOR,arc*arc)-4*lift*arc*(1-arc)+7*rebound;
   f.face=-dir;
   // Draw in toward the hips to spin faster, then open up before landing.
-  const turn=u*u*(3-2*u);
-  f.spin=dir*(2*Math.PI*(turn+.55*u*u*(1-u)*(1-u))+.105*rebound);
+  const turn=progress;
+  f.spin=dir*(2*Math.PI*turn+.105*rebound);
   if(u===1 && !f.settled) {
     f.settled=true;
     tone(196,.25,'sine',.075,0,392);
@@ -2651,8 +2661,8 @@ function drawStick(c, f, time, dt) {
     const u=f.flight;
     const tuck=P(.36,5,[.6,1.34],[.35,1.19],[1.85,-.18],[1.48,-.48],1.2);
     const reach=P(-.18,1,[2.75,3.1],[-1.88,-2.64],[.35,-.27],[-.22,-.65],2.8);
-    const curl=clamp(Math.min((u-.06)/.23,(.88-u)/.21),0,1);
-    want=mix(mix(reach,tuck,curl),want,clamp((u-.75)*4,0,1));
+    const curl=flipBlend((u-.03)/.28)*flipBlend((.85-u)/.24);
+    want=mix(mix(reach,tuck,curl),want,flipBlend((u-.68)/.32));
   }
   const quick = f.act === 'light' || f.act === 'heavy' || f.act === 'ban' ? 38 : 20;
   f.pose = f.pose ? mix(f.pose, want, f.winFloat ? 1-Math.exp(-9*dt) : Math.min(1, dt * quick)) : want;
@@ -2679,7 +2689,7 @@ function drawStick(c, f, time, dt) {
   c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(f.x, groundY(f.x, f.y) + 4, 28 * (1 - Math.min(.6, (groundY(f.x, f.y) - f.y + lev) / 300)), 6, 0, 0, 7); c.fill();
   if (f.owner) levFloor(c, f, time);
   c.translate(f.x, f.y - lev);
-  if(f.spin && f.elapsed<1.56) { c.translate(0,-57); c.rotate(f.spin); c.translate(0,57); }
+  if(f.spin && f.elapsed<1) { c.translate(0,-57); c.rotate(f.spin); c.translate(0,57); }
   c.scale(f.face, 1);
   if (f.owner) levRunes(c, f, time, true);
   if (f.inv > 0 && f.act !== 'dash') c.globalAlpha = .55 + .45 * Math.sin(time * 40);
