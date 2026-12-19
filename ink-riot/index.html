@@ -2150,6 +2150,43 @@ function stepRift(g,dt) {
     }
   }
 }
+// Keep the victory choreography separate from network and combat positions.
+function riftWinner(g,dt) {
+  const victim=g.riftTarget, r=victim?.rift;
+  if (!r) return;
+  const winner=victim===g.mine ? g.foe : g.mine;
+  if (!r.victor) {
+    if (Math.abs(winner.x-r.x)>230 || r.t>.36) return;
+    const away=Math.sign(winner.x-r.x)||-winner.face;
+    // If the winner is backed against a wall, vault across the opening.
+    const side=away<0 ? (r.x>=220?-1:1) : (r.x<=WW-220?1:-1);
+    r.victor={...winner,act:'win',vx:0,vy:0,inv:0,shotT:0,ghosts:[],surgeStrike:false,
+      startX:winner.x,startY:winner.y,sideOut:side,elapsed:0,spin:0,flight:0,wasWin:true};
+    noise(.36,'bandpass',460,.075,.06,2100);
+  }
+  const f=r.victor;
+  f.elapsed+=dt;
+  const u=f.flight=clamp((f.elapsed-.06)/.72,0,1);
+  if(r.t<.33){
+    if(r.x<205)f.sideOut=1;
+    if(r.x>WW-205)f.sideOut=-1;
+  }
+  const dir=f.sideOut;
+  const toX=clamp(dir<0?Math.min(f.startX-146,r.x-212):Math.max(f.startX+146,r.x+212),47,WW-47);
+  const progress=u*u*(3-2*u);
+  f.x=lerp(f.startX,toX,progress);
+  const lift=Math.min(138,Math.max(40,f.startY-182));
+  f.y=lerp(f.startY,FLOOR,u*u)-4*lift*u*(1-u);
+  f.face=-dir;
+  // Draw in toward the hips to spin faster, then open up before landing.
+  f.spin=dir*2*Math.PI*(u-Math.sin(2*Math.PI*u)/(2*Math.PI)*.74);
+  if(u===1 && !f.settled) {
+    f.settled=true;
+    tone(196,.25,'sine',.075,0,392);
+    parts.push({x:f.x,y:f.y-188,vx:0,vy:-38,g:0,life:1.4,text:'+1000 AURA',c:'#a855f7'});
+    for(let i=0;i<14;i++)parts.push({x:f.x,y:FLOOR-14,vx:(i-6.5)*24,vy:-45-(i%4)*26,g:380,life:.36,r:2+i%3,c:i%2?'#8b5cf6':'#d8b4fe'});
+  }
+}
 function drawRift(r,front) {
   if(!r || r.t>=2.15)return;
   const t=r.t, ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
@@ -2606,6 +2643,13 @@ function drawStick(c, f, time, dt) {
   f.rag = null;
   let want = targetPose(f, time);
   if (f.owner) want = floatPose(f, want, time);
+  if (f.flight!==undefined && f.flight<1) {
+    const u=f.flight;
+    const tuck=P(.36,5,[.6,1.34],[.35,1.19],[1.85,-.18],[1.48,-.48],1.2);
+    const reach=P(-.18,1,[2.75,3.1],[-1.88,-2.64],[.35,-.27],[-.22,-.65],2.8);
+    const curl=clamp(Math.min((u-.06)/.23,(.88-u)/.21),0,1);
+    want=mix(mix(reach,tuck,curl),want,clamp((u-.75)*4,0,1));
+  }
   const quick = f.act === 'light' || f.act === 'heavy' || f.act === 'ban' ? 38 : 20;
   f.pose = f.pose ? mix(f.pose, want, f.winFloat ? 1-Math.exp(-9*dt) : Math.min(1, dt * quick)) : want;
   let p = f.pose;
@@ -2630,7 +2674,9 @@ function drawStick(c, f, time, dt) {
   // shadow
   c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.ellipse(f.x, groundY(f.x, f.y) + 4, 28 * (1 - Math.min(.6, (groundY(f.x, f.y) - f.y + lev) / 300)), 6, 0, 0, 7); c.fill();
   if (f.owner) levFloor(c, f, time);
-  c.translate(f.x, f.y - lev); c.scale(f.face, 1);
+  c.translate(f.x, f.y - lev);
+  if(f.spin && f.flight<1) { c.translate(0,-57); c.rotate(f.spin); c.translate(0,57); }
+  c.scale(f.face, 1);
   if (f.owner) levRunes(c, f, time, true);
   if (f.inv > 0 && f.act !== 'dash') c.globalAlpha = .55 + .45 * Math.sin(time * 40);
   if (f.act === 'heal') {        // Healing: a soft green glow around the fighter while they bandage up
@@ -3126,6 +3172,8 @@ function render(time, dt) {
   const g = G;
   fit();
   stepRift(g,dt);
+  riftWinner(g,dt);
+  const victor=g.riftTarget?.rift?.victor;
   camStep(g, dt);
   const cz = view.s * cam.z;      // Smash-style camera: follows both fighters, zooms in when they're close
   cx.setTransform(cz, 0, 0, cz, view.s * view.w / 2 - cz * cam.x, view.s * view.h / 2 - cz * cam.y);
@@ -3136,12 +3184,13 @@ function render(time, dt) {
   drawRift(g.riftTarget?.rift,false);
   [g.clone, g.eclone].forEach(cl => { if (!cl) return; const cf = cl.f; cx.save(); cx.globalAlpha = .6 * (1 - Math.min(1, cl.ko / .8)); cx.shadowColor = 'rgba(124,58,237,.95)'; cx.shadowBlur = 16; drawStick(cx, cf, time, dt); cx.restore();
     if (cf.act !== 'ko') { cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(cf.x - 22, cf.y - 122, 44, 6); cx.fillStyle = cl.mine ? '#8b5cf6' : '#d9352b'; cx.fillRect(cf.x - 22, cf.y - 122, 44 * clamp(cf.hp / cf.maxHp, 0, 1), 6); } });
-  [g.foe, g.mine].forEach(f => {
+  [g.foe, g.mine].forEach(actor => {
+    const f=actor.owner && victor ? victor : actor;
     if (f.act !== 'ko') trail(f);
     drawStick(cx, f, time, dt);
     // stack the two name tags when the fighters are close
     const lift = f === g.foe && Math.abs(g.foe.x - g.mine.x) < 150 && Math.abs(g.foe.y - g.mine.y) < 40 ? 48 : 0;
-    if (f.act !== 'ko') nameWithLevel(f, clamp(f.x, 80, WW - 80), f.y - 138 - lift - (f.levH || 0), 'center', 15);
+    if (f.act !== 'ko' && (f!==victor || f.settled)) nameWithLevel(f, clamp(f.x, 80, WW - 80), f.y - 138 - lift - (f.levH || 0), 'center', 15);
   });
   drawRift(g.riftTarget?.rift,true);
   waterStreams(g);
@@ -3157,7 +3206,10 @@ function render(time, dt) {
   });
   [g.foe, g.mine].forEach(f => { if (f.act === 'heal' && f.t < f.dur + .2 && Math.random() < dt * 16) parts.push({ x: f.x + (Math.random() - .5) * 56, y: f.y - 24 - Math.random() * 70, vx: 0, vy: -70, g: 0, life: .7, text: '+', c: '#2f9e55' }); });
   const hot = isOwner() ? '#7c3aed' : '#d9352b';          // the owner's banners and marker are violet instead of red
-  if (g.phase !== 'done' && !g.mine.rift) { const h = g.mine.rag && g.mine.rag.p[0]; text('▼', h ? h.x : g.mine.x, h ? h.y - 30 : g.mine.y - 164 - (g.mine.levH || 0), 14, hot); }
+  if (g.phase !== 'done' && !g.mine.rift) {
+    const mine=victor || g.mine, h=mine.rag && mine.rag.p[0];
+    if (!victor || victor.settled) text('▼', h ? h.x : mine.x, h ? h.y-30 : mine.y-164-(mine.levH||0),14,hot);
+  }
   surgeArc(g.mine); surgeArc(g.foe);
   inkBurst(g.mine); inkBurst(g.foe);
   drawParts(dt);
@@ -3173,7 +3225,7 @@ function render(time, dt) {
   if (g.phase === 'wait') b = 'Waiting for opponent…';
   else if (g.phase === 'count') { const s = Math.ceil((g.at - now()) / 1000); b = s > 3 ? 'ROUND ' + g.round : s + ''; }
   else if (g.phase === 'fight' && g.pt < .7) b = 'FIGHT!';
-  if (b) text(b, WW / 2, 190, b.length > 14 ? 36 : 64, hot);
+  if (b) text(b, WW / 2, victor && !victor.settled ? 131 : 190, b.length > 14 ? 36 : 64, hot);
   if (g.map && (g.phase === 'count' || (g.phase === 'fight' && g.pt < .7))) text(g.map.name, WW / 2, 222, 18, '#6b6478');
   if (blind > 0) {          // Blackout: the screen drops to black, flickers once, then fades back
     const e = BLACK_TIME - blind, a = e < .08 ? e / .08 : blind < .4 ? blind / .4 : (e > .25 && e < .4 && Math.sin(e * 90) > .6 ? .55 : 1);
