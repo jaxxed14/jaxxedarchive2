@@ -134,6 +134,14 @@
   #whoList .trow { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #303030; font-size: 14px; }
   #whoList .trow:last-child { border-bottom: 0; }
   #whoList .trow b { color: #8fd19e; font-weight: 600; }
+  .acctGroup { border: 1px solid #333; border-radius: 12px; }
+  .acctGroup > summary { cursor: pointer; padding: 11px 12px; font-weight: 700; list-style: none; display: flex; align-items: center; gap: 8px; }
+  .acctGroup > summary::-webkit-details-marker { display: none; }
+  .acctGroup > summary::before { content: "\25B8"; font-size: 12px; color: #aaa; transition: transform .15s; }
+  .acctGroup[open] > summary::before { transform: rotate(90deg); }
+  .acctGroup > summary:focus-visible { outline: 2px solid #888; border-radius: 12px; }
+  .acctGroup > summary small { font-weight: 600; color: #aaa; }
+  .acctGroup > .acctGroupBody { display: grid; gap: 8px; padding: 0 10px 10px; }
   .acct .more { margin-top: 10px; display: grid; gap: 8px; }
   .acct .more input { width: 90px; }
 
@@ -2726,6 +2734,7 @@
       const tick = setInterval(renderAccounts, 20000);   // so somebody who left drops off the list
       stopWho = () => { off(); clearInterval(tick); };
     }
+    const acctGroupOpen = { users: true, banned: false };
     function renderAccounts() {
       const q = $("acctSearch").value.trim().toLowerCase(), list = $("acctList");
       list.textContent = "";
@@ -2744,7 +2753,7 @@
         wl.append(row);
       });
       const found = accounts.filter((a) => a.name.toLowerCase().includes(q));
-      found.slice(0, 60).forEach((a) => {
+      function acctRow(a) {
         const row = el("div", "acct"), head = el("button", "who");
         head.type = "button";
         head.append(el("span", "", a.name));
@@ -2758,9 +2767,26 @@
         head.addEventListener("click", () => { openAcct = openAcct === a.id ? "" : a.id; renderAccounts(); });
         row.append(head);
         if (openAcct === a.id) row.append(accountDetails(a));
-        list.append(row);
-      });
-      if (found.length > 60) list.append(el("div", "hint", "Search to see the other " + (found.length - 60) + "."));
+        return row;
+      }
+      // Two dropdowns: the people who aren't banned, then the banned ones underneath. Each stays open or shut
+      // between refreshes (acctGroupOpen), and opens by itself while searching or when a warning jumps to someone in it.
+      function acctGroup(key, title, people, empty) {
+        const d = document.createElement("details"), sum = document.createElement("summary");
+        d.className = "acctGroup";
+        sum.append(title + " ", el("small", "", "\u00b7 " + people.length));
+        d.append(sum);
+        d.open = !!(acctGroupOpen[key] || q || people.some((a) => a.id === openAcct));
+        sum.addEventListener("click", (e) => { e.preventDefault(); acctGroupOpen[key] = !d.open; d.open = !d.open; });
+        const body = el("div", "acctGroupBody");
+        people.slice(0, 60).forEach((a) => body.append(acctRow(a)));
+        if (!people.length) body.append(el("div", "hint", q ? "No match." : empty));
+        if (people.length > 60) body.append(el("div", "hint", "Search to see the other " + (people.length - 60) + "."));
+        d.append(body);
+        list.append(d);
+      }
+      acctGroup("users", "Users", found.filter((a) => !bans[a.id]), "No accounts yet.");
+      acctGroup("banned", "Banned users", found.filter((a) => bans[a.id]), "Nobody is banned.");
     }
     $("acctSearch").addEventListener("input", renderAccounts);
     $("acctRefresh").addEventListener("click", loadAccounts);
