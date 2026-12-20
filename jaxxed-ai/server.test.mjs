@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {ai,ask,answer,history,inbox,setup,OWNER} from './server.mjs';
+import {ai,ask,answer,chats,history,inbox,remove,setup,OWNER} from './server.mjs';
 function database() {
   const sql = new DatabaseSync(':memory:');
   const db = {sql,prepare(query) {
@@ -39,6 +39,20 @@ test('input checks, open chat cap and hourly cap',async()=>{
   for(let i=0;i<30;i++){await ask(db2,b,'chat111','q',now);await answer(db2,'b','chat111','a',now);}
   assert.equal((await ask(db2,b,'chat111','q',now)).status,429);
   assert.equal((await ask(db2,b,'chat111','q',now+3600001)).id!==undefined,true);
+});
+test('chat list shows own chats newest first, and delete only touches your own',async()=>{
+  const db=database();await setup(db);
+  await ask(db,a,'chat111','first question',now);await answer(db,'a','chat111','ok',now+1);
+  await ask(db,a,'chat222','second question',now+2);
+  await ask(db,b,'chat333','bobs question',now+3);
+  const list=(await chats(db,'a')).chats;
+  assert.deepEqual(list.map(c=>[c.chat,c.title,c.waiting]),[['chat222','second question',true],['chat111','first question',false]]);
+  assert.equal(list[1].at,now+1);
+  await remove(db,'b','chat111');
+  assert.equal((await chats(db,'a')).chats.length,2);
+  await remove(db,'a','chat111');
+  assert.deepEqual((await chats(db,'a')).chats.map(c=>c.chat),['chat222']);
+  assert.equal((await chats(db,'b')).chats.length,1);
 });
 test('inbox lists waiting chats oldest first with context',async()=>{
   const db=database();await setup(db);

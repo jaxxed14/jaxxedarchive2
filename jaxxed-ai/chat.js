@@ -2,9 +2,10 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const api = 'https://jaxxedarchive.pages.dev/api/ai';
-  const thread = $('thread'), box = $('messages'), input = $('input'), send = $('send'), welcome = $('welcome');
+  const thread = $('thread'), box = $('messages'), input = $('input'), send = $('send'), welcome = $('welcome'), list = $('chatList');
   const SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/></svg>';
-  let user, chat = '', lastId = 0, waiting = false, sending = false, gen = 0, thinking = null;
+  const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3"/></svg>';
+  let user, chat = '', lastId = 0, waiting = false, sending = false, gen = 0, thinking = null, past = [];
 
   const reduced = () => {
     try { if (JSON.parse(localStorage.getItem('jxSettings') || '{}').motion === false) return true; } catch {}
@@ -15,6 +16,7 @@
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch {} }
   };
+  const validId = c => /^[a-z0-9]{6,24}$/.test(c || '');
   function newId() {
     const b = crypto.getRandomValues(new Uint8Array(12));
     return Array.from(b, x => (x % 36).toString(36)).join('');
@@ -35,13 +37,12 @@
   }
   function render(target, text) {
     const frag = document.createDocumentFragment();
-    const parts = text.split(/```[^\n]*\n?/);
-    parts.forEach((part, i) => {
-      if (i % 2) {   // inside a code fence (an unfinished fence while typing counts too)
+    text.split(/```[^\n]*\n?/).forEach((part, i) => {
+      if (i % 2) {
         const pre = document.createElement('pre'), code = document.createElement('code');
         code.textContent = part.replace(/\n$/, ''); pre.append(code); frag.append(pre); return;
       }
-      let list = null, para = [];
+      let ul = null, para = [];
       const flush = () => {
         if (!para.length) return;
         const p = document.createElement('p');
@@ -53,19 +54,34 @@
         if (li) {
           flush();
           const kind = /^\s*\d/.test(line) ? 'ol' : 'ul';
-          if (!list || list.tagName.toLowerCase() !== kind) { list = document.createElement(kind); frag.append(list); }
-          const item = document.createElement('li'); inline(item, li[1]); list.append(item);
-        } else if (!line.trim()) { flush(); list = null; }
-        else if (head) { flush(); list = null; const h = document.createElement('h4'); inline(h, head[1]); frag.append(h); }
-        else { list = null; para.push(line); }
+          if (!ul || ul.tagName.toLowerCase() !== kind) { ul = document.createElement(kind); frag.append(ul); }
+          const item = document.createElement('li'); inline(item, li[1]); ul.append(item);
+        } else if (!line.trim()) { flush(); ul = null; }
+        else if (head) { flush(); ul = null; const h = document.createElement('h4'); inline(h, head[1]); frag.append(h); }
+        else { ul = null; para.push(line); }
       });
       flush();
     });
     target.replaceChildren(frag);
   }
+  // Wrap every word in a span so the answer can fade in word by word.
+  function words(root) {
+    const spans = [], nodes = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const n of nodes) {
+      const f = document.createDocumentFragment();
+      for (const part of n.nodeValue.split(/(\s+)/)) {
+        if (!part) continue;
+        if (/^\s+$/.test(part)) { f.append(part); continue; }
+        const s = document.createElement('span'); s.className = 'w'; s.textContent = part; f.append(s); spans.push(s);
+      }
+      n.replaceWith(f);
+    }
+    return spans;
+  }
 
   /* ---------- the conversation on screen ---------- */
-  const nearBottom = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight < 140;
+  const nearBottom = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160;
   function toBottom(force) { if (force || nearBottom()) thread.scrollTop = thread.scrollHeight; }
   function row(role) {
     const el = document.createElement('div'); el.className = 'msg ' + role;
@@ -85,24 +101,34 @@
     tools.append(b); r.bubble.append(tools);
   }
   async function addAi(text, animate) {
-    const r = row('ai'), my = gen;
-    const body = document.createElement('div'); r.bubble.append(body);
+    const r = row('ai'), my = gen, body = document.createElement('div');
+    r.bubble.append(body);
+    render(body, text);
     if (animate && !reduced() && !document.hidden) {
-      // Type the answer out, like it is being written live.
-      const total = Math.min(6000, Math.max(900, text.length * 9)), start = performance.now();
-      while (my === gen) {
-        const n = Math.min(text.length, Math.ceil(text.length * (performance.now() - start) / total));
-        render(body, text.slice(0, n)); toBottom();
-        if (n >= text.length) break;
+      const spans = words(body);
+      body.querySelectorAll('p,ul,ol,li,pre,h4').forEach(e => e.classList.add('hold'));
+      const total = Math.min(8000, Math.max(1000, spans.length * 45)), start = performance.now();
+      let shown = 0, cur = null;
+      while (my === gen && shown < spans.length) {
+        const upto = Math.min(spans.length, Math.ceil(spans.length * (performance.now() - start) / total));
+        for (; shown < upto; shown++) {
+          cur?.classList.remove('cur'); cur = spans[shown]; cur.classList.add('on', 'cur');
+          for (let e = cur.parentElement; e && e !== body; e = e.parentElement) e.classList.remove('hold');
+        }
+        toBottom();
         await new Promise(requestAnimationFrame);
       }
+      await sleep(350);   // let the last words finish fading in
+      if (my !== gen) return;
+      render(body, text);   // swap the word spans for clean text
     }
     if (my !== gen) return;
-    render(body, text); copyTool(r, text); toBottom();
+    copyTool(r, text); toBottom();
   }
   function showThinking() {
     if (thinking) return;
-    const r = row('ai'); r.bubble.innerHTML = '<span class="dots" role="status" aria-label="Thinking"><i></i><i></i><i></i></span>';
+    const r = row('ai');
+    r.bubble.innerHTML = '<span class="think" role="status"><span class="dots"><i></i><i></i><i></i></span><span class="txt">Thinking</span></span>';
     thinking = r.el; toBottom(true);
   }
   function hideThinking() { if (thinking) { thinking.remove(); thinking = null; } }
@@ -114,6 +140,69 @@
     send.disabled = user ? !input.value.trim() || waiting || sending : false;
     input.placeholder = !user ? 'Log in to chat with Jaxxed AI' : waiting ? 'Jaxxed AI is replying…' : 'Ask Jaxxed AI anything';
     input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+  }
+
+  /* ---------- past chats ---------- */
+  function groupOf(at) {
+    const day = 86400000, start = new Date(); start.setHours(0, 0, 0, 0);
+    const age = start.getTime() - at;
+    return at >= start.getTime() ? 'Today' : age <= day ? 'Yesterday' : age <= 7 * day ? 'Previous 7 days' : 'Older';
+  }
+  function drawSide() {
+    $('sideNote').hidden = !!user;
+    $('newChat').disabled = !user;
+    list.replaceChildren();
+    if (!user) return;
+    const items = past.slice();
+    if (!items.some(c => c.chat === chat)) items.unshift({ chat, title: 'New chat', at: Date.now(), fresh: true });
+    let label = '';
+    items.forEach((c, i) => {
+      const g = groupOf(c.at);
+      if (g !== label) { label = g; const h = document.createElement('div'); h.className = 'grp'; h.textContent = g; list.append(h); }
+      const it = document.createElement('div'); it.className = 'item' + (c.chat === chat ? ' active' : '');
+      it.style.animationDelay = Math.min(i, 12) * 22 + 'ms';
+      const t = document.createElement('button'); t.type = 'button'; t.className = 't'; t.textContent = c.title; t.title = c.title;
+      t.onclick = () => openChat(c.chat);
+      it.append(t);
+      if (c.waiting) { const d = document.createElement('i'); d.className = 'live'; d.title = 'Replying…'; it.append(d); }
+      if (!c.fresh) {
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.innerHTML = TRASH;
+        x.setAttribute('aria-label', 'Delete chat'); x.title = 'Delete chat';
+        x.onclick = () => removeChat(c);
+        it.append(x);
+      }
+      list.append(it);
+    });
+  }
+  async function refreshSide() {
+    if (!user) { past = []; drawSide(); return; }
+    const mine = user;
+    try {
+      const data = await request('chats', {});
+      if (mine !== user) return;
+      past = data.chats || [];
+    } catch { /* keep the list we have */ }
+    drawSide();
+  }
+  function closeNav() { document.body.classList.remove('nav'); }
+  function openChat(id) {
+    closeNav();
+    if (id === chat) return;
+    chat = id; store.set('jxAiChat:' + user.uid, chat); load();
+  }
+  function startNew() {
+    closeNav();
+    if (!user) return;
+    if (!lastId && !sending) { input.focus(); return; }   // this chat is still empty
+    chat = newId(); store.set('jxAiChat:' + user.uid, chat); load(); input.focus();
+  }
+  async function removeChat(c) {
+    if (!confirm('Delete this chat?')) return;
+    try {
+      await request('remove', { chat: c.chat });
+      past = past.filter(p => p.chat !== c.chat);
+      if (c.chat === chat) { chat = newId(); store.set('jxAiChat:' + user.uid, chat); load(); } else drawSide();
+    } catch (e) { note(e.message); }
   }
 
   /* ---------- talking to the server ---------- */
@@ -128,15 +217,17 @@
     return data;
   }
   async function takeNew(data, animate) {
+    let replied = false;
     for (const m of data.messages) {
       if (m.id <= lastId) continue;
       lastId = m.id;
       if (m.role === 'user') addUser(m.text);
-      else { hideThinking(); await addAi(m.text, animate); }
+      else { hideThinking(); replied = true; await addAi(m.text, animate); }
     }
     waiting = data.waiting;
     if (waiting) showThinking(); else hideThinking();
     controls();
+    if (replied) refreshSide();
   }
   async function poll(my) {
     const started = Date.now();
@@ -153,11 +244,14 @@
   async function load() {
     const my = ++gen;
     box.replaceChildren(); thinking = null; lastId = 0; waiting = false; sending = false;
-    welcome.hidden = false;
-    if (!user) { controls(); return; }
-    chat = store.get('jxAiChat:' + user.uid) || '';
-    if (!/^[a-z0-9]{6,24}$/.test(chat)) { chat = newId(); store.set('jxAiChat:' + user.uid, chat); controls(); return; }
-    controls();
+    welcome.hidden = false; thread.scrollTop = 0;
+    if (!user) { past = []; drawSide(); controls(); return; }
+    if (!validId(chat)) {
+      chat = store.get('jxAiChat:' + user.uid);
+      if (!validId(chat)) { chat = newId(); store.set('jxAiChat:' + user.uid, chat); }
+    }
+    drawSide(); controls();
+    refreshSide();
     try {
       const data = await request('state', { chat, after: 0 });
       if (my !== gen) return;
@@ -176,11 +270,13 @@
       const r = await request('ask', { chat, text });
       if (my !== gen) return;
       lastId = Math.max(lastId, r.id); waiting = true; sending = false; controls(); poll(my);
+      refreshSide();
     } catch (e) {
       if (my !== gen) return;
       sending = false; hideThinking();
       // The question never went through: take it back off the screen and put it in the box again.
       box.lastElementChild?.classList.contains('user') && box.lastElementChild.remove();
+      if (!lastId) welcome.hidden = false;
       input.value = text; note(e.message); controls();
     }
   }
@@ -190,21 +286,19 @@
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(input.value); }
   });
-  $('ideas').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (b) ask(b.textContent);
-  });
-  $('newChat').onclick = () => {
-    if (!user) return;
-    chat = newId(); store.set('jxAiChat:' + user.uid, chat);
-    gen++; box.replaceChildren(); thinking = null; lastId = 0; waiting = false; sending = false;
-    welcome.hidden = false; controls(); input.focus();
-  };
+  $('ideas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
+  $('newChat').onclick = startNew;
+  $('menu').onclick = () => document.body.classList.toggle('nav');
+  $('backdrop').onclick = closeNav;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNav(); });
   $('account').onclick = () => JXAccount.open();
   JXAccount.onChange(u => {
+    const changed = (u && u.uid) !== (user && user.uid);
     user = u;
     $('account').textContent = u?.name || 'Log in';
     $('fine').textContent = u ? 'Jaxxed AI can make mistakes. Don’t share passwords or personal information.'
       : 'Log in to start chatting. Jaxxed AI can make mistakes.';
+    if (changed) chat = '';
     load();
   });
 })();

@@ -4,40 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jaxxed AI</title>
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-<header>
-  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><b>Jaxxed AI</b></div>
-  <div class="controls">
-    <button id="newChat" type="button">New chat</button>
+<div id="backdrop"></div>
+<aside id="side" aria-label="Your chats">
+  <button id="newChat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
+  <nav id="chatList" aria-label="Past chats"></nav>
+  <p id="sideNote" hidden>Log in to keep your chats and come back to them later.</p>
+</aside>
+<section id="stage">
+  <header>
+    <button id="menu" type="button" aria-label="Show your chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><b>Jaxxed AI</b></div>
     <button id="account" type="button">Log in</button>
-  </div>
-</header>
-<main>
+  </header>
   <div id="thread" tabindex="0" aria-live="polite" aria-label="Conversation">
-    <section id="welcome">
-      <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></div>
-      <h1>What can I help with?</h1>
-      <div id="ideas">
-        <button type="button">Explain how black holes work</button>
-        <button type="button">Give me a fun fact</button>
-        <button type="button">Help me write a text to a friend</button>
-        <button type="button">What should I have for dinner?</button>
-      </div>
-    </section>
-    <div id="messages"></div>
+    <div class="col">
+      <section id="welcome">
+        <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></div>
+        <h1>What can I help with?</h1>
+        <p class="sub">Ask me anything. I’ll do my best.</p>
+        <div id="ideas">
+          <button type="button">Explain how black holes work</button>
+          <button type="button">Give me a fun fact</button>
+          <button type="button">Help me write a text to a friend</button>
+          <button type="button">What should I have for dinner?</button>
+        </div>
+      </section>
+      <div id="messages"></div>
+    </div>
   </div>
   <form id="composer" autocomplete="off">
-    <div class="box">
-      <textarea id="input" rows="1" maxlength="1000" placeholder="Ask Jaxxed AI anything" aria-label="Message Jaxxed AI"></textarea>
-      <button id="send" type="submit" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    <div class="col">
+      <div class="box">
+        <textarea id="input" rows="1" maxlength="1000" placeholder="Ask Jaxxed AI anything" aria-label="Message Jaxxed AI"></textarea>
+        <button id="send" type="submit" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </div>
+      <p class="fine" id="fine">Jaxxed AI can make mistakes. Don’t share passwords or personal information.</p>
     </div>
-    <p class="fine" id="fine">Jaxxed AI can make mistakes. Don’t share passwords or personal information.</p>
   </form>
-</main>
+</section>
 <script src="../shared/account.js?v=ai1"></script>
-<script src="chat.js?v=1"></script>
+<script src="chat.js?v=2"></script>
 <script src="../shared/lock.js" data-name="Jaxxed AI"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}

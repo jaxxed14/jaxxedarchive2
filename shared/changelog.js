@@ -53,7 +53,7 @@
         'RNG: Roll one number per hour. Everyone appears once on the board with their best roll (biggest on Highest, smallest on Lowest), so a worse roll never knocks you down. Compare the highest and lowest, or see who has rolled the most.',
         'RNG: See your 10 most recent rolls under your stats.',
         'RNG: The board now shows the date and time each number was rolled.',
-        'Jaxxed AI: A new AI chat. Log in and ask it anything.',
+        'Jaxxed AI: A new AI chat. Log in, ask it anything, and come back to your past chats.',
         'RNG crown: The player with the highest roll gets a gold tag in Ink Riot, Chess, Duel Wordle and on the menu.'
       ],
       changed: ['Notifications and polls: smoother entrances, exits and results.'],

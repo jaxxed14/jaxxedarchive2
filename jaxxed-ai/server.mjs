@@ -34,6 +34,21 @@ export async function history(db, uid, chat, after = 0) {
   return { messages: results, waiting: last?.role === 'user' };
 }
 
+export async function chats(db, uid) {
+  // Bare columns (role, at) come from the newest row because MAX(id) is the only aggregate.
+  const { results } = await db.prepare(
+    "SELECT m.chat, MAX(m.id) AS last, m.role, m.at, " +
+    "(SELECT text FROM ai_messages f WHERE f.uid=m.uid AND f.chat=m.chat AND f.role='user' ORDER BY f.id LIMIT 1) AS title " +
+    "FROM ai_messages m WHERE m.uid=? GROUP BY m.chat ORDER BY last DESC LIMIT 60"
+  ).bind(uid).all();
+  return { chats: results.map(c => ({ chat: c.chat, title: (c.title || 'New chat').slice(0, 80), at: c.at, waiting: c.role === 'user' })) };
+}
+
+export async function remove(db, uid, chat) {
+  await db.prepare('DELETE FROM ai_messages WHERE uid=? AND chat=?').bind(uid, chat).run();
+  return { ok: true };
+}
+
 export async function ask(db, player, chat, text, now = Date.now()) {
   text = clean(text, ASK_MAX);
   if (!text) return { error: 'Type a question first.', status: 400 };
@@ -89,7 +104,7 @@ export async function ai({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!env.RNG || !env.ACCESS) return json({ error: 'Service unavailable' }, 503);
   const action = new URL(request.url).searchParams.get('action');
-  if (!['state', 'ask', 'inbox', 'answer'].includes(action)) return json({ error: 'Unknown action' }, 400);
+  if (!['state', 'ask', 'chats', 'remove', 'inbox', 'answer'].includes(action)) return json({ error: 'Unknown action' }, 400);
   try {
     const profile = await accountFor(request.headers.get('Authorization') || '');
     if (!profile) return json({ error: 'Sign in to chat.' }, 401);
@@ -107,6 +122,8 @@ export async function ai({ request, env }) {
     const login = /^([a-z0-9_]{1,20})@players\.inkriot\.example$/i.exec(email || '')?.[1];
     if (!login) return json({ error: 'Use a Jaxxed Archive player account.' }, 403);
     const name = displayName?.toLowerCase() === login.toLowerCase() ? displayName : login;
+    if (action === 'chats') return json(await chats(env.RNG, uid));
+    if (action === 'remove') return validChat(body.chat) ? json(await remove(env.RNG, uid, body.chat)) : json({ error: 'Bad chat.' }, 400);
     if (!validChat(body.chat)) return json({ messages: [], waiting: false });
     if (action === 'state') return json(await history(env.RNG, uid, body.chat, Number(body.after) || 0));
     const r = await ask(env.RNG, { uid, name }, body.chat, body.text);
