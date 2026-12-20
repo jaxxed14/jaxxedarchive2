@@ -362,7 +362,7 @@
 <body>
 <!-- loading screen + notifications: same script the other pages use. It sits at the very top so the loading screen
      covers the page right away. The admin buttons apply here too. -->
-<script src="../shared/settings.js?v=rng-1"></script>
+<script src="../shared/settings.js?v=online-1"></script>
 <script src="../shared/lock.js?v=2026-12-17b" data-name="Menu" data-style="site"></script>
 <script src="../shared/cursors.js?v=rng-1"></script>
 <script src="../shared/account.js?v=rng-1"></script>
@@ -1021,6 +1021,8 @@
        Default            the order the cards are written above
        A-Z                by name
        Recently updated   the game whose folder last changed on GitHub first.
+       Most online        the game with the most people in it right now first (the live counts on the cards;
+                          window.jxLiveCounts, filled in by the player-count script below). Ties keep the Default order.
      Where the dates come from: shared/game-dates.json has every game's date as of one commit. The page then asks
      GitHub only what changed since that commit (one request, plus one per game that changed), remembers the answer
      in this browser (localStorage "jxGameDates") and checks again at most every 10 minutes. GitHub allows 60
@@ -1043,6 +1045,7 @@
   const STAR = '<svg viewBox="0 0 24 24" width="18" height="18" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>';
   const setting = (name) => window.jxSettings && window.jxSettings.get(name);
   const sortMode = () => setting('sort') || 'default';
+  const online = (c) => (window.jxLiveCounts && window.jxLiveCounts[c.dataset.live]) || 0;   // people in a game right now
 
   let favs = [];
   try {
@@ -1123,6 +1126,7 @@
     const mode = sortMode(), list = cards.slice();
     if (mode === 'az') list.sort((a, b) => names.get(a).localeCompare(names.get(b), undefined, { sensitivity: 'base', numeric: true }) || home.get(a) - home.get(b));
     else if (mode === 'recent') list.sort((a, b) => (when(b) - when(a)) || home.get(a) - home.get(b));
+    else if (mode === 'online') list.sort((a, b) => (online(b) - online(a)) || home.get(a) - home.get(b));
     else list.sort((a, b) => home.get(a) - home.get(b));
     return new Map(list.map((c, i) => [c, i]));
   }
@@ -1180,12 +1184,26 @@
   window.addEventListener('jx-settings', () => {
     if (sortMode() === shownSort) return;
     shownSort = sortMode();
+    shownOrder = orderKey();
     render(true);
     if (shownSort === 'recent') refreshDates();
   });
 
+  // new player counts: with "Most online" chosen, slide the cards into the new order, but only when the order
+  // actually changes, so the page doesn't shuffle every few seconds for nothing
+  let shownOrder = '';
+  const orderKey = () => ordered().map((c) => ids.get(c)).join();
+  window.addEventListener('jx-live', () => {
+    if (sortMode() !== 'online') return;
+    const key = orderKey();
+    if (key === shownOrder) return;
+    shownOrder = key;
+    render(true);
+  });
+
   ordered().forEach((c) => catalog.appendChild(c));   // once, on load, before any card has animated
   render(false);
+  shownOrder = orderKey();
   if (sortMode() === 'recent') refreshDates();
 })();
 </script>
@@ -1213,12 +1231,16 @@
       const r = await fetch(URL, { cache: 'no-store' });
       if (!r.ok) return;
       const list = (await r.json()) || {};
+      const counts = {};
       pills.forEach(({ name, el }) => {
         const n = list[name] ? Object.keys(list[name]).length : 0;
+        counts[name] = n;
         el.textContent = n + ' playing';
         el.classList.toggle('on', n > 0);
         el.hidden = n === 0;   // an empty game says nothing
       });
+      window.jxLiveCounts = counts;   // the "Most online" sort reads these
+      window.dispatchEvent(new Event('jx-live'));
     } catch (e) {
       // offline or blocked: keep what is showing and try again
     } finally {
@@ -1714,7 +1736,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
-<script src="../shared/changelog.js?v=sr-1"></script>
+<script src="../shared/changelog.js?v=online-1"></script>
 
 <!-- One button, bottom left, that opens into Account, What's new, Settings and Info. The last three are the same
      buttons as before, moved inside it (Holding that button also pops out a hidden one for the admin page. -->

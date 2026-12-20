@@ -49,6 +49,7 @@
       version: '1.5.0',
       date: '2026-12-20',
       added: [
+        'Most online: a new Sort games choice in Settings that puts the games with the most players first',
         'Slow Roads: relaxed endless driving through changing scenery',
         'RNG: Every roll now shows how rare it is, like 1 in 1,000 (the chance of rolling that number or higher). Hover a recent roll to see it too.',
         'RNG: Roll one number per hour. Everyone appears once on the board with their best roll (biggest on Highest, smallest on Lowest), so a worse roll never knocks you down. Compare the highest and lowest, or see who has rolled the most.',
@@ -85,7 +86,7 @@
         'Drive Mad: physics driving without flipping your car',
         'Skyward: broken on purpose. Very loud',
         'Favorites: star a game to pin it to the top',
-        'Sort games: A–Z or Recently updated, in Settings',
+        'Sort games: A–Z, Recently updated or Most online, in Settings',
         'Duel Wordle: see who’s online and invite them',
         'Poll results: shown when a poll ends',
         'Player counts: each game on the menu shows how many people are in it',
