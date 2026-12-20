@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head><script src="../shared/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jaxxed AI</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><b>Jaxxed AI</b></div>
+  <div class="controls">
+    <button id="newChat" type="button">New chat</button>
+    <button id="account" type="button">Log in</button>
+  </div>
+</header>
+<main>
+  <div id="thread" tabindex="0" aria-live="polite" aria-label="Conversation">
+    <section id="welcome">
+      <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></div>
+      <h1>What can I help with?</h1>
+      <div id="ideas">
+        <button type="button">Explain how black holes work</button>
+        <button type="button">Give me a fun fact</button>
+        <button type="button">Help me write a text to a friend</button>
+        <button type="button">What should I have for dinner?</button>
+      </div>
+    </section>
+    <div id="messages"></div>
+  </div>
+  <form id="composer" autocomplete="off">
+    <div class="box">
+      <textarea id="input" rows="1" maxlength="1000" placeholder="Ask Jaxxed AI anything" aria-label="Message Jaxxed AI"></textarea>
+      <button id="send" type="submit" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </div>
+    <p class="fine" id="fine">Jaxxed AI can make mistakes. Don’t share passwords or personal information.</p>
+  </form>
+</main>
+<script src="../shared/account.js?v=ai1"></script>
+<script src="chat.js?v=1"></script>
+<script src="../shared/lock.js" data-name="Jaxxed AI"></script>
+<style>
+.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
+.jx-btn:hover{opacity:1}
+#jx-home{top:10px;left:10px;background:none}
+#jx-fs{top:10px;left:56px}
+.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
+.jx-btn svg{width:20px;height:20px;stroke:#e5e5e5;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+</style>
+<a id="jx-home" class="jx-btn" popover="manual" href="../archive/" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
+<button id="jx-fs" class="jx-btn" popover="manual" type="button" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<script>
+(function(){
+var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
+// keep both buttons in the browser's top layer, above anything lock.js adds
+function bump(){
+  [home,b].forEach(function(el){
+    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+  });
+}
+bump();
+addEventListener('load',bump);
+new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.body,{childList:true});
+setTimeout(bump,1000);setTimeout(bump,3000);
+if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
+b.addEventListener('mousedown',function(e){e.preventDefault()});
+b.addEventListener('click',function(){
+  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
+  b.blur();
+});
+})();
+</script>
+</body>
+</html>

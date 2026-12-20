@@ -1,0 +1,115 @@
+import { accountFor, allowed, denied, deviceFor } from '../moderation/access.mjs';
+
+// Jaxxed AI chat backend. Tables live in the same D1 database as RNG and are created on first use.
+export const OWNER = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
+const HOUR = 3600000, KEEP = 30 * 24 * HOUR;
+const ASK_MAX = 1000, ANSWER_MAX = 8000, PER_HOUR = 30, OPEN_MAX = 3;
+
+const SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS ai_messages (id INTEGER PRIMARY KEY, uid TEXT NOT NULL, name TEXT NOT NULL, chat TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS ai_by_chat ON ai_messages(uid, chat, id)',
+  'CREATE INDEX IF NOT EXISTS ai_by_time ON ai_messages(at)'
+];
+const ready = new WeakMap();
+export function setup(db) {
+  if (!ready.has(db)) {
+    const p = db.batch(SCHEMA.map(q => db.prepare(q))).catch(e => { ready.delete(db); throw e; });
+    ready.set(db, p);
+  }
+  return ready.get(db);
+}
+
+const clean = (text, max) => typeof text === 'string'
+  ? text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\r\n?/g, '\n').trim().slice(0, max) : '';
+const validChat = c => typeof c === 'string' && /^[a-z0-9]{6,24}$/.test(c);
+
+// A chat is waiting while its newest message is from the player.
+const WAITING = "role='user' AND id=(SELECT MAX(id) FROM ai_messages WHERE uid=m.uid AND chat=m.chat)";
+
+export async function history(db, uid, chat, after = 0) {
+  const { results } = await db.prepare(
+    'SELECT id,role,text,at FROM ai_messages WHERE uid=? AND chat=? AND id>? ORDER BY id LIMIT 200'
+  ).bind(uid, chat, after).all();
+  const last = await db.prepare('SELECT role FROM ai_messages WHERE uid=? AND chat=? ORDER BY id DESC LIMIT 1').bind(uid, chat).first();
+  return { messages: results, waiting: last?.role === 'user' };
+}
+
+export async function ask(db, player, chat, text, now = Date.now()) {
+  text = clean(text, ASK_MAX);
+  if (!text) return { error: 'Type a question first.', status: 400 };
+  if (!validChat(chat)) return { error: 'Start a new chat.', status: 400 };
+  const open = await db.prepare(
+    "SELECT COUNT(*) AS n FROM ai_messages m WHERE uid=? AND " + WAITING
+  ).bind(player.uid).first();
+  const recent = await db.prepare("SELECT COUNT(*) AS n FROM ai_messages WHERE uid=? AND role='user' AND at>?").bind(player.uid, now - HOUR).first();
+  if (recent.n >= PER_HOUR) return { error: 'You are sending messages too fast. Try again in a bit.', status: 429 };
+  // One waiting question per chat, and a few chats at once, so nobody can bury the inbox.
+  const row = await db.prepare(
+    "INSERT INTO ai_messages(uid,name,chat,role,text,at) SELECT ?,?,?,'user',?,? " +
+    "WHERE COALESCE((SELECT role FROM ai_messages WHERE uid=? AND chat=? ORDER BY id DESC LIMIT 1),'ai')<>'user' " +
+    "AND (? < " + OPEN_MAX + ") RETURNING id"
+  ).bind(player.uid, player.name, chat, text, now, player.uid, chat, open.n).first();
+  if (!row) return { error: 'Please wait for the answer before asking again.', status: 409 };
+  if (Math.random() < 0.05) await db.prepare('DELETE FROM ai_messages WHERE at<?').bind(now - KEEP).run();
+  return { id: row.id };
+}
+
+export async function inbox(db) {
+  const { results } = await db.prepare(
+    "SELECT m.id,m.uid,m.name,m.chat,m.at FROM ai_messages m WHERE " + WAITING + " ORDER BY m.id LIMIT 30"
+  ).all();
+  for (const c of results) {
+    const { results: ctx } = await db.prepare(
+      'SELECT id,role,text,at FROM (SELECT id,role,text,at FROM ai_messages WHERE uid=? AND chat=? ORDER BY id DESC LIMIT 12) ORDER BY id'
+    ).bind(c.uid, c.chat).all();
+    c.messages = ctx;
+  }
+  return { chats: results };
+}
+
+export async function answer(db, uid, chat, text, now = Date.now()) {
+  text = clean(text, ANSWER_MAX);
+  if (!text) return { error: 'Type an answer first.', status: 400 };
+  if (!validChat(chat) || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid || '')) return { error: 'Bad chat.', status: 400 };
+  const row = await db.prepare(
+    "INSERT INTO ai_messages(uid,name,chat,role,text,at) SELECT uid,name,chat,'ai',?,? FROM ai_messages " +
+    "WHERE uid=? AND chat=? AND role='user' AND id=(SELECT MAX(id) FROM ai_messages WHERE uid=? AND chat=?) RETURNING id"
+  ).bind(text, now, uid, chat, uid, chat).first();
+  return row ? { id: row.id } : { error: 'Already answered.', status: 409 };
+}
+
+export async function ai({ request, env }) {
+  const origin = request.headers.get('Origin');
+  if (origin && !allowed.has(origin)) return new Response(null, { status: 403 });
+  const headers = { 'Cache-Control': 'no-store', 'Vary': 'Origin',
+    'Access-Control-Allow-Methods': 'POST,OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, X-JX-Device, Content-Type' };
+  if (origin) headers['Access-Control-Allow-Origin'] = origin;
+  const json = (data, status = 200) => Response.json(data, { headers, status });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!env.RNG || !env.ACCESS) return json({ error: 'Service unavailable' }, 503);
+  const action = new URL(request.url).searchParams.get('action');
+  if (!['state', 'ask', 'inbox', 'answer'].includes(action)) return json({ error: 'Unknown action' }, 400);
+  try {
+    const profile = await accountFor(request.headers.get('Authorization') || '');
+    if (!profile) return json({ error: 'Sign in to chat.' }, 401);
+    const { uid, email, displayName } = profile;
+    if (await denied(env.ACCESS, deviceFor(request), uid)) return json({ error: 'Site access blocked.' }, 403);
+    let body = {};
+    try { body = await request.json(); } catch { /* no body */ }
+    await setup(env.RNG);
+    if (action === 'inbox' || action === 'answer') {
+      if (uid !== OWNER) return json({ error: 'Unknown action' }, 400);
+      if (action === 'inbox') return json(await inbox(env.RNG));
+      const r = await answer(env.RNG, body.uid, body.chat, body.text);
+      return r.error ? json({ error: r.error }, r.status) : json(r);
+    }
+    const login = /^([a-z0-9_]{1,20})@players\.inkriot\.example$/i.exec(email || '')?.[1];
+    if (!login) return json({ error: 'Use a Jaxxed Archive player account.' }, 403);
+    const name = displayName?.toLowerCase() === login.toLowerCase() ? displayName : login;
+    if (!validChat(body.chat)) return json({ messages: [], waiting: false });
+    if (action === 'state') return json(await history(env.RNG, uid, body.chat, Number(body.after) || 0));
+    const r = await ask(env.RNG, { uid, name }, body.chat, body.text);
+    return r.error ? json({ error: r.error }, r.status) : json(r);
+  } catch { return json({ error: 'Could not reach the chat. Try again.' }, 503); }
+}

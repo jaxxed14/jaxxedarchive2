@@ -252,6 +252,14 @@
   .tab:hover { background: #1c1c1c; color: #f1f1f1; }
   .tab[aria-selected="true"] { color: #f1f1f1; border-bottom-color: #f1f1f1; }
   .tab:focus-visible { outline: 3px solid #8a8a8a; outline-offset: -3px; }
+  .aiChat { border: 1px solid #303030; border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #151515; }
+  .aiChat .who { font-size: 12px; color: #a0a0a0; margin-bottom: 8px; }
+  .aiChat .who b { color: #f1f1f1; }
+  .aiChat .line { margin: 4px 0; padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-width: 92%; }
+  .aiChat .line.user { background: #232323; }
+  .aiChat .line.ai { background: #1d2a3a; margin-left: auto; }
+  .aiChat .line.last { outline: 1px solid #6b7280; }
+  .aiChat textarea { width: 100%; min-height: 90px; margin-top: 8px; }
   .tab .dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #ef4444; }
   @media (max-width: 400px) { .tab { font-size: 13px; padding: 8px 2px; } }
   .tabPane { width: 100%; max-width: 880px; margin: 0 auto; padding: 16px 0 40px; }
@@ -764,6 +772,7 @@
         <button type="button" class="tab" role="tab" id="tab-traffic" data-tab="traffic" aria-controls="pane-traffic" aria-selected="false">Traffic</button>
         <button type="button" class="tab" role="tab" id="tab-site" data-tab="site" aria-controls="pane-site" aria-selected="false">Site</button>
         <button type="button" class="tab" role="tab" id="tab-accounts" data-tab="accounts" aria-controls="pane-accounts" aria-selected="false">Accounts</button>
+        <button type="button" class="tab hidden" role="tab" id="tab-chat" data-tab="chat" aria-controls="pane-chat" aria-selected="false">Jaxxed AI<span id="chatDot" class="dot hidden"></span></button>
       </div>
       <div id="status"></div>
     </div>
@@ -1016,6 +1025,15 @@
         </div>
       </section>
 
+      <!-- JAXXED AI (owner only): questions waiting for an answer -->
+      <section class="tabPane" id="pane-chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+        <div class="block">
+          <h2>Waiting for an answer <span id="chatCount"></span></h2>
+          <div id="chatList"></div>
+          <p class="hint" id="chatEmpty">Nothing waiting. New questions show up here by themselves.</p>
+        </div>
+      </section>
+
       <!-- SITE: loading screen sentences, how-to notes, version -->
       <section class="tabPane" id="pane-site" role="tabpanel" aria-labelledby="tab-site" hidden>
         <div class="block hidden" id="loadingSection">
@@ -1099,7 +1117,7 @@
 
   // Your Firebase config lives in firebase-config.js (next to this file).
 
-  const BUILD = "2026-12-16-d"; // shows up in ?debug=1 so you can tell which version a page is running
+  const BUILD = "2026-12-19-a"; // shows up in ?debug=1 so you can tell which version a page is running
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i;
   const SOUND_MAX_AGE_MS = 45000; // ignore sounds older than this (e.g. a phone that just woke up)
 
@@ -2141,7 +2159,7 @@
     // ----- tabs: Message | Effects | Sounds | Traffic | Site. Moderators only get Message and Traffic. -----
     const TAB_KEY = "adminTab";
     const allTabs = Array.from(document.querySelectorAll("#tabs .tab"));
-    const tabAllowed = (name) => role === "admin" || name === "message" || name === "traffic";
+    const tabAllowed = (name) => name === "chat" ? owner : role === "admin" || name === "message" || name === "traffic";
     function showTab(name) {
       if (!tabAllowed(name) || !$("pane-" + name)) name = "message";
       for (const t of allTabs) {
@@ -2378,6 +2396,7 @@
         startVisits();
         startMsgWatch();
         startPollWatch();
+        if (owner) startChatInbox();
       } catch (e) {
         showLocked(isDenied(e) ? "The database refused. Publish the new database rules, then try again." : "Couldn't reach the server. Try again.", true);
         setStatus("");
@@ -2393,6 +2412,76 @@
       document.head.appendChild(s);
     }
     $("unlockBtn").addEventListener("click", () => (auth.currentUser ? unlock() : logIn()));
+
+    // ----- Jaxxed AI inbox (owner only): questions waiting for an answer -----
+    const CHAT_API = "https://jaxxedarchive.pages.dev/api/ai";
+    const chatDrafts = new Map();
+    let chatSig = null, chatKnown = new Set(), chatLoop = 0;
+    async function chatCall(action, data) {
+      if (!owner || auth.currentUser?.uid !== OWNER_UID) throw Error("Owner only.");
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch(CHAT_API + "?action=" + action, { method: "POST", redirect: "error", cache: "no-store",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "text/plain" }, body: JSON.stringify(data || {}) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw Error(out.error || "Request failed.");
+      return out;
+    }
+    function chatBeep() {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.value = 660; g.gain.setValueAtTime(.12, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .35);
+        o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); setTimeout(() => ac.close(), 600);
+      } catch (e) {}
+    }
+    function drawChats(chats) {
+      const list = $("chatList"), key = (c) => c.uid + "|" + c.chat;
+      $("chatCount").textContent = chats.length ? "(" + chats.length + ")" : "";
+      $("chatEmpty").hidden = chats.length > 0;
+      $("chatDot").classList.toggle("hidden", !chats.length);
+      const fresh = chats.filter((c) => !chatKnown.has(key(c) + "|" + c.id));
+      chatKnown = new Set(chats.map((c) => key(c) + "|" + c.id));
+      if (fresh.length && chatSig !== null) chatBeep();
+      const sig = chats.map((c) => key(c) + "|" + c.id).join(",");
+      if (sig === chatSig) return;
+      chatSig = sig;
+      for (const k of Array.from(chatDrafts.keys())) if (!chats.some((c) => key(c) === k)) chatDrafts.delete(k);
+      list.replaceChildren(...chats.map((c) => {
+        const card = el("div", "aiChat"), who = el("div", "who");
+        who.append(el("b", "", c.name), " · asked " + new Date(c.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+        card.append(who);
+        c.messages.forEach((m, i) => card.append(el("div", "line " + m.role + (i === c.messages.length - 1 ? " last" : ""), m.text)));
+        const box = el("textarea"); box.maxLength = 8000; box.placeholder = "Write the answer";
+        box.value = chatDrafts.get(key(c)) || "";
+        box.addEventListener("input", () => chatDrafts.set(key(c), box.value));
+        const row = el("div", "row"), send = el("button", "btn primary", "Send answer");
+        send.type = "button";
+        send.addEventListener("click", async () => {
+          const text = box.value.trim();
+          if (!text) return;
+          send.disabled = true;
+          try {
+            await chatCall("answer", { uid: c.uid, chat: c.chat, text });
+            chatDrafts.delete(key(c)); chatSig = null; await refreshChats();
+          } catch (e) { setStatus(e.message, "err"); send.disabled = false; }
+        });
+        row.append(send); card.append(box, row);
+        return card;
+      }));
+    }
+    async function refreshChats() {
+      const { chats } = await chatCall("inbox");
+      drawChats(chats);
+    }
+    function startChatInbox() {
+      const me = ++chatLoop;
+      chatSig = null; chatKnown = new Set();
+      (async () => {
+        while (me === chatLoop && owner && auth.currentUser?.uid === OWNER_UID) {
+          try { await refreshChats(); } catch (e) { /* try again next round */ }
+          await new Promise((r) => setTimeout(r, document.hidden ? 15000 : 3000));
+        }
+      })();
+    }
 
     // ----- accounts (owner only): ban, ask for a new name, mods, coins and level -----
     // Names come from the directory (written each time somebody logs in) plus Ink Riot's board and profiles.
