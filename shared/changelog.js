@@ -47,8 +47,9 @@
   var UPDATES = [
     {
       version: '1.5.0',
-      date: '2026-12-19',
+      date: '2026-12-20',
       added: [
+        'Slow Roads: relaxed endless driving through changing scenery',
         'RNG: Every roll now shows how rare it is, like 1 in 1,000 (the chance of rolling that number or higher). Hover a recent roll to see it too.',
         'RNG: Roll one number per hour. Everyone appears once on the board with their best roll (biggest on Highest, smallest on Lowest), so a worse roll never knocks you down. Compare the highest and lowest, or see who has rolled the most.',
         'RNG: See your 10 most recent rolls under your stats.',
