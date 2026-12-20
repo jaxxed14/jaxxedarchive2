@@ -50,7 +50,7 @@
       date: '2026-12-20',
       added: [
         'Most online: a new Sort games choice in Settings that puts the games with the most players first',
-        'Slow Roads: relaxed endless driving through changing scenery',
+        'Slow Roads: relaxed endless driving through changing scenery. If it keeps refreshing, it offers to clear its cache',
         'RNG: Every roll now shows how rare it is, like 1 in 1,000 (the chance of rolling that number or higher). Hover a recent roll to see it too.',
         'RNG: Roll one number per hour. Everyone appears once on the board with their best roll (biggest on Highest, smallest on Lowest), so a worse roll never knocks you down. Compare the highest and lowest, or see who has rolled the most.',
         'RNG: See your 10 most recent rolls under your stats.',
