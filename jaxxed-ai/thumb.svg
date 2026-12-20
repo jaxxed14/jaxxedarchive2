@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#262a5c"/><stop offset=".55" stop-color="#12142b"/><stop offset="1" stop-color="#0a0b14"/></radialGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9d3ff"/><stop offset="1" stop-color="#7ad6ff"/></linearGradient>
+    <linearGradient id="chip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d2862"/><stop offset="1" stop-color="#173a57"/></linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="250" r="120" fill="#8b7bff" opacity=".45" filter="url(#glow)"/>
+  <g fill="#fff" opacity=".55"><circle cx="90" cy="90" r="2"/><circle cx="690" cy="70" r="2.5"/><circle cx="740" cy="260" r="1.8"/><circle cx="60" cy="330" r="2.2"/><circle cx="640" cy="520" r="2"/><circle cx="150" cy="500" r="1.8"/><circle cx="560" cy="120" r="1.6"/></g>
+  <rect x="300" y="150" width="200" height="200" rx="58" fill="url(#chip)" stroke="#5a5fa8" stroke-width="3"/>
+  <path d="M400 190l17 50 50 17-50 17-17 50-17-50-50-17 50-17z" fill="url(#spark)"/>
+  <path d="M458 292l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="#cfe9ff" opacity=".9"/>
+  <rect x="130" y="400" width="330" height="54" rx="27" fill="#232738" stroke="#3a4060" stroke-width="2"/>
+  <rect x="160" y="421" width="190" height="12" rx="6" fill="#6d7497"/>
+  <rect x="340" y="474" width="330" height="54" rx="27" fill="#1c2c46" stroke="#34507a" stroke-width="2"/>
+  <rect x="372" y="495" width="250" height="12" rx="6" fill="#7aa8d8"/>
+</svg>
