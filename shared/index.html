@@ -2472,7 +2472,17 @@
             chatDrafts.delete(key(c)); chatSig = null; await refreshChats();
           } catch (e) { setStatus(e.message, "err"); send.disabled = false; }
         });
-        row.append(send); card.append(box, row);
+        const del = el("button", "btn", "Delete chat");
+        del.type = "button";
+        del.addEventListener("click", async () => {
+          if (del.textContent === "Delete chat") { del.textContent = "Tap again to delete"; setTimeout(() => { del.textContent = "Delete chat"; }, 3000); return; }
+          del.disabled = true;
+          try {
+            await chatCall("discard", { uid: c.uid, chat: c.chat });
+            chatDrafts.delete(key(c)); chatSig = null; await refreshChats();
+          } catch (e) { setStatus(e.message, "err"); del.disabled = false; del.textContent = "Delete chat"; }
+        });
+        row.append(send, del); card.append(box, row);
         return card;
       }));
     }

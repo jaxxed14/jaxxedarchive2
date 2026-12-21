@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {ai,ask,answer,chats,history,inbox,remove,setup,OWNER} from './server.mjs';
+import {ai,ask,answer,discard,chats,history,inbox,remove,setup,OWNER} from './server.mjs';
 function database() {
   const sql = new DatabaseSync(':memory:');
   const db = {sql,prepare(query) {
@@ -83,6 +83,10 @@ test('inbox and answer actions are limited to one account',async()=>{
     const r=await call('inbox',OWNER,{});assert.equal((await r.json()).chats.length,1);
     assert.equal((await call('answer',OWNER,{uid:'a',chat:'chat111',text:'Hi there'})).status,200);
     assert.equal((await history(db,'a','chat111')).waiting,false);
+    assert.equal((await call('discard','a',{uid:'a',chat:'chat111'})).status,400);
+    assert.equal((await history(db,'a','chat111')).messages.length,2);
+    assert.equal((await call('discard',OWNER,{uid:'a',chat:'chat111'})).status,200);
+    assert.equal((await history(db,'a','chat111')).messages.length,0);
     assert.equal((await call('ask','guest1',{chat:'chat999',text:'hello'})).status,200);
   }finally{globalThis.fetch=real;}
 });

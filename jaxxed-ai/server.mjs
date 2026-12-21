@@ -49,6 +49,13 @@ export async function remove(db, uid, chat) {
   return { ok: true };
 }
 
+// Owner only: delete one player's chat by uid + chat id (the player-side remove only works on your own chats).
+export async function discard(db, uid, chat) {
+  if (!validChat(chat) || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid || '')) return { error: 'Bad chat.', status: 400 };
+  await db.prepare('DELETE FROM ai_messages WHERE uid=? AND chat=?').bind(uid, chat).run();
+  return { ok: true };
+}
+
 export async function ask(db, player, chat, text, now = Date.now()) {
   text = clean(text, ASK_MAX);
   if (!text) return { error: 'Type a question first.', status: 400 };
@@ -104,7 +111,7 @@ export async function ai({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!env.RNG || !env.ACCESS) return json({ error: 'Service unavailable' }, 503);
   const action = new URL(request.url).searchParams.get('action');
-  if (!['state', 'ask', 'chats', 'remove', 'inbox', 'answer'].includes(action)) return json({ error: 'Unknown action' }, 400);
+  if (!['state', 'ask', 'chats', 'remove', 'inbox', 'answer', 'discard'].includes(action)) return json({ error: 'Unknown action' }, 400);
   try {
     const profile = await accountFor(request.headers.get('Authorization') || '');
     if (!profile) return json({ error: 'Sign in to chat.' }, 401);
@@ -113,9 +120,13 @@ export async function ai({ request, env }) {
     let body = {};
     try { body = await request.json(); } catch { /* no body */ }
     await setup(env.RNG);
-    if (action === 'inbox' || action === 'answer') {
+    if (action === 'inbox' || action === 'answer' || action === 'discard') {
       if (uid !== OWNER) return json({ error: 'Unknown action' }, 400);
       if (action === 'inbox') return json(await inbox(env.RNG));
+      if (action === 'discard') {
+        const d = await discard(env.RNG, body.uid, body.chat);
+        return d.error ? json({ error: d.error }, d.status) : json(d);
+      }
       const r = await answer(env.RNG, body.uid, body.chat, body.text);
       return r.error ? json({ error: r.error }, r.status) : json(r);
     }
