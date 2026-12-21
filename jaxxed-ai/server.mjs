@@ -59,7 +59,7 @@ export async function everyone(db) {
   const users = new Map();
   for (const c of results) {
     if (!users.has(c.uid)) users.set(c.uid, { uid: c.uid, name: c.name, chats: [] });
-    users.get(c.uid).chats.push({ chat: c.chat, title: (c.title || 'New chat').slice(0, 80), at: c.at, n: c.n, waiting: c.role === 'user' });
+    users.get(c.uid).chats.push({ chat: c.chat, last: c.last, title: (c.title || 'New chat').slice(0, 80), at: c.at, n: c.n, waiting: c.role === 'user' });
   }
   return { users: [...users.values()] };
 }

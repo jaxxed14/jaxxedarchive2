@@ -1053,7 +1053,7 @@
         </div>
         <div class="block">
           <h2>All chats <span id="allCount"></span></h2>
-          <div class="row"><button type="button" class="btn" id="allRefresh">Refresh</button></div>
+          <p class="hint">Updates by itself.</p>
           <div id="allChats"></div>
           <p class="hint" id="allEmpty" hidden>No chats yet.</p>
         </div>
@@ -2516,16 +2516,18 @@
       const { chats } = await chatCall("inbox");
       drawChats(chats);
     }
-    // All chats: a dropdown per player, a dropdown per chat inside it (messages load when a chat is opened)
-    const openUsers = new Set(), openChats = new Set();
+    // All chats: a dropdown per player, a dropdown per chat inside it. It updates by itself: only what changed is
+    // added, removed or refreshed, so dropdowns you have open stay open and nothing jumps.
     const stamp = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-    async function showLog(body, c) {
-      body.replaceChildren(el("p", "hint", "Loading..."));
+    const userNodes = new Map(), chatNodes = new Map();
+    async function showLog(n, first) {
+      const c = n.c;
+      if (first) n.body.replaceChildren(el("p", "hint", "Loading..."));
       try {
         const { messages } = await chatCall("log", { uid: c.uid, chat: c.chat });
         const box = el("div", "aiLog");
         messages.forEach((m) => {
-          box.append(el("div", "when", (m.role === "user" ? "Player" : "AI") + " · " + stamp(m.at)), el("div", "line " + m.role, m.text));
+          box.append(el("div", "when", (m.role === "user" ? "Player" : "AI") + " \u00b7 " + stamp(m.at)), el("div", "line " + m.role, m.text));
         });
         const row = el("div", "row"), del = el("button", "btn", "Delete chat");
         del.type = "button";
@@ -2534,41 +2536,66 @@
           del.disabled = true;
           try {
             await chatCall("discard", { uid: c.uid, chat: c.chat });
-            openChats.delete(c.uid + "|" + c.chat); chatSig = null;
+            chatSig = null;
             await Promise.all([loadAllChats(), refreshChats()]);
           } catch (e) { setStatus(e.message, "err"); del.disabled = false; del.textContent = "Delete chat"; }
         });
         row.append(del); box.append(row);
-        body.replaceChildren(box);
-      } catch (e) { body.replaceChildren(el("p", "hint", "Couldn't load this chat.")); }
+        n.body.replaceChildren(box);
+        n.shown = c.last;
+      } catch (e) { if (first) n.body.replaceChildren(el("p", "hint", "Couldn't load this chat.")); }
     }
+    function chatNode(u, c0) {
+      const c = Object.assign({ uid: u.uid }, c0);
+      const one = el("details", "aiOne"), sum = el("summary", ""), body = el("div");
+      one.append(sum, body);
+      const n = { c, one, sum, body, loaded: false, shown: 0 };
+      one.addEventListener("toggle", () => { if (one.open && !n.loaded) { n.loaded = true; showLog(n, true); } });
+      return n;
+    }
+    function paintChat(n) {
+      const c = n.c;
+      n.sum.replaceChildren(c.title, el("span", "sub", stamp(c.at) + " \u00b7 " + c.n + " msgs" + (c.waiting ? " \u00b7 waiting" : "")));
+    }
+    let allBusy = false;
     async function loadAllChats() {
-      const { users } = await chatCall("everyone");
-      const total = users.reduce((n, u) => n + u.chats.length, 0);
-      $("allCount").textContent = total ? "(" + total + ")" : "";
-      $("allEmpty").hidden = total > 0;
-      $("allChats").replaceChildren(...users.map((u) => {
-        const d = el("details", "aiUser"), sum = el("summary", "", u.name);
-        sum.append(el("span", "sub", u.chats.length + (u.chats.length === 1 ? " chat" : " chats")));
-        d.append(sum);
-        d.open = openUsers.has(u.uid);
-        d.addEventListener("toggle", () => { if (d.open) openUsers.add(u.uid); else openUsers.delete(u.uid); });
-        u.chats.forEach((c0) => {
-          const c = Object.assign({ uid: u.uid }, c0), k = c.uid + "|" + c.chat;
-          const one = el("details", "aiOne"), s2 = el("summary", "", c.title);
-          s2.append(el("span", "sub", stamp(c.at) + " · " + c.n + " msgs" + (c.waiting ? " · waiting" : "")));
-          const body = el("div");
-          one.append(s2, body);
-          let loaded = false;
-          const open = () => { if (!loaded) { loaded = true; showLog(body, c); } };
-          one.addEventListener("toggle", () => { if (one.open) { openChats.add(k); open(); } else openChats.delete(k); });
-          if (openChats.has(k)) { one.open = true; open(); }
-          d.append(one);
+      if (allBusy) return;
+      allBusy = true;
+      try {
+        const { users } = await chatCall("everyone");
+        const list = $("allChats");
+        const total = users.reduce((t, u) => t + u.chats.length, 0);
+        $("allCount").textContent = total ? "(" + total + ")" : "";
+        $("allEmpty").hidden = total > 0;
+        const liveUsers = new Set(users.map((u) => u.uid)), liveChats = new Set();
+        users.forEach((u) => u.chats.forEach((c) => liveChats.add(u.uid + "|" + c.chat)));
+        chatNodes.forEach((n, k) => { if (!liveChats.has(k)) { n.one.remove(); chatNodes.delete(k); } });
+        userNodes.forEach((n, id) => { if (!liveUsers.has(id)) { n.d.remove(); userNodes.delete(id); } });
+        users.forEach((u, ui) => {
+          let un = userNodes.get(u.uid);
+          if (!un) {
+            const d = el("details", "aiUser"), sum = el("summary", "");
+            d.append(sum);
+            un = { d, sum };
+            userNodes.set(u.uid, un);
+          }
+          un.sum.replaceChildren(u.name, el("span", "sub", u.chats.length + (u.chats.length === 1 ? " chat" : " chats")));
+          if (list.children[ui] !== un.d) list.insertBefore(un.d, list.children[ui] || null);
+          u.chats.forEach((c0, ci) => {
+            const k = u.uid + "|" + c0.chat;
+            let n = chatNodes.get(k);
+            if (!n) { n = chatNode(u, c0); chatNodes.set(k, n); }
+            const changed = n.c.last !== c0.last;
+            n.c = Object.assign({ uid: u.uid }, c0);
+            paintChat(n);
+            // an open chat shows its new messages as they arrive
+            if (changed && n.loaded && n.one.open) showLog(n, false);
+            const at = un.d.children[ci + 1];
+            if (at !== n.one) un.d.insertBefore(n.one, at || null);
+          });
         });
-        return d;
-      }));
+      } finally { allBusy = false; }
     }
-    $("allRefresh").addEventListener("click", () => { loadAllChats().catch(() => setStatus("Couldn't load chats.", "err")); });
     function startChatInbox() {
       loadAllChats().catch(() => {});
       const me = ++chatLoop;
@@ -2576,6 +2603,8 @@
       (async () => {
         while (me === chatLoop && owner && auth.currentUser?.uid === OWNER_UID) {
           try { await refreshChats(); } catch (e) { /* try again next round */ }
+          // the full list is only worth fetching while the Jaxxed AI tab is showing
+          if (!$("pane-chat").hidden && !document.hidden) { try { await loadAllChats(); } catch (e) { /* next round */ } }
           await new Promise((r) => setTimeout(r, document.hidden ? 15000 : 3000));
         }
       })();
