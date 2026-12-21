@@ -636,17 +636,17 @@ function menu(){
  cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(storageOK?'💾 Saved':'⚠ Not saving',16,H-16);
  if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open this in its own tab, or use Backup code.',W/2,H-48)}}
 // The four playable spikes form the lower teeth of the opening monster.
-function bounceOut(t){
- const k=7.5625,d=2.75;
- if(t<1/d)return k*t*t;
- if(t<2/d)return k*(t-1.5/d)**2+.75;
- if(t<2.5/d)return k*(t-2.25/d)**2+.9375;
- return k*(t-2.625/d)**2+.984375;
+// How far shut the mouth is (0 to 1), 't' seconds after it starts: it speeds up
+// as it falls, hits the ground, then makes one small bounce.
+const MAW_FALL=.65,MAW_BOUNCE=.25;
+function mawShut(t){
+ if(t<MAW_FALL)return (clamp(t,0,MAW_FALL)/MAW_FALL)**2;
+ return 1-.14*Math.sin(Math.PI*Math.min(1,(t-MAW_FALL)/MAW_BOUNCE));
 }
 function drawMaw(x,y){
  // Derive the bite from travel so pause, retries and checkpoints stay in sync.
- const elapsed=(P.x-HALF-16.066)/S;
- const drop=3.54*bounceOut(clamp(elapsed/.31,0,1));
+ // It starts at x = 10, before the first tooth, and lands as the cube gets clear.
+ const drop=3.54*mawShut((P.x-10)/S);
  cx.save();cx.translate(x,y);cx.scale(B,B);
  const poly=(color,...points)=>{
   cx.fillStyle=color;cx.beginPath();
