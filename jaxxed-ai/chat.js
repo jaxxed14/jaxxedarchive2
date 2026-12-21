@@ -74,17 +74,70 @@
     if (pos < text.length && text.slice(pos).trim()) out.push({ html: false, text: text.slice(pos) });
     return out;
   }
+  // This function is copied into every live frame and runs THERE (not on the page). It reports the frame's height,
+  // and keeps text readable: any text that is too close to the colour behind it (light text on white, dark on dark)
+  // is switched to a light or dark colour that can be read.
+  function frameGuard(id) {
+    var BG = [10, 11, 16], busy = false, timer = 0;
+    function rgba(v) {
+      var m = /rgba?\(([^)]+)\)/.exec(v || '');
+      if (!m) return null;
+      var p = m[1].split(/[ ,\/]+/).filter(Boolean).map(parseFloat);
+      return p.length > 2 && p.every(function (n) { return !isNaN(n); }) ? [p[0], p[1], p[2], p.length > 3 ? p[3] : 1] : null;
+    }
+    function lin(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    function lum(c) { return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); }
+    function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+    // the colour behind an element's text: the nearest solid background, the chat's own dark when there is none,
+    // or null when a gradient or picture is behind it (then it is left alone)
+    function backdrop(el) {
+      for (; el && el.nodeType === 1; el = el.parentElement) {
+        var cs = getComputedStyle(el), c = rgba(cs.backgroundColor);
+        if (c && c[3] > 0.6) return c;
+        if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
+      }
+      return BG;
+    }
+    function fix() {
+      busy = true;
+      var els = document.body.querySelectorAll('*'), n = Math.min(els.length, 1500);
+      for (var i = 0; i < n; i++) {
+        var el = els[i], tag = el.tagName, own = false;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || !el.style) continue;
+        for (var k = el.firstChild; k; k = k.nextSibling) if (k.nodeType === 3 && k.nodeValue.trim()) { own = true; break; }
+        if (!own && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') continue;
+        var cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        var fg = rgba(cs.color), bg = backdrop(el);
+        if (!fg || !bg) continue;
+        var a = fg[3], mix = [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a)];
+        if (ratio(mix, bg) < 3) el.style.setProperty('color', lum(bg) > 0.35 ? '#12141d' : '#ececf2', 'important');
+      }
+      busy = false;
+    }
+    function run() {
+      try { fix(); } catch (e) { busy = false; }
+      if (window.MutationObserver) mo.takeRecords();   // our own colour changes don't count as news
+      parent.postMessage({ jxLive: id, h: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+    }
+    function soon() { if (!timer) timer = setTimeout(function () { timer = 0; run(); }, 250); }
+    var mo = new MutationObserver(function () { if (!busy) soon(); });
+    mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style'] });
+    if (window.ResizeObserver) new ResizeObserver(function () { parent.postMessage({ jxLive: id, h: Math.ceil(document.body.getBoundingClientRect().height) }, '*'); }).observe(document.body);
+    addEventListener('load', run);
+    run(); setTimeout(run, 400); setTimeout(run, 1500);
+  }
   const liveFrames = new Map();
   function live(html) {
     const id = Math.random().toString(36).slice(2), wrap = document.createElement('div'), f = document.createElement('iframe');
     wrap.className = 'live';
     f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
     f.title = 'Interactive reply';
-    f.srcdoc = '<!doctype html><meta charset="utf-8"><style>html,body{margin:0}body{padding:2px 1px;font:15.5px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:#ececf2;overflow-wrap:anywhere}' +
+    // color-scheme dark in here too: if the frame and the page inside it disagree, the browser paints the frame white
+    f.srcdoc = '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}html,body{margin:0}body{padding:2px 1px;font:15.5px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:#ececf2;overflow-wrap:anywhere}' +
       'button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;padding:7px 14px;border-radius:9px;border:1px solid #3a4270;background:#232842}button:hover{background:#2d3354}' +
       'input,select,textarea{padding:6px 9px;border-radius:8px;border:1px solid #3a4270;background:#12141d}a{color:#5cc8ff}table{border-collapse:collapse}td,th{border:1px solid #2b3043;padding:4px 8px}</style><body>' +
-      html + '<script>(function(){var id=' + JSON.stringify(id) + ';function s(){parent.postMessage({jxLive:id,h:Math.ceil(document.body.getBoundingClientRect().height)},"*")}' +
-      'addEventListener("load",s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.body);s();})()<\/script>';
+      html + '<script>(' + frameGuard.toString() + ')(' + JSON.stringify(id) + ')<\/script>';
     liveFrames.set(id, f);
     wrap.append(f);
     return wrap;
