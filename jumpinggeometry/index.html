@@ -626,7 +626,7 @@ save();
 
 /* ---------- account saves ---------- */
 const SYNC_URL='https://jaxxedarchive.pages.dev/api/geometry',AB=[W-140,84,124,30];
-let account=null,syncing=false,again=false,syncFailed=false;
+let account=null,syncing=false,again=false,syncFailed=false,synced=false;
 // Send what this device has; the server keeps the higher of each and sends the result back.
 async function sync(){
  if(!account||account.uid!==uid)return;
@@ -643,7 +643,7 @@ async function sync(){
    if(st==='menu'&&saved.prog>prog)sel=saved.prog;
    prog=Math.max(prog,Math.min(20,saved.prog||1));
    for(const k in saved.best)best[k]=Math.max(Number(best[k])||0,saved.best[k]);
-   save();storeBest();syncFailed=false;
+   save();storeBest();syncFailed=false;synced=true;
   }
  }catch(e){syncFailed=true}
  syncing=false;
@@ -672,7 +672,7 @@ function useAccount(user){
   else{prog=Math.max(1,stored());best=loadBest()}
   if(st==='menu')sel=prog;
   else if(lv>lastChoice())toMenu(); // that level isn't unlocked for this player
-  syncFailed=false;
+  syncFailed=false;synced=false;
  }
  sync();
 }
@@ -723,7 +723,7 @@ function menu(){
  cx.fillStyle='#fff';cx.fillText('Icons',IB[0]+76,IB[1]+20);
  cx.fillStyle='#1b2030';cx.fillRect(...AB);cx.strokeRect(...AB);
  cx.fillStyle='#fff';cx.fillText(account?account.name:'Log in',AB[0]+AB[2]/2,AB[1]+20);
- cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(account&&!syncFailed?'💾 Saved to your account':account?'⚠ Account not reached, saved on this device':storageOK?'💾 Saved on this device':'⚠ Not saving',16,H-16);
+ cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(account?(syncFailed?'⚠ Account not reached, saved on this device':synced?'💾 Saved to your account':'Saving to your account…'):storageOK?'💾 Saved on this device':'⚠ Not saving',16,H-16);
  if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open this in its own tab, or use Backup code.',W/2,H-48)}}
 // The four playable spikes form the lower teeth of the opening monster.
 // How far shut the mouth is (0 to 1), 't' seconds after it starts: it speeds up
