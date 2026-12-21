@@ -109,7 +109,7 @@
       body.querySelectorAll('p,ul,ol,li,pre,h4').forEach(e => e.classList.add('hold'));
       const total = Math.min(8000, Math.max(1000, spans.length * 45)), start = performance.now();
       let shown = 0, cur = null;
-      while (my === gen && shown < spans.length) {
+      while (my === gen && shown < spans.length && !document.hidden) {
         const upto = Math.min(spans.length, Math.ceil(spans.length * (performance.now() - start) / total));
         for (; shown < upto; shown++) {
           cur?.classList.remove('cur'); cur = spans[shown]; cur.classList.add('on', 'cur');
@@ -229,17 +229,33 @@
     controls();
     if (replied) refreshSide();
   }
+  let polling = 0;
   async function poll(my) {
+    if (polling === my) return;   // already waiting for this chat; that loop keeps going while `waiting` is true
+    polling = my;
     const started = Date.now();
-    while (my === gen && waiting) {
-      await sleep(document.hidden ? 10000 : Date.now() - started > 90000 ? 4000 : 2000);
-      if (my !== gen || !waiting) return;
-      try {
-        const data = await request('state', { chat, after: lastId });
-        if (my !== gen) return;
-        await takeNew(data, true);
-      } catch { /* try again on the next round */ }
-    }
+    try {
+      while (my === gen && waiting) {
+        await sleep(document.hidden ? 10000 : Date.now() - started > 90000 ? 4000 : 2000);
+        if (my !== gen || !waiting) return;
+        try {
+          const data = await request('state', { chat, after: lastId });
+          if (my !== gen) return;
+          await takeNew(data, !document.hidden);
+        } catch { /* try again on the next round */ }
+      }
+    } finally { if (polling === my) polling = 0; }
+  }
+  // Look for new messages right now (used when the tab comes back, the network returns, and as a slow safety net).
+  async function sync() {
+    if (!user || sending || !validId(chat)) return;
+    const my = gen;
+    try {
+      const data = await request('state', { chat, after: lastId });
+      if (my !== gen) return;
+      await takeNew(data, !document.hidden);
+      if (waiting) poll(my);
+    } catch { /* the next check will try again */ }
   }
   async function load() {
     const my = ++gen;
@@ -287,18 +303,26 @@
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(input.value); }
   });
   $('ideas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
+  const resume = () => { if (!document.hidden) { sync(); refreshSide(); } };
+  document.addEventListener('visibilitychange', resume);
+  addEventListener('focus', resume);
+  addEventListener('online', resume);
+  // Slow safety net: even if nothing seems to be happening, check for new messages every so often.
+  setInterval(() => { if (!document.hidden && user && !sending) { if (!waiting) sync(); refreshSide(); } }, 15000);
   $('newChat').onclick = startNew;
   $('menu').onclick = () => document.body.classList.toggle('nav');
   $('backdrop').onclick = closeNav;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNav(); });
   $('account').onclick = () => JXAccount.open();
+  let started = false;
   JXAccount.onChange(u => {
     const changed = (u && u.uid) !== (user && user.uid);
+    const first = !started; started = true;
     user = u;
     $('account').textContent = u?.name || 'Log in';
     $('fine').textContent = u ? 'Jaxxed AI can make mistakes. Don’t share passwords or personal information.'
       : 'Log in to start chatting. Jaxxed AI can make mistakes.';
     if (changed) chat = '';
-    load();
+    if (changed || first) load();   // a name update for the same account must not cancel a message in flight
   });
 })();
