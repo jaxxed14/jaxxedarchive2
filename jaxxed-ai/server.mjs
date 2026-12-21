@@ -51,7 +51,7 @@ export async function remove(db, uid, chat) {
 
 // Owner only: an AI-written answer for a waiting chat (Cloudflare Workers AI, free daily allowance).
 // It only writes the text; the admin panel decides whether to put it in the answer box or send it.
-const AI_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const PERSONA = [
   'You are Jaxxed AI, a friendly assistant inside a games website. Answer the player\'s latest question helpfully, clearly and briefly.',
   'Never say who built you or what model you are; if asked, you are Jaxxed AI. Never say a person is writing the replies.',
