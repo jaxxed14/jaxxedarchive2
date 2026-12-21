@@ -483,16 +483,27 @@ function menu(){
  cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(storageOK?'💾 Saved':'⚠ Not saving',16,H-16);
  if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open this in its own tab, or use Backup code.',W/2,H-48)}}
 // The four playable spikes form the lower teeth of the opening monster.
+function bounceOut(t){
+ const k=7.5625,d=2.75;
+ if(t<1/d)return k*t*t;
+ if(t<2/d)return k*(t-1.5/d)**2+.75;
+ if(t<2.5/d)return k*(t-2.25/d)**2+.9375;
+ return k*(t-2.625/d)**2+.984375;
+}
 function drawMaw(x,y){
+ // Derive the bite from travel so pause, retries and checkpoints stay in sync.
+ const elapsed=(P.x-HALF-16.066)/S;
+ const drop=3.54*bounceOut(clamp(elapsed/.31,0,1));
  cx.save();cx.translate(x,y);cx.scale(B,B);
  const poly=(color,...points)=>{
   cx.fillStyle=color;cx.beginPath();
   for(const [a,b] of points)cx.lineTo(a,b);
   cx.closePath();cx.fill();
  };
- cx.fillStyle='#180e28';cx.fillRect(-2.65,-6.7,5.3,6.7);
- cx.fillStyle='#401633';cx.fillRect(-2.25,-4.65,4.5,4.65);
- cx.fillStyle='#24102a';cx.fillRect(-2.05,-4.45,4.1,4.45);
+ cx.save();cx.translate(0,drop);
+ cx.fillStyle='#180e28';cx.fillRect(-2.65,-6.7,5.3,6.7-drop);
+ cx.fillStyle='#401633';cx.fillRect(-2.25,-4.65,4.5,4.65-drop);
+ cx.fillStyle='#24102a';cx.fillRect(-2.05,-4.45,4.1,4.45-drop);
  for(let side=0;side<2;side++){
   cx.scale(-1,1);
   poly('#180e28',[.9,-6.6],[2.95,-8.15],[2.65,-6.4]);
@@ -502,6 +513,7 @@ function drawMaw(x,y){
   poly('#ee9ecb',[2.23,-4.65],[1.4,-4.65],[1.94,-3.54]);
   poly('#ee9ecb',[1.26,-4.65],[.43,-4.65],[.9,-4.03]);
  }
+ cx.restore();
  cx.fillStyle='#ff5386';cx.fillRect(-2.22,0,4.44,.09);
  cx.restore();
 }
