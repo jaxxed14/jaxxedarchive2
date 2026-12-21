@@ -414,6 +414,10 @@ const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(
 // Spike: the cube dies if its centre is within SPIKE_REACH of the spike's centre, below SPIKE_TOP.
 // Pit: the cube dies at floor level further than PIT_LIP in from either edge.
 const SPIKE_REACH=.63,SPIKE_TOP=.46,PIT_LIP=.12;
+// Blocks, as in Geometry Dash: the cube only dies if the small square in its middle (CORE from the
+// centre to each side) hits one. If just the full square clips a block while the cube is coming down
+// and the block's top is still under the small square, the cube is moved up onto it.
+const CORE=.15;
 // The cube uses a bottom coordinate, flying modes use the center line.
 function enterMode(m){
  const center=P.y+(P.m==='c'?HALF:0);
@@ -436,8 +440,10 @@ function cubeStep(){
    // The spike's dangerous core is narrower than its base.
    if(Math.abs(P.x-o.x-.5)<SPIKE_REACH&&P.y<o.y+SPIKE_TOP&&P.y+1>o.y) return die();
   }else if(P.x+HALF>o.x&&P.x-HALF<o.x+o.w&&P.y<o.y+o.h&&P.y+1>o.y){
-   if(oldY<o.y+o.h-1e-7||P.vy>0)return die();
-   floor=Math.max(floor,o.y+o.h);
+   const top=o.y+o.h,mid=P.y+HALF;
+   if(P.x+CORE>o.x&&P.x-CORE<o.x+o.w&&mid-CORE<top&&mid+CORE>o.y)return die();
+   // Landing: either it came from above, or it clipped the edge low enough to be moved up.
+   if(P.vy<=0&&(oldY>=top-1e-7||mid-CORE>=top))floor=Math.max(floor,top);
   }
  }
  if(P.y<=floor+1e-7){
@@ -779,7 +785,8 @@ function zipper(x,y,width,height,left,right,paint){
  cx.restore();
 }
 // Shown after a death: exactly what the collision code tests.
-// Green = you, red = kills you, blue = solid (safe to land on, deadly from the side or below).
+// Green = you (spikes and landing), small blue square = the part of the cube that dies on a block,
+// red = kills you, blue = solid.
 function drawHitboxes(cam,X,Y){
  cx.save();cx.lineWidth=2;cx.lineJoin='miter';
  const box=(x,y,w,h,color)=>{cx.strokeStyle=color;cx.strokeRect(X(x),Y(y+h),w*B,h*B)};
@@ -803,6 +810,7 @@ function drawHitboxes(cam,X,Y){
  }
  if(P.m==='c'){
   box(P.x-HALF,P.y,1,1,'#3dff6e');
+  box(P.x-CORE,P.y+HALF-CORE,2*CORE,2*CORE,'#3da5ff');
   cx.fillStyle='#3dff6e';cx.fillRect(X(P.x)-3,Y(P.y)-3,6,6);
  }else for(const {x,y,r} of hullPoints()){
   line(x,y-r,x,y+r,'#3dff6e');

@@ -60,6 +60,7 @@
         'Jumping Geometry: a New Best popup when you get further than ever before.',
         'Jumping Geometry: log in to keep your levels and bests on your account.',
         'Jumping Geometry: ship and wave icons line up with the back of their hitbox.',
+        'Jumping Geometry: the cube is more forgiving on blocks and hops up onto edges it barely clips.',
         'Most online: a new Sort games choice in Settings that puts the games with the most players first',
         'Slow Roads: relaxed endless driving through changing scenery. If it keeps refreshing, it offers to clear its cache',
         'RNG: Every roll now shows how rare it is, like 1 in 1,000 (the chance of rolling that number or higher). Hover a recent roll to see it too.',
