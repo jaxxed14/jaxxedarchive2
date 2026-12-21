@@ -121,7 +121,8 @@ function build(n){
  if(n===FINAL){
   // A short, fixed sprint. The two flight sections share a portal.
   x=14;
-  block(0,3,2);gap(3,14);block(6,1,3);block(11,2,3);block(16,2,4);
+  // Edge jumps alternate with short hops across the pit.
+  block(0,2,2);gap(2,18);block(6,1,3);block(12,1,4);block(17,1,2);
   x+=24;
   const channel=(mode,points)=>{
    const F=[],C=[];
@@ -133,15 +134,17 @@ function build(n){
    L.pt.push({x,m:mode});x=end;
   };
   // A high arc, a low dive, then a climb back to the wave entry.
-  channel('s',[[0,5,5],[5,5,5],[10,4.6,1.85],[16,6.7,1.55],
-   [21,5.6,1.5],[28,2.8,1.55],[32,3.2,1.5],[39,6.2,1.7],[44,5,2.5]]);
-  // Every sloping run has unit gradient, with varying lengths between reversals.
-  channel('w',[[0,5,2.5],[4,5,1.6],[7,8,1.35],[12,3,1.35],[15,6,1.25],
-   [19,2,1.25],[25,8,1.25],[29,4,1.2],[31,6,1.2],[35,2,1.3],
-   [38,5,1.4],[43,5,5]]);
+  channel('s',[[0,5,5],[5,5,5],[10,4.6,1.35],[16,6.9,1.08],
+   [21,5.6,1.05],[28,2.5,1.05],[32,3.2,1],[39,6.5,1.12],[44,5,1.6]]);
+  // Leave room to line up before the first full-speed wave reversal.
+  channel('w',[[0,5,1.6],[3,6,1.12],[5,8,.92],[10,3,.9],[13,6,.87],
+   [17,2,.84],[23,8,.84],[27,4,.82],[29,6,.82],[33,2,.83],
+   [36,5,.85],[38,3,.88],[41,6,1],[43,5,5]]);
   L.pt.push({x,m:'c'});x+=9;
-  x+=patterns.gate()+6;
-  block(0,3,1);gap(3,15);block(6,1,2);block(11,1,3);block(16,2,4);
+  // A low ceiling forces a late takeoff into the final climb.
+  block(0,3,3,2);block(6,2,2);gap(8,10);block(12,1,3);block(18,1,4);
+  x+=20;
+  block(3,2,1);gap(5,15);block(9,1,2);block(15,1,3);block(19,1,5);
   L.end=x+24;
   return L;
  }
