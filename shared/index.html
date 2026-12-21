@@ -2489,6 +2489,10 @@
             chatDrafts.delete(key(c)); chatSig = null; await refreshChats();
           } catch (e) { setStatus(e.message, "err"); send.disabled = false; }
         });
+        // Enter sends the answer, Shift+Enter starts a new line
+        box.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!send.disabled) send.click(); }
+        });
         const del = el("button", "btn", "Delete chat");
         del.type = "button";
         del.addEventListener("click", async () => {
