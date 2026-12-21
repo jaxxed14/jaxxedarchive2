@@ -12,7 +12,7 @@
 <div id="bk"><div class="bx"><h3>Backup code</h3><p id="bkMsg"></p><textarea id="bkText" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Your save code appears here..."></textarea>
 <div class="r"><button type="button" id="bkGet">Get my code</button><button type="button" id="bkCopy">Copy</button><button type="button" id="bkLoad">Load code</button><button type="button" id="bkClose">Close</button></div></div></div>
 <script>
-const cv=document.getElementById('c'),cx=cv.getContext('2d'),W=960,H=540,B=36,GY=420,S=10.4,DT=1/240,CE=10,HP=Math.PI/2;
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),W=960,H=540,B=44,GY=480,S=10.4,DT=1/240,CE=10,HP=Math.PI/2;
 // World distances are measured in tiles. One flat jump turns through 180 degrees.
 const AIR=116*DT, G=8*2.1/(AIR*AIR), V0=G*AIR/2, HALF=.5;
 const modes={c:['CUBE','#a4ff81'],s:['SHIP','#ffaf74'],w:['WAVE','#63edff']};
@@ -86,7 +86,7 @@ function build(n){
  cube(e);L.end=x+4;return L}
 
 /* ---------- run state ---------- */
-function reset(){P={x:4,y:0,vy:0,g:1,m:'c',rot:0};L.pt.forEach(p=>p.d=0);dead=0;tr=[];pts=[];buf=0}
+function reset(){P={x:4,y:0,vy:0,g:1,m:'c',rot:0,tilt:0};L.pt.forEach(p=>p.d=0);dead=0;tr=[];pts=[];buf=0}
 function start(n){lv=n;L=build(n);hue=n==20?0:(n*47+200)%360;att=1;reset();st='play'}
 function die(){if(dead)return;dead=1;dt0=.55;att++;
  for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF:0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
@@ -94,11 +94,14 @@ const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(
 // The cube uses a bottom coordinate, flying modes use the center line.
 function enterMode(m){
  const center=P.y+(P.m==='c'?HALF:0);
- P.m=m;P.rot=0;P.vy=0;P.g=0;buf=0;tr=[];
+ P.m=m;P.rot=0;P.tilt=0;P.vy=0;P.g=0;buf=0;tr=[];
  P.y=m==='c'?Math.max(0,center-HALF):center;
  if(m==='w')tr.push([P.x,P.y]);
 }
 function cubeStep(){
+ // Decay only the visual offset, including during a buffered jump.
+ P.tilt*=Math.exp(-36*DT);
+ if(Math.abs(P.tilt)<.0005)P.tilt=0;
  if((hold||buf>0)&&P.g){P.vy=V0;buf=0;P.g=0}
  const oldY=P.y;
  P.y+=P.vy*DT-G*DT*DT/2;P.vy-=G*DT;P.x+=S*DT;P.g=0;
@@ -113,7 +116,10 @@ function cubeStep(){
   }
  }
  if(P.y<=floor+1e-7){
-  P.y=floor;P.vy=0;P.g=1;P.rot=Math.round(P.rot/HP)*HP;
+  P.y=floor;P.vy=0;P.g=1;
+  const flat=Math.round(P.rot/HP)*HP;
+  P.tilt+=P.rot-flat;
+  P.rot=flat;
  }else P.rot+=Math.PI*DT/AIR;
 }
 const SHIP_TAIL=.64;
@@ -121,7 +127,8 @@ function flyStep(){
  const ship=P.m==='s';
  if(ship){
   // Acceleration reverses on release. The nose follows velocity with a short lag.
-  P.vy=clamp(P.vy+(hold?34:-30)*DT,-9.6,9.6);
+  // Less downward pull and a quicker recovery when the engine fires.
+  P.vy=clamp(P.vy+(hold?39:-22)*DT,-8.4,9.6);
   P.y+=P.vy*DT;
   if(P.y<=.34||P.y>=CE-.34){P.y=clamp(P.y,.34,CE-.34);P.vy=0}
   const pitch=-Math.atan2(P.vy,S)*.88;
@@ -130,7 +137,9 @@ function flyStep(){
   P.rot=clamp(P.rot,-Math.asin(Math.min(1,(CE-P.y-.16)/1.38)),Math.asin(Math.min(1,(P.y-.16)/1.38)));
  }else{
   P.vy=hold?S:-S;P.y=clamp(P.y+P.vy*DT,.15,CE-.15);
-  P.rot=P.y<=.15||P.y>=CE-.15?0:hold?-HP/2:HP/2;
+  // Only the icon turns gradually. Velocity and trail change on this tick.
+  const target=P.y<=.15||P.y>=CE-.15?0:hold?-HP/2:HP/2;
+  P.rot+=(target-P.rot)*(1-Math.exp(-36*DT));
  }
  P.x+=S*DT;
  for(const w of L.ws)if(P.x>w.x0&&P.x<w.x1){
@@ -225,7 +234,7 @@ function menu(){
  if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open this in its own tab, or use Backup code.',W/2,H-48)}}
 function draw(dt){
  if(st=='menu')return menu();
- const cam=P.x-6,X=x=>(x-cam)*B,Y=y=>GY-y*B;
+ const cam=P.x-216/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,`hsl(${hue},55%,32%)`);g.addColorStop(1,`hsl(${hue},65%,12%)`);
  cx.fillStyle=g;cx.fillRect(0,0,W,H);
  cx.fillStyle=`hsla(${hue},70%,60%,.08)`;
@@ -280,9 +289,10 @@ function draw(dt){
    cx.fillStyle='#fff';cx.fillRect(-2,-7,5,14);
   }else if(P.m==='w'){
    cx.translate(X(P.x),Y(P.y));cx.rotate(P.rot);cx.fillStyle='#efffff';cx.strokeStyle='#30daf9';cx.lineWidth=2;
-   cx.beginPath();cx.moveTo(13,0);cx.lineTo(-10,-9);cx.lineTo(-6,0);cx.lineTo(-10,9);cx.closePath();cx.fill();cx.stroke()
+   // The rear notch stays anchored to the last trail point as the tip swings.
+   cx.beginPath();cx.moveTo(.49*B,0);cx.lineTo(-.1*B,-.23*B);cx.lineTo(0,0);cx.lineTo(-.1*B,.23*B);cx.closePath();cx.fill();cx.stroke()
   }else{
-   cx.translate(X(P.x),Y(P.y+HALF));cx.rotate(P.rot);
+   cx.translate(X(P.x),Y(P.y+HALF));cx.rotate(P.rot+P.tilt);
    const s=B;
    cx.fillStyle='#fff';cx.fillRect(-s/2,-s/2,s,s);
    cx.fillStyle=`hsl(${hue},95%,62%)`;cx.fillRect(-s/2+3,-s/2+3,s-6,s-6);
@@ -297,14 +307,13 @@ function draw(dt){
  const pc=Math.max(0,Math.min(1,(P.x-4)/(L.end-4)));
  cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(280,16,400,10);cx.fillStyle='#fff';cx.fillRect(280,16,400*pc,10);
  cx.font='bold 17px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='left';cx.fillStyle='#fff';
- cx.fillText('Level '+lv+(lv==20?' - IMPOSSIBLE':''),24,GY+61);
- cx.fillStyle='#bbc2dd';cx.fillText('Attempt '+att,24,GY+88);
- cx.textAlign='center';cx.fillStyle=modes[P.m][1];cx.fillText(modes[P.m][0],W/2,GY+61);
+ cx.fillText('Level '+lv+'   /   Attempt '+att,20,GY+46);
+ cx.textAlign='center';cx.fillStyle=modes[P.m][1];
  const hint={c:'Tap to jump  •  Hold to repeat',s:'Hold for thrust  •  Release to descend',w:'Hold to rise  •  Release to dive'};
- cx.fillStyle='#e6eaff';cx.fillText(hint[P.m],W/2,GY+88);
+ cx.fillText(modes[P.m][0]+'   /   '+hint[P.m],W/2,GY+46);
  const next=L.pt.find(p=>!p.d);
- if(next){cx.fillStyle=modes[next.m][1];cx.textAlign='right';cx.fillText('Next   ›   '+modes[next.m][0],W-24,GY+74)}
- cx.fillStyle='#fff';cx.textAlign='center';cx.fillText((pc*100|0)+'%',W/2,50);
+ if(next){cx.fillStyle=modes[next.m][1];cx.textAlign='right';cx.fillText('Next   ›   '+modes[next.m][0],W-24,GY+46)}
+ cx.fillStyle='#fff';cx.textAlign='center';cx.fillText((pc*100|0)+'%',711,27);
  cx.textAlign='right';cx.fillText('Menu (Esc)',W-20,30);
  if(st=='win'){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,0,W,H);cx.fillStyle='#fff';cx.textAlign='center';
   cx.font='900 54px "Trebuchet MS",Verdana,sans-serif';cx.fillText(lv==20?'ALL 20 LEVELS CLEARED':'LEVEL '+lv+' COMPLETE',W/2,240);
