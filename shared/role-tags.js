@@ -2,14 +2,14 @@
 (function () {
   'use strict';
   const style = document.createElement('style');
-  style.textContent = '.jx-role:not(:empty){display:inline-block;vertical-align:middle;margin-inline-start:5px;padding:2px 6px;border-radius:6px;color:white;background:#0369a1;font:800 10px/1.25 system-ui;letter-spacing:.5px;white-space:nowrap;text-shadow:none}.jx-role[data-role=OWNER]{background:#7537cc}.jx-role[data-role=ADMIN]{background:#b33939}';
-  style.textContent += '.jx-crown:not(:empty){display:inline-block;vertical-align:middle;background:linear-gradient(110deg,#ffe08b,#ffba46);color:#352008;font:900 10px/1.4 system-ui;white-space:nowrap;letter-spacing:.04em;border-radius:6px;padding:1px 6px;margin-inline-start:5px;box-shadow:0 0 12px #ffbf4040;text-shadow:none}';
+  style.textContent = '.jx-role:not(:empty){display:inline-block;vertical-align:middle;margin-inline-start:5px;padding:2px 6px;border-radius:6px;color:white;background:#0369a1;font:600 11px/1.3 "Segoe UI", -apple-system, system-ui, sans-serif;letter-spacing:normal;text-transform:none;white-space:nowrap;text-shadow:none}.jx-role[data-role=OWNER]{background:#7537cc}.jx-role[data-role=ADMIN]{background:#b33939}';
+  style.textContent += '.jx-crown:not(:empty){display:inline-block;vertical-align:middle;background:linear-gradient(110deg,#ffe08b,#ffba46);color:#352008;font:600 11px/1.3 "Segoe UI", -apple-system, system-ui, sans-serif;white-space:nowrap;letter-spacing:normal;text-transform:none;border-radius:6px;padding:1px 6px;margin-inline-start:5px;box-shadow:0 0 12px #ffbf4040;text-shadow:none}';
   document.head.appendChild(style);
   const watchers = new Map();
   function paint(slot, label) {
     if (slot.dataset.role === label) return;
     slot.dataset.role = label;
-    slot.textContent = label;
+    slot.textContent = label.slice(0, 1) + label.slice(1).toLowerCase();
   }
   function refresh() {
     const visible = new Map();

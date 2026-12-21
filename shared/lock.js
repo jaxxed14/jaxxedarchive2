@@ -1723,7 +1723,11 @@
     var below = right > 0 && window.innerWidth < 600;
     var side = right > 0 && !below ? Math.ceil(right) : 0;
     stack.style.top = (below ? Math.ceil(bottom) + 8 : 8) + "px";
-    if (!cover) noteBar.style.paddingLeft = noteBar.style.paddingRight = Math.max(52, side) + "px";
+    if (!cover) {
+      // Narrow screens only need the full button clearance on the dismiss side.
+      noteBar.style.paddingLeft = (window.innerWidth < 480 ? 12 : Math.max(52, side)) + "px";
+      noteBar.style.paddingRight = Math.max(52, side) + "px";
+    }
     pollCard.style.paddingLeft = pollCard.style.paddingRight = Math.max(14, side) + "px";
     resultsCard.style.paddingLeft = resultsCard.style.paddingRight = Math.max(14, side) + "px";
   }
@@ -1742,17 +1746,17 @@
   function showSender(target, sender) {
     if (!sender || typeof sender.name !== "string" || !["owner","admin","mod"].includes(sender.role)) return;
     const line = document.createElement("span");
-    line.style.cssText = "display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:inherit;margin:0 0 5px;font:600 13px/1.3 system-ui;letter-spacing:normal;text-transform:none";
+    line.style.cssText = "display:inline-flex;vertical-align:middle;align-items:center;gap:5px;max-width:100%;box-sizing:border-box;padding-inline-end:8px;border-inline-end:1px solid #ffffff40;margin-inline-end:4px;font:500 13px/1.2 'Segoe UI',-apple-system,system-ui,sans-serif;letter-spacing:normal;text-transform:none";
     const name = document.createElement("bdi");
     name.textContent = sender.name;
-    name.style.cssText = "min-width:0;overflow-wrap:anywhere";
+    name.title = sender.name;
+    name.style.cssText = "min-width:0;max-width:min(23vw,14ch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
     const badge = document.createElement("span");
     const colors = { owner:"#ffda86", admin:"#a6dbff", mod:"#9ef4cf" };
-    badge.style.cssText = "border-radius:99px;padding:2px 7px;color:#101725;text-shadow:none;font:800 10px/1.3 system-ui;letter-spacing:.07em;background:"+colors[sender.role];
-    badge.textContent = sender.role.toUpperCase();
+    badge.style.cssText = "flex:none;border-radius:6px;padding:1px 6px;color:#101725;text-shadow:none;font:600 11px/1.3 'Segoe UI',-apple-system,system-ui,sans-serif;letter-spacing:normal;background:"+colors[sender.role];
+    badge.textContent = sender.role[0].toUpperCase() + sender.role.slice(1);
     line.append(name,badge);
-    if (target.id === "bannerText" || !target.id && target.style.textAlign === "center") line.style.justifyContent = "center";
-    target.prepend(line);
+    target.prepend(line, " ");
   }
 
   function renderNotice() {
