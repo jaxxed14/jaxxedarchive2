@@ -209,14 +209,78 @@
     return { el, bubble };
   }
   function addUser(text) { const r = row('user'); r.bubble.textContent = text; toBottom(true); }
-  function copyTool(r, text) {
+  // A local visual gag only. Never send the message or change the chat.
+  let exploding = false;
+  async function reportBoom(button) {
+    if (exploding) return;
+    const layer = document.createElement('div');
+    const animations = [];
+    const play = (node, frames, duration) => animations.push(node.animate(frames, duration));
+    layer.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:hidden;pointer-events:none;display:grid;place-items:center';
+    const caption = document.createElement('div');
+    caption.setAttribute('role', 'status');
+    caption.style.cssText = 'position:relative;z-index:1;text-align:center;color:#ffda64;font:italic 1000 clamp(48px,15vw,168px)/1 system-ui;letter-spacing:-.07em;text-shadow:0 5px #e64713,0 10px #210e22,0 0 36px #ff6128';
+    layer.append(caption);
+    document.body.append(layer);
+    exploding = true;
+    try {
+      caption.textContent = 'BOOM!';
+      if (reduced() || !layer.animate) {
+        await sleep(950);
+        return;
+      }
+      const rect = button.getBoundingClientRect();
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+      const range = Math.hypot(innerWidth, innerHeight);
+      layer.style.background = 'radial-gradient(circle at ' + x + 'px ' + y + 'px,#ffcd58,#f35013 15%,#35112b 48%,#100c1b 85%)';
+      play(layer, [{opacity:0}, {opacity:1,offset:.23}, {opacity:1,offset:.64}, {opacity:0}], 1700);
+      play(caption, [
+        {transform:'scale(0)'}, {transform:'scale(0)',offset:.12},
+        {transform:'rotate(-8deg) scale(1.14)',offset:.27},
+        {transform:'rotate(-5deg) scale(1)',offset:.4}, {transform:'rotate(-3deg) scale(.95)'}
+      ], 1700);
+      for (const node of document.querySelectorAll('#side, #stage > header, #composer, #messages > .msg')) {
+        const r = node.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight) continue;
+        const dx = r.left + r.width / 2 - x, dy = r.top + r.height / 2 - y;
+        const flight = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + (dx < 0 ? -22 : 22) + 'deg) scale(.7)';
+        play(node, [{transform:'none'}, {transform:flight,offset:.28}, {transform:flight,offset:.6}, {transform:'none'}], 1550);
+      }
+      for (let i = 0; i < 72; i++) {
+        const shard = document.createElement('i');
+        const angle = i * 2.4, distance = range * (.12 + Math.random() * .9);
+        const dx = Math.cos(angle) * distance, dy = Math.sin(angle) * distance;
+        const size = 4 + Math.random() * 13;
+        const color = ['#fff5bb','#ffbf32','#ff6236','#25142d'][i % 4];
+        shard.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + size + 'px;height:' + size * 2 + 'px;background:' + color + ';clip-path:polygon(0 0,100% 25%,40% 100%)';
+        layer.append(shard);
+        play(shard, [
+          {transform:'scale(0)'},
+          {transform:'translate(' + dx * .7 + 'px,' + dy * .7 + 'px) rotate(220deg)',offset:.37},
+          {transform:'translate(' + dx + 'px,' + (dy + innerHeight * .55) + 'px) rotate(570deg) scale(0)'}
+        ], 900 + Math.random() * 750);
+      }
+      await sleep(1700);
+    } finally {
+      animations.forEach(a => a.cancel());
+      layer.remove();
+      exploding = false;
+    }
+  }
+  function replyTools(r, text) {
     const tools = document.createElement('div'), b = document.createElement('button');
     tools.className = 'tools'; b.type = 'button'; b.textContent = 'Copy';
     b.onclick = async () => {
       try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Press Ctrl+C'; }
       setTimeout(() => { b.textContent = 'Copy'; }, 1500);
     };
-    tools.append(b); r.bubble.append(tools);
+    const report = document.createElement('button');
+    report.type = 'button';
+    report.textContent = '🚩 Report';
+    report.title = 'Play a fake explosion. No report is sent.';
+    report.setAttribute('aria-label', 'Report (explosion prank only, no report sent)');
+    report.onclick = () => reportBoom(report);
+    tools.append(b, report); r.bubble.append(tools);
   }
   async function addAi(text, animate) {
     const r = row('ai'), my = gen, body = document.createElement('div');
@@ -245,7 +309,7 @@
       } else render(body, text);   // swap the word spans for clean text
     }
     if (my !== gen) return;
-    copyTool(r, text); toBottom();
+    replyTools(r, text); toBottom();
   }
   function showThinking() {
     if (thinking) return;
