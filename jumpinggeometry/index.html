@@ -32,27 +32,79 @@ function build(n){
  const r=rng(n*7919+13),d=(n-1)/19,lp=(a,b)=>a+(b-a)*d,L={bk:{},ws:[],pt:[]};
  const add=(t,x,y=0,w=1,h=1)=>{const o={t,x,y,w,h};for(let c=x|0;c<x+w;c++)(L.bk[c]||(L.bk[c]=[])).push(o)};
  const len=Math.round(S*lp(10,26)),nw=n<9?1:n<15?2:3,wl=Math.round(lp(32,50));
- const cs=(len-24-nw*(wl+10))/(nw+1),x20=n==20;
+ const cs=(len-24-nw*(wl+10))/(nw+1);
  let x=18;
- const m=x20?.35:lp(1.5,.5),frMin=x20?1:Math.max(2,Math.round(lp(5,2))),rest=x20?4:Math.round(lp(8,5));
- let sp=-99; // start position of the last jump: keeps every spike chain physically beatable
- const cube=e=>{while(x<e){const p=r();
-  if(p<(x20?.5:.62)){ // spike rhythm: singles, doubles, triples
-   const k=x20?3+(r()*3|0):2+(r()*(1.5+d*3)|0);
-   for(let i=0;i<k;i++){
-    const u=r(),z=x20?(u<.1?1:u<.3?2:3):(u<.4-d*.25?1:u<.75-d*.2?2:3);
-    let f=i?frMin:0,s;
-    for(;;f++){const xf=x+f,ae=xf+z-1;s=Math.max(sp+S*AIR,ae-4.28);if(xf-.33-s>=m||f>14)break}
-    for(let j=0;j<z;j++)add('s',x+f+j);sp=s;x+=f+z}
-  }else{
-   while(sp+S*AIR>x-2.5)x++;
-   if(p<(x20?.75:.85)||d<.4){ // platform with spikes (top spike on harder levels)
-    const top=x20||r()<d*.7,Lp=top?6:3+(r()*3|0);
-    add('s',x);add('b',x+1,0,Lp,1);
-    if(top){add('s',x+4,1);x+=Lp+2}else{add('s',x+Lp+3);x+=Lp+4}
-   }else{add('s',x);add('b',x+1,0,3,1);add('b',x+4,0,4,2);add('s',x+11);x+=12}
-   sp=-99}
-  x+=rest}};
+ // Each pattern starts and ends on flat ground. Coordinates are whole tiles.
+ const block=(at,width,height,base=0)=>add('b',x+at,base,width,height);
+ const gap=(at,width)=>add('v',x+at,0,width);
+ const spike=(at,y=0)=>add('s',x+at,y);
+ const patterns={
+  steps(){block(0,5,1);block(5,4,2);block(9,2,1);return 11},
+  bridge(){block(0,4,1);gap(4,3);block(7,4,1);return 11},
+  terrace(){block(0,4,1);block(4,5,2);block(9,4,3);return 13},
+  split(){block(0,3,1);gap(3,3);block(6,3,2);gap(9,3);block(12,3,1);return 15},
+  vault(){block(0,4,1);block(4,2,2);block(6,5,1);spike(9,1);return 11},
+  tunnel(){block(0,4,2,2);block(6,4,1);gap(10,3);block(13,2,2);return 15},
+  shelf(){block(0,4,1);gap(4,10);block(7,2,1,1);block(12,2,1,2);block(16,3,2);return 19},
+  skyline(){block(0,3,1);gap(3,13);block(6,2,2);block(11,2,3);block(16,2,4);return 18},
+  ledges(){block(0,3,1);gap(3,15);block(6,1,1,1);block(11,1,1,2);block(16,1,1,1);block(19,2,1);return 21},
+  gate(){block(0,3,3,2);block(6,2,2);gap(8,4);block(12,2,2);return 14},
+  crest(){block(0,4,1);block(4,4,2);block(8,4,3);spike(11,3);block(12,3,2);return 15},
+  needles(){block(0,2,2);gap(2,14);block(5,1,2);block(10,1,2);block(15,1,2);return 16},
+  switchback(){block(0,3,2);block(3,3,1);block(7,3,2,2);block(13,2,2);return 15},
+  summit(){block(0,2,2);gap(2,15);block(5,1,3);block(10,1,4);block(15,1,5);block(18,2,2);return 20},
+  cadence(){block(0,3,1);gap(3,17);block(6,2,2);block(12,1,2);block(17,1,3);block(21,2,1);return 23},
+  landing(){block(0,3,1);gap(3,14);block(6,1,3);block(11,2,3);block(17,2,2);return 19},
+  ridge(){block(0,4,1);block(4,5,2);spike(7,2);block(9,5,2);spike(13,2);block(14,2,1);return 16},
+  underpass(){block(0,3,2,2);block(5,3,1);gap(8,4);block(12,2,1);block(17,3,2,2);return 20},
+  doubleStep(){block(0,4,1);block(4,3,3);gap(7,4);block(11,1,3);gap(12,4);block(16,2,4);return 18},
+  broken(){block(0,3,2);gap(3,21);block(6,2,1,1);block(12,1,1);block(17,2,2);block(23,2,2);return 25},
+  spikes(){const k=n<5?1:n<12?2:3;for(let i=0;i<k;i++)spike(i);return k}
+ };
+ // A shuffled bag keeps the rhythm varied without changing a level on retry.
+ function sequence(names){
+  let bag=[],last;
+  return ()=>{
+   if(!bag.length){
+    bag=names.split(' ');
+    for(let i=bag.length-1;i>0;i--){
+     const j=Math.floor(r()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];
+    }
+    if(bag.at(-1)===last)bag.reverse();
+   }
+   last=bag.pop();return last;
+  };
+ }
+ if(n===20){
+  // Seven continuous one-minute passages, one input and no mode changes.
+  const sections=[
+   'gate terrace split vault shelf steps spikes',
+   'tunnel skyline gate switchback crest split underpass',
+   'ledges shelf cadence skyline gate terrace landing',
+   'needles switchback crest gate vault spikes ridge underpass',
+   'summit skyline cadence ledges shelf gate doubleStep broken',
+   'switchback needles gate crest summit cadence landing ridge broken',
+   'cadence gate needles summit ledges switchback skyline doubleStep landing broken'
+  ];
+  L.end=4+Math.round(S*420);
+  for(let i=0;i<sections.length;i++){
+   const pick=sequence(sections[i]),limit=4+Math.round(S*60*(i+1));
+   while(x<limit&&x<L.end-30){
+    const name=pick();
+    x+=patterns[name]()+6+Math.floor(r()*3);
+   }
+  }
+  return L;
+ }
+ const pick=sequence(n<5?'steps bridge terrace split':n<10?'steps bridge terrace split vault tunnel shelf':
+  n<15?'terrace split vault tunnel shelf skyline crest ledges':'gate ledges skyline crest shelf cadence switchback summit');
+ let groups=0;
+ const cube=e=>{
+  do{
+   const name=++groups%5===0?'spikes':pick();
+   x+=patterns[name]()+Math.round(lp(9,6));
+  }while(x<e);
+ };
  // The wider ship channel changes height gradually so players can brake before a crest.
  const ship=()=>{
   const len=Math.round(lp(42,59)),end=x+len;
@@ -67,19 +119,19 @@ function build(n){
   x=end;L.pt.push({x,m:'c'});x+=10;
  };
  const wave=()=>{ // corridor walls are polylines that rise/fall at exactly 45 degrees (the wave's own slope)
-  const g=x20?2.3:lp(6.5,3),h=g/2,F=[[x,0],[x+6,0]],C=[[x,CE],[x+6,CE]],xe=x+wl-8;
+  const g=lp(6.5,3),h=g/2,F=[[x,0],[x+6,0]],C=[[x,CE],[x+6,CE]],xe=x+wl-8;
   let c=5,xx=x+12,dir=r()<.5?1:-1;
   F.push([xx,c-h]);C.push([xx,c+h]);
   while(xx<xe-.01){
-   let rl=x20?Math.round(1+r()*2):Math.max(2,Math.round(lp(7,2)+r()*2-1)),av=dir>0?CE-h-c:c-h;
+   let rl=Math.max(2,Math.round(lp(7,2)+r()*2-1)),av=dir>0?CE-h-c:c-h;
    if(av<1){dir=-dir;av=dir>0?CE-h-c:c-h}
    rl=Math.min(rl,av,xe-xx);xx+=rl;c+=dir*rl;F.push([xx,c-h]);C.push([xx,c+h]);dir=-dir}
   F.push([xe+6,0],[x+wl,0]);C.push([xe+6,CE],[x+wl,CE]);
   L.ws.push({x0:x,x1:x+wl,F,C});L.pt.push({x:x+2,m:'w'});
   x+=wl;L.pt.push({x:x,m:'c'});x+=8};
  if(n===1){
-  add('s',16);add('s',25);add('s',26);
-  x=35;ship();wave();add('s',x+3);L.end=x+13;return L;
+  add('s',14);x=23;x+=patterns.steps()+8;
+  ship();wave();x+=patterns.bridge();L.end=x+9;return L;
  }
  let e=18+cs;
  for(let i=0;i<nw;i++){cube(e);if(i===0||i===2)ship();if(i===0||i===1)wave();e=x+cs}
@@ -107,7 +159,9 @@ function cubeStep(){
  P.y+=P.vy*DT-G*DT*DT/2;P.vy-=G*DT;P.x+=S*DT;P.g=0;
  let floor=0;
  for(const o of near()){
-  if(o.t==='s'){
+  if(o.t==='v'){
+   if(P.x>o.x+.12&&P.x<o.x+o.w-.12&&P.y<=0)return die();
+  }else if(o.t==='s'){
    // The spike's dangerous core is narrower than its base.
    if(Math.abs(P.x-o.x-.5)<.63&&P.y<o.y+.46&&P.y+1>o.y) return die();
   }else if(P.x+HALF>o.x&&P.x-HALF<o.x+o.w&&P.y<o.y+o.h&&P.y+1>o.y){
@@ -226,7 +280,7 @@ function menu(){
   cx.fillStyle=ok?`hsl(${hh},55%,32%)`:'#1b2030';cx.fillRect(x,y,w,h);
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
   cx.fillStyle=ok?'#fff':'#4a5272';cx.font='900 30px "Trebuchet MS",Verdana,sans-serif';cx.fillText(ok?i:'locked',x+w/2,y+46);
-  if(ok){cx.font='12px "Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';cx.fillText(i==20?'IMPOSSIBLE':'cube · ship · wave',x+w/2,y+66)}}
+  if(ok){cx.font='12px "Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';cx.fillText(i==20?'7 min · cube only':'cube · ship · wave',x+w/2,y+66)}}
  cx.fillStyle='#9aa4bd';cx.font='14px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Arrows to select   /   Space to start   /   Esc for menu',W/2,H-24);
  cx.fillStyle='#1b2030';cx.fillRect(BB[0],BB[1],BB[2],BB[3]);cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.strokeRect(BB[0],BB[1],BB[2],BB[3]);
  cx.fillStyle='#fff';cx.font='bold 14px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('Backup code',BB[0]+BB[2]/2,BB[1]+20);
@@ -248,12 +302,29 @@ function draw(dt){
   cx.beginPath();cx.moveTo(X(w.x0),0);w.C.forEach(p=>cx.lineTo(X(p[0]),Y(p[1])));cx.lineTo(X(w.x1),0);cx.fill();
   cx.strokeStyle=`hsl(${hue},90%,70%)`;cx.lineWidth=3;cx.lineJoin='round';
   for(const a of[w.F,w.C]){cx.beginPath();a.forEach((p,i)=>i?cx.lineTo(X(p[0]),Y(p[1])):cx.moveTo(X(p[0]),Y(p[1])));cx.stroke()}}
- const c0=Math.floor(cam)-1;
+ const c0=Math.max(0,Math.floor(cam));
  for(let c=c0;c<c0+30;c++){
   for(const o of L.bk[c]||[]){
-   if((o.x|0)!=c)continue;
+   if(Math.max(c0,o.x|0)!==c)continue;
+   if(o.t==='v'){
+    // Recessed hazard strip underneath the platforms, behind the pillars.
+    const left=X(o.x),width=o.w*B;
+    cx.fillStyle='#110f22';cx.fillRect(left,GY,width,23);
+    cx.fillStyle='#ff647d';cx.fillRect(left,GY+18,width,3);
+    cx.beginPath();
+    for(let i=0;i<o.w;i++){
+     const mid=left+(i+.5)*B;
+     cx.moveTo(mid-7,GY+6);cx.lineTo(mid+7,GY+6);cx.lineTo(mid,GY+13);cx.closePath();
+    }
+    cx.fill();continue;
+   }
    if(o.t=='b'){cx.fillStyle=`hsl(${hue},55%,22%)`;cx.fillRect(X(o.x),Y(o.y+o.h),o.w*B,o.h*B);
-    cx.strokeStyle=`hsl(${hue},90%,75%)`;cx.lineWidth=2;cx.strokeRect(X(o.x)+1,Y(o.y+o.h)+1,o.w*B-2,o.h*B-2)}
+    cx.strokeStyle=`hsl(${hue},90%,75%)`;cx.lineWidth=2;cx.strokeRect(X(o.x)+1,Y(o.y+o.h)+1,o.w*B-2,o.h*B-2);
+    cx.fillStyle='rgba(255,255,255,.16)';
+    for(let col=1;col<o.w;col++)cx.fillRect(X(o.x+col),Y(o.y+o.h),1,o.h*B);
+    for(let row=1;row<o.h;row++)cx.fillRect(X(o.x),Y(o.y+row),o.w*B,1);
+    cx.fillStyle='rgba(255,255,255,.65)';cx.fillRect(X(o.x),Y(o.y+o.h),o.w*B,3);
+   }
    else{cx.fillStyle='#10131c';cx.strokeStyle=`hsl(${hue},90%,78%)`;cx.lineWidth=2.5;cx.beginPath();
     cx.moveTo(X(o.x)+2,Y(o.y));cx.lineTo(X(o.x)+B/2,Y(o.y)-B+3);cx.lineTo(X(o.x)+B-2,Y(o.y));cx.closePath();cx.fill();cx.stroke()}}}
  for(const p of L.pt){
@@ -311,6 +382,12 @@ function draw(dt){
  cx.textAlign='center';cx.fillStyle=modes[P.m][1];
  const hint={c:'Tap to jump  •  Hold to repeat',s:'Hold for thrust  •  Release to descend',w:'Hold to rise  •  Release to dive'};
  cx.fillText(modes[P.m][0]+'   /   '+hint[P.m],W/2,GY+46);
+ if(lv===20){
+  const seconds=Math.min(420,Math.floor(pc*420));
+  cx.fillStyle='#fff';cx.textAlign='right';
+  cx.fillText(Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'  /  7:00',W-24,GY+46);
+  for(let i=1;i<7;i++)cx.fillRect(280+400*i/7,16,2,10);
+ }
  const next=L.pt.find(p=>!p.d);
  if(next){cx.fillStyle=modes[next.m][1];cx.textAlign='right';cx.fillText('Next   ›   '+modes[next.m][0],W-24,GY+46)}
  cx.fillStyle='#fff';cx.textAlign='center';cx.fillText((pc*100|0)+'%',711,27);
