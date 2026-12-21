@@ -211,9 +211,12 @@
   function addUser(text) { const r = row('user'); r.bubble.textContent = text; toBottom(true); }
   // Simulate the visible chat controls as boxes, using fixed time steps for
   // consistent gravity and collision response on both phones and desktops.
-  function gravityStep(parts, width, height, dt) {
+  function gravityStep(parts, width, height, dt, gravity) {
     for (const p of parts) {
-      p.vy += 1900 * dt;
+      // A damped tilt carries momentum through the drop and settles on landing.
+      p.spin += (-22 * p.angle - 5 * p.spin) * dt;
+      p.angle = Math.max(-12, Math.min(12, p.angle + p.spin * dt));
+      p.vy += gravity * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
     }
@@ -236,17 +239,24 @@
             const impulse = sign * closing * (closing > 110 ? 1.32 : 1);
             a[speed] -= impulse * share;
             b[speed] += impulse * (1 - share);
+            if (closing > 110) {
+              const kick = Math.sign(horizontal ? dy : -dx) * Math.min(80, closing * .14);
+              a.spin += kick * share;
+              b.spin -= kick * (1 - share);
+            }
             if (!horizontal) { a.vx *= .94; b.vx *= .94; }
           }
         }
       }
       for (const p of parts) {
         if (p.x < p.w || p.x > width - p.w) {
+          p.spin -= p.vx * .25;
           p.vx = (p.x < p.w ? 1 : -1) * Math.abs(p.vx) * .48;
           p.x = Math.max(p.w, Math.min(width - p.w, p.x));
         }
         if (p.y > height - p.h) {
           p.y = height - p.h;
+          if (p.vy > 110) p.spin = p.vx * .2 - p.spin * .4;
           if (p.vy > 0) p.vy = p.vy > 110 ? -p.vy * .4 : 0;
           p.vx *= .86;
         }
@@ -279,6 +289,12 @@
         '.msg.user .bubble', '.msg.ai .av', '.msg.ai .bubble > div:not(.tools) > *',
         '.tools button', '#composer .box', '#composer .fine', '#messages > .err'
       ].join(','));
+      // Sample a different jolt per press, shared by the screen and loose pieces.
+      const direction = Math.random() < .5 ? -1 : 1;
+      const strength = .75 + Math.random() * .5;
+      const frequency = .052 + Math.random() * .025;
+      const release = 90 + Math.random() * 90;
+      const gravity = 1650 + Math.random() * 500;
       const parts = [];
       const bounds = [thread, list].map(area => [area, area.getBoundingClientRect()]);
       for (const node of targets) {
@@ -292,8 +308,10 @@
         // Give long answers room to land without burying all the other pieces.
         const scale = Math.min(1, width * .65 / r.width, height * .23 / r.height, 300 / r.width);
         const w = r.width * scale / 2, h = r.height * scale / 2;
+        const vx = (direction * 105 + (Math.random() - .5) * 440) * strength;
         parts.push({node, x, y, startX:x, startY:y, scale, w, h, mass:Math.sqrt(w * h),
-          vx:(Math.random() - .5) * 370, vy:-Math.random() * 125});
+          vx, vy:-(35 + Math.random() * 165) * strength,
+          angle:0, spin:vx * .35 + (Math.random() - .5) * 85});
       }
       shield.setAttribute('aria-label', 'Falling page prank. Tap or press Escape to restore.');
       shield.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;margin:0;background:transparent;cursor:pointer';
@@ -323,22 +341,30 @@
         change(p.node, 'scale', '1');
         change(p.node, 'rotate', '0deg');
       }
+      change(document.body, 'translate', '0px');
       const start = performance.now(), step = 1 / 120;
       let last = start, remaining = 0;
       while (shield.open && width === innerWidth && height === innerHeight && !document.hidden) {
         const now = await new Promise(requestAnimationFrame);
         const elapsed = now - start;
         if (elapsed >= 4100) break;
-        remaining += Math.min(.05, (now - last) / 1000);
+        // Let the first tremor hit before anything comes loose.
+        const shake = strength * Math.max(0, 1 - elapsed / 560) ** 2;
+        const phase = elapsed * frequency;
+        document.body.style.translate = shake
+          ? direction * 10 * shake * Math.sin(phase) + 'px ' + 6 * shake * Math.sin(phase * 1.41) + 'px'
+          : '0px';
+        if (elapsed < release) { last = now; continue; }
+        remaining += Math.min(.05, (now - Math.max(last, start + release)) / 1000);
         last = now;
-        while (remaining >= step) { gravityStep(parts, width, height, step); remaining -= step; }
+        while (remaining >= step) { gravityStep(parts, width, height, step, gravity); remaining -= step; }
         const back = Math.min(1, (4100 - elapsed) / 500);
         const amount = back * back * (3 - 2 * back);
         for (const p of parts) {
           const style = p.node.style;
           style.translate = (p.x - p.startX) * amount + 'px ' + (p.y - p.startY) * amount + 'px';
-          style.scale = 1 - (1 - p.scale) * Math.min(1, elapsed / 350) * amount;
-          style.rotate = Math.max(-14, Math.min(14, p.vx * .06)) * amount + 'deg';
+          style.scale = 1 - (1 - p.scale) * Math.min(1, (elapsed - release) / 350) * amount;
+          style.rotate = p.angle * amount + 'deg';
         }
       }
     } finally {
