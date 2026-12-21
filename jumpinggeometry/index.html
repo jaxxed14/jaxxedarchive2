@@ -6,9 +6,43 @@
 #bk .bx{background:#10131c;border:1px solid #2c3350;border-radius:14px;padding:18px;width:min(420px,92vw);color:#fff}
 #bk h3{margin:0 0 6px;font-size:20px}#bk p{margin:0 0 10px;font-size:13px;color:#9aa4bd;line-height:1.4}
 #bkText{width:100%;box-sizing:border-box;min-height:70px;background:#1b2030;color:#fff;border:1px solid #2c3350;border-radius:8px;padding:8px;font:12px/1.35 monospace;resize:vertical;word-break:break-all}
-#bk .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#bk button{background:#1b2030;color:#fff;border:1px solid #2c3350;border-radius:8px;padding:8px 12px;font:700 14px "Trebuchet MS",Verdana,sans-serif;cursor:pointer}</style><link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
+#bk .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#bk button{background:#1b2030;color:#fff;border:1px solid #2c3350;border-radius:8px;padding:8px 12px;font:700 14px "Trebuchet MS",Verdana,sans-serif;cursor:pointer}
+#pausePanel,#practiceTools{font:500 14px/1.45 system-ui,sans-serif;color:#f4f6ff}
+#pausePanel:not([hidden]){position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#060919bc;backdrop-filter:blur(5px);overflow:auto}
+#pausePanel .sheet{box-sizing:border-box;width:min(440px,94vw);padding:24px;background:#111528;border:1px solid #393c59;border-radius:22px;box-shadow:0 22px 80px #0007}
+#pausePanel h2{font-size:30px;line-height:1.2;margin:4px 0 18px;letter-spacing:-.03em}
+#pauseLevel{font-size:12px;font-weight:700;letter-spacing:.13em;color:#bab1ff}
+#pausePanel button,#practiceTools button{font:inherit;font-weight:650;color:inherit;cursor:pointer;background:#20263e;border:1px solid #393f60;border-radius:12px;touch-action:manipulation}
+#pausePanel button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:10px 16px;margin-top:9px;font-size:16px}
+#pausePanel svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#pausePanel #resumeRun{background:#b9abff;color:#191532;border-color:#d4ccff}
+#practiceToggle svg{color:#71f4d1}
+#pausePanel button:hover,#practiceTools button:hover{filter:brightness(1.2)}
+#pausePanel button:focus-visible,#practiceTools button:focus-visible{outline:2px solid white;outline-offset:2px}
+#practiceHelp{color:#bec6e2;margin:16px 0 0;font-size:13px}
+#practiceTools:not([hidden]){position:fixed;inset:auto 0 0;z-index:4;display:flex;align-items:center;justify-content:center;gap:8px;background:#101426f5;padding:6px 8px}
+#practiceTools button{padding:6px 12px;min-height:36px}
+#practiceTools span{color:#83f4d6;font-weight:700}
+@media(max-height:450px){#pausePanel .sheet{padding:12px 18px}#pausePanel h2{font-size:22px;margin:2px 0 8px}#pausePanel button{min-height:40px;padding:6px 12px;margin-top:6px}#practiceHelp{margin-top:8px}}
+@media(max-width:420px){#practiceTools{font-size:12px;gap:4px}#practiceTools button{padding:5px 8px}}
+</style><link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
 </head>
 <body><canvas id="c" tabindex="0"></canvas>
+<div id="pausePanel" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+ <div class="sheet">
+  <div id="pauseLevel"></div>
+  <h2 id="pauseTitle">Paused</h2>
+  <button id="practiceToggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></svg><span>Practice</span></button>
+  <button id="resumeRun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z" fill="currentColor"/></svg><span>Resume</span></button>
+  <button id="backMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>Back to Menu</button>
+  <p id="practiceHelp"></p>
+ </div>
+</div>
+<div id="practiceTools" hidden>
+ <span id="checkpointCount" aria-live="polite"></span>
+ <button id="placePoint" aria-label="Place checkpoint">Z · Place</button>
+ <button id="removePoint" aria-label="Delete last checkpoint">X · Delete</button>
+</div>
 <div id="bk"><div class="bx"><h3>Backup code</h3><p id="bkMsg"></p><textarea id="bkText" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Your save code appears here..."></textarea>
 <div class="r"><button type="button" id="bkGet">Get my code</button><button type="button" id="bkCopy">Copy</button><button type="button" id="bkLoad">Load code</button><button type="button" id="bkClose">Close</button></div></div></div>
 <script>
@@ -17,12 +51,16 @@ const cv=document.getElementById('c'),cx=cv.getContext('2d'),W=960,H=540,B=44,GY
 const AIR=116*DT, G=8*2.1/(AIR*AIR), V0=G*AIR/2, HALF=.5;
 const modes={c:['CUBE','#a4ff81'],s:['SHIP','#ffaf74'],w:['WAVE','#63edff']};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let practice=false,checkpoints=[];
 let toast='',tt=0,ci=0,st='menu',lv=1,sel=1,prog=1,att=1,L,P,hold=0,buf=0,dead=0,dt0=0,pts=[],tr=[],hue=0;
 const KEY='cubedash_v1',BB=[W-140,12,124,30];let storageOK=true;
 function stored(){let p=0;try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Number.isFinite(d.prog))p=d.prog}if(!p)p=+localStorage.cdp||0}catch(e){}return Math.min(20,Math.max(0,Math.floor(p)||0))}
 function save(){let ok=false;prog=Math.max(prog,stored());try{const r=JSON.stringify({prog:prog});localStorage.setItem(KEY,r);localStorage.cdp=prog;ok=localStorage.getItem(KEY)===r}catch(e){}storageOK=ok}
 prog=Math.max(1,stored());sel=prog;
-function rs(){const k=Math.min(innerWidth/W,innerHeight/H),d=devicePixelRatio||1;cv.style.width=W*k+'px';cv.style.height=H*k+'px';cv.width=Math.round(W*k*d);cv.height=Math.round(H*k*d);cx.setTransform(k*d,0,0,k*d,0,0)}
+function rs(){
+ const bottom=practice?document.getElementById('practiceTools').offsetHeight:0;
+ cv.style.marginBottom=bottom+'px';
+ const k=Math.min(innerWidth/W,Math.max(1,innerHeight-bottom)/H),d=devicePixelRatio||1;cv.style.width=W*k+'px';cv.style.height=H*k+'px';cv.width=Math.round(W*k*d);cv.height=Math.round(H*k*d);cx.setTransform(k*d,0,0,k*d,0,0)}
 addEventListener('resize',rs);rs();
 
 const ev=(a,x)=>{for(let i=1;i<a.length;i++)if(x<=a[i][0]){const p=a[i-1],q=a[i];return p[1]+(q[1]-p[1])*(x-p[0])/((q[0]-p[0])||1)}return a[a.length-1][1]};
@@ -138,7 +176,13 @@ function build(n){
  cube(e);L.end=x+4;return L}
 
 /* ---------- run state ---------- */
-function reset(){P={x:4,y:0,vy:0,g:1,m:'c',rot:0,tilt:0};L.pt.forEach(p=>p.d=0);dead=0;tr=[];pts=[];buf=0}
+function reset(){
+ const point=practice && checkpoints.at(-1);
+ P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',rot:0,tilt:0};
+ // Rebuild portal flags from position so returning across a portal works in either direction.
+ L.pt.forEach(p=>p.d=Number(p.x<=P.x));
+ dead=0;tr=[];pts=[];buf=0;
+}
 function start(n){lv=n;L=build(n);hue=n==20?0:(n*47+200)%360;att=1;reset();st='play'}
 function die(){if(dead)return;dead=1;dt0=.55;att++;
  for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF:0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
@@ -216,10 +260,64 @@ function step(){
  if(P.m==='c')cubeStep();else flyStep();
  if(dead)return;
  for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;enterMode(p.m)}
- if(P.x>=L.end){st='win';if(lv<20&&prog<lv+1)prog=lv+1;save()}
+ if(P.x>=L.end){
+  if(practice)return pauseRun(true);
+  st='win';if(lv<20&&prog<lv+1)prog=lv+1;save()
+ }
 }
 
 /* ---------- input (handled on press for minimum delay) ---------- */
+const $=id=>document.getElementById(id),bkOn=()=>$('bk').classList.contains('on');
+const pausePanel=$('pausePanel'),practiceTools=$('practiceTools');
+function updateCount(){
+ $('checkpointCount').textContent='Practice · '+checkpoints.length;
+}
+function checkpoint(remove){
+ if(!practice||st!=='play')return;
+ if(remove){
+  toast=checkpoints.pop()?'Checkpoint deleted':'No checkpoints';
+ }else{
+  if(dead)return;
+  checkpoints.push({...P});
+  toast='Checkpoint '+checkpoints.length+' placed';
+ }
+ updateCount();tt=.85;cv.focus();
+}
+function setPractice(enabled){
+ practice=enabled;checkpoints=[];tt=0;practiceTools.hidden=!enabled;updateCount();rs();
+}
+function pauseRun(finished=false){
+ st=finished?'practiceEnd':'paused';
+ hold=0;buf=0;tt=0;
+ $('pauseLevel').textContent='LEVEL '+lv+(practice?'   /   PRACTICE':'');
+ $('pauseTitle').textContent=finished?'Practice complete':'Paused';
+ $('practiceToggle').querySelector('span').textContent=practice?'Normal mode · Restart':'Practice';
+ $('resumeRun').querySelector('span').textContent=finished?'Retry practice':'Resume';
+ $('practiceHelp').textContent=finished?'No progress awarded. Finish a normal run to clear the level.':
+  'Z places a checkpoint. X deletes the last one. Practice runs don’t unlock levels.';
+ pausePanel.hidden=false;practiceTools.inert=true;
+ $('resumeRun').focus({preventScroll:true});
+}
+function closePause(next){
+ st=next;pausePanel.hidden=true;practiceTools.inert=false;
+ hold=0;buf=0;acc=0;last=performance.now();cv.focus();
+}
+function toMenu(){
+ setPractice(false);sel=Math.min(lv,prog);closePause('menu');
+}
+$('practiceToggle').onclick=()=>{
+ // Normal runs must always start at the beginning.
+ if(practice){setPractice(false);start(lv)}
+ else setPractice(true);
+ closePause('play');
+};
+$('resumeRun').onclick=()=>{
+ if(st==='practiceEnd'){setPractice(true);start(lv)}
+ closePause('play');
+};
+$('backMenu').onclick=toMenu;
+$('placePoint').onclick=()=>checkpoint(false);
+$('removePoint').onclick=()=>checkpoint(true);
 const JK={Space:1,ArrowUp:1,KeyW:1};
 function press(){hold=1;buf=.1}
 const CODE='jaxson is the best person ever';
@@ -227,13 +325,34 @@ function cheat(e){if(e.key.length!=1)return;const k=e.key.toLowerCase();ci=k==CO
  if(ci==CODE.length){ci=0;prog=20;save();toast='All levels unlocked!';tt=3}}
 addEventListener('keydown',e=>{
  if(bkOn()){if(e.code=='Escape')bkClose();return}
+ if(!pausePanel.hidden){
+  if(e.repeat){e.preventDefault();return}
+  if(e.code==='Escape'){
+   e.preventDefault();
+   if(st==='paused')closePause('play');else toMenu();
+  }else if(['ArrowUp','ArrowDown','Tab'].includes(e.code)){
+   e.preventDefault();
+   const buttons=[...pausePanel.querySelectorAll('button')];
+   const dir=e.shiftKey||e.code==='ArrowUp'?-1:1;
+   buttons[(buttons.indexOf(document.activeElement)+dir+buttons.length)%buttons.length].focus();
+  }
+  return;
+ }
+ if(st==='play'&&(e.code==='KeyZ'||e.code==='KeyX')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(!e.repeat)checkpoint(e.code==='KeyX');
+  return;
+ }
  cheat(e);if(st!='play'&&e.code=='Space'&&ci>0)return;
  if(JK[e.code]||e.code=='Enter'||e.code.startsWith('Arrow'))e.preventDefault();
  if(st=='menu'){
   if(e.code=='ArrowRight')sel=Math.min(prog,sel+1);else if(e.code=='ArrowLeft')sel=Math.max(1,sel-1);
   else if(e.code=='ArrowDown')sel=Math.min(prog,sel+5);else if(e.code=='ArrowUp')sel=Math.max(1,sel-5);
   else if(e.code=='Space'||e.code=='Enter')start(sel);return}
- if(e.code=='Escape'||e.code=='KeyM'){st='menu';sel=Math.min(lv,prog);hold=0;return}
+ if(e.code==='Escape'||e.code==='KeyM'){
+  if(e.repeat)return;
+  if(st==='play'&&e.code==='Escape')pauseRun();else toMenu();
+  return;
+ }
  if(st=='win'){if(e.code=='Space'||e.code=='Enter'){if(lv<20)start(lv+1);else{st='menu';sel=20}}return}
  if(JK[e.code]&&!e.repeat)press()});
 addEventListener('keyup',e=>{if(JK[e.code])hold=0});
@@ -243,13 +362,12 @@ cv.addEventListener('pointerdown',e=>{
  const b=cv.getBoundingClientRect(),mx=(e.clientX-b.left)*W/b.width,my=(e.clientY-b.top)*H/b.height;
  if(st=='menu'){if(mx>BB[0]&&mx<BB[0]+BB[2]&&my>BB[1]&&my<BB[1]+BB[3])return bkOpen();for(let i=1;i<=20;i++){const c=cell(i);if(mx>c[0]&&mx<c[0]+c[2]&&my>c[1]&&my<c[1]+c[3]&&i<=prog){sel=i;start(i)}}}
  else if(st=='win'){if(lv<20)start(lv+1);else{st='menu';sel=20}}
- else if(my<44&&mx>W-110){st='menu';hold=0}
+ else if(st==='play'&&my<48&&mx>W-130)pauseRun()
  else press()});
 const rel=()=>hold=0;cv.addEventListener('pointerup',rel);cv.addEventListener('pointercancel',rel);cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.focus();
 
 /* ---------- saving: autosave, backup code ---------- */
-const $=id=>document.getElementById(id),bkOn=()=>$('bk').classList.contains('on');
 function bkSay(m){$('bkMsg').textContent=m}
 function bkOpen(){$('bk').classList.add('on');$('bkText').value='';bkSay('Copy your save code and keep it somewhere safe. To restore it (or move to another device), paste it below and tap Load.')}
 function bkClose(){$('bk').classList.remove('on');hold=0;cv.focus()}
@@ -281,7 +399,7 @@ function menu(){
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
   cx.fillStyle=ok?'#fff':'#4a5272';cx.font='900 30px "Trebuchet MS",Verdana,sans-serif';cx.fillText(ok?i:'locked',x+w/2,y+46);
   if(ok){cx.font='12px "Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';cx.fillText(i==20?'7 min · cube only':'cube · ship · wave',x+w/2,y+66)}}
- cx.fillStyle='#9aa4bd';cx.font='14px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Arrows to select   /   Space to start   /   Esc for menu',W/2,H-24);
+ cx.fillStyle='#9aa4bd';cx.font='14px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Arrows to select   /   Space to start   /   Esc to pause',W/2,H-24);
  cx.fillStyle='#1b2030';cx.fillRect(BB[0],BB[1],BB[2],BB[3]);cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.strokeRect(BB[0],BB[1],BB[2],BB[3]);
  cx.fillStyle='#fff';cx.font='bold 14px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('Backup code',BB[0]+BB[2]/2,BB[1]+20);
  cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(storageOK?'💾 Saved':'⚠ Not saving',16,H-16);
@@ -334,6 +452,17 @@ function draw(dt){
   cx.strokeStyle=color;cx.lineWidth=2;cx.setLineDash([6,7]);cx.strokeRect(x-10,Y(CE),20,CE*B);
   cx.fillStyle=color;cx.fillRect(x-29,GY+4,58,22);
   cx.fillStyle='#10131c';cx.textAlign='center';cx.font='bold 13px system-ui';cx.fillText(label,x,GY+20);cx.restore()
+ }
+ // Checkpoint pins mark the saved player position without changing collisions.
+ if(practice){
+  for(let i=checkpoints.length-1;i>=0;i--){
+   const point=checkpoints[i],x=X(point.x);
+   if(x< -14)break;
+   const y=Y(point.y+(point.m==='c'?HALF:0));
+   cx.save();cx.translate(x,y);cx.rotate(Math.PI/4);
+   cx.strokeStyle='#75ffcd';cx.lineWidth=3;cx.fillStyle='#11372f';
+   cx.fillRect(-7,-7,14,14);cx.strokeRect(-7,-7,14,14);cx.restore();
+  }
  }
  // finish line
  cx.fillStyle='rgba(255,255,255,.8)';cx.fillRect(X(L.end),0,6,GY);
@@ -391,19 +520,19 @@ function draw(dt){
  const next=L.pt.find(p=>!p.d);
  if(next){cx.fillStyle=modes[next.m][1];cx.textAlign='right';cx.fillText('Next   ›   '+modes[next.m][0],W-24,GY+46)}
  cx.fillStyle='#fff';cx.textAlign='center';cx.fillText((pc*100|0)+'%',711,27);
- cx.textAlign='right';cx.fillText('Menu (Esc)',W-20,30);
+ cx.textAlign='right';cx.fillText('Ⅱ  Pause (Esc)',W-20,30);
  if(st=='win'){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,0,W,H);cx.fillStyle='#fff';cx.textAlign='center';
   cx.font='900 54px "Trebuchet MS",Verdana,sans-serif';cx.fillText(lv==20?'ALL 20 LEVELS CLEARED':'LEVEL '+lv+' COMPLETE',W/2,240);
   cx.font='20px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Attempts: '+att+'   -   press Space to '+(lv<20?'continue':'return to menu'),W/2,290)}}
 
 let last=performance.now(),acc=0;
 function loop(t){
- const dt=Math.min(.05,(t-last)/1000);last=t;
+ const dt=clamp((t-last)/1000,0,.05);last=t;
  if(st=='play'){
   if(dead){dt0-=dt;if(dt0<=0)reset()}
   else{acc+=dt;while(acc>=DT&&!dead&&st=='play'){step();acc-=DT}}}
  else acc=0;
- draw(dt);
+ draw(st==='paused'||st==='practiceEnd'?0:dt);
  if(tt>0){tt-=dt;cx.globalAlpha=Math.min(1,tt);cx.fillStyle='rgba(0,0,0,.75)';cx.fillRect(W/2-190,H-76,380,46);
   cx.fillStyle='#7f7';cx.font='bold 20px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText(toast,W/2,H-46);cx.globalAlpha=1}
  requestAnimationFrame(loop)}
