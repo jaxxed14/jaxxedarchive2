@@ -49,6 +49,29 @@ export async function remove(db, uid, chat) {
   return { ok: true };
 }
 
+// Owner only: every player's chats (newest first), for browsing. Messages are loaded one chat at a time by log().
+export async function everyone(db) {
+  const { results } = await db.prepare(
+    "SELECT m.uid, m.name, m.chat, MAX(m.id) AS last, COUNT(*) AS n, m.role, m.at, " +
+    "(SELECT text FROM ai_messages f WHERE f.uid=m.uid AND f.chat=m.chat AND f.role='user' ORDER BY f.id LIMIT 1) AS title " +
+    "FROM ai_messages m GROUP BY m.uid, m.chat ORDER BY last DESC LIMIT 500"
+  ).all();
+  const users = new Map();
+  for (const c of results) {
+    if (!users.has(c.uid)) users.set(c.uid, { uid: c.uid, name: c.name, chats: [] });
+    users.get(c.uid).chats.push({ chat: c.chat, title: (c.title || 'New chat').slice(0, 80), at: c.at, n: c.n, waiting: c.role === 'user' });
+  }
+  return { users: [...users.values()] };
+}
+
+export async function log(db, uid, chat) {
+  if (!validChat(chat) || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid || '')) return { error: 'Bad chat.', status: 400 };
+  const { results } = await db.prepare(
+    'SELECT id,role,text,at FROM ai_messages WHERE uid=? AND chat=? ORDER BY id LIMIT 500'
+  ).bind(uid, chat).all();
+  return { messages: results };
+}
+
 // Owner only: delete one player's chat by uid + chat id (the player-side remove only works on your own chats).
 export async function discard(db, uid, chat) {
   if (!validChat(chat) || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid || '')) return { error: 'Bad chat.', status: 400 };
@@ -111,7 +134,7 @@ export async function ai({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!env.RNG || !env.ACCESS) return json({ error: 'Service unavailable' }, 503);
   const action = new URL(request.url).searchParams.get('action');
-  if (!['state', 'ask', 'chats', 'remove', 'inbox', 'answer', 'discard'].includes(action)) return json({ error: 'Unknown action' }, 400);
+  if (!['state', 'ask', 'chats', 'remove', 'inbox', 'answer', 'discard', 'everyone', 'log'].includes(action)) return json({ error: 'Unknown action' }, 400);
   try {
     const profile = await accountFor(request.headers.get('Authorization') || '');
     if (!profile) return json({ error: 'Sign in to chat.' }, 401);
@@ -120,9 +143,14 @@ export async function ai({ request, env }) {
     let body = {};
     try { body = await request.json(); } catch { /* no body */ }
     await setup(env.RNG);
-    if (action === 'inbox' || action === 'answer' || action === 'discard') {
+    if (action === 'inbox' || action === 'answer' || action === 'discard' || action === 'everyone' || action === 'log') {
       if (uid !== OWNER) return json({ error: 'Unknown action' }, 400);
       if (action === 'inbox') return json(await inbox(env.RNG));
+      if (action === 'everyone') return json(await everyone(env.RNG));
+      if (action === 'log') {
+        const l = await log(env.RNG, body.uid, body.chat);
+        return l.error ? json({ error: l.error }, l.status) : json(l);
+      }
       if (action === 'discard') {
         const d = await discard(env.RNG, body.uid, body.chat);
         return d.error ? json({ error: d.error }, d.status) : json(d);

@@ -267,6 +267,17 @@
   .aiChat .line.user { background: #232323; }
   .aiChat .line.ai { background: #1d2a3a; margin-left: auto; }
   .aiChat .line.last { outline: 1px solid #6b7280; }
+  .aiLog .line { margin: 4px 0; padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-width: 92%; }
+  .aiLog .line.user { background: #232323; }
+  .aiLog .line.ai { background: #1d2a3a; margin-left: auto; }
+  .aiLog .when { font-size: 11px; color: #8a8a8a; margin: 8px 0 2px; }
+  details.aiUser { border-bottom: 1px solid #303030; }
+  details.aiUser > summary, details.aiOne > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
+  details.aiUser > summary:focus-visible, details.aiOne > summary:focus-visible { outline: 3px solid #8a8a8a; outline-offset: -3px; border-radius: 6px; }
+  details.aiUser > summary .sub, details.aiOne > summary .sub { font-size: 12px; font-weight: 400; color: #a0a0a0; }
+  details.aiOne { margin: 0 0 6px 14px; border-left: 2px solid #303030; padding-left: 10px; }
+  details.aiOne > summary { font-size: 13px; font-weight: 500; min-height: 40px; }
+  details.aiOne .row { margin: 10px 0 14px; }
   .aiChat textarea { width: 100%; min-height: 90px; margin-top: 8px; }
   .tab .dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #ef4444; }
   @media (max-width: 400px) { .tab { font-size: 13px; padding: 8px 2px; } }
@@ -1039,6 +1050,12 @@
           <h2>Waiting for an answer <span id="chatCount"></span></h2>
           <div id="chatList"></div>
           <p class="hint" id="chatEmpty">Nothing waiting. New questions show up here by themselves.</p>
+        </div>
+        <div class="block">
+          <h2>All chats <span id="allCount"></span></h2>
+          <div class="row"><button type="button" class="btn" id="allRefresh">Refresh</button></div>
+          <div id="allChats"></div>
+          <p class="hint" id="allEmpty" hidden>No chats yet.</p>
         </div>
       </section>
 
@@ -2490,7 +2507,61 @@
       const { chats } = await chatCall("inbox");
       drawChats(chats);
     }
+    // All chats: a dropdown per player, a dropdown per chat inside it (messages load when a chat is opened)
+    const openUsers = new Set(), openChats = new Set();
+    const stamp = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    async function showLog(body, c) {
+      body.replaceChildren(el("p", "hint", "Loading..."));
+      try {
+        const { messages } = await chatCall("log", { uid: c.uid, chat: c.chat });
+        const box = el("div", "aiLog");
+        messages.forEach((m) => {
+          box.append(el("div", "when", (m.role === "user" ? "Player" : "AI") + " · " + stamp(m.at)), el("div", "line " + m.role, m.text));
+        });
+        const row = el("div", "row"), del = el("button", "btn", "Delete chat");
+        del.type = "button";
+        del.addEventListener("click", async () => {
+          if (del.textContent === "Delete chat") { del.textContent = "Tap again to delete"; setTimeout(() => { del.textContent = "Delete chat"; }, 3000); return; }
+          del.disabled = true;
+          try {
+            await chatCall("discard", { uid: c.uid, chat: c.chat });
+            openChats.delete(c.uid + "|" + c.chat); chatSig = null;
+            await Promise.all([loadAllChats(), refreshChats()]);
+          } catch (e) { setStatus(e.message, "err"); del.disabled = false; del.textContent = "Delete chat"; }
+        });
+        row.append(del); box.append(row);
+        body.replaceChildren(box);
+      } catch (e) { body.replaceChildren(el("p", "hint", "Couldn't load this chat.")); }
+    }
+    async function loadAllChats() {
+      const { users } = await chatCall("everyone");
+      const total = users.reduce((n, u) => n + u.chats.length, 0);
+      $("allCount").textContent = total ? "(" + total + ")" : "";
+      $("allEmpty").hidden = total > 0;
+      $("allChats").replaceChildren(...users.map((u) => {
+        const d = el("details", "aiUser"), sum = el("summary", "", u.name);
+        sum.append(el("span", "sub", u.chats.length + (u.chats.length === 1 ? " chat" : " chats")));
+        d.append(sum);
+        d.open = openUsers.has(u.uid);
+        d.addEventListener("toggle", () => { if (d.open) openUsers.add(u.uid); else openUsers.delete(u.uid); });
+        u.chats.forEach((c0) => {
+          const c = Object.assign({ uid: u.uid }, c0), k = c.uid + "|" + c.chat;
+          const one = el("details", "aiOne"), s2 = el("summary", "", c.title);
+          s2.append(el("span", "sub", stamp(c.at) + " · " + c.n + " msgs" + (c.waiting ? " · waiting" : "")));
+          const body = el("div");
+          one.append(s2, body);
+          let loaded = false;
+          const open = () => { if (!loaded) { loaded = true; showLog(body, c); } };
+          one.addEventListener("toggle", () => { if (one.open) { openChats.add(k); open(); } else openChats.delete(k); });
+          if (openChats.has(k)) { one.open = true; open(); }
+          d.append(one);
+        });
+        return d;
+      }));
+    }
+    $("allRefresh").addEventListener("click", () => { loadAllChats().catch(() => setStatus("Couldn't load chats.", "err")); });
     function startChatInbox() {
+      loadAllChats().catch(() => {});
       const me = ++chatLoop;
       chatSig = null; chatKnown = new Set();
       (async () => {
