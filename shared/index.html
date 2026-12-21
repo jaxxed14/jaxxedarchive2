@@ -2470,7 +2470,7 @@
       if (sig === chatSig) return;
       chatSig = sig;
       for (const k of Array.from(chatDrafts.keys())) if (!chats.some((c) => key(c) === k)) chatDrafts.delete(k);
-      list.replaceChildren(...chats.map((c) => {
+      const build = (c) => {
         const card = el("div", "aiChat"), who = el("div", "who");
         who.append(el("b", "", c.name), " · asked " + new Date(c.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
         card.append(who);
@@ -2501,7 +2501,12 @@
         });
         row.append(send, del); card.append(box, row);
         return card;
-      }));
+      };
+      // Only add and remove the cards that changed, so a card you are typing in is never rebuilt (that would lose the cursor).
+      const want = new Map(chats.map((c) => [key(c) + "|" + c.id, c]));
+      Array.from(list.children).forEach((n) => { if (!want.has(n.dataset.k)) n.remove(); });
+      const have = new Set(Array.from(list.children, (n) => n.dataset.k));
+      want.forEach((c, k) => { if (!have.has(k)) { const card = build(c); card.dataset.k = k; list.append(card); } });
     }
     async function refreshChats() {
       const { chats } = await chatCall("inbox");
