@@ -58,7 +58,10 @@
         'Jaxxed AI: A new AI chat. Log in, ask it anything, and come back to your past chats.',
         'RNG crown: The player with the highest roll gets a gold tag in Ink Riot, Chess, Duel Wordle and on the menu.'
       ],
-      changed: ['Notifications and polls: smoother entrances, exits and results.'],
+      changed: [
+        'Notifications and polls: smoother entrances, exits and results.',
+        'Jaxxed AI: Answers now show up by themselves, and the chat tells you when a reply may take a long time.'
+      ],
       removed: []
     },
     {
