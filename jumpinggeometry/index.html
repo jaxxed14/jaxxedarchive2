@@ -670,6 +670,24 @@ function drawMaw(x,y){
  cx.fillStyle='#ffffff';cx.fillRect(-2.22,0,4.44,.09);
  cx.restore();
 }
+// Level 20 blocks zip together as they come on the right of the screen and unzip as
+// they leave on the left: half-tile strips slide in from alternating sides.
+// They are whole again well before the cube (at x = 216) reaches them.
+function zipper(x,y,width,height,left,right,paint){
+ const coming=1-clamp((W-left)/(4*B),0,1),going=clamp((150-right)/150,0,1);
+ const apart=Math.max(coming,going);
+ if(!apart)return paint();
+ cx.save();
+ // Fade quicker than the zip, so the strips can be seen sliding.
+ cx.globalAlpha=going?1-going:clamp((W-left)/(1.5*B),0,1);
+ for(let i=0;i<height/(B/2);i++){
+  const off=(i%2?1:-1)*apart*1.5*B;
+  cx.save();cx.translate(off,0);
+  cx.beginPath();cx.rect(x-2,y+i*B/2,width+4,B/2);cx.clip();
+  paint();cx.restore();
+ }
+ cx.restore();
+}
 function draw(dt){
  if(st=='menu')return menu();
  const cam=P.x-216/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
@@ -714,12 +732,14 @@ function draw(dt){
    // Blocks and spikes fade in over the first four tiles after they come on screen.
    // It follows the camera, so it stays in step through pauses and retries.
    cx.globalAlpha=clamp((W-X(o.x))/(4*B),0,1);
-   if(o.t=='b'){cx.fillStyle=col(55,22,'#000');cx.fillRect(X(o.x),Y(o.y+o.h),o.w*B,o.h*B);
+   if(o.t=='b'){
+    const paint=()=>{cx.fillStyle=col(55,22,'#000');cx.fillRect(X(o.x),Y(o.y+o.h),o.w*B,o.h*B);
     cx.strokeStyle=col(90,75,'#fff');cx.lineWidth=2;cx.strokeRect(X(o.x)+1,Y(o.y+o.h)+1,o.w*B-2,o.h*B-2);
     cx.fillStyle='rgba(255,255,255,.16)';
     for(let col=1;col<o.w;col++)cx.fillRect(X(o.x+col),Y(o.y+o.h),1,o.h*B);
     for(let row=1;row<o.h;row++)cx.fillRect(X(o.x),Y(o.y+row),o.w*B,1);
-    cx.fillStyle='rgba(255,255,255,.65)';cx.fillRect(X(o.x),Y(o.y+o.h),o.w*B,3);
+    cx.fillStyle='rgba(255,255,255,.65)';cx.fillRect(X(o.x),Y(o.y+o.h),o.w*B,3);};
+    if(mono)zipper(X(o.x),Y(o.y+o.h),o.w*B,o.h*B,X(o.x),X(o.x+o.w),paint);else paint();
    }
    else{cx.fillStyle=col(23,9,'#000');cx.strokeStyle=col(90,78,'#fff');cx.lineWidth=2.5;cx.beginPath();
     cx.moveTo(X(o.x)+2,Y(o.y));cx.lineTo(X(o.x)+B/2,Y(o.y)-B+3);cx.lineTo(X(o.x)+B-2,Y(o.y));cx.closePath();cx.fill();cx.stroke()}}}
