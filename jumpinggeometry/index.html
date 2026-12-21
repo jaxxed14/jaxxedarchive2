@@ -51,6 +51,10 @@ const cv=document.getElementById('c'),cx=cv.getContext('2d'),W=960,H=540,B=44,GY
 const AIR=116*DT, G=8*2.1/(AIR*AIR), V0=G*AIR/2, HALF=.5;
 const modes={c:['CUBE','#a4ff81'],s:['SHIP','#ffaf74'],w:['WAVE','#63edff']};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// The bonus shares the final unlock so existing level-20 saves keep access.
+const FINAL=20, BONUS=21;
+const lastChoice=()=>prog>=FINAL?BONUS:prog;
+const stageName=n=>n===BONUS?'IMPOSSIBLE':'Level '+n;
 let practice=false,checkpoints=[];
 let toast='',tt=0,ci=0,st='menu',lv=1,sel=1,prog=1,att=1,L,P,hold=0,buf=0,dead=0,dt0=0,pts=[],tr=[],hue=0;
 const KEY='cubedash_v1',BB=[W-140,12,124,30];let storageOK=true;
@@ -67,7 +71,8 @@ const ev=(a,x)=>{for(let i=1;i<a.length;i++)if(x<=a[i][0]){const p=a[i-1],q=a[i]
 /* ---------- level generation (seeded, built from patterns that are always passable) ---------- */
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function build(n){
- const r=rng(n*7919+13),d=(n-1)/19,lp=(a,b)=>a+(b-a)*d,L={bk:{},ws:[],pt:[]};
+ const seed=n===BONUS?FINAL:n;
+ const r=rng(seed*7919+13),d=(seed-1)/19,lp=(a,b)=>a+(b-a)*d,L={bk:{},ws:[],pt:[]};
  const add=(t,x,y=0,w=1,h=1)=>{const o={t,x,y,w,h};for(let c=x|0;c<x+w;c++)(L.bk[c]||(L.bk[c]=[])).push(o)};
  const len=Math.round(S*lp(10,26)),nw=n<9?1:n<15?2:3,wl=Math.round(lp(32,50));
  const cs=(len-24-nw*(wl+10))/(nw+1);
@@ -113,7 +118,34 @@ function build(n){
    last=bag.pop();return last;
   };
  }
- if(n===20){
+ if(n===FINAL){
+  // A short, fixed sprint. The two flight sections share a portal.
+  x=14;
+  block(0,3,2);gap(3,14);block(6,1,3);block(11,2,3);block(16,2,4);
+  x+=24;
+  const channel=(mode,points)=>{
+   const F=[],C=[];
+   for(const [dx,center,half] of points){
+    F.push([x+dx,center-half]);C.push([x+dx,center+half]);
+   }
+   const end=F.at(-1)[0];
+   L.ws.push({x0:x,x1:end,F,C});
+   L.pt.push({x,m:mode});x=end;
+  };
+  // A high arc, a low dive, then a climb back to the wave entry.
+  channel('s',[[0,5,5],[5,5,5],[10,4.6,1.85],[16,6.7,1.55],
+   [21,5.6,1.5],[28,2.8,1.55],[32,3.2,1.5],[39,6.2,1.7],[44,5,2.5]]);
+  // Every sloping run has unit gradient, with varying lengths between reversals.
+  channel('w',[[0,5,2.5],[4,5,1.6],[7,8,1.35],[12,3,1.35],[15,6,1.25],
+   [19,2,1.25],[25,8,1.25],[29,4,1.2],[31,6,1.2],[35,2,1.3],
+   [38,5,1.4],[43,5,5]]);
+  L.pt.push({x,m:'c'});x+=9;
+  x+=patterns.gate()+6;
+  block(0,3,1);gap(3,15);block(6,1,2);block(11,1,3);block(16,2,4);
+  L.end=x+24;
+  return L;
+ }
+ if(n===BONUS){
   // Seven continuous one-minute passages, one input and no mode changes.
   const sections=[
    'gate terrace split vault shelf steps spikes',
@@ -183,7 +215,7 @@ function reset(){
  L.pt.forEach(p=>p.d=Number(p.x<=P.x));
  dead=0;tr=[];pts=[];buf=0;
 }
-function start(n){lv=n;L=build(n);hue=n==20?0:(n*47+200)%360;att=1;reset();st='play'}
+function start(n){lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;reset();st='play'}
 function die(){if(dead)return;dead=1;dt0=.55;att++;
  for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF:0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
 const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
@@ -262,7 +294,7 @@ function step(){
  for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;enterMode(p.m)}
  if(P.x>=L.end){
   if(practice)return pauseRun(true);
-  st='win';if(lv<20&&prog<lv+1)prog=lv+1;save()
+  st='win';if(lv<FINAL&&prog<lv+1)prog=lv+1;save()
  }
 }
 
@@ -289,7 +321,7 @@ function setPractice(enabled){
 function pauseRun(finished=false){
  st=finished?'practiceEnd':'paused';
  hold=0;buf=0;tt=0;
- $('pauseLevel').textContent='LEVEL '+lv+(practice?'   /   PRACTICE':'');
+ $('pauseLevel').textContent=stageName(lv).toUpperCase()+(practice?'   /   PRACTICE':'');
  $('pauseTitle').textContent=finished?'Practice complete':'Paused';
  $('practiceToggle').querySelector('span').textContent=practice?'Normal mode · Restart':'Practice';
  $('resumeRun').querySelector('span').textContent=finished?'Retry practice':'Resume';
@@ -303,7 +335,7 @@ function closePause(next){
  hold=0;buf=0;acc=0;last=performance.now();cv.focus();
 }
 function toMenu(){
- setPractice(false);sel=Math.min(lv,prog);closePause('menu');
+ setPractice(false);sel=Math.min(lv,lastChoice());closePause('menu');
 }
 $('practiceToggle').onclick=()=>{
  // Normal runs must always start at the beginning.
@@ -319,6 +351,7 @@ $('backMenu').onclick=toMenu;
 $('placePoint').onclick=()=>checkpoint(false);
 $('removePoint').onclick=()=>checkpoint(true);
 const JK={Space:1,ArrowUp:1,KeyW:1};
+function advance(){if(lv<FINAL)start(lv+1);else toMenu()}
 function press(){hold=1;buf=.1}
 const CODE='jaxson is the best person ever';
 function cheat(e){if(e.key.length!=1)return;const k=e.key.toLowerCase();ci=k==CODE[ci]?ci+1:(k==CODE[0]?1:0);
@@ -345,23 +378,23 @@ addEventListener('keydown',e=>{
  cheat(e);if(st!='play'&&e.code=='Space'&&ci>0)return;
  if(JK[e.code]||e.code=='Enter'||e.code.startsWith('Arrow'))e.preventDefault();
  if(st=='menu'){
-  if(e.code=='ArrowRight')sel=Math.min(prog,sel+1);else if(e.code=='ArrowLeft')sel=Math.max(1,sel-1);
-  else if(e.code=='ArrowDown')sel=Math.min(prog,sel+5);else if(e.code=='ArrowUp')sel=Math.max(1,sel-5);
+  if(e.code=='ArrowRight')sel=Math.min(lastChoice(),sel+1);else if(e.code=='ArrowLeft')sel=Math.max(1,sel-1);
+  else if(e.code=='ArrowDown')sel=Math.min(lastChoice(),sel+5);else if(e.code=='ArrowUp')sel=sel===BONUS?FINAL:Math.max(1,sel-5);
   else if(e.code=='Space'||e.code=='Enter')start(sel);return}
  if(e.code==='Escape'||e.code==='KeyM'){
   if(e.repeat)return;
   if(st==='play'&&e.code==='Escape')pauseRun();else toMenu();
   return;
  }
- if(st=='win'){if(e.code=='Space'||e.code=='Enter'){if(lv<20)start(lv+1);else{st='menu';sel=20}}return}
+ if(st=='win'){if(e.code=='Space'||e.code=='Enter')advance();return}
  if(JK[e.code]&&!e.repeat)press()});
 addEventListener('keyup',e=>{if(JK[e.code])hold=0});
 addEventListener('blur',()=>hold=0);
 cv.addEventListener('pointerdown',e=>{
  e.preventDefault();cv.focus();cv.setPointerCapture(e.pointerId);
  const b=cv.getBoundingClientRect(),mx=(e.clientX-b.left)*W/b.width,my=(e.clientY-b.top)*H/b.height;
- if(st=='menu'){if(mx>BB[0]&&mx<BB[0]+BB[2]&&my>BB[1]&&my<BB[1]+BB[3])return bkOpen();for(let i=1;i<=20;i++){const c=cell(i);if(mx>c[0]&&mx<c[0]+c[2]&&my>c[1]&&my<c[1]+c[3]&&i<=prog){sel=i;start(i)}}}
- else if(st=='win'){if(lv<20)start(lv+1);else{st='menu';sel=20}}
+ if(st=='menu'){if(mx>BB[0]&&mx<BB[0]+BB[2]&&my>BB[1]&&my<BB[1]+BB[3])return bkOpen();for(let i=1;i<=lastChoice();i++){const c=cell(i);if(mx>c[0]&&mx<c[0]+c[2]&&my>c[1]&&my<c[1]+c[3]){sel=i;start(i)}}}
+ else if(st=='win')advance()
  else if(st==='play'&&my<48&&mx>W-130)pauseRun()
  else press()});
 const rel=()=>hold=0;cv.addEventListener('pointerup',rel);cv.addEventListener('pointercancel',rel);cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -388,17 +421,32 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 save();
 
 /* ---------- rendering ---------- */
-const cell=i=>{const c=(i-1)%5,r=(i-1)/5|0;return[90+c*158,150+r*88,140,76]};
+const cell=i=>{
+ if(i===BONUS)return[94,408,772,62];
+ const c=(i-1)%5,r=(i-1)/5|0;
+ return[94+c*158,120+r*72,140,60];
+};
 function menu(){
  cx.fillStyle='#10131c';cx.fillRect(0,0,W,H);
- cx.fillStyle='#fff';cx.font='900 46px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('JUMPING GEOMETRY',W/2,82);
+ cx.fillStyle='#fff';cx.font='900 46px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('JUMPING GEOMETRY',W/2,70);
  cx.font='15px "Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#9aa4bd';
- cx.fillText('Space / Up / tap    •    Cube: jump    •    Ship: hold for thrust    •    Wave: hold to rise, release to dive',W/2,116);
- for(let i=1;i<=20;i++){const [x,y,w,h]=cell(i),ok=i<=prog,hh=i==20?0:(i*47+200)%360;
+ cx.fillText('Space / Up / tap    •    Cube: jump    •    Ship: hold for thrust    •    Wave: hold to rise, release to dive',W/2,100);
+ for(let i=1;i<=FINAL;i++){const [x,y,w,h]=cell(i),ok=i<=prog,hh=(i*47+200)%360;
   cx.fillStyle=ok?`hsl(${hh},55%,32%)`:'#1b2030';cx.fillRect(x,y,w,h);
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
-  cx.fillStyle=ok?'#fff':'#4a5272';cx.font='900 30px "Trebuchet MS",Verdana,sans-serif';cx.fillText(ok?i:'locked',x+w/2,y+46);
-  if(ok){cx.font='12px "Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';cx.fillText(i==20?'7 min · cube only':'cube · ship · wave',x+w/2,y+66)}}
+  cx.fillStyle=ok?'#fff':'#4a5272';cx.font='900 30px "Trebuchet MS",Verdana,sans-serif';cx.fillText(ok?i:'locked',x+w/2,y+(ok?31:40));
+  if(ok){cx.font='12px "Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';cx.fillText(i===FINAL?'17s · all modes':'cube · ship · wave',x+w/2,y+50)}}
+ const [x,y,w,h]=cell(BONUS),available=lastChoice()===BONUS;
+ const band=cx.createLinearGradient(x,y,x+w,y);
+ band.addColorStop(0,available?'#632237':'#2c202e');band.addColorStop(1,'#1b1829');
+ cx.fillStyle=band;cx.fillRect(x,y,w,h);
+ cx.lineWidth=sel===BONUS?4:1.5;cx.strokeStyle=sel===BONUS?'#fff':available?'#ff758f':'#694150';cx.strokeRect(x,y,w,h);
+ cx.fillStyle=available?'#ffe8eb':'#deacb9';cx.textAlign='left';
+ cx.font='900 24px "Trebuchet MS",Verdana,sans-serif';cx.fillText('IMPOSSIBLE',x+20,y+40);
+ cx.font='bold 15px system-ui';cx.fillStyle='#e1d5ed';cx.fillText('7 min  /  Cube only',x+236,y+37);
+ cx.textAlign='right';cx.fillStyle=available?'#ff9eaf':'#bcaebf';
+ cx.fillText(available?'Endurance challenge   ›':'Unlocks with level 20',x+w-20,y+37);
+ cx.textAlign='center';
  cx.fillStyle='#9aa4bd';cx.font='14px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Arrows to select   /   Space to start   /   Esc to pause',W/2,H-24);
  cx.fillStyle='#1b2030';cx.fillRect(BB[0],BB[1],BB[2],BB[3]);cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.strokeRect(BB[0],BB[1],BB[2],BB[3]);
  cx.fillStyle='#fff';cx.font='bold 14px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('Backup code',BB[0]+BB[2]/2,BB[1]+20);
@@ -507,11 +555,11 @@ function draw(dt){
  const pc=Math.max(0,Math.min(1,(P.x-4)/(L.end-4)));
  cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(280,16,400,10);cx.fillStyle='#fff';cx.fillRect(280,16,400*pc,10);
  cx.font='bold 17px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='left';cx.fillStyle='#fff';
- cx.fillText('Level '+lv+'   /   Attempt '+att,20,GY+46);
+ cx.fillText(stageName(lv)+'   /   Attempt '+att,20,GY+46);
  cx.textAlign='center';cx.fillStyle=modes[P.m][1];
  const hint={c:'Tap to jump  •  Hold to repeat',s:'Hold for thrust  •  Release to descend',w:'Hold to rise  •  Release to dive'};
  cx.fillText(modes[P.m][0]+'   /   '+hint[P.m],W/2,GY+46);
- if(lv===20){
+ if(lv===BONUS){
   const seconds=Math.min(420,Math.floor(pc*420));
   cx.fillStyle='#fff';cx.textAlign='right';
   cx.fillText(Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'  /  7:00',W-24,GY+46);
@@ -522,8 +570,8 @@ function draw(dt){
  cx.fillStyle='#fff';cx.textAlign='center';cx.fillText((pc*100|0)+'%',711,27);
  cx.textAlign='right';cx.fillText('Ⅱ  Pause (Esc)',W-20,30);
  if(st=='win'){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,0,W,H);cx.fillStyle='#fff';cx.textAlign='center';
-  cx.font='900 54px "Trebuchet MS",Verdana,sans-serif';cx.fillText(lv==20?'ALL 20 LEVELS CLEARED':'LEVEL '+lv+' COMPLETE',W/2,240);
-  cx.font='20px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Attempts: '+att+'   -   press Space to '+(lv<20?'continue':'return to menu'),W/2,290)}}
+  cx.font='900 54px "Trebuchet MS",Verdana,sans-serif';cx.fillText(lv===BONUS?'IMPOSSIBLE CLEARED':lv===FINAL?'ALL 20 LEVELS CLEARED':'LEVEL '+lv+' COMPLETE',W/2,240);
+  cx.font='20px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Attempts: '+att+'   -   press Space to '+(lv<FINAL?'continue':'return to menu'),W/2,290)}}
 
 let last=performance.now(),acc=0;
 function loop(t){
