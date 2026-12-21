@@ -322,7 +322,14 @@
     var b = view('<h2></h2><p>Your progress is saved to your account.</p>' +
       '<p data-note></p><button class="go" data-x>Done</button><button data-ren>Change username</button>' +
       '<button data-pw>Change password</button><button data-out>Log out</button><button data-del>Delete account</button>');
-    b.querySelector('h2').textContent = user.name + (user.uid === window.jxRngChampion ? '  ♛ RNG #1' : '');
+    var heading = b.querySelector('h2');
+    heading.textContent = user.name;
+    if (user.uid === window.jxRngChampion) {
+      var rank = document.createElement('span');
+      rank.textContent = '♛ RNG #1';
+      rank.style.cssText = 'color:#c4a5ff;font-size:14px;font-weight:600;white-space:nowrap';
+      heading.append(' ', rank);
+    }
     q('[data-note]').textContent = note || '';
     q('[data-note]').style.display = note ? '' : 'none';
     q('[data-x]').onclick = function () { shut(true); };

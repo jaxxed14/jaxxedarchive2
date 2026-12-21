@@ -123,7 +123,7 @@
     '.jx-cur-tag { padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }',
     '.jx-cur-tag.owner { background: #c4a5ff; color: #24133e; }',
     '.jx-cur-tag.admin { background: #b33939; color: #fff; }',
-    '.jx-cur-tag.rng { background:#d8b4fe; color:#24133e; }',
+    '.jx-cur-tag.rng { background:#372354; color:#decaff; }',
     '.jx-cur-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-cur-label.tagonly { padding: 2px 3px; }',
     /* a finger: a dot centred on the spot that was touched */

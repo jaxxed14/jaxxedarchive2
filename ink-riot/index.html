@@ -126,14 +126,14 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
 .modal .card{background:#1d1a28;width:100%;max-width:420px;max-height:92dvh;overflow:auto;text-align:center}
 .crow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-.bigname{font-size:30px;font-weight:900;color:var(--gold);word-break:break-all}
-.gain{font-size:17px;font-weight:800;color:var(--gold)}
+.bigname{font-size:30px;font-weight:900;color:#c4a5ff;word-break:break-all}
+.gain{font-size:17px;font-weight:800;color:#c4a5ff}
 #boardM .card{max-width:460px}
 #boardList{display:flex;flex-direction:column;gap:6px;text-align:left;max-height:50dvh;overflow:auto}
 #boardList .urow{flex:none}
 #boardList .rank{width:34px;flex:none;color:var(--mu);font-weight:800}
 #boardList .urow.mine{border:1px solid var(--gold)}
-#boardList .val{font-weight:800;color:var(--gold);white-space:nowrap}
+#boardList .val{font-weight:800;color:#c4a5ff;white-space:nowrap}
 .pfl{cursor:pointer}.pfl:hover{text-decoration:underline}
 #boardList .urow{cursor:pointer}#boardList .urow:hover{background:rgba(255,255,255,.1)}
 #hello{cursor:pointer}#mePv{cursor:pointer}
@@ -144,7 +144,7 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 #pfName{font-size:22px;font-weight:900;word-break:break-all}
 #pfStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #pfStats div{background:rgba(255,255,255,.05);border-radius:10px;padding:7px 4px}
-#pfStats b{display:block;font-size:17px;color:var(--gold)}#pfStats span{font-size:11px;color:var(--mu)}
+#pfStats b{display:block;font-size:17px;color:#c4a5ff}#pfStats span{font-size:11px;color:var(--mu)}
 #pfPast{text-align:left;font-size:14px}
 #pfPast .pn{display:flex;justify-content:space-between;gap:8px;padding:5px 10px;border-radius:9px;background:rgba(255,255,255,.05);margin-top:5px}
 #pfPast .pn s{color:var(--mu);text-decoration-color:rgba(255,255,255,.35)}
@@ -271,7 +271,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="../shared/account.js?v=2026-12-17b"></script>
-<script src="../shared/role-tags.js"></script>
+<script src="../shared/role-tags.js?v=purple-rank-1"></script>
 <script>
 (function () {
 'use strict';

@@ -384,7 +384,7 @@
     '.jx-prev-tag { padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }',
     '.jx-prev-tag.owner { background: #c4a5ff; color: #24133e; }',
     '.jx-prev-tag.admin { background: #b33939; color: #fff; }',
-    '.jx-prev-tag.rng { background:#d8b4fe; color:#24133e; }',
+    '.jx-prev-tag.rng { background:#372354; color:#decaff; }',
     '.jx-prev-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-reset { width: 100%; margin-top: 20px; }',
     '.jx-panel button:focus-visible, .jx-panel input:focus-visible, .jx-gear:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }'
