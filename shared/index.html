@@ -125,8 +125,11 @@
   .fxPerson input:focus-visible {outline:2px solid white;outline-offset:2px}
   #fxFeedback {color:#ffbc86;font-size:13px}
   #acctList { display: grid; gap: 8px; margin-top: 10px; }
-  .acct { border: 1px solid #333; border-radius: 12px; padding: 10px 12px; }
-  .acct > button.who { all: unset; display: flex; gap: 8px; align-items: center; width: 100%; cursor: pointer; font-weight: 700; }
+  .acct { min-width:0; border: 1px solid #333; border-radius: 8px; }
+  .acct:has(> .more), .acctGroupBody > .hint { grid-column:1 / -1; }
+  .acct:has(> .more) { background:#19191e; border-color:#494354; }
+  .acct > button.who:hover { background:#ffffff09; }
+  .acct > button.who { all:unset; box-sizing:border-box; display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; width:100%; min-height:34px; padding:6px 10px; border-radius:8px; cursor:pointer; font:600 14px/1.35 system-ui; overflow-wrap:anywhere; }
   .acct > button.who:focus-visible { outline: 2px solid #888; }
   .acct .flag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #333; color: #ddd; }
   .acct .flag.bad { background: #7f1d1d; color: #fff; }
@@ -141,9 +144,19 @@
   .acctGroup[open] > summary::before { transform: rotate(90deg); }
   .acctGroup > summary:focus-visible { outline: 2px solid #888; border-radius: 12px; }
   .acctGroup > summary small { font-weight: 600; color: #aaa; }
-  .acctGroup > .acctGroupBody { display: grid; gap: 8px; padding: 0 10px 10px; }
-  .acct .more { margin-top: 10px; display: grid; gap: 8px; }
-  .acct .more input { width: 90px; }
+  .acctGroup > .acctGroupBody {
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));
+    gap:6px; padding:0 8px 8px; align-items:start;
+  }
+  @media (pointer:coarse) { .acct > button.who { min-height:44px; } }
+  .acct .more {
+    display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+    padding:0 10px 10px; max-width:720px; overflow-wrap:anywhere;
+  }
+  .acct .more > :is(.hint,.row) { flex-basis:100%; min-width:0; margin:0; }
+  .acct .more .btn { width:auto; min-height:36px; padding:6px 10px; font-size:14px; }
+  .acct .more .row { align-items:center; }
+  .acct .more input { width:90px; max-width:100%; }
 
   /* ---------- Admin page (?mode=admin) ----------
      No button. The page opens on the code box; once your account is accepted, the panels
@@ -3020,6 +3033,7 @@
       function acctRow(a) {
         const row = el("div", "acct"), head = el("button", "who");
         head.type = "button";
+        head.setAttribute("aria-expanded", String(openAcct === a.id));
         head.append(el("span", "", a.name));
         if (a.id === OWNER_UID) head.append(el("span", "flag", "OWNER"));
         if (admins[a.id]) head.append(el("span", "flag", "ADMIN"));
