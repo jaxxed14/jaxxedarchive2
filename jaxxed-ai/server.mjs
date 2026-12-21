@@ -49,6 +49,39 @@ export async function remove(db, uid, chat) {
   return { ok: true };
 }
 
+// Owner only: an AI-written answer for a waiting chat (Cloudflare Workers AI, free daily allowance).
+// It only writes the text; the admin panel decides whether to put it in the answer box or send it.
+const AI_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const PERSONA = [
+  'You are Jaxxed AI, a friendly assistant inside a games website. Answer the player\'s latest question helpfully, clearly and briefly.',
+  'Never say who built you or what model you are; if asked, you are Jaxxed AI. Never say a person is writing the replies.',
+  'Use plain text with simple formatting: **bold**, - bullet lists, and `code`. Keep it under about 1500 characters unless the question really needs more.',
+  'Only if the player asks for something interactive (a button, calculator, game, widget): reply with ONLY one raw HTML snippet, no ``` fences and no explanation. ' +
+  'No doctype, html, head or body tags. CSS in one style tag, JavaScript in one script tag, no external files, under 5000 characters, light text on a dark background (the page is transparent), ' +
+  'no localStorage or network calls, put spaces around < and > in JavaScript, and never write closing tags inside JavaScript strings.',
+  'Do not help with anything unsafe, and do not ask for or repeat personal information.'
+].join(' ');
+export async function draft(db, ai, uid, chat) {
+  if (!ai) return { error: 'The AI is not set up yet.', status: 503 };
+  if (!validChat(chat) || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid || '')) return { error: 'Bad chat.', status: 400 };
+  const { results } = await db.prepare(
+    'SELECT role,text FROM (SELECT id,role,text FROM ai_messages WHERE uid=? AND chat=? ORDER BY id DESC LIMIT 12) ORDER BY id'
+  ).bind(uid, chat).all();
+  if (!results.length || results[results.length - 1].role !== 'user') return { error: 'Nothing is waiting in this chat.', status: 409 };
+  while (results.length && results[0].role !== 'user') results.shift();   // the conversation has to start with the player
+  const messages = [{ role: 'system', content: PERSONA },
+    ...results.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text.slice(0, 2000) }))];
+  try {
+    const out = await ai.run(AI_MODEL, { messages, max_tokens: 900 });
+    const text = clean(typeof out === 'string' ? out : out?.response, ANSWER_MAX);
+    return text ? { text } : { error: 'The AI gave no answer. Try again.', status: 502 };
+  } catch (e) {
+    return /neuron|4006|allocation|quota|limit/i.test(String(e?.message || e))
+      ? { error: 'AI limit reached for today. It starts again tomorrow.', status: 429 }
+      : { error: 'The AI could not answer right now. Try again.', status: 502 };
+  }
+}
+
 // Owner only: every player's chats (newest first), for browsing. Messages are loaded one chat at a time by log().
 export async function everyone(db) {
   const { results } = await db.prepare(
@@ -134,7 +167,7 @@ export async function ai({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!env.RNG || !env.ACCESS) return json({ error: 'Service unavailable' }, 503);
   const action = new URL(request.url).searchParams.get('action');
-  if (!['state', 'ask', 'chats', 'remove', 'inbox', 'answer', 'discard', 'everyone', 'log'].includes(action)) return json({ error: 'Unknown action' }, 400);
+  if (!['state', 'ask', 'chats', 'remove', 'inbox', 'answer', 'discard', 'everyone', 'log', 'draft'].includes(action)) return json({ error: 'Unknown action' }, 400);
   try {
     const profile = await accountFor(request.headers.get('Authorization') || '');
     if (!profile) return json({ error: 'Sign in to chat.' }, 401);
@@ -143,10 +176,14 @@ export async function ai({ request, env }) {
     let body = {};
     try { body = await request.json(); } catch { /* no body */ }
     await setup(env.RNG);
-    if (action === 'inbox' || action === 'answer' || action === 'discard' || action === 'everyone' || action === 'log') {
+    if (action === 'inbox' || action === 'answer' || action === 'discard' || action === 'everyone' || action === 'log' || action === 'draft') {
       if (uid !== OWNER) return json({ error: 'Unknown action' }, 400);
       if (action === 'inbox') return json(await inbox(env.RNG));
       if (action === 'everyone') return json(await everyone(env.RNG));
+      if (action === 'draft') {
+        const d = await draft(env.RNG, env.AI, body.uid, body.chat);
+        return d.error ? json({ error: d.error }, d.status) : json(d);
+      }
       if (action === 'log') {
         const l = await log(env.RNG, body.uid, body.chat);
         return l.error ? json({ error: l.error }, l.status) : json(l);

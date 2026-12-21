@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {ai,ask,answer,discard,everyone,log,chats,history,inbox,remove,setup,OWNER} from './server.mjs';
+import {ai,ask,answer,discard,draft,everyone,log,chats,history,inbox,remove,setup,OWNER} from './server.mjs';
 function database() {
   const sql = new DatabaseSync(':memory:');
   const db = {sql,prepare(query) {
@@ -88,6 +88,8 @@ test('inbox and answer actions are limited to one account',async()=>{
     const all=await (await call('everyone',OWNER,{})).json();
     assert.deepEqual(all.users.map(u=>[u.uid,u.chats.map(c=>c.chat)]),[['a',['chat111']]]);
     assert.deepEqual((await (await call('log',OWNER,{uid:'a',chat:'chat111'})).json()).messages.map(m=>m.text),['hi','Hi there']);
+    assert.equal((await call('draft','a',{uid:'a',chat:'chat111'})).status,400);
+    assert.equal((await call('draft',OWNER,{uid:'a',chat:'chat111'})).status,503);   // no AI binding in this test environment
     assert.equal((await call('discard','a',{uid:'a',chat:'chat111'})).status,400);
     assert.equal((await history(db,'a','chat111')).messages.length,2);
     assert.equal((await call('discard',OWNER,{uid:'a',chat:'chat111'})).status,200);
@@ -102,3 +104,21 @@ function accessDb(){
     CREATE TABLE review_accounts(uid TEXT PRIMARY KEY,created INTEGER);`);
   return {prepare(q){const s=sql.prepare(q);let args=[];return {bind(...a){args=a;return this;},async first(k){const r=s.get(...args);return k?r?.[k]:r||null;},async run(){return s.run(...args);},async all(){return {results:s.all(...args)};}};}};
 }
+
+test('AI draft: uses the conversation, needs a waiting question, and reports limits',async()=>{
+  const db=database();await setup(db);
+  await ask(db,a,'chat111','What is 2+2?',now);await answer(db,'a','chat111','4',now+1);await ask(db,a,'chat111','and 3+3?',now+2);
+  let seen;
+  const fake=r=>({run:async(model,input)=>{seen={model,input};if(r instanceof Error)throw r;return r;}});
+  assert.equal((await draft(db,null,'a','chat111')).status,503);
+  assert.equal((await draft(db,fake({response:'x'}),'a','bad chat')).status,400);
+  const ok=await draft(db,fake({response:'  6  '}),'a','chat111');
+  assert.equal(ok.text,'6');
+  assert.deepEqual(seen.input.messages.map(m=>m.role),['system','user','assistant','user']);
+  assert.equal(seen.input.messages[3].content,'and 3+3?');
+  assert.equal((await draft(db,fake({response:''}),'a','chat111')).status,502);
+  assert.equal((await draft(db,fake(new Error('4006: you have used up your daily free allocation of 10,000 neurons')),'a','chat111')).status,429);
+  assert.equal((await draft(db,fake(new Error('boom')),'a','chat111')).status,502);
+  await answer(db,'a','chat111','6',now+3);
+  assert.equal((await draft(db,fake({response:'x'}),'a','chat111')).status,409);
+});
