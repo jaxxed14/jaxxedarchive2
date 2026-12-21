@@ -209,62 +209,143 @@
     return { el, bubble };
   }
   function addUser(text) { const r = row('user'); r.bubble.textContent = text; toBottom(true); }
-  // A local visual gag only. Never send the message or change the chat.
-  let exploding = false;
-  async function reportBoom(button) {
-    if (exploding) return;
-    const layer = document.createElement('div');
-    const animations = [];
-    const play = (node, frames, duration) => animations.push(node.animate(frames, duration));
-    layer.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:hidden;pointer-events:none;display:grid;place-items:center';
-    const caption = document.createElement('div');
-    caption.setAttribute('role', 'status');
-    caption.style.cssText = 'position:relative;z-index:1;text-align:center;color:#ffda64;font:italic 1000 clamp(48px,15vw,168px)/1 system-ui;letter-spacing:-.07em;text-shadow:0 5px #e64713,0 10px #210e22,0 0 36px #ff6128';
-    layer.append(caption);
-    document.body.append(layer);
-    exploding = true;
+  // Simulate the visible chat controls as boxes, using fixed time steps for
+  // consistent gravity and collision response on both phones and desktops.
+  function gravityStep(parts, width, height, dt) {
+    for (const p of parts) {
+      p.vy += 1900 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    for (let pass = 0; pass < 5; pass++) {
+      for (let i = 0; i < parts.length; i++) {
+        const a = parts[i];
+        for (let j = i + 1; j < parts.length; j++) {
+          const b = parts[j], dx = b.x - a.x, dy = b.y - a.y;
+          const ox = a.w + b.w - Math.abs(dx), oy = a.h + b.h - Math.abs(dy);
+          if (ox <= 0 || oy <= 0) continue;
+          const horizontal = ox < oy;
+          const axis = horizontal ? 'x' : 'y', speed = horizontal ? 'vx' : 'vy';
+          const sign = (horizontal ? dx : dy) < 0 ? -1 : 1;
+          const share = b.mass / (a.mass + b.mass);
+          const depth = sign * Math.min(ox, oy);
+          a[axis] -= depth * share;
+          b[axis] += depth * (1 - share);
+          const closing = (a[speed] - b[speed]) * sign;
+          if (closing > 0) {
+            const impulse = sign * closing * (closing > 110 ? 1.32 : 1);
+            a[speed] -= impulse * share;
+            b[speed] += impulse * (1 - share);
+            if (!horizontal) { a.vx *= .94; b.vx *= .94; }
+          }
+        }
+      }
+      for (const p of parts) {
+        if (p.x < p.w || p.x > width - p.w) {
+          p.vx = (p.x < p.w ? 1 : -1) * Math.abs(p.vx) * .48;
+          p.x = Math.max(p.w, Math.min(width - p.w, p.x));
+        }
+        if (p.y > height - p.h) {
+          p.y = height - p.h;
+          if (p.vy > 0) p.vy = p.vy > 110 ? -p.vy * .4 : 0;
+          p.vx *= .86;
+        }
+      }
+    }
+  }
+
+  let falling = false;
+  async function reportFall(button) {
+    if (falling) return;
+    falling = true;
+    const shield = document.createElement('dialog');
+    const undo = [];
+    const change = (node, property, value) => {
+      const previous = node.style[property];
+      undo.push(() => { node.style[property] = previous; });
+      node.style[property] = value;
+    };
     try {
-      caption.textContent = 'BOOM!';
-      if (reduced() || !layer.animate) {
-        await sleep(950);
+      if (reduced()) {
+        const label = button.textContent;
+        button.textContent = 'Gravity off';
+        await sleep(1000);
+        button.textContent = label;
         return;
       }
-      const rect = button.getBoundingClientRect();
-      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
-      const range = Math.hypot(innerWidth, innerHeight);
-      layer.style.background = 'radial-gradient(circle at ' + x + 'px ' + y + 'px,#ffcd58,#f35013 15%,#35112b 48%,#100c1b 85%)';
-      play(layer, [{opacity:0}, {opacity:1,offset:.23}, {opacity:1,offset:.64}, {opacity:0}], 1700);
-      play(caption, [
-        {transform:'scale(0)'}, {transform:'scale(0)',offset:.12},
-        {transform:'rotate(-8deg) scale(1.14)',offset:.27},
-        {transform:'rotate(-5deg) scale(1)',offset:.4}, {transform:'rotate(-3deg) scale(.95)'}
-      ], 1700);
-      for (const node of document.querySelectorAll('#side, #stage > header, #composer, #messages > .msg')) {
+      const width = innerWidth, height = innerHeight;
+      const targets = document.querySelectorAll([
+        '.jx-btn', '#newChat', '#chatList > *', '#sideNote', 'header > *',
+        '.msg.user .bubble', '.msg.ai .av', '.msg.ai .bubble > div:not(.tools) > *',
+        '.tools button', '#composer .box', '#composer .fine', '#messages > .err'
+      ].join(','));
+      const parts = [];
+      const bounds = [thread, list].map(area => [area, area.getBoundingClientRect()]);
+      for (const node of targets) {
         const r = node.getBoundingClientRect();
-        if (r.bottom < 0 || r.top > innerHeight) continue;
-        const dx = r.left + r.width / 2 - x, dy = r.top + r.height / 2 - y;
-        const flight = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + (dx < 0 ? -22 : 22) + 'deg) scale(.7)';
-        play(node, [{transform:'none'}, {transform:flight,offset:.28}, {transform:flight,offset:.6}, {transform:'none'}], 1550);
+        if (!r.width || !r.height || r.right <= 0 || r.left >= width || r.bottom <= 0 || r.top >= height) continue;
+        if (bounds.some(([area, clip]) => area.contains(node) && (r.bottom <= clip.top || r.top >= clip.bottom))) {
+          change(node, 'visibility', 'hidden');
+          continue;
+        }
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        // Give long answers room to land without burying all the other pieces.
+        const scale = Math.min(1, width * .65 / r.width, height * .23 / r.height, 300 / r.width);
+        const w = r.width * scale / 2, h = r.height * scale / 2;
+        parts.push({node, x, y, startX:x, startY:y, scale, w, h, mass:Math.sqrt(w * h),
+          vx:(Math.random() - .5) * 370, vy:-Math.random() * 125});
       }
-      for (let i = 0; i < 72; i++) {
-        const shard = document.createElement('i');
-        const angle = i * 2.4, distance = range * (.12 + Math.random() * .9);
-        const dx = Math.cos(angle) * distance, dy = Math.sin(angle) * distance;
-        const size = 4 + Math.random() * 13;
-        const color = ['#fff5bb','#ffbf32','#ff6236','#25142d'][i % 4];
-        shard.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + size + 'px;height:' + size * 2 + 'px;background:' + color + ';clip-path:polygon(0 0,100% 25%,40% 100%)';
-        layer.append(shard);
-        play(shard, [
-          {transform:'scale(0)'},
-          {transform:'translate(' + dx * .7 + 'px,' + dy * .7 + 'px) rotate(220deg)',offset:.37},
-          {transform:'translate(' + dx + 'px,' + (dy + innerHeight * .55) + 'px) rotate(570deg) scale(0)'}
-        ], 900 + Math.random() * 750);
+      shield.setAttribute('aria-label', 'Falling page prank. Tap or press Escape to restore.');
+      shield.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;margin:0;background:transparent;cursor:pointer';
+      document.body.append(shield);
+      shield.onclick = () => shield.close();
+      shield.showModal();
+      if (document.hidden) return;
+      // Unclip scrolling lists while keeping their children at the same screen coordinates.
+      for (const area of [thread, list]) {
+        const top = area.scrollTop;
+        undo.push(() => { area.scrollTop = top; });
+        change(area, 'overflow', 'visible');
+        for (const child of area.children) {
+          change(child, 'position', 'relative');
+          change(child, 'top', -top + 'px');
+        }
       }
-      await sleep(1700);
+      // Removing scrollbars can change the column width and wrap text differently.
+      for (const p of parts) {
+        const r = p.node.getBoundingClientRect();
+        p.startX = r.left + r.width / 2;
+        p.startY = r.top + r.height / 2;
+      }
+      for (const p of parts) {
+        change(p.node, 'transition', 'none');
+        change(p.node, 'translate', '0px');
+        change(p.node, 'scale', '1');
+        change(p.node, 'rotate', '0deg');
+      }
+      const start = performance.now(), step = 1 / 120;
+      let last = start, remaining = 0;
+      while (shield.open && width === innerWidth && height === innerHeight && !document.hidden) {
+        const now = await new Promise(requestAnimationFrame);
+        const elapsed = now - start;
+        if (elapsed >= 4100) break;
+        remaining += Math.min(.05, (now - last) / 1000);
+        last = now;
+        while (remaining >= step) { gravityStep(parts, width, height, step); remaining -= step; }
+        const back = Math.min(1, (4100 - elapsed) / 500);
+        const amount = back * back * (3 - 2 * back);
+        for (const p of parts) {
+          const style = p.node.style;
+          style.translate = (p.x - p.startX) * amount + 'px ' + (p.y - p.startY) * amount + 'px';
+          style.scale = 1 - (1 - p.scale) * Math.min(1, elapsed / 350) * amount;
+          style.rotate = Math.max(-14, Math.min(14, p.vx * .06)) * amount + 'deg';
+        }
+      }
     } finally {
-      animations.forEach(a => a.cancel());
-      layer.remove();
-      exploding = false;
+      for (const restore of undo.reverse()) restore();
+      if (shield.open) shield.close();
+      shield.remove();
+      falling = false;
     }
   }
   function replyTools(r, text) {
@@ -277,9 +358,9 @@
     const report = document.createElement('button');
     report.type = 'button';
     report.textContent = '🚩 Report';
-    report.title = 'Play a fake explosion. No report is sent.';
-    report.setAttribute('aria-label', 'Report (explosion prank only, no report sent)');
-    report.onclick = () => reportBoom(report);
+    report.title = 'Drop the page with gravity. Tap to restore. No report is sent.';
+    report.setAttribute('aria-label', 'Report (gravity prank only, no report sent)');
+    report.onclick = () => reportFall(report);
     tools.append(b, report); r.bubble.append(tools);
   }
   async function addAi(text, animate) {
