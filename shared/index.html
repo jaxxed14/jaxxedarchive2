@@ -645,6 +645,8 @@
 
   /* ---------- Lock screen (regular pages only; never the menu or admin) ---------- */
   #lockScreen {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
     position: fixed;
     top: 0;
     left: 0;
@@ -667,6 +669,7 @@
     font-size: clamp(14px, 4vw, 32px);
     font-weight: 600;
   }
+  #lockMessage { display: block; margin: 6px 0 12px; }
   #lockState { font-size: 13px; margin-top: 6px; color: #a0a0a0; }
   .row.tight { margin-top: 0; }
 
@@ -874,6 +877,10 @@
         </div>
         <div class="block">
           <h2>Screen effects</h2>
+          <label for="lockMessage">Lock screen message</label>
+          <button id="resetLockMessage" class="linkBtn" type="button">Use default</button>
+          <div class="hint" id="lockMessageHint">Applies to your next lock. Only your panel remembers this until you reload or sign out.</div>
+          <textarea id="lockMessage" rows="2" maxlength="160" autocomplete="off" aria-describedby="lockMessageHint">This device has been locked.</textarea>
           <div id="fxGrid">
             <button id="lockBtn" class="fx" type="button"><span class="fxIcon" id="lockIcon">&#128274;</span><span class="fxText"><b id="lockLabel">Lock screens</b><small>Black screen for the audience</small></span></button>
             <button id="jumpscareBtn" class="fx" type="button"><span class="fxIcon">&#128561;</span><span class="fxText"><b>Jumpscare</b><small>Loud picture and sound</small></span></button>
@@ -1404,7 +1411,11 @@
 
     function applyLock(v) {
       lockedNow = !EXEMPT && !!v && (v.lockedFor!=null ? fxRecipient(v.lockedFor) : v.locked===true);
-      $("lockScreen").classList.toggle("hidden", !lockedNow);
+      const screen = $("lockScreen");
+      const message = lockedNow && typeof v.lockMessage === "string" && v.lockMessage.trim().slice(0, 160);
+      const label = message || "This device has been locked.";
+      if (screen.textContent !== label) screen.textContent = label;
+      screen.classList.toggle("hidden", !lockedNow);
       dbg("locked", lockedNow ? "yes" : (EXEMPT ? "no (menu is exempt)" : "no"));
       if (lockedNow !== lastPosted) postLock();
       return lockedNow;
@@ -3051,7 +3062,12 @@
     // Everyone is an explicit mode. A manual selection never expands on a new join.
     const fxPicked=new Set();
     let fxEveryone=true, guestRows={}, fxPeople=[], stopGuests=null;
+    // Keep the next lock's draft local. Incoming locks never populate this editor.
+    const lockMessage = $("lockMessage");
+    function resetLockMessage() { lockMessage.value = lockMessage.defaultValue; }
+    $("resetLockMessage").addEventListener("click", resetLockMessage);
     function fxReset() {
+      resetLockMessage();
       if(stopGuests)stopGuests();
       stopGuests=null; fxPicked.clear(); fxEveryone=true; guestRows={}; fxPeople=[];
       $("fxPeople").replaceChildren(); $("fxSearch").value="";
@@ -3136,6 +3152,11 @@
       if(ids===false)return;
       const data={text:"",id:Date.now(),...msgState};
       delete data[kind];delete data[kind+"For"];
+      if (kind === "locked") {
+        delete data.lockMessage;
+        const text = lockMessage.value.trim();
+        if (enable && text && text !== lockMessage.defaultValue) data.lockMessage = text;
+      }
       if(enable) {
         if(ids)data[kind+"For"]=ids;
         else data[kind]=true;
@@ -3218,7 +3239,11 @@
       );
     }
 
-    const keepLock = () => keepEffect("locked");
+    function keepLock() {
+      const state = keepEffect("locked");
+      if (isLocked() && msgState.lockMessage) state.lockMessage = msgState.lockMessage;
+      return state;
+    }
     const keepFx = () => Object.assign({},keepEffect("blur"),keepEffect("disco"),keepEffect("glitchLoop"));
 
     // Buttons that are easy to hit by accident ask for a second tap: the first one turns the button red and

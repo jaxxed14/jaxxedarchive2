@@ -221,7 +221,7 @@
   var msg = null;           // latest message/public: {text, id, locked, blur, disco}
   var locked = false;
   var pollData = null;      // latest poll/public
-  var lockEl = null, prevOverflow = null;
+  var lockEl = null, lockLabel = null, prevOverflow = null;
   var jsBox = null, jsTimer = null, jsRun = 0, jsRaf = 0, jsEndAt = null, jsDetach = null, jsStyle = null, jsWarm = null;
   var stack = null, box = null, uiBuilt = false;
   var loadEl = null;        // the loading screen, while it's up
@@ -245,7 +245,8 @@
       "font:600 24px/1.3 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;" +
       "-webkit-user-select:none;user-select:none;touch-action:none;");
     lockEl.setAttribute("role", "alert");
-    lockEl.textContent = "This device has been locked.";
+    lockLabel = el("span", "max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;");
+    lockEl.appendChild(lockLabel);
     // Stop taps from reaching the page underneath
     ["touchstart", "touchmove", "mousedown", "mouseup", "click", "contextmenu", "wheel"].forEach(function (t) {
       lockEl.addEventListener(t, stopEvent, { passive: false });
@@ -302,7 +303,6 @@
     blinkStop();
     flashStop();
     closeDialogs();
-    if (!lockEl) buildLock();
     attachLock();
     if (prevOverflow === null) { prevOverflow = root().style.overflow; root().style.overflow = "hidden"; }
     leaveFullscreen();
@@ -317,6 +317,12 @@
   function setLocked(on) {
     on = !!on && !isExempt();
     dbg("locked", on ? "YES" : (isExempt() ? "no (this page is exempt)" : "no"));
+    if (on) {
+      if (!lockEl) buildLock();
+      var custom = msg && typeof msg.lockMessage === "string" && msg.lockMessage.trim().slice(0, 160);
+      var label = custom || "This device has been locked.";
+      if (lockLabel.textContent !== label) lockLabel.textContent = label;
+    }
     if (on === locked) { if (on) keepLock(); return; }
     locked = on;
     if (on) showLock(); else hideLock();
