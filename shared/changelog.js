@@ -60,7 +60,8 @@
       ],
       changed: [
         'Notifications and polls: smoother entrances, exits and results.',
-        'Jaxxed AI: Answers now show up by themselves, and the chat tells you when a reply may take a long time.'
+        'Jaxxed AI: Answers now show up by themselves, and the chat tells you when a reply may take a long time.',
+        'Jaxxed AI: Replies can now include working buttons and other interactive bits.'
       ],
       removed: []
     },

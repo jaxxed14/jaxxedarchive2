@@ -35,6 +35,68 @@
     }
     if (last < text.length) parent.append(text.slice(last));
   }
+  /* ---------- live HTML: a reply with real tags in it, like <button>Press me</button>, runs ----------
+     It runs inside a sandboxed frame with no access to this page, the login or the account (no allow-same-origin),
+     so a button, a form or a little script works but can't reach anything here. Tags inside `backticks` or a
+     ``` code block are shown as code instead. */
+  const HTML_TAGS = 'button|div|span|p|a|b|i|u|s|em|strong|small|mark|h[1-6]|ul|ol|li|table|thead|tbody|tr|td|th|img|input|select|option|textarea|label|form|fieldset|legend|canvas|svg|style|script|details|summary|audio|video|progress|meter|section|nav|center|font|code|pre|kbd|sup|sub|br|hr';
+  const VOID = new Set(['br', 'hr', 'img', 'input']);
+  const ATTRS = '(?:"[^"]*"|\'[^\']*\'|[^<>"\'])*';
+  function htmlSplit(text) {
+    const mask = text.replace(/`[^`\n]*`/g, m => ' '.repeat(m.length));   // tags inside `code` don't count
+    const open = new RegExp('<(' + HTML_TAGS + ')(?=[\\s/>])' + ATTRS + '>', 'gi');
+    const out = [];
+    let pos = 0, m;
+    const push = (html, a, b) => {
+      const last = out[out.length - 1];
+      if (html && last && last.html && !text.slice(last.end, a).trim()) { last.text = text.slice(last.start, b); last.end = b; pos = b; return; }
+      if (a > pos) { const t = text.slice(pos, a); if (t.trim()) out.push({ html: false, text: t }); }
+      if (html) out.push({ html: true, text: text.slice(a, b), start: a, end: b });
+      pos = b;
+    };
+    while ((m = open.exec(mask))) {
+      if (m.index < pos) continue;
+      const name = m[1].toLowerCase();
+      let end = m.index + m[0].length;
+      if (!VOID.has(name) && !m[0].endsWith('/>')) {
+        const re = new RegExp('<(/?)' + name + '(?=[\\s/>])' + ATTRS + '>', 'gi');
+        re.lastIndex = end;
+        let depth = 1, k, closed = false;
+        while ((k = re.exec(mask))) {
+          depth += k[1] ? -1 : k[0].endsWith('/>') ? 0 : 1;
+          if (!depth) { end = k.index + k[0].length; closed = true; break; }
+        }
+        if (!closed) { const nl = text.indexOf('\n', end); end = nl < 0 ? text.length : nl; }   // never closed: to the end of the line
+      }
+      push(true, m.index, end);
+      open.lastIndex = end;
+    }
+    if (pos < text.length && text.slice(pos).trim()) out.push({ html: false, text: text.slice(pos) });
+    return out;
+  }
+  const liveFrames = new Map();
+  function live(html) {
+    const id = Math.random().toString(36).slice(2), wrap = document.createElement('div'), f = document.createElement('iframe');
+    wrap.className = 'live';
+    f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
+    f.title = 'Interactive reply';
+    f.srcdoc = '<!doctype html><meta charset="utf-8"><style>html,body{margin:0}body{padding:2px 1px;font:15.5px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:#ececf2;overflow-wrap:anywhere}' +
+      'button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;padding:7px 14px;border-radius:9px;border:1px solid #3a4270;background:#232842}button:hover{background:#2d3354}' +
+      'input,select,textarea{padding:6px 9px;border-radius:8px;border:1px solid #3a4270;background:#12141d}a{color:#5cc8ff}table{border-collapse:collapse}td,th{border:1px solid #2b3043;padding:4px 8px}</style><body>' +
+      html + '<script>(function(){var id=' + JSON.stringify(id) + ';function s(){parent.postMessage({jxLive:id,h:Math.ceil(document.body.getBoundingClientRect().height)},"*")}' +
+      'addEventListener("load",s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.body);s();})()<\/script>';
+    liveFrames.set(id, f);
+    wrap.append(f);
+    return wrap;
+  }
+  addEventListener('message', e => {
+    const d = e.data;
+    if (!d || typeof d.jxLive !== 'string') return;
+    const f = liveFrames.get(d.jxLive);
+    if (!f || e.source !== f.contentWindow) return;   // only the frame we made, and only its own height
+    const h = Math.max(24, Math.min(1400, Math.ceil(Number(d.h)) || 0));
+    if (f.style.height !== h + 'px') { f.style.height = h + 'px'; toBottom(); }
+  });
   function render(target, text) {
     const frag = document.createDocumentFragment();
     text.split(/```[^\n]*\n?/).forEach((part, i) => {
@@ -42,6 +104,11 @@
         const pre = document.createElement('pre'), code = document.createElement('code');
         code.textContent = part.replace(/\n$/, ''); pre.append(code); frag.append(pre); return;
       }
+      htmlSplit(part).forEach(seg => { if (seg.html) frag.append(live(seg.text)); else prose(frag, seg.text); });
+    });
+    target.replaceChildren(frag);
+  }
+  function prose(frag, part) {
       let ul = null, para = [];
       const flush = () => {
         if (!para.length) return;
@@ -61,8 +128,6 @@
         else { ul = null; para.push(line); }
       });
       flush();
-    });
-    target.replaceChildren(frag);
   }
   // Wrap every word in a span so the answer can fade in word by word.
   function words(root) {
@@ -120,7 +185,11 @@
       }
       await sleep(350);   // let the last words finish fading in
       if (my !== gen) return;
-      render(body, text);   // swap the word spans for clean text
+      if (body.querySelector('iframe')) {   // keep running frames as they are; just take the word spans off
+        body.querySelectorAll('span.w').forEach(w => w.replaceWith(w.textContent));
+        body.querySelectorAll('.hold').forEach(e => e.classList.remove('hold'));
+        body.normalize();
+      } else render(body, text);   // swap the word spans for clean text
     }
     if (my !== gen) return;
     copyTool(r, text); toBottom();
@@ -259,7 +328,7 @@
   }
   async function load() {
     const my = ++gen;
-    box.replaceChildren(); thinking = null; lastId = 0; waiting = false; sending = false;
+    box.replaceChildren(); liveFrames.clear(); thinking = null; lastId = 0; waiting = false; sending = false;
     welcome.hidden = false; thread.scrollTop = 0;
     if (!user) { past = []; drawSide(); controls(); return; }
     if (!validId(chat)) {
