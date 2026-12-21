@@ -3,7 +3,7 @@
   'use strict';
   const style = document.createElement('style');
   style.textContent = '.jx-role:not(:empty){display:inline-block;vertical-align:middle;margin-inline-start:5px;padding:2px 6px;border-radius:6px;color:white;background:#0369a1;font:600 11px/1.3 "Segoe UI", -apple-system, system-ui, sans-serif;letter-spacing:normal;text-transform:none;white-space:nowrap;text-shadow:none}.jx-role[data-role=OWNER]{background:#7537cc}.jx-role[data-role=ADMIN]{background:#b33939}';
-  style.textContent += '.jx-crown:not(:empty){display:inline-block;vertical-align:middle;background:linear-gradient(110deg,#ffe08b,#ffba46);color:#352008;font:600 11px/1.3 "Segoe UI", -apple-system, system-ui, sans-serif;white-space:nowrap;letter-spacing:normal;text-transform:none;border-radius:6px;padding:1px 6px;margin-inline-start:5px;box-shadow:0 0 12px #ffbf4040;text-shadow:none}';
+  style.textContent += '.jx-crown:not(:empty){display:inline-block;vertical-align:middle;background:linear-gradient(110deg,#e1c8ff,#c4a5ff);color:#24133e;font:600 11px/1.3 "Segoe UI", -apple-system, system-ui, sans-serif;white-space:nowrap;letter-spacing:normal;text-transform:none;border-radius:6px;padding:1px 6px;margin-inline-start:5px;box-shadow:0 0 12px #a478ff40;text-shadow:none}';
   document.head.appendChild(style);
   const watchers = new Map();
   function paint(slot, label) {

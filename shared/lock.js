@@ -1752,7 +1752,7 @@
     name.title = sender.name;
     name.style.cssText = "min-width:0;max-width:min(23vw,14ch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
     const badge = document.createElement("span");
-    const colors = { owner:"#ffda86", admin:"#a6dbff", mod:"#9ef4cf" };
+    const colors = { owner:"#c4a5ff", admin:"#a6dbff", mod:"#9ef4cf" };
     badge.style.cssText = "flex:none;border-radius:6px;padding:1px 6px;color:#101725;text-shadow:none;font:600 11px/1.3 'Segoe UI',-apple-system,system-ui,sans-serif;letter-spacing:normal;background:"+colors[sender.role];
     badge.textContent = sender.role[0].toUpperCase() + sender.role.slice(1);
     line.append(name,badge);

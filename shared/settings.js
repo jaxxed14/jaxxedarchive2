@@ -382,9 +382,9 @@
     '.jx-prev-label { position: absolute; left: 31px; top: 27px; display: flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 500; line-height: 1.4; white-space: nowrap; }',
     '.jx-prev-label.jx-tagonly { padding: 2px 3px; }',
     '.jx-prev-tag { padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }',
-    '.jx-prev-tag.owner { background: #ffd54a; color: #2a2100; }',
+    '.jx-prev-tag.owner { background: #c4a5ff; color: #24133e; }',
     '.jx-prev-tag.admin { background: #b33939; color: #fff; }',
-    '.jx-prev-tag.rng { background:#ffcf65; color:#302006; }',
+    '.jx-prev-tag.rng { background:#d8b4fe; color:#24133e; }',
     '.jx-prev-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-reset { width: 100%; margin-top: 20px; }',
     '.jx-panel button:focus-visible, .jx-panel input:focus-visible, .jx-gear:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }'

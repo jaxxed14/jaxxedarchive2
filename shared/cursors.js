@@ -121,9 +121,9 @@
     '.jx-cur-label { position: absolute; left: 13px; top: 17px; display: flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px;',
     '  font: 500 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255, 255, 255, .3), 0 1px 4px rgba(0, 0, 0, .4); }',
     '.jx-cur-tag { padding: 0 6px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }',
-    '.jx-cur-tag.owner { background: #ffd54a; color: #2a2100; }',
+    '.jx-cur-tag.owner { background: #c4a5ff; color: #24133e; }',
     '.jx-cur-tag.admin { background: #b33939; color: #fff; }',
-    '.jx-cur-tag.rng { background:#ffcf65; color:#302006; }',
+    '.jx-cur-tag.rng { background:#d8b4fe; color:#24133e; }',
     '.jx-cur-tag.mod { background: #58a6ff; color: #06182e; }',
     '.jx-cur-label.tagonly { padding: 2px 3px; }',
     /* a finger: a dot centred on the spot that was touched */
