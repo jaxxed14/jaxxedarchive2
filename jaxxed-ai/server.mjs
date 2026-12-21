@@ -61,7 +61,7 @@ const PERSONA = [
   'no localStorage or network calls, put spaces around < and > in JavaScript, and never write closing tags inside JavaScript strings.',
   'Do not help with anything unsafe, and do not ask for or repeat personal information.'
 ].join(' ');
-export async function draft(db, ai, uid, chat) {
+export async function draft(db, ai, uid, chat, prefix = '') {
   if (!ai) return { error: 'The AI is not set up yet.', status: 503 };
   if (!validChat(chat) || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid || '')) return { error: 'Bad chat.', status: 400 };
   const { results } = await db.prepare(
@@ -69,11 +69,27 @@ export async function draft(db, ai, uid, chat) {
   ).bind(uid, chat).all();
   if (!results.length || results[results.length - 1].role !== 'user') return { error: 'Nothing is waiting in this chat.', status: 409 };
   while (results.length && results[0].role !== 'user') results.shift();   // the conversation has to start with the player
+  if (typeof prefix !== 'string' || prefix.length >= ANSWER_MAX) return { error: 'Leave room for the AI to continue your reply.', status: 400 };
+  if (!prefix.trim()) prefix = '';
   const messages = [{ role: 'system', content: PERSONA },
     ...results.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text.slice(0, 2000) }))];
+  if (prefix) {
+    messages.push({ role: 'assistant', content: prefix });
+    messages.push({ role: 'user', content: 'Continue your preceding partial answer to my question. Match its language, tone and formatting. Finish any incomplete sentence naturally. Return only the new text to append, without repeating the opening, introducing the continuation or commenting on the draft.' });
+  }
   try {
     const out = await ai.run(AI_MODEL, { messages, max_tokens: 900 });
-    const text = clean(typeof out === 'string' ? out : out?.response, ANSWER_MAX);
+    let text = clean(typeof out === 'string' ? out : out?.response, ANSWER_MAX);
+    if (prefix) {
+      const opening = prefix.trim();
+      if (text.startsWith(opening) && (text.length === opening.length || /^[\s.,!?;:]/.test(text.slice(opening.length)))) {
+        text = text.slice(opening.length).trimStart();
+      }
+      if (!text) return { error: 'The AI gave no continuation. Try again.', status: 502 };
+      const separator = /\s$/.test(prefix) || /^[.,!?;:)]/.test(text) ? '' : /^(?:#{1,4} |[-*•] |\d+[.)] |```)/.test(text) ? '\n' : ' ';
+      text = prefix + separator + text;
+      if (text.length > ANSWER_MAX) return { error: 'Combined reply exceeds 8000 characters. Shorten your draft and retry.', status: 400 };
+    }
     return text ? { text } : { error: 'The AI gave no answer. Try again.', status: 502 };
   } catch (e) {
     const why = String(e?.message || e).replace(/\s+/g, ' ').slice(0, 240);
@@ -184,7 +200,7 @@ export async function ai({ request, env }) {
       if (action === 'inbox') return json(await inbox(env.RNG));
       if (action === 'everyone') return json(await everyone(env.RNG));
       if (action === 'draft') {
-        const d = await draft(env.RNG, env.AI, body.uid, body.chat);
+        const d = await draft(env.RNG, env.AI, body.uid, body.chat, body.prefix);
         return d.error ? json({ error: d.error }, d.status) : json(d);
       }
       if (action === 'log') {
