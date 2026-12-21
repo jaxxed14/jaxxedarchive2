@@ -386,7 +386,19 @@ function reset(){
  dead=0;tr=[];pts=[];buf=0;syncMusic();
 }
 function start(n){lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
-function die(){if(dead)return;dead=1;syncMusic();deathSound();dt0=1.2;att++;
+// Furthest percent reached on each level, from normal runs only (practice doesn't count).
+const BEST_KEY='cubedash_best';
+let best={},newBest=0;
+try{best=JSON.parse(localStorage.getItem(BEST_KEY))||{}}catch(e){}
+function recordBest(percent){
+ // Levels already beaten before bests were saved count as 100%.
+ const old=lv<prog?100:Number(best[lv])||0;
+ if(practice||percent<=old)return 0;
+ best[lv]=percent;
+ try{localStorage.setItem(BEST_KEY,JSON.stringify(best))}catch(e){}
+ return percent;
+}
+function die(){if(dead)return;dead=1;newBest=recordBest(Math.min(99,Math.floor((P.x-4)/(L.end-4)*100)));syncMusic();deathSound();dt0=1.2;att++;
  for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF:0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
 const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
 // Hitbox numbers. The collisions and the after-death outlines both read these.
@@ -474,7 +486,7 @@ function step(){
  for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;enterMode(p.m)}
  if(P.x>=L.end){
   if(practice)return pauseRun(true);
-  st='win';syncMusic();winSound();if(lv<FINAL&&prog<lv+1)prog=lv+1;save()
+  st='win';syncMusic();winSound();recordBest(100);if(lv<FINAL&&prog<lv+1)prog=lv+1;save()
  }
 }
 
@@ -847,6 +859,16 @@ function draw(dt){
  if(next){cx.fillStyle=mono?'#fff':modes[next.m][1];cx.textAlign='right';cx.fillText('Next   ›   '+modes[next.m][0],W-24,GY+46)}
  cx.fillStyle='#fff';cx.textAlign='center';cx.fillText((pc*100|0)+'%',711,27);
  cx.textAlign='right';cx.fillText('Ⅱ  Pause (Esc)',W-20,30);
+ // "New best" pops in while the death pause runs (dt0 counts down from 1.2 s).
+ if(dead&&newBest){
+  const t=clamp((1.2-dt0)/.25,0,1),size=1+2.7*(t-1)**3+1.7*(t-1)**2; // overshoots, then settles
+  cx.save();cx.translate(W/2,190);cx.scale(size,size);cx.textAlign='center';cx.lineJoin='round';
+  cx.strokeStyle='#000';cx.lineWidth=8;
+  for(const [text,px,y,color] of[['NEW BEST!',58,0,'#ffe14d'],[newBest+'%',40,50,'#fff']]){
+   cx.font=`900 ${px}px "Trebuchet MS",Verdana,sans-serif`;cx.strokeText(text,0,y);cx.fillStyle=color;cx.fillText(text,0,y);
+  }
+  cx.restore();
+ }
  if(st=='win'){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,0,W,H);cx.fillStyle='#fff';cx.textAlign='center';
   cx.font='900 54px "Trebuchet MS",Verdana,sans-serif';cx.fillText(lv===BONUS?'IMPOSSIBLE CLEARED':lv===FINAL?'ALL 20 LEVELS CLEARED':'LEVEL '+lv+' COMPLETE',W/2,240);
   cx.font='20px "Trebuchet MS",Verdana,sans-serif';cx.fillText('Attempts: '+att+'   -   press Space to '+(lv<FINAL?'continue':'return to menu'),W/2,290)}}

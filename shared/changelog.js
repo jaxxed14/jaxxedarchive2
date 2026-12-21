@@ -57,6 +57,7 @@
         'Jumping Geometry: the tapping stretch in the level 20 wave is tighter.',
         'Jumping Geometry: level 20 blocks zip together as they appear and unzip as they leave.',
         'Jumping Geometry: the real hitboxes show when you die.',
+        'Jumping Geometry: a New Best popup when you get further than ever before.',
         'Most online: a new Sort games choice in Settings that puts the games with the most players first',
         'Slow Roads: relaxed endless driving through changing scenery. If it keeps refreshing, it offers to clear its cache',
         'RNG: Every roll now shows how rare it is, like 1 in 1,000 (the chance of rolling that number or higher). Hover a recent roll to see it too.',
