@@ -58,6 +58,7 @@
 <button type="button" id="icClose">Done</button></div></div>
 <div id="bk"><div class="bx"><h3>Backup code</h3><p id="bkMsg"></p><textarea id="bkText" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Your save code appears here..."></textarea>
 <div class="r"><button type="button" id="bkGet">Get my code</button><button type="button" id="bkCopy">Copy</button><button type="button" id="bkLoad">Load code</button><button type="button" id="bkClose">Close</button></div></div></div>
+<script src="../shared/account.js?v=2026-12-17b"></script>
 <script>
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),W=960,H=540,B=44,GY=480,S=10.4,DT=1/240,CE=10,HP=Math.PI/2;
 // World distances are measured in tiles. One flat jump turns through 180 degrees.
@@ -71,8 +72,13 @@ const stageName=n=>n===BONUS?'IMPOSSIBLE':'Level '+n;
 let practice=false,checkpoints=[];
 let toast='',tt=0,ci=0,st='menu',lv=1,sel=1,prog=1,att=1,L,P,hold=0,buf=0,dead=0,dt0=0,pts=[],tr=[],hue=0;
 const KEY='cubedash_v1',BB=[W-140,12,124,30],IB=[W-140,50,124,30];let storageOK=true;
-function stored(){let p=0;try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Number.isFinite(d.prog))p=d.prog}if(!p)p=+localStorage.cdp||0}catch(e){}return Math.min(20,Math.max(0,Math.floor(p)||0))}
-function save(){let ok=false;prog=Math.max(prog,stored());try{const r=JSON.stringify({prog:prog});localStorage.setItem(KEY,r);localStorage.cdp=prog;ok=localStorage.getItem(KEY)===r}catch(e){}storageOK=ok}
+// Guests use the plain keys. Each account has its own copy on this device, so two people sharing
+// a computer don't mix progress. UID_KEY remembers who was signed in until the login loads.
+const UID_KEY='cubedash_uid';
+let uid='';try{uid=localStorage.getItem(UID_KEY)||''}catch(e){}
+const mine=base=>uid?base+'_'+uid:base;
+function stored(){let p=0;try{const r=localStorage.getItem(mine(KEY));if(r){const d=JSON.parse(r);if(d&&Number.isFinite(d.prog))p=d.prog}if(!p&&!uid)p=+localStorage.cdp||0}catch(e){}return Math.min(20,Math.max(0,Math.floor(p)||0))}
+function save(){let ok=false;prog=Math.max(prog,stored());try{const r=JSON.stringify({prog:prog});localStorage.setItem(mine(KEY),r);if(!uid)localStorage.cdp=prog;ok=localStorage.getItem(mine(KEY))===r}catch(e){}storageOK=ok}
 prog=Math.max(1,stored());sel=prog;
 function rs(){
  const bottom=practice?document.getElementById('practiceTools').offsetHeight:0;
@@ -255,34 +261,36 @@ function drawCube(c,s,auto){
   default:box(-13,-9,5,15);box(8,-9,5,15);
  }
 }
-// Local (0,0) is the engine mount. The whole hull extends forward from it.
+// Local (0,0) is the ship's pivot. Every hull's flat back is on the back of the hitbox (x = HULL_BACK),
+// and the flame starts there.
+const HULL_BACK=.12;
 function drawShip(c,thrust){
  const main=MAIN[icon.main]||'#ff9154',wing=DETAIL[icon.detail]||'#522e6c',glass='#14223d';
  const hull=(points,fill,edge)=>shape(c,points.map(([x,y])=>[x*B,y*B]),fill,edge);
- hull([[0,-.14],[-(thrust?.62:.24),0],[0,.14]],thrust?'#fff3a0':'#ff8652');
+ hull([[HULL_BACK,-.12],[HULL_BACK-(thrust?.62:.24),0],[HULL_BACK,.12]],thrust?'#fff3a0':'#ff8652');
  const style=STYLES.ship[icon.ship];
  if(style==='Dart'){
-  hull([[0,-.3],[1.38,.02],[0,.3],[.24,0]],main,'#fff');
+  hull([[HULL_BACK,-.3],[1.38,.02],[HULL_BACK,.3]],main,'#fff');
   hull([[.4,-.08],[.88,.02],[.4,.12]],wing);
  }else if(style==='Saucer'){
   hull([[.32,-.08],[.47,-.32],[.82,-.32],[.98,-.08]],glass,'#fff');
-  hull([[0,0],[.3,-.14],[1.02,-.14],[1.38,.04],[1,.24],[.32,.24]],main,'#fff');
+  hull([[HULL_BACK,-.14],[1.02,-.14],[1.38,.04],[1,.24],[.32,.24],[HULL_BACK,.14]],main,'#fff');
   for(const x of[.36,.66,.96])hull([[x,.01],[x+.12,.01],[x+.12,.11],[x,.11]],wing);
  }else{
-  hull([[0,-.19],[.34,-.15],[.52,-.36],[.82,-.31],[1.38,.03],[.65,.29],[.12,.2]],main,'#fff');
+  hull([[HULL_BACK,-.17],[.34,-.15],[.52,-.36],[.82,-.31],[1.38,.03],[.65,.29],[HULL_BACK,.2]],main,'#fff');
   hull([[.42,-.12],[.56,-.29],[.78,-.24],[1,-.08]],glass);
   hull([[.15,.04],[.88,.04],[.26,.34]],wing,'#ffe2ab');
  }
- c.fillStyle='#fff';c.fillRect(-2,-7,5,14);
+ c.fillStyle='#fff';c.fillRect(HULL_BACK*B-1,-7,5,14);
 }
-// The rear stays anchored to the last trail point as the tip swings.
+// Every wave icon starts at the back of the wave's hitbox, .14 behind the point the trail ends on.
 function drawWave(c){
  const main=MAIN[icon.main]||'#efffff',edge=DETAIL[icon.detail]||'#30daf9';
  const form=points=>shape(c,points.map(([x,y])=>[x*B,y*B]),main,edge);
  const style=STYLES.wave[icon.wave];
- if(style==='Diamond')form([[.49,0],[.18,-.2],[0,0],[.18,.2]]);
- else if(style==='Comet'){c.beginPath();c.arc(.2*B,0,.19*B,0,7);c.fillStyle=main;c.fill();c.strokeStyle=edge;c.lineWidth=2;c.stroke()}
- else form([[.49,0],[-.1,-.23],[0,0],[-.1,.23]]);
+ if(style==='Diamond')form([[.49,0],[.17,-.22],[-.14,0],[.17,.22]]);
+ else if(style==='Comet'){c.beginPath();c.arc(.07*B,0,.21*B,0,7);c.fillStyle=main;c.fill();c.strokeStyle=edge;c.lineWidth=2;c.stroke()}
+ else form([[.49,0],[-.14,-.23],[-.04,0],[-.14,.23]]);
 }
 function drawPreview(){
  const c=document.getElementById('icPreview').getContext('2d');
@@ -388,17 +396,18 @@ function reset(){
 function start(n){lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
 // Furthest percent reached on each level, from normal runs only (practice doesn't count).
 const BEST_KEY='cubedash_best';
-let best={},newBest=0;
-try{best=JSON.parse(localStorage.getItem(BEST_KEY))||{}}catch(e){}
+const loadBest=()=>{try{return JSON.parse(localStorage.getItem(mine(BEST_KEY)))||{}}catch(e){return{}}};
+let best=loadBest(),newBest=0;
+function storeBest(){try{localStorage.setItem(mine(BEST_KEY),JSON.stringify(best))}catch(e){}}
 function recordBest(percent){
  // Levels already beaten before bests were saved count as 100%.
  const old=lv<prog?100:Number(best[lv])||0;
  if(practice||percent<=old)return 0;
  best[lv]=percent;
- try{localStorage.setItem(BEST_KEY,JSON.stringify(best))}catch(e){}
+ storeBest();
  return percent;
 }
-function die(){if(dead)return;dead=1;newBest=recordBest(Math.min(99,Math.floor((P.x-4)/(L.end-4)*100)));syncMusic();deathSound();dt0=1.2;att++;
+function die(){if(dead)return;dead=1;newBest=recordBest(Math.min(99,Math.floor((P.x-4)/(L.end-4)*100)));if(newBest)sync();syncMusic();deathSound();dt0=1.2;att++;
  for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF:0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
 const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
 // Hitbox numbers. The collisions and the after-death outlines both read these.
@@ -476,7 +485,9 @@ function flyStep(){
   }
  }
  // Sample in simulation time so corners stay crisp even between display frames.
- tr.push([P.x-(ship?SHIP_TAIL:0),P.y]);
+ // The ship's trail starts from its flame, at the back of the hull.
+ const back=ship?SHIP_TAIL-HULL_BACK*Math.cos(P.rot):0;
+ tr.push([P.x-back,ship?P.y-HULL_BACK*Math.sin(P.rot):P.y]);
  if(tr.length>(ship?78:170))tr.shift();
 }
 function step(){
@@ -486,7 +497,7 @@ function step(){
  for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;enterMode(p.m)}
  if(P.x>=L.end){
   if(practice)return pauseRun(true);
-  st='win';syncMusic();winSound();recordBest(100);if(lv<FINAL&&prog<lv+1)prog=lv+1;save()
+  st='win';syncMusic();winSound();recordBest(100);if(lv<FINAL&&prog<lv+1)prog=lv+1;save();sync()
  }
 }
 
@@ -547,7 +558,7 @@ function advance(){if(lv<FINAL)start(lv+1);else toMenu()}
 function press(){hold=1;buf=.1}
 const CODE='jaxson is the best person ever';
 function cheat(e){if(e.key.length!=1)return;const k=e.key.toLowerCase();ci=k==CODE[ci]?ci+1:(k==CODE[0]?1:0);
- if(ci==CODE.length){ci=0;prog=20;save();toast='All levels unlocked!';tt=3}}
+ if(ci==CODE.length){ci=0;prog=20;save();sync();toast='All levels unlocked!';tt=3}}
 addEventListener('keydown',e=>{
  if(bkOn()){if(e.code=='Escape')bkClose();return}
  if($('ic').classList.contains('on')){if(e.code=='Escape')icClose();return}
@@ -586,7 +597,7 @@ addEventListener('blur',()=>hold=0);
 cv.addEventListener('pointerdown',e=>{
  e.preventDefault();cv.focus();cv.setPointerCapture(e.pointerId);
  const b=cv.getBoundingClientRect(),mx=(e.clientX-b.left)*W/b.width,my=(e.clientY-b.top)*H/b.height;
- if(st=='menu'){if(mx>BB[0]&&mx<BB[0]+BB[2]&&my>BB[1]&&my<BB[1]+BB[3])return bkOpen();if(mx>IB[0]&&mx<IB[0]+IB[2]&&my>IB[1]&&my<IB[1]+IB[3])return icOpen();for(let i=1;i<=lastChoice();i++){const c=cell(i);if(mx>c[0]&&mx<c[0]+c[2]&&my>c[1]&&my<c[1]+c[3]){sel=i;start(i)}}}
+ if(st=='menu'){if(mx>BB[0]&&mx<BB[0]+BB[2]&&my>BB[1]&&my<BB[1]+BB[3])return bkOpen();if(mx>IB[0]&&mx<IB[0]+IB[2]&&my>IB[1]&&my<IB[1]+IB[3])return icOpen();if(window.JXAccount&&mx>AB[0]&&mx<AB[0]+AB[2]&&my>AB[1]&&my<AB[1]+AB[3])return void JXAccount.open();for(let i=1;i<=lastChoice();i++){const c=cell(i);if(mx>c[0]&&mx<c[0]+c[2]&&my>c[1]&&my<c[1]+c[3]){sel=i;start(i)}}}
  else if(st=='win')advance()
  else if(st==='play'&&my<48&&mx>W-130)pauseRun()
  else press()});
@@ -606,12 +617,67 @@ $('bkCopy').onclick=()=>{const t=$('bkText');if(!t.value)t.value=enc();t.focus()
  if(!ok&&navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t.value).then(()=>bkSay('Copied!'),()=>bkSay(fail));return}
  bkSay(ok?'Copied!':fail)};
 $('bkLoad').onclick=()=>{const p=dec($('bkText').value);if(!p){bkSay("That doesn't look like a valid save code.");return}
- prog=Math.max(prog,p);sel=prog;save();bkSay('Loaded! Levels unlocked up to '+prog+'.')};
+ prog=Math.max(prog,p);sel=prog;save();sync();bkSay('Loaded! Levels unlocked up to '+prog+'.')};
 $('bkClose').onclick=bkClose;
 setInterval(save,5000);addEventListener('pagehide',save);addEventListener('beforeunload',save);
 document.addEventListener('visibilitychange',()=>{syncMusic();if(document.visibilityState=='hidden')save()});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 save();
+
+/* ---------- account saves ---------- */
+const SYNC_URL='https://jaxxedarchive.pages.dev/api/geometry',AB=[W-140,84,124,30];
+let account=null,syncing=false,again=false,syncFailed=false;
+// Send what this device has; the server keeps the higher of each and sends the result back.
+async function sync(){
+ if(!account||account.uid!==uid)return;
+ if(syncing){again=true;return}
+ syncing=true;const who=uid;
+ try{
+  const current=firebase.app('inkriot').auth().currentUser;
+  if(!current||current.uid!==who)throw Error('signed out');
+  const response=await fetch(SYNC_URL,{method:'POST',cache:'no-store',signal:AbortSignal.timeout(12000),
+   headers:{Authorization:'Bearer '+await current.getIdToken()},body:JSON.stringify({prog:prog,best:best})});
+  if(!response.ok)throw Error('save refused');
+  const saved=await response.json();
+  if(uid===who){
+   if(st==='menu'&&saved.prog>prog)sel=saved.prog;
+   prog=Math.max(prog,Math.min(20,saved.prog||1));
+   for(const k in saved.best)best[k]=Math.max(Number(best[k])||0,saved.best[k]);
+   save();storeBest();syncFailed=false;
+  }
+ }catch(e){syncFailed=true}
+ syncing=false;
+ if(again){again=false;sync()}
+}
+// Progress made before logging in moves to the first account that signs in here.
+function claimGuest(){
+ const guestProg=prog,guestBest=best,id=uid;
+ prog=Math.max(guestProg,stored(),1);best=loadBest();
+ for(const k in guestBest)best[k]=Math.max(Number(best[k])||0,guestBest[k]);
+ save();storeBest();
+ if(storageOK&&id)try{for(const k of[KEY,BEST_KEY,'cdp'])localStorage.removeItem(k)}catch(e){}
+}
+function useAccount(user){
+ // The login server being unreachable is not the same as logging out.
+ let stillSignedIn=false;try{stillSignedIn=localStorage.getItem('jxSignedIn')==='1'}catch(e){}
+ if(!user&&stillSignedIn){account=null;return}
+ account=user;
+ const next=user?user.uid:'';
+ if(next!==uid){
+  save();storeBest();
+  const wasGuest=!uid;
+  uid=next;
+  try{localStorage.setItem(UID_KEY,uid)}catch(e){}
+  if(wasGuest)claimGuest();
+  else{prog=Math.max(1,stored());best=loadBest()}
+  if(st==='menu')sel=prog;
+  else if(lv>lastChoice())toMenu(); // that level isn't unlocked for this player
+  syncFailed=false;
+ }
+ sync();
+}
+if(window.JXAccount)JXAccount.onChange(useAccount);
+addEventListener('online',sync);
 
 /* ---------- rendering ---------- */
 // Level 20 beat: 130 bpm. thermodynamix.mp3 opens right on a beat (one beat before 0.44 s).
@@ -655,7 +721,9 @@ function menu(){
  cx.fillStyle='#1b2030';cx.fillRect(...IB);cx.strokeRect(...IB);
  cx.save();cx.translate(IB[0]+30,IB[1]+15);drawCube(cx,20,'#ff8a5c');cx.restore();
  cx.fillStyle='#fff';cx.fillText('Icons',IB[0]+76,IB[1]+20);
- cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(storageOK?'💾 Saved':'⚠ Not saving',16,H-16);
+ cx.fillStyle='#1b2030';cx.fillRect(...AB);cx.strokeRect(...AB);
+ cx.fillStyle='#fff';cx.fillText(account?account.name:'Log in',AB[0]+AB[2]/2,AB[1]+20);
+ cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(account&&!syncFailed?'💾 Saved to your account':account?'⚠ Account not reached, saved on this device':storageOK?'💾 Saved on this device':'⚠ Not saving',16,H-16);
  if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open this in its own tab, or use Backup code.',W/2,H-48)}}
 // The four playable spikes form the lower teeth of the opening monster.
 // How far shut the mouth is (0 to 1), 't' seconds after it starts: it speeds up
