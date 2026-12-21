@@ -133,10 +133,6 @@
   .acct > button.who:focus-visible { outline: 2px solid #888; }
   .acct .flag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #333; color: #ddd; }
   .acct .flag.bad { background: #7f1d1d; color: #fff; }
-  .acct .flag.on { background: #14532d; color: #fff; }
-  #whoList .trow { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #303030; font-size: 14px; }
-  #whoList .trow:last-child { border-bottom: 0; }
-  #whoList .trow b { color: #8fd19e; font-weight: 600; }
   .acctGroup { border: 1px solid #333; border-radius: 12px; }
   .acctGroup > summary { cursor: pointer; padding: 11px 12px; font-weight: 700; list-style: none; display: flex; align-items: center; gap: 8px; }
   .acctGroup > summary::-webkit-details-marker { display: none; }
@@ -510,7 +506,8 @@
   }
   #trafficList .trow:last-child { border-bottom: 0; }
   #trafficList .trow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #trafficList .trow b { flex: none; color: #f1f1f1; }
+  #trafficList .trow b { max-width:55%; overflow-wrap:anywhere; text-align:right; color:#8fd19e; font-weight:600; }
+  #trafficList .trow .guest { color:#bcb8cd; }
   #trafficTotal { font-weight: 600; color: #a0a0a0; }
 
   /* ---------- Recent traffic (visits per page over the last 1 to 24 hours) ---------- */
@@ -765,7 +762,7 @@
     .tabPane > .block { margin-bottom:0; }
     #roleBadge, #siteStats, #fxStop, #flashSection { grid-column:1 / -1; }
     #pane-accounts { max-width:1300px; }
-    #accountOverview { min-width:0; overflow-wrap:anywhere; }
+    #banReview { overflow-wrap:anywhere; }
     #pane-chat:not([hidden]) { grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
     #soundList { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); }
     #soundList .note { grid-column:1 / -1; }
@@ -1028,18 +1025,11 @@
 
       <!-- ACCOUNTS (the owner changes accounts; admins can look) -->
       <section class="tabPane" id="pane-accounts" role="tabpanel" aria-labelledby="tab-accounts" hidden>
-        <div id="accountOverview">
-          <div class="block" id="banReview" hidden>
-            <h2>Possible ban evasion</h2>
-            <div id="reviewStatus" class="hint" role="status"></div>
-            <div id="reviewRows"></div>
-            <button type="button" id="reviewRefresh" class="linkBtn">Refresh warnings</button>
-          </div>
-          <div class="block">
-            <h2 id="whoTitle">Online now</h2>
-            <div id="whoList"></div>
-            <div id="whoNote" role="status" class="hint"></div>
-          </div>
+        <div class="block" id="banReview" hidden>
+          <h2>Possible ban evasion</h2>
+          <div id="reviewStatus" class="hint" role="status"></div>
+          <div id="reviewRows"></div>
+          <button type="button" id="reviewRefresh" class="linkBtn">Refresh warnings</button>
         </div>
         <div class="block">
           <h2>Accounts <span id="acctCount"></span></h2>
@@ -1092,7 +1082,7 @@
           </div>
         </section>
         <div class="block" id="trafficSection">
-          <h2>Live traffic <span id="trafficTotal"></span></h2>
+          <h2>Online now <span id="trafficTotal"></span></h2>
           <label id="onlineAlertRow"><input type="checkbox" id="onlineAlertToggle"> Notify me when someone comes online</label>
           <div id="onlineAlertNote" class="hint"></div>
           <div id="trafficList"></div>
@@ -2370,8 +2360,7 @@
       msgInput.value = "";
       showLocked("Log in with an account that has access.", true);
       $("acctList").textContent = "";
-      $("whoList").textContent = "";
-      $("whoTitle").textContent = "Online now";
+      trafficPages = null;
       soundList.textContent = "";
       soundSearch.value = "";
       allSounds = [];
@@ -2991,32 +2980,16 @@
     }
     function startWho() {
       if (stopWho) stopWho();
-      const off = onValue(ref(db, "whoOnline"), (snap) => {
+      stopWho = onValue(ref(db, "whoOnline"), (snap) => {
         online = snap.val() || {};
         renderPeople();
-        renderAccounts();
-      }, () => { $("whoNote").textContent = "Can't read who is online. Publish the new database rules."; });
-      const tick = setInterval(renderAccounts, 20000);   // so somebody who left drops off the list
-      stopWho = () => { off(); clearInterval(tick); };
+      }, () => { online = {}; renderPeople(); });
     }
     const acctGroupOpen = { users: true, banned: false };
     function renderAccounts() {
       const q = $("acctSearch").value.trim().toLowerCase(), list = $("acctList");
       list.textContent = "";
       $("acctCount").textContent = accounts.length;
-      const live = Object.keys(online).filter(onlineNow)
-        .map((id) => ({ id, name: (online[id] && online[id].n) || id.slice(0, 6), page: onlineNow(id) }))
-        .sort((x, y) => x.name.localeCompare(y.name));
-      $("whoNote").textContent = "";
-      $("whoTitle").textContent = "Online now" + (live.length ? " \u00b7 " + live.length : "");
-      const wl = $("whoList");
-      wl.textContent = "";
-      if (!live.length) wl.append(el("div", "hint", "Nobody with an account is on the site right now."));
-      live.forEach((p) => {
-        const row = el("div", "trow");
-        row.append(el("span", "", p.name), el("b", "", p.page));
-        wl.append(row);
-      });
       const found = accounts.filter((a) => a.name.toLowerCase().includes(q));
       function acctRow(a) {
         const row = el("div", "acct"), head = el("button", "who");
@@ -3026,8 +2999,6 @@
         if (a.id === OWNER_UID) head.append(el("span", "flag", "OWNER"));
         if (admins[a.id]) head.append(el("span", "flag", "ADMIN"));
         if (staff[a.id]) head.append(el("span", "flag", "MOD"));
-        const here = onlineNow(a.id);
-        if (here) head.append(el("span", "flag on", "ONLINE \u00b7 " + here));
         if (bans[a.id]) head.append(el("span", "flag bad", "BANNED"));
         if (renames[a.id]) head.append(el("span", "flag bad", "RENAME WAITING"));
         head.addEventListener("click", () => { openAcct = openAcct === a.id ? "" : a.id; renderAccounts(); });
@@ -3135,7 +3106,7 @@
       fxReset();
       const off=onValue(ref(db,"effectGuests"),snap=>{
         guestRows=snap.val()||{}; renderPeople();
-      },()=>{ $("fxFeedback").textContent="Guest list unavailable. Refresh the panel."; });
+      },()=>{ guestRows={}; renderPeople(); $("fxFeedback").textContent="Guest list unavailable. Refresh the panel."; });
       const timer=setInterval(renderPeople,15000);
       stopGuests=()=>{off();clearInterval(timer);};
     }
@@ -3155,6 +3126,7 @@
       for(const v of Object.values(guestRows)){
         if(v && /^g[a-f0-9]{32}$/.test(v.fx) && Math.abs(serverNow()-v.t)<110000)rows.set(v.fx,{...v,guest:true});
       }
+      renderTrafficPeople();
       fxPeople=[...rows.values()].sort((a,b)=>Number(a.guest)-Number(b.guest)||a.n.localeCompare(b.n));
       const q=$("fxSearch").value.trim().toLowerCase(), list=$("fxPeople");
       const focus=document.activeElement?.dataset?.fx;
@@ -4387,6 +4359,56 @@
       selectHour(selectedHour);
     }
 
+    // Presence determines totals. Guest records share the connection key.
+    // Account records are keyed by UID, so match fresh names within their reported page.
+    let trafficPages = null;
+    function renderTrafficPeople() {
+      if (!trafficPages || !role) return;
+      const people = [], list = $("trafficList");
+      const named = role === "admin";
+      const accountsByPage = new Map();
+      if (named) {
+        for (const [id, v] of Object.entries(online)) {
+          if (!onlineNow(id) || !v.n || !v.p) continue;
+          const page = shownName(v.p);
+          if (!accountsByPage.has(page)) accountsByPage.set(page, []);
+          accountsByPage.get(page).push(v);
+        }
+      }
+      for (const [page, keys] of trafficPages) {
+        const game = pageLabel(page);
+        if (!named) {
+          people.push({name:game, game:String(keys.length), count:keys.length});
+          continue;
+        }
+        let available = keys.length;
+        for (const key of keys) {
+          const guest = guestRows[key];
+          if (!guest?.n || !Number.isFinite(guest.t) || Math.abs(serverNow()-guest.t) >= 110000) continue;
+          people.push({name:guest.n, game, guest:true});
+          available--;
+        }
+        const players = accountsByPage.get(page) || [];
+        players.sort((a,b) => b.t-a.t);
+        for (const v of players.slice(0,available)) people.push({name:v.n, game});
+        const missing = available - players.length;
+        if (missing > 0) people.push({name:missing === 1 ? "Unnamed visitor" : missing + " unnamed visitors", game, guest:true});
+      }
+      people.sort((a,b) => named
+        ? a.game.localeCompare(b.game) || String(a.name).localeCompare(String(b.name))
+        : b.count-a.count || a.name.localeCompare(b.name));
+      const frag = document.createDocumentFragment();
+      for (const person of people) {
+        const row = el("div","trow");
+        const name = el("span",person.guest ? "guest" : "",person.name);
+        name.title = person.name;
+        row.append(name,el("b","",person.game));
+        frag.append(row);
+      }
+      if (!people.length) frag.append(el("div","note","Nobody is online right now."));
+      list.replaceChildren(frag);
+    }
+
     function startTraffic() {
       if (stopStatsLink) stopStatsLink();
       showConnections(null,0,[]);
@@ -4413,39 +4435,24 @@
         ref(db, "presence"),
         (snap) => {
           try {
-            const rows = [], samples = [];
+            const pages = new Map(), samples = [];
             let sum = 0;
             snap.forEach((g) => {
+              const page = shownName(g.key);
               g.forEach(client => {
+                if (!pages.has(page)) pages.set(page, []);
+                pages.get(page).push(client.key);
+                sum++;
                 const ms = client.val();
                 if (Number.isInteger(ms) && ms >= 1 && ms <= 30000) samples.push(ms);
               });
-              // In the current Firebase SDK a snapshot has a .size property
-              // (the old g.numChildren() no longer exists and threw an error here).
-              const n = g.size;
-              if (n > 0) {
-                const name = shownName(g.key), same = rows.find((r) => r.name === name);
-                if (same) same.n += n; else rows.push({ name, n });
-                sum += n;
-              }
             });
-            total.textContent = sum ? "· " + sum + " online" : "";
+            total.textContent = sum ? "· " + sum : "";
             $("onlineChip").textContent = " \u00b7 " + sum + " online";
-            showConnections(sum,rows.length,samples);
+            showConnections(sum,pages.size,samples);
             checkOnlineAlert(sum);
-            if (!rows.length) { note("Nobody is online right now."); return; }
-            rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-            list.textContent = "";
-            for (const r of rows) {
-              const row = document.createElement("div");
-              row.className = "trow";
-              const nm = document.createElement("span");
-              nm.textContent = /^([a-z]+ )?menu$/i.test(r.name) ? r.name + " (choosing)" : r.name;
-              const ct = document.createElement("b");
-              ct.textContent = String(r.n);
-              row.append(nm, ct);
-              list.appendChild(row);
-            }
+            trafficPages = pages;
+            renderTrafficPeople();
           } catch (e) {
             // Show the problem instead of sitting on "Loading..." forever.
             console.error(e);
@@ -4455,6 +4462,7 @@
         (err) => {
           console.error(err);
           showConnections(null,0,[]);
+          trafficPages = null;
           dbg("traffic error", (err && (err.code || err.message)) || String(err));
           $("onlineChip").textContent = "";
           note("Can't read traffic. Make sure you published the updated database rules.");
