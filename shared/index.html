@@ -241,7 +241,8 @@
   #staffLock[aria-pressed="true"] { background:#79272e; color:#fff; }
   #flashKey:read-only { opacity:.8; cursor:default; }
   #editFlashKey { margin-top:6px; }
-  #signOutBtn { min-height: 36px; margin-left: auto; padding: 4px 12px; font-size: 14px; }
+  #panelRefresh { margin-left: auto; }
+  #panelRefresh, #signOutBtn { min-height: 36px; padding: 4px 12px; font-size: 14px; }
   #tabs { display: flex; gap: 2px; border-bottom: 1px solid #303030; }
   .tab {
     flex: 1 1 0;
@@ -781,6 +782,7 @@
         <span id="whoChip" class="pill"><span id="whoName"></span><span id="onlineChip"></span></span>
         <span id="lockChip" class="pill bad hidden">Locked</span>
         <button id="staffLock" class="btn hidden" type="button" disabled aria-pressed="false">Lock staff panel</button>
+        <button id="panelRefresh" class="btn" type="button" title="Refresh panel data without reloading the page">Refresh</button>
         <button id="signOutBtn" class="btn" type="button">Sign out</button>
       </div>
       <div id="tabs" role="tablist" aria-label="Admin sections">
@@ -2340,6 +2342,33 @@
 
     $("signOutBtn").addEventListener("click", signOut);
 
+    // Refresh data in this signed-in page. Firebase get() updates the existing
+    // live listeners so we don't recreate editors, timers or the chat loop.
+    const panelRefresh = $("panelRefresh");
+    const refreshError = "Some data couldn't refresh. Check your connection and try again.";
+    panelRefresh.addEventListener("click", async () => {
+      const user = auth.currentUser;
+      if (!user || !role || !key || panelRefresh.disabled) return;
+      if (status.textContent === refreshError) setStatus("");
+      panelRefresh.disabled = true;
+      panelRefresh.textContent = "Refreshing…";
+      try {
+        const paths = ["message/public", "poll/public", "presence", "visitors", "visitTotals", "visits"];
+        if (votesFor !== null) paths.push("pollVotes/" + votesFor);
+        if (role === "admin") paths.push("whoOnline", "effectGuests", "loading/public", "changelog/public", "boost/public");
+        const tasks = paths.map(path => get(ref(db, path)));
+        if (role === "admin") tasks.push(loadAccounts(), loadSounds(), loadFlashes());
+        if (owner) tasks.push(refreshChats(), loadAllChats());
+        const results = await withTimeout(Promise.allSettled(tasks), 15000);
+        if (results.some(result => result.status === "rejected")) throw Error("Partial refresh");
+      } catch {
+        if (role && auth.currentUser === user) setStatus(refreshError, "err");
+      } finally {
+        panelRefresh.disabled = false;
+        panelRefresh.textContent = "Refresh";
+      }
+    });
+
     // ----- device lock: Face ID, fingerprint or Windows Hello before the panel opens on this device -----
     // This only protects a device that is already signed in (the database can't see it). If the device has none of
     // those set up, or the browser can't do it, the panel opens as before.
@@ -2503,26 +2532,54 @@
             chatDrafts.delete(key(c)); chatSig = null; await refreshChats();
           } catch (e) { setStatus(e.message, "err"); del.disabled = false; del.textContent = "Delete chat"; }
         });
-        // AI help: "Draft with AI" puts a suggested answer in the box to read and edit; "Send AI answer" sends it straight away
-        const aiDraft = el("button", "btn", "Draft with AI"), aiSend = el("button", "btn", "Send AI answer");
+        // Both AI actions continue the text in the editor. Only the confirmed send posts it.
+        const aiDraft = el("button", "btn"), aiSend = el("button", "btn", "Send AI answer");
         aiDraft.type = aiSend.type = "button";
-        aiDraft.addEventListener("click", async () => {
-          if (box.value.trim() && !confirm("Replace what you wrote with an AI draft?")) return;
-          aiDraft.disabled = aiSend.disabled = true; aiDraft.textContent = "Writing...";
+        let confirmTimer;
+        function updateAiLabels() {
+          clearTimeout(confirmTimer);
+          aiDraft.textContent = box.value.trim() ? "Continue with AI" : "Draft with AI";
+          aiSend.textContent = "Send AI answer";
+        }
+        updateAiLabels();
+        box.addEventListener("input", () => { if (!aiDraft.disabled) updateAiLabels(); });
+        async function writeWithAi(sendNow) {
+          const original = box.value;
+          const prefix = original.trim() ? original : "";
+          clearTimeout(confirmTimer);
+          aiDraft.disabled = aiSend.disabled = send.disabled = del.disabled = true;
+          (sendNow ? aiSend : aiDraft).textContent = "Writing...";
           try {
-            const { text } = await chatCall("draft", { uid: c.uid, chat: c.chat });
-            box.value = text; chatDrafts.set(key(c), text); box.focus();
-          } catch (e) { setStatus(e.message, "err"); }
-          aiDraft.disabled = aiSend.disabled = false; aiDraft.textContent = "Draft with AI";
-        });
-        aiSend.addEventListener("click", async () => {
-          if (aiSend.textContent === "Send AI answer") { aiSend.textContent = "Tap again to send"; setTimeout(() => { aiSend.textContent = "Send AI answer"; }, 3000); return; }
-          aiDraft.disabled = aiSend.disabled = true; aiSend.textContent = "Writing...";
-          try {
-            const { text } = await chatCall("draft", { uid: c.uid, chat: c.chat });
+            const { text } = await chatCall("draft", { uid: c.uid, chat: c.chat, prefix });
+            if (!box.isConnected) return;
+            if (box.value !== original) throw Error("Your reply changed. Try again to continue the latest version.");
+            if (prefix && !text.startsWith(prefix)) throw Error("The AI couldn't continue your reply. Your text is unchanged.");
+            box.value = text;
+            chatDrafts.set(key(c), text);
+            if (!sendNow) {
+              box.focus();
+              box.setSelectionRange(text.length, text.length);
+              box.scrollTop = box.scrollHeight;
+              return;
+            }
+            box.readOnly = true;
             await chatCall("answer", { uid: c.uid, chat: c.chat, text });
             chatDrafts.delete(key(c)); chatSig = null; await refreshChats();
-          } catch (e) { setStatus(e.message, "err"); aiDraft.disabled = aiSend.disabled = false; aiSend.textContent = "Send AI answer"; }
+          } catch (e) { setStatus(e.message, "err"); }
+          finally {
+            box.readOnly = false;
+            aiDraft.disabled = aiSend.disabled = send.disabled = del.disabled = false;
+            updateAiLabels();
+          }
+        }
+        aiDraft.addEventListener("click", () => writeWithAi(false));
+        aiSend.addEventListener("click", () => {
+          if (aiSend.textContent === "Send AI answer") {
+            aiSend.textContent = "Tap again to send";
+            confirmTimer = setTimeout(updateAiLabels, 3000);
+            return;
+          }
+          return writeWithAi(true);
         });
         row.append(send, aiDraft, aiSend, del); card.append(box, row);
         return card;

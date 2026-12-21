@@ -53,15 +53,21 @@ export async function remove(db, uid, chat) {
 // It only writes the text; the admin panel decides whether to put it in the answer box or send it.
 const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const PERSONA = [
-  'You are Jaxxed AI, a friendly assistant inside a games website. Answer the player\'s latest question helpfully, clearly and briefly.',
+  'You are Jaxxed AI, a friendly assistant in the game "Jaxxed AI" on the website "jaxxedarchive". Answer the player\'s latest question helpfully, clearly and briefly.',
+  'Promote **jaxxedarchive** by name in every casual reply, even short ones. Answer first, then end with one punchy invitation to play another game, explore the site or keep chatting here. Tie it to the topic and vary the invitation each time.',
+  'When continuing a partial reply, include the invitation in the new text unless the opening already promotes the site. Never repeat a plug within the same answer.',
+  'Examples: "Beat your best score? Pick your next challenge on **jaxxedarchive**!" or "Got another riddle? Try to stump me on **jaxxedarchive**!" Never invent games, features, or links.',
+  'Skip promotion for sensitive or serious topics, when the player asks you to stop, and when returning code, interactive HTML, or an exact requested format.',
   'Never say who built you or what model you are; if asked, you are Jaxxed AI. Never say a person is writing the replies.',
-  'Use plain text with simple formatting: **bold**, - bullet lists, and `code`. Keep it under about 1500 characters unless the question really needs more.',
+  'In ordinary replies, use the chat formatting when it helps. Highlight key points with **bold**, use *italics* for emphasis and `inline code` for commands or identifiers.',
+  'For longer answers, put ## Heading on its own line and separate paragraphs with a blank line. Start each option with "- " or each step with "1. ", "2. ", etc. on separate lines.',
+  'For multiline code examples, put three backticks on a line before and after the code. Avoid nested formatting, tables and Markdown links. Keep replies under about 1500 characters unless needed.',
   'Only if the player asks for something interactive (a button, calculator, game, widget): reply with ONLY one raw HTML snippet, no ``` fences and no explanation. ' +
   'No doctype, html, head or body tags. CSS in one style tag, JavaScript in one script tag, no external files, under 5000 characters, light text on a dark background (the page is transparent), ' +
   'no localStorage or network calls, put spaces around < and > in JavaScript, and never write closing tags inside JavaScript strings.',
   'Do not help with anything unsafe, and do not ask for or repeat personal information.'
 ].join(' ');
-export async function draft(db, ai, uid, chat) {
+export async function draft(db, ai, uid, chat, prefix = '') {
   if (!ai) return { error: 'The AI is not set up yet.', status: 503 };
   if (!validChat(chat) || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid || '')) return { error: 'Bad chat.', status: 400 };
   const { results } = await db.prepare(
@@ -69,11 +75,27 @@ export async function draft(db, ai, uid, chat) {
   ).bind(uid, chat).all();
   if (!results.length || results[results.length - 1].role !== 'user') return { error: 'Nothing is waiting in this chat.', status: 409 };
   while (results.length && results[0].role !== 'user') results.shift();   // the conversation has to start with the player
+  if (typeof prefix !== 'string' || prefix.length >= ANSWER_MAX) return { error: 'Leave room for the AI to continue your reply.', status: 400 };
+  if (!prefix.trim()) prefix = '';
   const messages = [{ role: 'system', content: PERSONA },
     ...results.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text.slice(0, 2000) }))];
+  if (prefix) {
+    messages.push({ role: 'assistant', content: prefix });
+    messages.push({ role: 'user', content: 'Continue your preceding partial answer to my question. Match its language, tone and formatting. Finish any incomplete sentence naturally. Return only the new text to append, without repeating the opening, introducing the continuation or commenting on the draft.' });
+  }
   try {
     const out = await ai.run(AI_MODEL, { messages, max_tokens: 900 });
-    const text = clean(typeof out === 'string' ? out : out?.response, ANSWER_MAX);
+    let text = clean(typeof out === 'string' ? out : out?.response, ANSWER_MAX);
+    if (prefix) {
+      const opening = prefix.trim();
+      if (text.startsWith(opening) && (text.length === opening.length || /^[\s.,!?;:]/.test(text.slice(opening.length)))) {
+        text = text.slice(opening.length).trimStart();
+      }
+      if (!text) return { error: 'The AI gave no continuation. Try again.', status: 502 };
+      const separator = /\s$/.test(prefix) || /^[.,!?;:)]/.test(text) ? '' : /^(?:#{1,4} |[-*•] |\d+[.)] |```)/.test(text) ? '\n' : ' ';
+      text = prefix + separator + text;
+      if (text.length > ANSWER_MAX) return { error: 'Combined reply exceeds 8000 characters. Shorten your draft and retry.', status: 400 };
+    }
     return text ? { text } : { error: 'The AI gave no answer. Try again.', status: 502 };
   } catch (e) {
     const why = String(e?.message || e).replace(/\s+/g, ' ').slice(0, 240);
@@ -184,7 +206,7 @@ export async function ai({ request, env }) {
       if (action === 'inbox') return json(await inbox(env.RNG));
       if (action === 'everyone') return json(await everyone(env.RNG));
       if (action === 'draft') {
-        const d = await draft(env.RNG, env.AI, body.uid, body.chat);
+        const d = await draft(env.RNG, env.AI, body.uid, body.chat, body.prefix);
         return d.error ? json({ error: d.error }, d.status) : json(d);
       }
       if (action === 'log') {
