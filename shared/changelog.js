@@ -54,6 +54,7 @@
         'Jumping Geometry: death and level-complete sounds, and the level 20 song fades in and out.',
         'Jumping Geometry: the level 20 monster starts closing sooner and more slowly.',
         'Jumping Geometry: blocks and spikes fade in as they appear.',
+        'Jumping Geometry: the tapping stretch in the level 20 wave is tighter.',
         'Most online: a new Sort games choice in Settings that puts the games with the most players first',
         'Slow Roads: relaxed endless driving through changing scenery. If it keeps refreshing, it offers to clear its cache',
         'RNG: Every roll now shows how rare it is, like 1 in 1,000 (the chance of rolling that number or higher). Hover a recent roll to see it too.',
