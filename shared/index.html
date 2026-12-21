@@ -226,7 +226,7 @@
     padding: 4px 0 4px 64px;       /* keeps clear of the two round buttons in the top left corner */
   }
   @media (max-width: 640px) { #topBar { gap: 6px; padding-left: 80px; } .pill { padding: 3px 8px; font-size: 12px; } }
-  @media (min-width: 1072px) { #topBar { padding-left: 0; } }
+  @media (min-width: 1810px) { #topBar { padding-left: 0; } }
   .pill {
     padding: 3px 10px;
     border: 1px solid #3d3d3d;
@@ -324,7 +324,7 @@
   .recentBtn:last-child { border-bottom: 0; }
   .recentBtn:hover { background: #272727; }
   /* Effects tab */
-  #fxGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; }
+  #fxGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px; }
   .fx {
     display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px;
     border: 1px solid #3d3d3d; border-radius: 10px; background: #1c1c1c; color: #f1f1f1; text-align: left;
@@ -733,6 +733,60 @@
 
   #setupError { font-size: 13px; color: #e5707f; padding: 6px; }
 
+  /* Keep tab navigation aligned with the workspace. Only lay out the active tab. */
+  #panel.signedIn #stickyTop { max-width: 1600px; }
+  .tabPane > .block { min-width: 0; }
+  #lockMessageHead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #lockMessageHead label { margin:0; }
+  #lockMessageHint { margin-top:2px; }
+  @media (max-width: 760px) {
+    #tabs { flex-wrap: wrap; }
+    .tab { flex: 1 0 calc(25% - 2px); min-height: 40px; padding-inline: 2px; }
+  }
+  @media (min-width: 960px) {
+    .tabPane { max-width: none; }
+    .tabPane:not([hidden], #pane-sounds, #pane-abuse) {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+      align-items:start; gap:20px;
+    }
+    .tabPane > .block { margin-bottom:0; }
+    #roleBadge, #banReview, #siteStats, #fxStop, #flashSection { grid-column:1 / -1; }
+    #pane-accounts:not([hidden]) { grid-template-columns:minmax(280px,1fr) minmax(0,2fr); }
+    #pane-chat:not([hidden]) { grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
+    #soundList { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); }
+    #soundList .note { grid-column:1 / -1; }
+    #soundList .soundBtn { min-width:0; border-inline-end:1px solid #303030; }
+    #pane-effects:not([hidden]) { grid-template-columns:minmax(290px,1fr) minmax(0,2fr); }
+    #fxStop { display:flex; align-items:center; gap:16px; }
+    #fxStop .btn { width:auto; flex:none; }
+    #fxStop .hint { margin:0; line-height:1.45; }
+    #pane-effects > .block:not(#fxStop) {
+      padding:18px; border:1px solid #36363f; border-radius:16px; background:#19191e;
+    }
+    #pane-effects h2 { font-size:16px; margin-bottom:12px; }
+    #pane-effects .hint { line-height:1.45; }
+    #fxSearch { flex-basis:100%; }
+    #fxAll, #fxNone { flex:1; }
+    #fxPeople { max-height:clamp(240px,calc(100dvh - 500px),600px); }
+    #fxGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #fxGrid .fx { min-width:0; padding:10px; gap:8px; }
+    #fxGrid .fxText { overflow-wrap:anywhere; }
+    #lockState { margin-top:12px; }
+  }
+  @media (min-width: 960px) and (max-width: 1239px) {
+    #fxAudience { grid-row:2 / span 2; }
+    #flashSection { grid-column:2; }
+  }
+  @media (min-width: 1240px) {
+    #pane-effects:not([hidden]) {
+      grid-template-columns:minmax(0, 24fr) minmax(0, 42fr) minmax(0, 34fr);
+    }
+    #flashSection { grid-column:auto; }
+    #fxGrid .fx { min-height:76px; }
+    #flashList { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); max-height:clamp(224px,calc(100dvh - 560px),540px); }
+    .flashBtn img { height:68px; }
+  }
+
   /* Only shown when the address ends in ?debug=1 */
   #debug {
     margin-top: 8px;
@@ -859,7 +913,7 @@
 
       <!-- EFFECTS: stop everything, screen effects, pictures -->
       <section class="tabPane" id="pane-effects" role="tabpanel" aria-labelledby="tab-effects" hidden>
-        <div class="block">
+        <div class="block" id="fxStop">
           <button id="stopAllBtn" class="btn danger wide" type="button">&#9632; Stop everything for everyone</button>
           <div class="hint">Clears the notification and poll, ends admin abuse, stops any sound, turns off repeat glitch, blur and disco and unlocks all pages.</div>
         </div>
@@ -877,8 +931,10 @@
         </div>
         <div class="block">
           <h2>Screen effects</h2>
-          <label for="lockMessage">Lock screen message</label>
-          <button id="resetLockMessage" class="linkBtn" type="button">Use default</button>
+          <div id="lockMessageHead">
+            <label for="lockMessage">Lock screen message</label>
+            <button id="resetLockMessage" class="linkBtn" type="button">Use default</button>
+          </div>
           <div class="hint" id="lockMessageHint">Applies to your next lock. Only your panel remembers this until you reload or sign out.</div>
           <textarea id="lockMessage" rows="2" maxlength="160" autocomplete="off" aria-describedby="lockMessageHint">This device has been locked.</textarea>
           <div id="fxGrid">
