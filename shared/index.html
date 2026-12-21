@@ -241,7 +241,8 @@
   #staffLock[aria-pressed="true"] { background:#79272e; color:#fff; }
   #flashKey:read-only { opacity:.8; cursor:default; }
   #editFlashKey { margin-top:6px; }
-  #signOutBtn { min-height: 36px; margin-left: auto; padding: 4px 12px; font-size: 14px; }
+  #panelRefresh { margin-left: auto; }
+  #panelRefresh, #signOutBtn { min-height: 36px; padding: 4px 12px; font-size: 14px; }
   #tabs { display: flex; gap: 2px; border-bottom: 1px solid #303030; }
   .tab {
     flex: 1 1 0;
@@ -781,6 +782,7 @@
         <span id="whoChip" class="pill"><span id="whoName"></span><span id="onlineChip"></span></span>
         <span id="lockChip" class="pill bad hidden">Locked</span>
         <button id="staffLock" class="btn hidden" type="button" disabled aria-pressed="false">Lock staff panel</button>
+        <button id="panelRefresh" class="btn" type="button" title="Refresh panel data without reloading the page">Refresh</button>
         <button id="signOutBtn" class="btn" type="button">Sign out</button>
       </div>
       <div id="tabs" role="tablist" aria-label="Admin sections">
@@ -2339,6 +2341,33 @@
     }
 
     $("signOutBtn").addEventListener("click", signOut);
+
+    // Refresh data in this signed-in page. Firebase get() updates the existing
+    // live listeners so we don't recreate editors, timers or the chat loop.
+    const panelRefresh = $("panelRefresh");
+    const refreshError = "Some data couldn't refresh. Check your connection and try again.";
+    panelRefresh.addEventListener("click", async () => {
+      const user = auth.currentUser;
+      if (!user || !role || !key || panelRefresh.disabled) return;
+      if (status.textContent === refreshError) setStatus("");
+      panelRefresh.disabled = true;
+      panelRefresh.textContent = "Refreshing…";
+      try {
+        const paths = ["message/public", "poll/public", "presence", "visitors", "visitTotals", "visits"];
+        if (votesFor !== null) paths.push("pollVotes/" + votesFor);
+        if (role === "admin") paths.push("whoOnline", "effectGuests", "loading/public", "changelog/public", "boost/public");
+        const tasks = paths.map(path => get(ref(db, path)));
+        if (role === "admin") tasks.push(loadAccounts(), loadSounds(), loadFlashes());
+        if (owner) tasks.push(refreshChats(), loadAllChats());
+        const results = await withTimeout(Promise.allSettled(tasks), 15000);
+        if (results.some(result => result.status === "rejected")) throw Error("Partial refresh");
+      } catch {
+        if (role && auth.currentUser === user) setStatus(refreshError, "err");
+      } finally {
+        panelRefresh.disabled = false;
+        panelRefresh.textContent = "Refresh";
+      }
+    });
 
     // ----- device lock: Face ID, fingerprint or Windows Hello before the panel opens on this device -----
     // This only protects a device that is already signed in (the database can't see it). If the device has none of
