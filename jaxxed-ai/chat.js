@@ -128,7 +128,7 @@
   function showThinking() {
     if (thinking) return;
     const r = row('ai');
-    r.bubble.innerHTML = '<span class="think" role="status"><span class="dots"><i></i><i></i><i></i></span><span class="txt">Thinking</span></span>';
+    r.bubble.innerHTML = '<span class="think" role="status"><span class="dots"><i></i><i></i><i></i></span><span class="txt">Thinking</span></span><span class="wait">This can take a long time. You can leave and come back, your answer will be saved here.</span>';
     thinking = r.el; toBottom(true);
   }
   function hideThinking() { if (thinking) { thinking.remove(); thinking = null; } }
@@ -320,7 +320,7 @@
     const first = !started; started = true;
     user = u;
     $('account').textContent = u?.name || 'Log in';
-    $('fine').textContent = u ? 'Jaxxed AI can make mistakes. Don’t share passwords or personal information.'
+    $('fine').textContent = u ? 'Replies can take a long time. Jaxxed AI can make mistakes. Don’t share passwords or personal information.'
       : 'Log in to start chatting. Jaxxed AI can make mistakes.';
     if (changed) chat = '';
     if (changed || first) load();   // a name update for the same account must not cancel a message in flight

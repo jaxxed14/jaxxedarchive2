@@ -96,6 +96,7 @@ h1{margin:22px 0 4px;font-size:clamp(26px,4.4vw,36px);line-height:1.2;letter-spa
 
 /* thinking */
 .think{display:inline-flex;align-items:center;gap:10px;height:30px;color:var(--muted);font-size:15px}
+.think + .wait{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:#646b80}
 .think span.txt{background:linear-gradient(90deg,#6c7390 20%,#e6e9f5 50%,#6c7390 80%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite}
 @keyframes shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
 .dots{display:inline-flex;gap:5px}
