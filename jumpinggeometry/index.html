@@ -215,15 +215,38 @@ function build(n){
  cube(e);L.end=x+4;return L}
 
 /* ---------- run state ---------- */
+// dj-Nate — Thermodynamix. Horizontal speed is constant in all three modes.
+let levelMusic;
+function syncMusic(){
+ if(lv!==FINAL||st!=='play'||dead||document.hidden){
+  levelMusic?.pause();
+  return;
+ }
+ if(!levelMusic){
+  levelMusic=new Audio('./thermodynamix.mp3');
+  levelMusic.volume=.55;
+  levelMusic.addEventListener('timeupdate',()=>{
+   if(!levelMusic.paused&&!levelMusic.seeking&&lv===FINAL&&st==='play'&&!dead){
+    const time=(P.x-4)/S;
+    const ranges=levelMusic.seekable;
+    if(ranges.length&&time<=ranges.end(ranges.length-1)&&Math.abs(levelMusic.currentTime-time)>.18){
+     levelMusic.currentTime=time;
+    }
+   }
+  });
+ }
+ levelMusic.currentTime=(P.x-4)/S;
+ if(levelMusic.paused)levelMusic.play().catch(()=>{}); // Audio must never block a run.
+}
 function reset(){
  const point=practice && checkpoints.at(-1);
  P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',rot:0,tilt:0};
  // Rebuild portal flags from position so returning across a portal works in either direction.
  L.pt.forEach(p=>p.d=Number(p.x<=P.x));
- dead=0;tr=[];pts=[];buf=0;
+ dead=0;tr=[];pts=[];buf=0;syncMusic();
 }
-function start(n){lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;reset();st='play'}
-function die(){if(dead)return;dead=1;dt0=.55;att++;
+function start(n){lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
+function die(){if(dead)return;dead=1;syncMusic();dt0=.55;att++;
  for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF:0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
 const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
 // The cube uses a bottom coordinate, flying modes use the center line.
@@ -301,7 +324,7 @@ function step(){
  for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;enterMode(p.m)}
  if(P.x>=L.end){
   if(practice)return pauseRun(true);
-  st='win';if(lv<FINAL&&prog<lv+1)prog=lv+1;save()
+  st='win';syncMusic();if(lv<FINAL&&prog<lv+1)prog=lv+1;save()
  }
 }
 
@@ -326,7 +349,7 @@ function setPractice(enabled){
  practice=enabled;checkpoints=[];tt=0;practiceTools.hidden=!enabled;updateCount();rs();
 }
 function pauseRun(finished=false){
- st=finished?'practiceEnd':'paused';
+ st=finished?'practiceEnd':'paused';syncMusic();
  hold=0;buf=0;tt=0;
  $('pauseLevel').textContent=stageName(lv).toUpperCase()+(practice?'   /   PRACTICE':'');
  $('pauseTitle').textContent=finished?'Practice complete':'Paused';
@@ -338,7 +361,7 @@ function pauseRun(finished=false){
  $('resumeRun').focus({preventScroll:true});
 }
 function closePause(next){
- st=next;pausePanel.hidden=true;practiceTools.inert=false;
+ st=next;syncMusic();pausePanel.hidden=true;practiceTools.inert=false;
  hold=0;buf=0;acc=0;last=performance.now();cv.focus();
 }
 function toMenu(){
@@ -423,7 +446,7 @@ $('bkLoad').onclick=()=>{const p=dec($('bkText').value);if(!p){bkSay("That doesn
  prog=Math.max(prog,p);sel=prog;save();bkSay('Loaded! Levels unlocked up to '+prog+'.')};
 $('bkClose').onclick=bkClose;
 setInterval(save,5000);addEventListener('pagehide',save);addEventListener('beforeunload',save);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden')save()});
+document.addEventListener('visibilitychange',()=>{syncMusic();if(document.visibilityState=='hidden')save()});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 save();
 
