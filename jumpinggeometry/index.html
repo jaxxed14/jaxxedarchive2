@@ -386,9 +386,13 @@ function reset(){
  dead=0;tr=[];pts=[];buf=0;syncMusic();
 }
 function start(n){lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
-function die(){if(dead)return;dead=1;syncMusic();deathSound();dt0=.55;att++;
+function die(){if(dead)return;dead=1;syncMusic();deathSound();dt0=1.2;att++;
  for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF:0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
 const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
+// Hitbox numbers. The collisions and the after-death outlines both read these.
+// Spike: the cube dies if its centre is within SPIKE_REACH of the spike's centre, below SPIKE_TOP.
+// Pit: the cube dies at floor level further than PIT_LIP in from either edge.
+const SPIKE_REACH=.63,SPIKE_TOP=.46,PIT_LIP=.12;
 // The cube uses a bottom coordinate, flying modes use the center line.
 function enterMode(m){
  const center=P.y+(P.m==='c'?HALF:0);
@@ -406,10 +410,10 @@ function cubeStep(){
  let floor=0;
  for(const o of near()){
   if(o.t==='v'){
-   if(P.x>o.x+.12&&P.x<o.x+o.w-.12&&P.y<=0)return die();
+   if(P.x>o.x+PIT_LIP&&P.x<o.x+o.w-PIT_LIP&&P.y<=0)return die();
   }else if(o.t==='s'){
    // The spike's dangerous core is narrower than its base.
-   if(Math.abs(P.x-o.x-.5)<.63&&P.y<o.y+.46&&P.y+1>o.y) return die();
+   if(Math.abs(P.x-o.x-.5)<SPIKE_REACH&&P.y<o.y+SPIKE_TOP&&P.y+1>o.y) return die();
   }else if(P.x+HALF>o.x&&P.x-HALF<o.x+o.w&&P.y<o.y+o.h&&P.y+1>o.y){
    if(oldY<o.y+o.h-1e-7||P.vy>0)return die();
    floor=Math.max(floor,o.y+o.h);
@@ -423,6 +427,17 @@ function cubeStep(){
  }else P.rot+=Math.PI*DT/AIR;
 }
 const SHIP_TAIL=.64;
+// The ship and wave are tested at three points. Each reaches r tiles up and down.
+function hullPoints(){
+ const ship=P.m==='s';
+ return[0,1,2].map(i=>{
+  // Sample along the pitched hull from the fixed exhaust to the nose.
+  const along=.12+i*.54;
+  return{x:ship?P.x-SHIP_TAIL+along*Math.cos(P.rot):P.x+(i-1)*.14,
+         y:ship?P.y-along*Math.sin(P.rot):P.y,
+         r:ship?(i===1?.29:.16):.14};
+ });
+}
 function flyStep(){
  const ship=P.m==='s';
  if(ship){
@@ -443,12 +458,7 @@ function flyStep(){
  }
  P.x+=S*DT;
  for(const w of L.ws)if(P.x>w.x0&&P.x<w.x1){
-  // Sample along the pitched hull from the fixed exhaust to the nose.
-  for(let i=0;i<3;i++){
-   const along=.12+i*.54;
-   const x=ship?P.x-SHIP_TAIL+along*Math.cos(P.rot):P.x+(i-1)*.14;
-   const y=ship?P.y-along*Math.sin(P.rot):P.y;
-   const radius=ship?(i===1?.29:.16):.14;
+  for(const {x,y,r:radius} of hullPoints()){
    const f=ev(w.F,x),e=ev(w.C,x);
    if((f>.01&&y-radius<f)||(e<CE-.01&&y+radius>e))return die();
   }
@@ -688,6 +698,38 @@ function zipper(x,y,width,height,left,right,paint){
  }
  cx.restore();
 }
+// Shown after a death: exactly what the collision code tests.
+// Green = you, red = kills you, blue = solid (safe to land on, deadly from the side or below).
+function drawHitboxes(cam,X,Y){
+ cx.save();cx.lineWidth=2;cx.lineJoin='miter';
+ const box=(x,y,w,h,color)=>{cx.strokeStyle=color;cx.strokeRect(X(x),Y(y+h),w*B,h*B)};
+ const line=(x1,y1,x2,y2,color)=>{cx.strokeStyle=color;cx.beginPath();cx.moveTo(X(x1),Y(y1));cx.lineTo(X(x2),Y(y2));cx.stroke()};
+ const seen=new Set();
+ for(let c=Math.max(0,Math.floor(cam));c<cam+W/B+1;c++)for(const o of L.bk[c]||[]){
+  if(seen.has(o))continue;seen.add(o);
+  if(o.t==='b')box(o.x,o.y,o.w,o.h,'#3da5ff');
+  // Against the cube's 1-tile box, this small box gives the same hits as SPIKE_REACH.
+  else if(o.t==='s')box(o.x+.5-(SPIKE_REACH-HALF),o.y,2*(SPIKE_REACH-HALF),SPIKE_TOP,'#ff3b4f');
+  // Pits are tested against the middle of the cube's bottom edge (the dot).
+  else line(o.x+PIT_LIP,0,o.x+o.w-PIT_LIP,0,'#ff3b4f');
+ }
+ for(const w of L.ws){
+  if(X(w.x1)<0||X(w.x0)>W)continue;
+  for(const [points,wall] of[[w.F,y=>y>.01],[w.C,y=>y<CE-.01]])
+   for(let i=1;i<points.length;i++){
+    const[x1,y1]=points[i-1],[x2,y2]=points[i];
+    if(wall(y1)||wall(y2))line(x1,y1,x2,y2,'#ff3b4f');
+   }
+ }
+ if(P.m==='c'){
+  box(P.x-HALF,P.y,1,1,'#3dff6e');
+  cx.fillStyle='#3dff6e';cx.fillRect(X(P.x)-3,Y(P.y)-3,6,6);
+ }else for(const {x,y,r} of hullPoints()){
+  line(x,y-r,x,y+r,'#3dff6e');
+  for(const end of[y-r,y+r])line(x-.08,end,x+.08,end,'#3dff6e');
+ }
+ cx.restore();
+}
 function draw(dt){
  if(st=='menu')return menu();
  const cam=P.x-216/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
@@ -783,6 +825,7 @@ function draw(dt){
   }
   cx.restore()
  }
+ if(dead)drawHitboxes(cam,X,Y);
  for(let i=pts.length-1;i>=0;i--){const p=pts[i];p.vy-=30*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt;if(p.l<=0){pts.splice(i,1);continue}
   cx.globalAlpha=Math.min(1,p.l*2);cx.fillStyle='#fff';cx.fillRect(X(p.x),Y(p.y),8,8)}
  cx.globalAlpha=1;
