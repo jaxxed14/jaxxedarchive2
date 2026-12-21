@@ -763,8 +763,9 @@
       align-items:start; gap:20px;
     }
     .tabPane > .block { margin-bottom:0; }
-    #roleBadge, #banReview, #siteStats, #fxStop, #flashSection { grid-column:1 / -1; }
+    #roleBadge, #siteStats, #fxStop, #flashSection { grid-column:1 / -1; }
     #pane-accounts { max-width:1300px; }
+    #accountOverview { min-width:0; overflow-wrap:anywhere; }
     #pane-chat:not([hidden]) { grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
     #soundList { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); }
     #soundList .note { grid-column:1 / -1; }
@@ -852,7 +853,7 @@
         <span id="whoChip" class="pill"><span id="whoName"></span><span id="onlineChip"></span></span>
         <span id="lockChip" class="pill bad hidden">Locked</span>
         <button id="staffLock" class="btn hidden" type="button" disabled aria-pressed="false">Lock staff panel</button>
-        <button id="panelRefresh" class="btn" type="button" title="Refresh panel data without reloading the page">Refresh</button>
+        <button id="panelRefresh" class="btn" type="button" title="Reload the whole page and reopen the admin panel">Refresh</button>
         <button id="signOutBtn" class="btn" type="button">Sign out</button>
       </div>
       <div id="tabs" role="tablist" aria-label="Admin sections">
@@ -1027,16 +1028,18 @@
 
       <!-- ACCOUNTS (the owner changes accounts; admins can look) -->
       <section class="tabPane" id="pane-accounts" role="tabpanel" aria-labelledby="tab-accounts" hidden>
-        <div class="block" id="banReview" hidden>
-          <h2>Possible ban evasion</h2>
-          <div id="reviewStatus" class="hint" role="status"></div>
-          <div id="reviewRows"></div>
-          <button type="button" id="reviewRefresh" class="linkBtn">Refresh warnings</button>
-        </div>
-        <div class="block">
-          <h2 id="whoTitle">Online now</h2>
-          <div id="whoList"></div>
-          <div id="whoNote" role="status" class="hint"></div>
+        <div id="accountOverview">
+          <div class="block" id="banReview" hidden>
+            <h2>Possible ban evasion</h2>
+            <div id="reviewStatus" class="hint" role="status"></div>
+            <div id="reviewRows"></div>
+            <button type="button" id="reviewRefresh" class="linkBtn">Refresh warnings</button>
+          </div>
+          <div class="block">
+            <h2 id="whoTitle">Online now</h2>
+            <div id="whoList"></div>
+            <div id="whoNote" role="status" class="hint"></div>
+          </div>
         </div>
         <div class="block">
           <h2>Accounts <span id="acctCount"></span></h2>
@@ -2422,30 +2425,15 @@
 
     $("signOutBtn").addEventListener("click", signOut);
 
-    // Refresh data in this signed-in page. Firebase get() updates the existing
-    // live listeners so we don't recreate editors, timers or the chat loop.
-    const panelRefresh = $("panelRefresh");
-    const refreshError = "Some data couldn't refresh. Check your connection and try again.";
-    panelRefresh.addEventListener("click", async () => {
-      const user = auth.currentUser;
-      if (!user || !role || !key || panelRefresh.disabled) return;
-      if (status.textContent === refreshError) setStatus("");
-      panelRefresh.disabled = true;
-      panelRefresh.textContent = "Refreshing…";
+    // Reopen the admin URL after the site shell reloads, just like the menu.
+    $("panelRefresh").addEventListener("click", () => {
+      if (window.top === window) return location.reload();
       try {
-        const paths = ["message/public", "poll/public", "presence", "visitors", "visitTotals", "visits"];
-        if (votesFor !== null) paths.push("pollVotes/" + votesFor);
-        if (role === "admin") paths.push("whoOnline", "effectGuests", "loading/public", "changelog/public", "boost/public");
-        const tasks = paths.map(path => get(ref(db, path)));
-        if (role === "admin") tasks.push(loadAccounts(), loadSounds(), loadFlashes());
-        if (owner) tasks.push(refreshChats(), loadAllChats());
-        const results = await withTimeout(Promise.allSettled(tasks), 15000);
-        if (results.some(result => result.status === "rejected")) throw Error("Partial refresh");
+        window.top.sessionStorage.setItem("jxResume", JSON.stringify({ t: Date.now(), url: location.href }));
+        window.top.location.reload();
       } catch {
-        if (role && auth.currentUser === user) setStatus(refreshError, "err");
-      } finally {
-        panelRefresh.disabled = false;
-        panelRefresh.textContent = "Refresh";
+        // Standalone embeds may not have access to the outer page.
+        location.reload();
       }
     });
 
