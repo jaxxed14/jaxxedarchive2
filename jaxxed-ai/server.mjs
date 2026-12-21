@@ -76,9 +76,12 @@ export async function draft(db, ai, uid, chat) {
     const text = clean(typeof out === 'string' ? out : out?.response, ANSWER_MAX);
     return text ? { text } : { error: 'The AI gave no answer. Try again.', status: 502 };
   } catch (e) {
-    return /neuron|4006|allocation|quota|limit/i.test(String(e?.message || e))
+    const why = String(e?.message || e).replace(/\s+/g, ' ').slice(0, 240);
+    console.error('AI draft failed:', why);
+    // only the owner can reach this, so the real reason is shown to help fix it
+    return /neuron|4006|allocation|quota|limit/i.test(why)
       ? { error: 'AI limit reached for today. It starts again tomorrow.', status: 429 }
-      : { error: 'The AI could not answer right now. Try again.', status: 502 };
+      : { error: 'The AI could not answer right now. Reason: ' + why, status: 502 };
   }
 }
 
