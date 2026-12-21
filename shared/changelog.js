@@ -51,6 +51,7 @@
       added: [
         'Jumping Geometry: Icons button in the menu to pick your cube, ship, wave and colors.',
         'Jumping Geometry: Level 20 is now black and white, pulsing to the beat.',
+        'Jumping Geometry: death and level-complete sounds, and the level 20 song fades in and out.',
         'Most online: a new Sort games choice in Settings that puts the games with the most players first',
         'Slow Roads: relaxed endless driving through changing scenery. If it keeps refreshing, it offers to clear its cache',
         'RNG: Every roll now shows how rare it is, like 1 in 1,000 (the chance of rolling that number or higher). Hover a recent roll to see it too.',

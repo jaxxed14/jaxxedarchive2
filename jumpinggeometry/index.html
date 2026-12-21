@@ -312,8 +312,45 @@ function icClose(){document.getElementById('ic').classList.remove('on');hold=0;c
 document.getElementById('icClose').onclick=icClose;
 
 /* ---------- run state ---------- */
+// Sound effects are made in the browser, so there are no extra files to load.
+let audio,musicGain,fadeFrom=0;
+function getAudio(){
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return;
+ if(!audio)audio=new AC();
+ if(audio.state!=='running')audio.resume().catch(()=>{});
+ return audio;
+}
+// Browsers only allow sound after a press.
+addEventListener('pointerdown',getAudio,true);addEventListener('keydown',getAudio,true);
+// One note that slides from 'from' to 'to' Hz and dies away, 'delay' seconds from now.
+function tone(type,from,to,length,volume,delay=0){
+ const a=getAudio();if(!a||a.state!=='running')return;
+ const t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();
+ o.type=type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+length);
+ g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.001,t+length);
+ o.connect(g).connect(a.destination);o.start(t);o.stop(t+length);
+}
+function noise(length,volume){
+ const a=getAudio();if(!a||a.state!=='running')return;
+ const buffer=a.createBuffer(1,Math.ceil(a.sampleRate*length),a.sampleRate),data=buffer.getChannelData(0);
+ for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length)**2;
+ const n=a.createBufferSource(),g=a.createGain();
+ n.buffer=buffer;g.gain.value=volume;n.connect(g).connect(a.destination);n.start();
+}
+const deathSound=()=>{noise(.28,.35);tone('square',330,45,.35,.18)};
+// Level beaten: a rising run of notes, then a held top note.
+const winSound=()=>{[523,659,784].forEach((f,i)=>tone('triangle',f,f,.22,.25,i*.1));tone('triangle',1047,1047,.7,.3,.3)};
+
 // dj-Nate — Thermodynamix. Horizontal speed is constant in all three modes.
 let levelMusic;
+// Fades in over the first second of a run and out over the last 1.5 s of the level.
+// A gain node does the fading because iPhones ignore an audio element's volume.
+function fadeMusic(){
+ if(!musicGain||lv!==FINAL||st!=='play'||dead)return;
+ const t=(P.x-4)/S,left=(L.end-P.x)/S;
+ musicGain.gain.value=clamp(.15+.85*(t-fadeFrom),0,1)*clamp(left/1.5,0,1);
+}
 function syncMusic(){
  if(lv!==FINAL||st!=='play'||dead||document.hidden){
   levelMusic?.pause();
@@ -332,7 +369,13 @@ function syncMusic(){
    }
   });
  }
- levelMusic.currentTime=(P.x-4)/S;
+ const a=getAudio();
+ if(a&&!musicGain&&a.state==='running'){
+  musicGain=a.createGain();
+  a.createMediaElementSource(levelMusic).connect(musicGain).connect(a.destination);
+ }
+ levelMusic.currentTime=fadeFrom=(P.x-4)/S;
+ fadeMusic();
  if(levelMusic.paused)levelMusic.play().catch(()=>{}); // Audio must never block a run.
 }
 function reset(){
@@ -343,7 +386,7 @@ function reset(){
  dead=0;tr=[];pts=[];buf=0;syncMusic();
 }
 function start(n){lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
-function die(){if(dead)return;dead=1;syncMusic();dt0=.55;att++;
+function die(){if(dead)return;dead=1;syncMusic();deathSound();dt0=.55;att++;
  for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF:0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
 const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
 // The cube uses a bottom coordinate, flying modes use the center line.
@@ -421,7 +464,7 @@ function step(){
  for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;enterMode(p.m)}
  if(P.x>=L.end){
   if(practice)return pauseRun(true);
-  st='win';syncMusic();if(lv<FINAL&&prog<lv+1)prog=lv+1;save()
+  st='win';syncMusic();winSound();if(lv<FINAL&&prog<lv+1)prog=lv+1;save()
  }
 }
 
@@ -549,14 +592,14 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 save();
 
 /* ---------- rendering ---------- */
-// Level 20 beat: 130 bpm. The first beat of thermodynamix.mp3 lands 0.44 s in.
-const BEAT=60/130,BEAT_OFFSET=.442;
+// Level 20 beat: 130 bpm. thermodynamix.mp3 opens right on a beat (one beat before 0.44 s).
+const BEAT=60/130,BEAT_OFFSET=.442-BEAT;
 // 1 on the beat, fading to almost 0 before the next one. Song time comes from the
 // player's position (like the music), so pause, retries and checkpoints stay in sync.
 function beatPulse(){
  if(dead||st==='win')return 0;
  const t=(P.x-4)/S-BEAT_OFFSET;
- return t<-.05?0:Math.exp(-5*(((t%BEAT)+BEAT)%BEAT)/BEAT);
+ return Math.exp(-5*(((t%BEAT)+BEAT)%BEAT)/BEAT);
 }
 const cell=i=>{
  if(i===BONUS)return[94,408,772,62];
@@ -748,6 +791,7 @@ function loop(t){
   if(dead){dt0-=dt;if(dt0<=0)reset()}
   else{acc+=dt;while(acc>=DT&&!dead&&st=='play'){step();acc-=DT}}}
  else acc=0;
+ fadeMusic();
  draw(st==='paused'||st==='practiceEnd'?0:dt);
  if(tt>0){tt-=dt;cx.globalAlpha=Math.min(1,tt);cx.fillStyle='rgba(0,0,0,.75)';cx.fillRect(W/2-190,H-76,380,46);
   cx.fillStyle='#7f7';cx.font='bold 20px "Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText(toast,W/2,H-46);cx.globalAlpha=1}
