@@ -182,14 +182,18 @@ function build(n){
    'switchback needles gate crest summit cadence landing ridge broken',
    'cadence gate needles summit ledges switchback skyline doubleStep landing broken'
   ];
-  L.end=4+Math.round(S*420);
+  // Seven minutes of passages, then 27 seconds of nothing but triple spikes.
+  const finale=4+Math.round(S*420);
+  L.end=4+Math.round(S*447);
   for(let i=0;i<sections.length;i++){
    const pick=sequence(sections[i]),limit=4+Math.round(S*60*(i+1));
-   while(x<limit&&x<L.end-30){
+   while(x<limit&&x<finale-30){
     const name=pick();
     x+=patterns[name]()+6+Math.floor(r()*3);
    }
   }
+  // Nerve test: evenly spaced, slightly squeezed triples so the takeoff window is forgiving.
+  for(x=finale+6;x<L.end-10;x+=14)for(let i=0;i<3;i++)spike(i*.8);
   return L;
  }
  const pick=sequence(n<5?'steps bridge terrace split':n<10?'steps bridge terrace split vault tunnel shelf':
@@ -355,20 +359,20 @@ let levelMusic;
 // Fades in over the first second of a run and out over the last 1.5 s of the level.
 // A gain node does the fading because iPhones ignore an audio element's volume.
 function fadeMusic(){
- if(!musicGain||lv!==FINAL||st!=='play'||dead)return;
+ if(!musicGain||(lv!==FINAL&&lv!==BONUS)||st!=='play'||dead)return;
  const t=(P.x-4)/S,left=(L.end-P.x)/S;
  musicGain.gain.value=clamp(.15+.85*(t-fadeFrom),0,1)*clamp(left/1.5,0,1);
 }
 function syncMusic(){
- if(lv!==FINAL||st!=='play'||dead||document.hidden){
+ if((lv!==FINAL&&lv!==BONUS)||st!=='play'||dead||document.hidden){
   levelMusic?.pause();
   return;
  }
  if(!levelMusic){
-  levelMusic=new Audio('./thermodynamix.mp3');
+  levelMusic=new Audio();
   levelMusic.volume=.55;
   levelMusic.addEventListener('timeupdate',()=>{
-   if(!levelMusic.paused&&!levelMusic.seeking&&lv===FINAL&&st==='play'&&!dead){
+   if(!levelMusic.paused&&!levelMusic.seeking&&st==='play'&&!dead){
     const time=(P.x-4)/S;
     const ranges=levelMusic.seekable;
     if(ranges.length&&time<=ranges.end(ranges.length-1)&&Math.abs(levelMusic.currentTime-time)>.18){
@@ -377,6 +381,8 @@ function syncMusic(){
    }
   });
  }
+ const src=lv===BONUS?'./every-end.mp3':'./thermodynamix.mp3';
+ if(levelMusic.getAttribute('src')!==src)levelMusic.src=src;
  const a=getAudio();
  if(a&&!musicGain&&a.state==='running'){
   musicGain=a.createGain();
@@ -926,10 +932,10 @@ function draw(dt){
  const hint={c:'Tap to jump  •  Hold to repeat',s:'Hold for thrust  •  Release to descend',w:'Hold to rise  •  Release to dive'};
  cx.fillText(modes[P.m][0]+'   /   '+hint[P.m],W/2,GY+46);
  if(lv===BONUS){
-  const seconds=Math.min(420,Math.floor(pc*420));
+  const seconds=Math.min(447,Math.floor(pc*447));
   cx.fillStyle='#fff';cx.textAlign='right';
-  cx.fillText(Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'  /  7:00',W-24,GY+46);
-  for(let i=1;i<7;i++)cx.fillRect(280+400*i/7,16,2,10);
+  cx.fillText(Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'  /  7:27',W-24,GY+46);
+  for(let i=1;i<=7;i++)cx.fillRect(280+400*i*60/447,16,2,10);
  }
  const next=L.pt.find(p=>!p.d);
  if(next){cx.fillStyle=mono?'#fff':modes[next.m][1];cx.textAlign='right';cx.fillText('Next   ›   '+modes[next.m][0],W-24,GY+46)}
