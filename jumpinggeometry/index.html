@@ -196,17 +196,18 @@ function build(n){
    }
   }
   function straight(length,half){at+=length;points.push([at,y,half])}
-  turns(1.15,8,3,6,2,7,4,8,5);
-  straight(7,1.2);resize(true);
-  turns(.96,2,8,5,7,3,6,2,5,3,8,4);
-  resize(false);straight(9,.89);
-  turns(.88,7,5,8,2,6,4,7,3,5,2,8,5);
-  straight(10,.88);resize(true);
-  turns(.82,3,7,5,8,4,6,2,7,3,8,2,5);
-  resize(false);straight(8,.76);
-  turns(.78,8,2,6,4,7,5,8,3,6,2,8,5);
-  straight(6,.72);
-  turns(.75,2,7,4,8,2,5);
+  turns(1.65,8,3,7,2,7,5);
+  straight(5,1.55);
+  turns(1.5,2,8,4,7,3,6,3,5);
+  // Give both size changes a wide, level approach.
+  straight(4,2);resize(true);
+  straight(2,2);
+  turns(1.8,8,2,7,3,8,2,5);
+  straight(2,2);resize(false);
+  straight(4,1.65);
+  turns(1.42,2,7,4,8,3,6,2,5);
+  straight(5,1.35);
+  turns(1.32,8,3,6,2,7,4,8,2,5);
   straight(5,5);
   channel(null,points);L.end=x;
   return L;
@@ -616,7 +617,10 @@ function enterMode(m,mini=false){
  P.mini=mini;
  P.m=m;P.rot=0;P.tilt=0;P.vy=0;P.g=0;buf=0;tr=[];
  P.y=m==='c'?Math.max(0,center-HALF*sizeOf(P)):center;
- if(m==='w')tr.push([P.x,P.y]);
+ if(m==='w'){
+  P.waveAngle=P.turnFrom=P.turnTo=P.turnTick=0;
+  tr.push([P.x,P.y]);
+ }
 }
 function cubeStep(){
  const size=sizeOf(P),half=HALF*size,core=CORE*size,jump=P.mini ? .78 : 1;
@@ -651,14 +655,29 @@ function cubeStep(){
 const SHIP_TAIL=.64;
 // The ship and wave are tested at three points. Each reaches r tiles up and down.
 function hullPoints(){
- const ship=P.m==='s',size=sizeOf(P);
+ const size=sizeOf(P);
+ // The wave's collision samples stay aligned with the world at every icon angle.
+ if(P.m==='w'){
+  const r=.14*size;
+  return [-r,0,r].map(dx=>({x:P.x+dx,y:P.y,r}));
+ }
  return[0,1,2].map(i=>{
   // Sample along the pitched hull from the fixed exhaust to the nose.
   const along=(.12+i*.54)*size;
-  return{x:ship?P.x-SHIP_TAIL*size+along*Math.cos(P.rot):P.x+(i-1)*.14*size,
-         y:ship?P.y-along*Math.sin(P.rot):P.y,
-         r:size*(ship?(i===1?.29:.16):.14)};
+  return{x:P.x-SHIP_TAIL*size+along*Math.cos(P.rot),
+         y:P.y-along*Math.sin(P.rot),
+         r:size*(i===1?.29:.16)};
  });
+}
+// A new input interrupts the visual turn at its current angle.
+const WAVE_TURN_TICKS=Math.round(.075/DT);
+function turnWave(target){
+ if(target!==P.turnTo){
+  P.turnFrom=P.waveAngle;P.turnTo=target;P.turnTick=0;
+ }
+ if(P.turnTick>=WAVE_TURN_TICKS)return;
+ const t=++P.turnTick/WAVE_TURN_TICKS;
+ P.waveAngle=target+(P.turnFrom-target)*(1-t)**3;
 }
 function flyStep(){
  const ship=P.m==='s',size=sizeOf(P);
@@ -678,7 +697,7 @@ function flyStep(){
   P.y=clamp(P.y+P.vy*DT,edge,CE-edge);
   // Input changes direction immediately. Only the icon eases through the turn.
   const target=P.y<=edge||P.y>=CE-edge?0:-Math.atan(P.vy/S);
-  P.rot+=(target-P.rot)*(1-Math.exp(-36*DT));
+  turnWave(target);
  }
  P.x+=S*DT;
  for(const w of L.ws)if(P.x>w.x0&&P.x<w.x1){
@@ -883,9 +902,27 @@ const cell=i=>{
  return[94+c*158,120+r*72,140,60];
 };
 // Centres the letters as they actually look, whatever spacing the font has.
-function centred(text,x,y){
- const m=cx.measureText(text);
- cx.fillText(text,x-(m.actualBoundingBoxRight-m.actualBoundingBoxLeft)/2,y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
+function centred(text,x,y,maxWidth=Infinity,maxHeight=Infinity){
+ const m=cx.measureText(text),width=m.actualBoundingBoxLeft+m.actualBoundingBoxRight;
+ const height=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+ const scale=Math.min(1,maxWidth/Math.max(1,width),maxHeight/Math.max(1,height));
+ cx.save();cx.translate(x,y);cx.scale(scale,scale);
+ cx.fillText(text,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
+ cx.restore();
+}
+// Balance two rows at mode boundaries or spaces. Split a long username by character.
+function buttonRows(text,width){
+ const measure=t=>cx.measureText(t).width;
+ if(measure(text)<=width)return [text];
+ const sep=text.includes(' · ')?' · ':text.includes(' ')?' ':'';
+ const parts=sep?text.split(sep):Array.from(text);
+ let best=[text],score=Infinity;
+ for(let i=1;i<parts.length;i++){
+  const rows=[parts.slice(0,i).join(sep),parts.slice(i).join(sep)];
+  const longest=Math.max(...rows.map(measure));
+  if(longest<score){best=rows;score=longest}
+ }
+ return best;
 }
 function menu(){
  cx.fillStyle='#10131c';cx.fillRect(0,0,W,H);
@@ -895,26 +932,35 @@ function menu(){
  for(let i=1;i<=FINAL;i++){const [x,y,w,h]=cell(i),ok=i<=prog,hh=(i*47+200)%360;
   cx.fillStyle=ok?`hsl(${hh},55%,32%)`:'#1b2030';cx.fillRect(x,y,w,h);
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
-  cx.fillStyle=ok?'#fff':'#4a5272';cx.font=(ok&&i!==FINAL?'900 30px':'900 20px')+' GD,"Trebuchet MS",Verdana,sans-serif';centred(ok?(i===FINAL?stageName(i):String(i)):'locked',x+w/2,y+(ok?23:30));
-  if(ok){cx.font='10px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';centred(modeLabel(i),x+w/2,y+44)}}
+  const mid=x+w/2,inner=w-16;
+  cx.font='10px GD,"Trebuchet MS",Verdana,sans-serif';
+  const rows=ok?buttonRows(modeLabel(i),inner):[];
+  cx.fillStyle='#bfe';
+  rows.forEach((line,j)=>centred(line,mid,y+(rows.length===1?44:39+j*12),inner,10));
+  cx.fillStyle=ok?'#fff':'#4a5272';
+  cx.font=(ok&&i!==FINAL?'900 30px':'900 20px')+' GD,"Trebuchet MS",Verdana,sans-serif';
+  centred(ok?(i===FINAL?stageName(i):String(i)):'locked',mid,y+(ok?(rows.length===2?18:21):30),inner,rows.length===2?24:28);
+ }
  const [x,y,w,h]=cell(BONUS),available=lastChoice()===BONUS;
  const band=cx.createLinearGradient(x,y,x+w,y);
  band.addColorStop(0,available?'#632237':'#2c202e');band.addColorStop(1,'#1b1829');
  cx.fillStyle=band;cx.fillRect(x,y,w,h);
  cx.lineWidth=sel===BONUS?4:1.5;cx.strokeStyle=sel===BONUS?'#fff':available?'#ff758f':'#694150';cx.strokeRect(x,y,w,h);
  cx.fillStyle=available?'#ffe8eb':'#deacb9';cx.textAlign='center';
- cx.font='900 24px GD,"Trebuchet MS",Verdana,sans-serif';centred('IMPOSSIBLE',x+w/2,y+22);
+ cx.font='900 24px GD,"Trebuchet MS",Verdana,sans-serif';centred('IMPOSSIBLE',x+w/2,y+22,w-18,26);
  cx.font='12px GD,system-ui';cx.fillStyle=available?'#ff9eaf':'#bcaebf';
- centred('7 min  /  Cube only  /  '+(available?'Memory challenge':'Unlocks with '+stageName(FINAL)),x+w/2,y+46);
+ centred('7 min  /  Cube only  /  '+(available?'Memory challenge':'Unlocks with '+stageName(FINAL)),x+w/2,y+46,w-18,16);
  cx.textAlign='center';
  cx.fillStyle='#9aa4bd';cx.font='14px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillText('Arrows to select   /   Space to start   /   Esc to pause',W/2,H-46);
  cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.textAlign='center';
  cx.fillStyle='#1b2030';cx.fillRect(...IB);cx.strokeRect(...IB);
- const tw=cx.measureText('Icons').width,left=IB[0]+(IB[2]-28-tw)/2;
+ const tw=Math.min(IB[2]-44,cx.measureText('Icons').width),left=IB[0]+(IB[2]-28-tw)/2;
  cx.save();cx.translate(left+10,IB[1]+15);drawCube(cx,20,'#ff8a5c');cx.restore();
- cx.fillStyle='#fff';centred('Icons',left+28+tw/2,IB[1]+15);
+ cx.fillStyle='#fff';centred('Icons',left+28+tw/2,IB[1]+15,tw,20);
  cx.fillStyle='#1b2030';cx.fillRect(...AB);cx.strokeRect(...AB);
- cx.fillStyle='#fff';centred(account?account.name.length>14?account.name.slice(0,13)+'..':account.name:'Log in',AB[0]+AB[2]/2,AB[1]+15);
+ cx.fillStyle='#fff';
+ const name=buttonRows(account?account.name:'Log in',AB[2]-14);
+ name.forEach((line,i)=>centred(line,AB[0]+AB[2]/2,AB[1]+(name.length===1?15:9+i*12),AB[2]-14,name.length===1?18:10));
  cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(account?(syncFailed?'⚠ Account not reached, saved on this device':synced?'💾 Saved to your account':'Saving to your account…'):storageOK?'💾 Saved on this device':'⚠ Not saving',16,H-16);
  if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open this in its own tab.',W/2,H-24)}}
 // The four playable spikes form the lower teeth of the opening monster.
@@ -1189,7 +1235,7 @@ function draw(dt){
   if(P.m==='s'){
    cx.translate(X(P.x-SHIP_TAIL*size),Y(P.y));cx.rotate(P.rot);cx.scale(size,size);drawShip(cx,hold);
   }else if(P.m==='w'){
-   cx.translate(X(P.x),Y(P.y));cx.rotate(P.rot);cx.scale(size,size);drawWave(cx);
+   cx.translate(X(P.x),Y(P.y));cx.rotate(P.waveAngle);cx.scale(size,size);drawWave(cx);
   }else{
    cx.translate(X(P.x),Y(P.y+HALF*size));cx.rotate(P.rot+P.tilt);drawCube(cx,B*size,mono?'#8c8c8c':`hsl(${hue},95%,62%)`);
   }
