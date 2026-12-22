@@ -93,11 +93,22 @@ addEventListener('resize',rs);rs();
 const ev=(a,x)=>{for(let i=1;i<a.length;i++)if(x<=a[i][0]){const p=a[i-1],q=a[i];return p[1]+(q[1]-p[1])*(x-p[0])/((q[0]-p[0])||1)}return a[a.length-1][1]};
 /* ---------- level generation (seeded, built from patterns that are always passable) ---------- */
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// Each letter is a flight section, with cube runs between sections.
+const flights=['',
+ '','','','s','s','','ss','w','w','s',
+ 'sw','ww','','ws','ss','ww','sws','wsw'
+];
+function modeLabel(n){
+ if(n===FINAL)return '17s · all modes';
+ if(n===19)return 'Wave challenge';
+ const route=flights[n];
+ return ['cube',...(route.includes('s')?['ship']:[]),...(route.includes('w')?['wave']:[])].join(' · ');
+}
 function build(n){
  const seed=n===BONUS?FINAL:n;
  const r=rng(seed*7919+13),d=(seed-1)/19,lp=(a,b)=>a+(b-a)*d,L={bk:{},ws:[],pt:[]};
  const add=(t,x,y=0,w=1,h=1)=>{const o={t,x,y,w,h};for(let c=x|0;c<x+w;c++)(L.bk[c]||(L.bk[c]=[])).push(o);return o};
- const len=Math.round(S*lp(10,26)),nw=n<9?1:n<15?2:3,wl=Math.round(lp(32,50));
+ const len=Math.round(S*lp(10,26)),route=flights[n]||'',nw=route.length,wl=Math.round(lp(32,50));
  const cs=(len-24-nw*(wl+10))/(nw+1);
  let x=18;
  // Each pattern starts and ends on flat ground. Coordinates are whole tiles.
@@ -151,6 +162,43 @@ function build(n){
    last=bag.pop();return last;
   };
  }
+ const channel=(mode,points)=>{
+  const F=[],C=[];
+  for(const [dx,center,half] of points){
+   F.push([x+dx,center-half]);C.push([x+dx,center+half]);
+  }
+  const end=F.at(-1)[0];
+  L.ws.push({x0:x,x1:end,F,C});
+  if(mode)L.pt.push({x,m:mode});
+  x=end;
+ };
+ if(n===19){
+  // Start in wave. An open runway lets the player choose when to lift off.
+  L.startMode='w';x=4;
+  const points=[[0,5,5],[9,5,5],[15,5,1.45]];
+  let at=15,y=5;
+  // Each diagonal follows the wave's exact speed. Flat sections require tapping.
+  function turns(half,...heights){
+   for(const next of heights){
+    at+=Math.abs(next-y);y=next;points.push([at,y,half]);
+   }
+  }
+  function straight(length,half){at+=length;points.push([at,y,half])}
+  turns(1.15,8,3,6,2,7,4,8,5);
+  straight(7,1);
+  turns(.96,2,8,5,7,3,6,2,5,3,8,4);
+  straight(9,.89);
+  turns(.88,7,5,8,2,6,4,7,3,5,2,8,5);
+  straight(10,.81);
+  turns(.82,3,7,5,8,4,6,2,7,3,8,2,5);
+  straight(8,.76);
+  turns(.78,8,2,6,4,7,5,8,3,6,2,8,5);
+  straight(6,.72);
+  turns(.75,2,7,4,8,2,5);
+  straight(5,5);
+  channel(null,points);L.end=x;
+  return L;
+ }
  if(n===FINAL){
   // A short, fixed sprint. The two flight sections share a portal.
   // Spread the four teeth slightly for a one-frame takeoff at 60 Hz.
@@ -160,15 +208,6 @@ function build(n){
   // Edge jumps alternate with short hops across the pit.
   block(0,2,2);gap(2,18);block(6,1,3);block(12,1,4);block(17,1,2);
   x+=24;
-  const channel=(mode,points)=>{
-   const F=[],C=[];
-   for(const [dx,center,half] of points){
-    F.push([x+dx,center-half]);C.push([x+dx,center+half]);
-   }
-   const end=F.at(-1)[0];
-   L.ws.push({x0:x,x1:end,F,C});
-   L.pt.push({x,m:mode});x=end;
-  };
   // A high arc, a low dive, then a climb back to the wave entry.
   channel('s',[[0,5,5],[5,5,5],[10,4.6,1.35],[16,6.9,1.08],
    [21,5.6,1.05],[28,2.5,1.05],[32,3.2,1],[39,6.5,1.12],[44,5,1.6]]);
@@ -303,10 +342,10 @@ function build(n){
  }
  if(n===1){
   add('s',14);x=23;x+=patterns.steps()+8;
-  ship();wave();x+=patterns.bridge();L.end=x+9;return L;
+  x+=patterns.bridge();L.end=x+9;return L;
  }
  let e=18+cs;
- for(let i=0;i<nw;i++){cube(e);if(i===0||i===2)ship();if(i===0||i===1)wave();e=x+cs}
+ for(let i=0;i<nw;i++){cube(e);if(route[i]==='s')ship();else wave();e=x+cs}
  cube(e);L.end=x+4;return L}
 
 /* ---------- player icons ---------- */
@@ -516,9 +555,10 @@ function syncMusic(){
 function reset(){
  const point=practice && checkpoints.at(-1);
  P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',rot:0,tilt:0};
+ if(!point&&L.startMode)enterMode(L.startMode);
  // Rebuild portal flags from position so returning across a portal works in either direction.
  L.pt.forEach(p=>p.d=Number(p.x<=P.x));
- dead=0;tr=[];pts=[];buf=0;fade=point?0:1;syncMusic();
+ dead=0;tr=P.m==='w'?[[P.x,P.y]]:[];pts=[];buf=0;fade=point?0:1;syncMusic();
 }
 function start(n){GY=n===BONUS?396:480;lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
 // Furthest percent reached on each level, from normal runs only (practice doesn't count).
@@ -827,7 +867,7 @@ function menu(){
   cx.fillStyle=ok?`hsl(${hh},55%,32%)`:'#1b2030';cx.fillRect(x,y,w,h);
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
   cx.fillStyle=ok?'#fff':'#4a5272';cx.font=(ok?'900 30px':'900 20px')+' GD,"Trebuchet MS",Verdana,sans-serif';centred(ok?String(i):'locked',x+w/2,y+(ok?23:30));
-  if(ok){cx.font='10px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';centred(i===FINAL?'17s · all modes':'cube · ship · wave',x+w/2,y+44)}}
+  if(ok){cx.font='10px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';centred(modeLabel(i),x+w/2,y+44)}}
  const [x,y,w,h]=cell(BONUS),available=lastChoice()===BONUS;
  const band=cx.createLinearGradient(x,y,x+w,y);
  band.addColorStop(0,available?'#632237':'#2c202e');band.addColorStop(1,'#1b1829');
