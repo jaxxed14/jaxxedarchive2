@@ -102,16 +102,6 @@ const MINI_SCALE=.6;
 const sizeOf=p=>p.mini?MINI_SCALE:1;
 const waveSlope=mini=>mini?2:1;
 const portalName=p=>p.sizeOnly?(p.mini?'MINI':'NORMAL'):(p.mini?'MINI ':'')+modes[p.m][0];
-function modeLabel(n){
- if(n===FINAL)return '17s · all modes';
- if(n===19)return 'Wave challenge';
- if(n===13)return 'cube · mini cube';
- if(n===10||n===15)return 'cube · mini ship';
- if(n===12||n===16)return 'cube · wave · mini wave';
- if(n===18)return 'all modes · mini trio';
- const route=flights[n];
- return ['cube',...(route.includes('s')?['ship']:[]),...(route.includes('w')?['wave']:[])].join(' · ');
-}
 function build(n){
  const seed=n===BONUS?FINAL:n;
  const r=rng(seed*7919+13),d=(seed-1)/19,lp=(a,b)=>a+(b-a)*d,L={bk:{},ws:[],pt:[]};
@@ -948,14 +938,9 @@ function menu(){
  for(let i=1;i<=FINAL;i++){const [x,y,w,h]=cell(i),ok=i<=prog,hh=(i*47+200)%360;
   cx.fillStyle=ok?`hsl(${hh},55%,32%)`:'#1b2030';cx.fillRect(x,y,w,h);
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
-  const mid=x+w/2,inner=w-16;
-  cx.font='10px GD,"Trebuchet MS",Verdana,sans-serif';
-  const rows=ok?buttonRows(modeLabel(i),inner):[];
-  cx.fillStyle='#bfe';
-  rows.forEach((line,j)=>centred(line,mid,y+(rows.length===1?44:39+j*12),inner,10));
   cx.fillStyle=ok?'#fff':'#4a5272';
   cx.font=(ok&&i!==FINAL?'900 30px':'900 20px')+' GD,"Trebuchet MS",Verdana,sans-serif';
-  centred(ok?(i===FINAL?stageName(i):String(i)):'locked',mid,y+(ok?(rows.length===2?18:21):30),inner,rows.length===2?24:28);
+  centred(ok?(i===FINAL?stageName(i):String(i)):'locked',x+w/2,y+h/2,w-16,h-16);
  }
  const [x,y,w,h]=cell(BONUS),available=lastChoice()===BONUS;
  const band=cx.createLinearGradient(x,y,x+w,y);
@@ -963,9 +948,11 @@ function menu(){
  cx.fillStyle=band;cx.fillRect(x,y,w,h);
  cx.lineWidth=sel===BONUS?4:1.5;cx.strokeStyle=sel===BONUS?'#fff':available?'#ff758f':'#694150';cx.strokeRect(x,y,w,h);
  cx.fillStyle=available?'#ffe8eb':'#deacb9';cx.textAlign='center';
- cx.font='900 24px GD,"Trebuchet MS",Verdana,sans-serif';centred('IMPOSSIBLE',x+w/2,y+22,w-18,26);
- cx.font='12px GD,system-ui';cx.fillStyle=available?'#ff9eaf':'#bcaebf';
- centred('7 min  /  Cube only  /  '+(available?'Memory challenge':'Unlocks with '+stageName(FINAL)),x+w/2,y+46,w-18,16);
+ cx.font='900 24px GD,"Trebuchet MS",Verdana,sans-serif';centred('IMPOSSIBLE',x+w/2,y+(available?h/2:22),w-18,26);
+ if(!available){
+  cx.font='12px GD,system-ui';cx.fillStyle='#bcaebf';
+  centred('Unlocks with '+stageName(FINAL),x+w/2,y+46,w-18,16);
+ }
  cx.textAlign='center';
  cx.fillStyle='#9aa4bd';cx.font='14px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillText('Arrows to select   /   Space to start   /   Esc to pause',W/2,H-46);
  cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.textAlign='center';
