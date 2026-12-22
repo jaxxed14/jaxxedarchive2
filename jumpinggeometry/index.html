@@ -204,6 +204,20 @@ function build(n){
   turns(1.07,8,3,6,2,7,4,8,2,5);
   straight(5,5);
   channel(null,points);L.end=x;
+  // Cut teeth into the rock. The original clearance remains available at each tip.
+  const wall=L.ws[0];
+  for(const side of ['F','C']){
+   const edge=wall[side],cut=[edge[0]],dir=side==='F'?-1:1;
+   for(let i=1;i<edge.length;i++){
+    const [a,b]=edge[i-1],[c,d]=edge[i],count=Math.ceil(Math.hypot(c-a,d-b)/.88);
+    for(let j=0;j<count;j++){
+     const t=(j+.5)/count,u=(j+1)/count;
+     const depth=(b===d?.22:.52)+.12*Math.sin(i*13+j*5)**2;
+     cut.push([a+(c-a)*t,clamp(b+(d-b)*t+dir*depth,0,CE)],[a+(c-a)*u,b+(d-b)*u]);
+    }
+   }
+   wall[side]=cut;
+  }
   return L;
  }
  if(n===FINAL){
@@ -547,17 +561,18 @@ const deathSound=()=>{noise(.28,.35);tone('square',330,45,.35,.18)};
 // Level beaten: a rising run of notes, then a held top note.
 const winSound=()=>{[523,659,784].forEach((f,i)=>tone('triangle',f,f,.22,.25,i*.1));tone('triangle',1047,1047,.7,.3,.3)};
 
-// dj-Nate — Thermodynamix. Horizontal speed is constant in all three modes.
+// Music clips start at the beginning of each run. Practice uses the same timeline.
+const songs={19:'./stalemate.mp3',[FINAL]:'./thermodynamix.mp3',[BONUS]:'./every-end.mp3'};
 let levelMusic;
 // Fades in over the first second of a run and out over the last 1.5 s of the level.
 // A gain node does the fading because iPhones ignore an audio element's volume.
 function fadeMusic(){
- if(!musicGain||(lv!==FINAL&&lv!==BONUS)||st!=='play'||dead)return;
+ if(!musicGain||!songs[lv]||st!=='play'||dead)return;
  const t=(P.x-4)/S,left=(L.end-P.x)/S;
  musicGain.gain.value=clamp(.15+.85*(t-fadeFrom),0,1)*clamp(left/1.5,0,1);
 }
 function syncMusic(){
- if((lv!==FINAL&&lv!==BONUS)||st!=='play'||dead||document.hidden){
+ if(!songs[lv]||st!=='play'||dead||document.hidden){
   levelMusic?.pause();
   return;
  }
@@ -574,7 +589,7 @@ function syncMusic(){
    }
   });
  }
- const src=lv===BONUS?'./every-end.mp3':'./thermodynamix.mp3';
+ const src=songs[lv];
  if(levelMusic.getAttribute('src')!==src)levelMusic.src=src;
  const a=getAudio();
  if(a&&!musicGain&&a.state==='running'){
@@ -1096,13 +1111,79 @@ function drawHitboxes(cam,X,Y){
  }
  cx.restore();
 }
+// Stalemate pulse sampled from the bass of the supplied clip at 20 Hz.
+const bass19='12222222322223222222224431001222233232222222222222332222222222323222222222222234321011222232332222222223223222222223232322222322223233244210012223222322222222222224322232233333223222222323232443210112233322322222222232333122122112212232121211222223433222212222223212221222212233222232223222322222222222223322222222322222222222222222232122222223331322222323322324322333332332132222222222222333233333333323222221111000';
+function inferno(cam){
+ const t=(P.x-4)/S,k=Math.floor(t*20),pulse=(+bass19[k]||0)/9;
+ const mod=(v,n)=>((v%n)+n)%n;
+ cx.save();
+ const sky=cx.createLinearGradient(0,0,0,GY);
+ for(const [p,c] of [[0,'#25000e'],[.34,'#b90716'],[.63,'#ff3316'],[1,'#46000a']])sky.addColorStop(p,c);
+ cx.fillStyle=sky;cx.fillRect(0,0,W,GY);
+ const sun=735-105*Math.sin(t*.33),sy=223;
+ const glow=cx.createRadialGradient(sun,sy,40,sun,sy,265);
+ glow.addColorStop(0,'#ffbf51');glow.addColorStop(.25,'#ff5820');glow.addColorStop(1,'#ff0d0800');
+ cx.fillStyle=glow;cx.fillRect(0,0,W,GY);
+ cx.translate(sun,sy);cx.strokeStyle='#ffba75';cx.lineWidth=1;
+ for(let j=0;j<2;j++){
+  cx.beginPath();cx.arc(0,0,76+j*6+3*pulse,0,7);cx.stroke();
+ }
+ cx.fillStyle='#620312';cx.beginPath();cx.arc(-3,-3,64,0,7);cx.fill();
+ cx.fillStyle='#ff9452';
+ for(let j=0;j<12;j++){cx.rotate(Math.PI/6);cx.beginPath();cx.moveTo(-3,82);cx.lineTo(0,j%3?91:114);cx.lineTo(3,82);cx.fill()}
+ cx.translate(-sun,-sy);
+ // Receding spires and lancet windows.
+ for(let layer=0;layer<2;layer++){
+  const gap=layer?139:76,scroll=cam*B*(layer?.28:.13);
+  for(let i=Math.floor(scroll/gap)-1;i<(scroll+W)/gap+1;i++){
+   const x=i*gap-scroll,y=165+layer*82+68*Math.sin(i*43.7),w=gap*.32;
+   cx.fillStyle=layer?'#690411':'#ae101a';
+   cx.beginPath();cx.moveTo(x-w,GY);cx.lineTo(x-w,y+92);cx.lineTo(x-w*.36,y+55);cx.lineTo(x,y-50);cx.lineTo(x+w*.36,y+55);cx.lineTo(x+w,y+92);cx.lineTo(x+w,GY);cx.fill();
+   cx.fillRect(x-w,y+124,gap,GY-y-124);
+   cx.fillStyle=layer?'#e42717':'#ff4924';
+   for(let j=-1;j<=1;j++)cx.fillRect(x+j*9-1.5,y+75+Math.abs(j)*9,3,34);
+  }
+ }
+ cx.fillStyle='rgba(255,55,9,'+(.23*pulse)+')';cx.fillRect(0,0,W,GY);
+ for(let i=0;i<92;i++){
+  const x=mod(i*389-t*(44+i%9*11),W),y=GY-mod(i*211+t*(33+i%13*5),GY);
+  cx.fillStyle=i%3?'#ff8a49':'#ffe69d';cx.fillRect(x,y,1+i%2,2+i%5);
+ }
+ cx.restore();
+}
+function obsidian(edge,X,Y,dir){
+ const rim=dir===1?GY:0;
+ let a=0,b=edge.length-1;
+ while(a<b-1&&X(edge[a+1][0])<0)a++;
+ while(b>a+1&&X(edge[b-1][0])>W)b--;
+ const x=i=>X(edge[i][0]),y=i=>Y(edge[i][1]);
+ cx.save();cx.lineJoin='round';
+ cx.beginPath();cx.moveTo(x(a),rim);
+ for(let i=a;i<=b;i++)cx.lineTo(x(i),y(i));
+ cx.lineTo(x(b),rim);cx.closePath();cx.fillStyle='#060207';cx.fill();cx.clip();
+ // Facets recede into the solid wall, away from the playable channel.
+ for(let i=a;i<b;i++){
+  cx.fillStyle=i%2?'#32020b':'#160107';
+  cx.beginPath();cx.moveTo(x(i),y(i));cx.lineTo(x(i+1),y(i+1));
+  cx.lineTo(x(i)+12*Math.sin(i*13),y(i)+dir*(28+i%5*10));cx.fill();
+ }
+ cx.beginPath();cx.moveTo(x(a),y(a));
+ for(let i=a+1;i<=b;i++)cx.lineTo(x(i),y(i));
+ for(const [width,color] of [[10,'#940114'],[5,'#ff2517'],[2,'#ffbb77']]){
+  cx.strokeStyle=color;cx.lineWidth=width;cx.stroke();
+ }
+ cx.restore();
+}
+
+
 function draw(dt){
  if(st=='menu')return menu();
  const cam=P.x-216/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
- // Level 20 is black and white; every other level keeps its own hue.
+ const hell=lv===19;
  const mono=lv===FINAL,beat=mono?beatPulse():0,col=(s,l,white)=>mono?white:`hsl(${hue},${s}%,${l}%)`;
  const gd=lv===BONUS;
- if(gd){gdBack(cam);drawEcho()}
+ if(hell)inferno(cam);
+ else if(gd){gdBack(cam);drawEcho()}
  else if(mono){
   cx.fillStyle='#000';cx.fillRect(0,0,W,H);
   cx.fillStyle=`rgba(255,255,255,${.32*beat})`;cx.fillRect(0,0,W,H);
@@ -1112,9 +1193,9 @@ function draw(dt){
   cx.fillStyle=g;cx.fillRect(0,0,W,H);
   cx.fillStyle=`hsla(${hue},70%,60%,.08)`;
  }
- if(!gd)for(let i=0;i<14;i++){const px=((i*130-cam*B*.4)%1820+1820)%1820-130;cx.fillRect(px,40+(i*97)%300,80,80)}
- cx.fillStyle=col(45,10,'#000');cx.fillRect(0,GY,W,H-GY);
- cx.fillStyle=col(90,70,'#fff');cx.fillRect(0,GY,W,3);
+ if(!gd&&!hell)for(let i=0;i<14;i++){const px=((i*130-cam*B*.4)%1820+1820)%1820-130;cx.fillRect(px,40+(i*97)%300,80,80)}
+ cx.fillStyle=hell?'#0a0106':col(45,10,'#000');cx.fillRect(0,GY,W,H-GY);
+ cx.fillStyle=hell?'#ff3823':col(90,70,'#fff');cx.fillRect(0,GY,W,3);
  if(gd){
   const g=cx.createLinearGradient(0,GY,0,H);g.addColorStop(0,'#0066ff');g.addColorStop(1,'#003a94');
   cx.fillStyle=g;cx.fillRect(0,GY,W,H-GY);
@@ -1133,6 +1214,7 @@ function draw(dt){
  }
  for(const w of L.ws){
   if(X(w.x1)<0||X(w.x0)>W)continue;
+  if(hell){obsidian(w.F,X,Y,1);obsidian(w.C,X,Y,-1);continue}
   cx.fillStyle=col(50,14,'#000');
   cx.beginPath();cx.moveTo(X(w.x0),Y(0));w.F.forEach(p=>cx.lineTo(X(p[0]),Y(p[1])));cx.lineTo(X(w.x1),Y(0));cx.fill();
   cx.beginPath();cx.moveTo(X(w.x0),0);w.C.forEach(p=>cx.lineTo(X(p[0]),Y(p[1])));cx.lineTo(X(w.x1),0);cx.fill();
@@ -1250,6 +1332,10 @@ function draw(dt){
   cx.globalAlpha=Math.min(1,p.l*2);cx.fillStyle='#fff';cx.fillRect(X(p.x),Y(p.y),8,8)}
  cx.globalAlpha=1;
  // HUD
+ if(hell){
+  cx.save();cx.font='bold 13px Trebuchet MS, sans-serif';cx.textAlign='left';cx.fillStyle='#ffb296';
+  cx.fillText('KzX  /  STALEMATE',20,27);cx.restore();
+ }
  const pc=Math.max(0,Math.min(1,(P.x-4)/(L.end-4)));
  cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(280,16,400,10);cx.fillStyle='#fff';cx.fillRect(280,16,400*pc,10);
  cx.font='bold 13px GD,"Trebuchet MS",Verdana,sans-serif';cx.textAlign='left';cx.fillStyle='#fff';
