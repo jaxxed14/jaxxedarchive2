@@ -172,37 +172,36 @@ function build(n){
  };
  if(n===19){
   // Start in wave. An open runway lets the player choose when to lift off.
-  L.startMode='w';x=4;
-  const points=[[0,5,5],[9,5,5],[15,5,1.45]];
-  let at=15,y=5,mini=false;
-  function resize(on){
-   mini=on;
-   L.pt.push({x:x+at,m:'w',sizeOnly:true,mini});
-  }
-  // Each diagonal follows the wave's exact speed. Flat sections require tapping.
-  function turns(half,...heights){
+  L.startMode='w';L.speed=13.2;x=4;
+  const points=[[0,5,5],[10,5,5],[16,5,2.3]];
+  let at=16,y=5,mini=false;
+  // Cross the portal mid-slope. Keeping the same input carries the wave through.
+  function run(small,half,...heights){
+   if(small!==mini){
+    mini=small;
+    L.pt.push({x:x+at,m:'w',sizeOnly:true,mini});
+    points.at(-1)[2]=2.6;
+   }
    for(const next of heights){
-    at+=Math.abs(next-y)/waveSlope(mini);y=next;points.push([at,y,half]);
+    at+=Math.abs(next-y)/waveSlope(mini);y=next;
+    points.push([at,y,half]);
    }
   }
-  function straight(length,half){at+=length;points.push([at,y,half])}
-  turns(1.4,8,3,7,2,7,4,8,5);
-  straight(6,1.3);
-  turns(1.25,2,8,4,7,3,6,2,5);
-  straight(4,1.85);resize(true);
-  straight(2,1.85);
-  turns(1.48,8,2,7,3,8,2,5);
-  // Funnel into a one-second burst of mini-wave taps, then give room to exit.
-  straight(3,1.24);
-  straight(11,1.24);
-  straight(3,1.7);
-  turns(1.45,2,8,3,7,5);
-  straight(2,1.9);resize(false);
-  straight(4,1.5);
-  turns(1.16,2,7,4,8,3,6,2,5);
-  straight(6,1.12);
-  turns(1.07,8,3,6,2,7,4,8,2,5);
-  straight(5,5);
+  // Stalemate builds for about seven seconds before the second mini passage.
+  run(false,1.85,8,2,7,3,8,2,5);
+  run(true,2.15,7.64,2.36,7.64,2.36,7.64,2.36,5);
+  run(false,1.65,8,3,7,2,8,2,5);
+  run(true,2.15,7.64,2.36,7.64,2.36,7.64,5);
+  run(false,1.48,2,8,4,7,2,8,3,5);
+  run(true,2.1,7.64,2.36,7.64,2.36,7.64,2.36,5);
+  run(false,1.52,8,2,6,3,8,2,5);
+  run(true,2.15,7.64,2.36,7.64,2.36,5);
+  run(false,1.45,8,3,7,2,8,3,5);
+  run(true,2.1,7.64,2.36,7.64,2.36,7.64,5);
+  run(false,1.38,2,7,3,8,2,6,3,5);
+  run(true,2.1,7.64,2.36,7.64,2.36,5);
+  run(false,1.35,8,2,7,4,8,2,5);
+  points.push([at+6,5,5]);
   channel(null,points);L.end=x;
   // Cut teeth into the rock. The original clearance remains available at each tip.
   const wall=L.ws[0];
@@ -568,7 +567,7 @@ let levelMusic;
 // A gain node does the fading because iPhones ignore an audio element's volume.
 function fadeMusic(){
  if(!musicGain||!songs[lv]||st!=='play'||dead)return;
- const t=(P.x-4)/S,left=(L.end-P.x)/S;
+ const t=(P.x-4)/(L.speed||S),left=(L.end-P.x)/(L.speed||S);
  musicGain.gain.value=clamp(.15+.85*(t-fadeFrom),0,1)*clamp(left/1.5,0,1);
 }
 function syncMusic(){
@@ -581,7 +580,7 @@ function syncMusic(){
   levelMusic.volume=.55;
   levelMusic.addEventListener('timeupdate',()=>{
    if(!levelMusic.paused&&!levelMusic.seeking&&st==='play'&&!dead){
-    const time=(P.x-4)/S;
+    const time=(P.x-4)/(L.speed||S);
     const ranges=levelMusic.seekable;
     if(ranges.length&&time<=ranges.end(ranges.length-1)&&Math.abs(levelMusic.currentTime-time)>.18){
      levelMusic.currentTime=time;
@@ -596,7 +595,7 @@ function syncMusic(){
   musicGain=a.createGain();
   a.createMediaElementSource(levelMusic).connect(musicGain).connect(a.destination);
  }
- levelMusic.currentTime=fadeFrom=(P.x-4)/S;
+ levelMusic.currentTime=fadeFrom=(P.x-4)/(L.speed||S);
  fadeMusic();
  if(levelMusic.paused)levelMusic.play().catch(()=>{}); // Audio must never block a run.
 }
@@ -702,6 +701,7 @@ function turnWave(target){
  P.waveAngle=target+(P.turnFrom-target)*(1-t)**3;
 }
 function flyStep(){
+ const speed=L.speed||S;
  const ship=P.m==='s',size=sizeOf(P);
  if(ship){
   // Acceleration reverses on release. The nose follows velocity with a short lag.
@@ -715,13 +715,13 @@ function flyStep(){
   P.rot=clamp(P.rot,-Math.asin(Math.min(1,(CE-P.y-.16*size)/((1.38-HULL_BACK)*size))),Math.asin(Math.min(1,(P.y-.16*size)/((1.38-HULL_BACK)*size))));
  }else{
   const slope=waveSlope(P.mini),edge=.15*size;
-  P.vy=(hold?S:-S)*slope;
+  P.vy=(hold?speed:-speed)*slope;
   P.y=clamp(P.y+P.vy*DT,edge,CE-edge);
   // Input changes direction immediately. Only the icon eases through the turn.
-  const target=P.y<=edge||P.y>=CE-edge?0:-Math.atan(P.vy/S);
+  const target=P.y<=edge||P.y>=CE-edge?0:-Math.atan(P.vy/speed);
   turnWave(target);
  }
- P.x+=S*DT;
+ P.x+=speed*DT;
  for(const w of L.ws)if(P.x>w.x0&&P.x<w.x1){
   for(const {x,y,r:radius} of hullPoints()){
    const f=ev(w.F,x),e=ev(w.C,x);
@@ -1112,9 +1112,9 @@ function drawHitboxes(cam,X,Y){
  cx.restore();
 }
 // Stalemate pulse sampled from the bass of the supplied clip at 20 Hz.
-const bass19='12222222322223222222224431001222233232222222222222332222222222323222222222222234321011222232332222222223223222222223232322222322223233244210012223222322222222222224322232233333223222222323232443210112233322322222222232333122122112212232121211222223433222212222223212221222212233222232223222322222222222223322222222322222222222222222232122222223331322222323322324322333332332132222222222222333233333333323222221111000';
+const bass19='1332523333332322234232232222222212222323333333341000000001103520000555556544555553100000444555565556554520000000000026210003444333222233331100001322223333333334333333333333334421001112443433233333333334332333333333333323333333333362100011114443533333222223333322333333333343233333333333444210011134444332333333333344333333333333344333333333333621000111144433243443323343343133333433333432233333333334423333333332444323333334333344334444344333432343344443434443333443433353333333333322111000';
 function inferno(cam){
- const t=(P.x-4)/S,k=Math.floor(t*20),pulse=(+bass19[k]||0)/9;
+ const t=(P.x-4)/(L.speed||S),k=Math.floor(t*20),pulse=(+bass19[k]||0)/9;
  const mod=(v,n)=>((v%n)+n)%n;
  cx.save();
  const sky=cx.createLinearGradient(0,0,0,GY);
