@@ -185,12 +185,12 @@ function build(n){
   x=end;
  };
  if(n===19){
-  // Start in wave. An open runway lets the player choose when to lift off.
-  L.startMode='w';x=4;
+  // A short centered launch gives players a moment to see the first reversal.
+  L.startMode='w';L.startMini=true;x=4;L.launchEnd=x+S*.5;
   L.drop={time:7.2,x:x+S*7.2,speed:19.225};
   L.islands=[];
-  const points=[[0,5,5],[10,5,5],[16,5,2.3]];
-  let at=16,y=5,mini=false;
+  let at=L.launchEnd-x,y=5,mini=true;
+  const points=[[0,5,2.7],[at,5,2.1]];
   // Cross the portal mid-slope. Keeping the same input carries the wave through.
   function run(small,half,...heights){
    if(small!==mini){
@@ -205,12 +205,15 @@ function build(n){
   }
   // A chamber lets the player choose either side of a floating diamond.
   function fork(length,height){
-   points.push([at+5,5,5],[at+length-5,5,5]);
-   L.islands.push({x:x+at+length/2,y:height,w:3,h:1.7});
+   // Pinch both approaches, then follow the upper and lower diamond faces.
+   const mid=at+length/2,w=3.05;
+   points.push([mid-w,height,3.25],[mid,height,4.55],[mid+w,height,3.25]);
+   L.islands.push({x:x+mid,y:height,w,h:2.35});
    at+=length;y=5;points.push([at,y,2.6]);
   }
   function shelf(length,half){at+=length;points.push([at,y,half])}
-  // Staggered climbs and a slow mini descent lead to an open speed gate.
+  // Four quick lifts, then carry the last one through the normal-size portal.
+  run(true,1.43,3.25,6.75,3.25,6.75,3.25,6.75,3.25,5);
   run(false,1.95,8,4,7,2,6,3,5);
   run(true,2.2,8,2,7,4);
   run(false,1.75,2,8,3,6,2,5);
@@ -218,11 +221,11 @@ function build(n){
   shelf(5,2.85);
   // Long dives, then take the high or low line around the first island.
   run(false,1.8,8,2,7,3,8,2,5);
-  fork(22,4.6);
+  fork(22,5);
   run(false,1.7,8,5);
   run(true,2.25,2,8,3);
   run(false,1.75,1.9,6,2,8,4);
-  shelf(7,2.1);
+  shelf(7,2.45);
   run(false,1.6,8,3,7,2,5);
   run(true,2.3,8,2,8,2,5);
   run(false,1.78,8,2,7,3,8,4);
@@ -232,7 +235,7 @@ function build(n){
   run(false,1.55,2,8,4,7,3,5);
   run(true,2.25,8,2,8,4);
   run(false,1.7,2,6,3,8,5);
-  fork(21,5.9);
+  fork(21,5);
   run(false,1.6,2,5);
   run(true,2.25,8,2,8,2,5);
   run(false,1.5,8,3,7,2,8,4,7,2,5);
@@ -637,10 +640,13 @@ function syncMusic(){
 function reset(){
  const point=practice && checkpoints.at(-1);
  P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',mini:false,rot:0,tilt:0};
- if(!point&&L.startMode)enterMode(L.startMode);
+ if(!point&&L.startMode){
+  enterMode(L.startMode,!!L.startMini);
+  if(L.launchEnd)P.y=CE/2;
+ }
  // Rebuild portal flags from position so returning across a portal works in either direction.
  L.pt.forEach(p=>p.d=Number(p.x<=P.x));
- dead=0;tr=P.m==='w'?[[P.x,P.y]]:[];pts=[];buf=0;fade=point?0:1;syncMusic();
+ dead=0;tr=P.m==='w'?[[P.x,P.y]]:[];pts=[];buf=0;fade=point||L.launchEnd?0:1;syncMusic();
 }
 function start(n){GY=n===BONUS?396:480;lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
 // Furthest percent reached on each level, from normal runs only (practice doesn't count).
@@ -750,7 +756,7 @@ function flyStep(){
   P.rot=clamp(P.rot,-Math.asin(Math.min(1,(CE-P.y-.16*size)/((1.38-HULL_BACK)*size))),Math.asin(Math.min(1,(P.y-.16*size)/((1.38-HULL_BACK)*size))));
  }else{
   const slope=waveSlope(P.mini),edge=.15*size;
-  P.vy=(hold?speed:-speed)*slope;
+  P.vy=L.launchEnd&&P.x<L.launchEnd-1e-8?0:(hold?speed:-speed)*slope;
   P.y=clamp(P.y+P.vy*DT,edge,CE-edge);
   // Input changes direction immediately. Only the icon eases through the turn.
   const target=P.y<=edge||P.y>=CE-edge?0:-Math.atan(P.vy/speed);
@@ -1320,7 +1326,7 @@ function draw(dt){
  cx.globalAlpha=1;
  for(const p of L.pt){
   const x=X(p.x);if(x< -50||x>W+50)continue;
-  const label=portalName(p),color=mono?'#ffffff':p.mini?'#ff9ee9':modes[p.m][1],width=label.length>6?92:64;
+  const label=portalName(p),color=mono?'#ffffff':p.mini?'#ff9ee9':modes[p.m][1],width=label.length>6?104:label.length===6?88:64;
   cx.save();cx.fillStyle=color+'22';cx.fillRect(x-10,Y(CE),20,CE*B);
   cx.strokeStyle=color;cx.lineWidth=2;cx.setLineDash([6,7]);cx.strokeRect(x-10,Y(CE),20,CE*B);
   cx.fillStyle=color;cx.fillRect(x-width/2,GY+4,width,22);
