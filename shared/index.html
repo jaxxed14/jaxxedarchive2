@@ -3309,8 +3309,8 @@
 
     // Server time and a private UID record keep each moderator's cooldown independent.
     const bangButton=$("modBang"), bangWait=$("bangWait");
-    const resetBang=twoTap(bangButton,()=>"Flashbang",()=>true,sendModBang,"mod");
-    const resetAdminBang=twoTap($("adminBang"),()=>"Flashbang",()=>true,()=>sendEffect(BANG_SIGNAL,"Flashbang"));
+    const resetBang=twoTap(bangButton,()=>"Flashbang",()=>false,sendModBang,"mod");
+    const resetAdminBang=twoTap($("adminBang"),()=>"Flashbang",()=>false,()=>sendEffect(BANG_SIGNAL,"Flashbang"));
     let bangOff=null, bangTimer=null, bangLast=null, bangBusy=false, bangUid=null;
     function stopBang(){
       if(bangOff)bangOff();

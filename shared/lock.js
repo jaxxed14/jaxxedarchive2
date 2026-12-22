@@ -693,7 +693,6 @@
   }
   function showBang() {
     if (isExempt() || locked || document.hidden || (jsBox && jsBox.style.display==="flex")) return;
-    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // One silent fade. Overlapping events never stack or restart it.
     if (bangOverlay) return;
     var node=bangOverlay=el("sn-flashbang","position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#fff;opacity:0;pointer-events:none;z-index:"+Z+";");
@@ -703,7 +702,7 @@
     function done(){ if (bangOverlay===node) hideBang(); }
     setTimeout(done,1700);
     if (!node.animate) { done();return; }
-    var fade=node.animate([{opacity:0},{opacity:.86,offset:.16},{opacity:0}],{duration:1350,easing:"linear"});
+    var fade=node.animate([{opacity:.86},{opacity:0}],{duration:1350,easing:"linear"});
     fade.onfinish=done;fade.oncancel=done;
   }
 
