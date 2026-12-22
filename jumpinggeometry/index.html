@@ -324,12 +324,14 @@ function shape(c,points,fill,edge){
  c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=2;c.stroke()}
 }
 // Cube is centred on (0,0) and s pixels wide.
-function drawCube(c,s,auto){
+function drawCube(c,s,auto,phase=0){
  const main=MAIN[icon.main]||auto,ink=DETAIL[icon.detail]||'#10131c',u=s/44;
  const box=(x,y,w,h,f=ink)=>{c.fillStyle=f;c.fillRect(x*u,y*u,w*u,h*u)};
  if(STYLES.cube[icon.cube]==='Default'){
-  const k='#000';box(-22,-22,44,44,k);box(-20,-20,40,40,MAIN[icon.main]||'#fff');box(-12,-12,24,24,k);
-  box(-9.5,-9.5,19,19,DETAIL[icon.detail]||(auto==='#8c8c8c'?'#777':'#2168d8'));box(-6,-6,12,12,k);box(-4,-4,8,8,'#ddd');return;
+  const k='#000';box(-22,-22,44,44,k);box(-20,-20,40,40,MAIN[icon.main]||'#fff');
+  c.save();c.translate(0,3*u*Math.sin(phase));
+  box(-12,-12,24,24,k);
+  box(-9.5,-9.5,19,19,DETAIL[icon.detail]||(auto==='#8c8c8c'?'#777':'#2168d8'));box(-6,-6,12,12,k);box(-4,-4,8,8,'#ddd');c.restore();return;
  }
  box(-22,-22,44,44,'#fff');box(-19,-19,38,38,main);
  switch(STYLES.cube[icon.cube]){
@@ -841,17 +843,18 @@ function drawMaw(x,y){
 // Level 20 blocks zip together as they come on the right of the screen and unzip as
 // they leave on the left: half-tile strips slide in from alternating sides.
 // They are whole again well before the cube (at x = 216) reaches them.
-function zipper(x,y,width,height,left,right,paint){
+function zipper(x,y,paint){
+ const left=x,right=x+B;
  const coming=1-clamp((W-left)/(4*B),0,1),going=clamp((150-right)/150,0,1);
  const apart=Math.max(coming,going);
- if(!apart)return paint();
+ if(!apart){cx.globalAlpha=1;return paint()}
  cx.save();
  // Fade quicker than the zip, so the strips can be seen sliding.
  cx.globalAlpha=going?1-going:clamp((W-left)/(1.5*B),0,1);
- for(let i=0;i<height/(B/2);i++){
+ for(let i=0;i<2;i++){
   const off=(i%2?1:-1)*apart*1.5*B;
   cx.save();cx.translate(off,0);
-  cx.beginPath();cx.rect(x-2,y+i*B/2,width+4,B/2);cx.clip();
+  cx.beginPath();cx.rect(x,y+i*B/2,B,B/2);cx.clip();
   paint();cx.restore();
  }
  cx.restore();
@@ -878,7 +881,7 @@ function drawEcho(){
  }
  cx.restore();
 }
-const shade=(top,bottom)=>{const g=cx.createLinearGradient(0,top,0,bottom);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,.12)');return g};
+const shade=(top,bottom,ctx=cx)=>{const g=ctx.createLinearGradient(0,top,0,bottom);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,.12)');return g};
 // White outline, black fading down. (x,y) is the bottom left corner, h the height.
 function spikeArt(x,y,h){
  const g=cx.createLinearGradient(0,y-h,0,y);g.addColorStop(0,'#000');g.addColorStop(.6,'#000');g.addColorStop(1,'rgba(0,0,0,.55)');
@@ -886,12 +889,14 @@ function spikeArt(x,y,h){
  cx.beginPath();cx.moveTo(x+2,y);cx.lineTo(x+B/2,y-h+3);cx.lineTo(x+B-2,y);cx.closePath();cx.fill();cx.stroke();
 }
 // Split across the middle: the top half drops in, the bottom half rises, and they meet.
-function vzip(x,y,width,height,paint){
+const tileLayer=document.createElement('canvas');
+function vzip(x,y,paint){
+ cx.globalAlpha=clamp((W-x)/B,0,1);
  const apart=clamp((x-W+4*B)/(4*B),0,1);
  if(!apart)return paint();
  for(const dir of[-1,1]){
   cx.save();cx.translate(0,dir*apart*6*B);
-  cx.beginPath();cx.rect(x-2,dir<0?y-2:y+height/2,width+4,height/2+2);cx.clip();paint();cx.restore();
+  cx.beginPath();cx.rect(x,dir<0?y:y+B/2,B,B/2);cx.clip();paint();cx.restore();
  }
 }
 // Shown after a death: exactly what the collision code tests.
@@ -985,33 +990,48 @@ function draw(dt){
    // It follows the camera, so it stays in step through pauses and retries.
    cx.globalAlpha=o.hid?clamp(2.5-(o.x-P.x),0,1):o.late?clamp((9-(o.x-P.x))/2,0,1):clamp((W-X(o.x))/((gd?1:4)*B),0,1);
    if(o.t=='b'){
-    const tiles=one=>{for(let i=0;i<o.w;i++)for(let j=0;j<o.h;j++)one(X(o.x+i),Y(o.y+o.h-j))};
-    const paint=()=>tiles((x,y)=>{cx.fillStyle=col(55,22,'#000');cx.fillRect(x,y,B,B);
+    const tiles=one=>{for(let i=0;i<o.w;i++)for(let j=0;j<o.h;j++)one(X(o.x+i),Y(o.y+o.h-j),i,j)};
+    const paint=(x,y)=>{cx.fillStyle=col(55,22,'#000');cx.fillRect(x,y,B,B);
     cx.strokeStyle=col(90,75,'#fff');cx.lineWidth=2;cx.strokeRect(x+1,y+1,B-2,B-2);
-    cx.fillStyle='rgba(255,255,255,.65)';cx.fillRect(x,y,B,3);});
+    cx.fillStyle='rgba(255,255,255,.65)';cx.fillRect(x,y,B,3);};
     if(gd){
      const x=X(o.x),y=Y(o.y+o.h),w=o.w*B,h=o.h*B;
      // Black grid inside white lines. Some structures get gradient blocks along the top.
      const cap=((o.x|0)*7+o.y*3+o.h)%4<2,top=cap?B:0;
-     const edge=(bx,by,bw,bh)=>{cx.strokeStyle='#fff';cx.lineWidth=3;cx.strokeRect(bx+1.5,by+1.5,bw-3,bh-3)};
-     const skin=()=>{
+     const skin=(ctx=cx)=>{
+      const edge=(bx,by,bw,bh)=>{ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(bx+1.5,by+1.5,bw-3,bh-3)};
+
       if(h>top){
        // Small squares: darkest around the edge, lighter further in.
        const c=B/3,nx=o.w*3,ny=Math.round((h-top)/c);
        for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
         const d=Math.min(i,j,nx-1-i,ny-1-j,2);
-        cx.fillStyle=`rgba(0,0,0,${[.95,.62,.4][d]})`;cx.fillRect(x+i*c,y+top+j*c,c,c);
+        ctx.fillStyle=`rgba(0,0,0,${[.95,.62,.4][d]})`;ctx.fillRect(x+i*c,y+top+j*c,c,c);
        }
-       cx.fillStyle='rgba(255,255,255,.35)';
-       for(let i=B/3;i<w-1;i+=B/3)cx.fillRect(x+i-.75,y+top,1.5,h-top);
-       for(let i=B/3;i<h-top-1;i+=B/3)cx.fillRect(x,y+top+i-.75,w,1.5);
+       ctx.fillStyle='rgba(255,255,255,.35)';
+       for(let i=B/3;i<w-1;i+=B/3)ctx.fillRect(x+i-.75,y+top,1.5,h-top);
+       for(let i=B/3;i<h-top-1;i+=B/3)ctx.fillRect(x,y+top+i-.75,w,1.5);
        edge(x,y+top,w,h-top);
       }
-      if(cap)for(let i=0;i<o.w;i++){const tx=x+i*B;cx.fillStyle=shade(y,y+B);cx.fillRect(tx,y,B,B);edge(tx,y,B,B)}
+      if(cap)for(let i=0;i<o.w;i++){const tx=x+i*B;ctx.fillStyle=shade(y,y+B,ctx);ctx.fillRect(tx,y,B,B);edge(tx,y,B,B)}
      };
-     if(o.late||o.hid)skin();else vzip(x,y,w,h,skin);
+     if(o.late||o.hid||x+w<=W-3*B)skin();
+     else {
+      // Draw the pattern once, then move each tile independently.
+      if(tileLayer.width<w||tileLayer.height<h){
+       tileLayer.width=Math.max(tileLayer.width,w);
+       tileLayer.height=Math.max(tileLayer.height,h);
+      }
+      const ctx=tileLayer.getContext('2d');
+      ctx.clearRect(0,0,w,h);
+      ctx.save();ctx.translate(-x,-y);skin(ctx);ctx.restore();
+      tiles((tx,ty,i,j)=>{
+       if(tx<W&&tx+B>0)vzip(tx,ty,()=>cx.drawImage(tileLayer,i*B,j*B,B,B,tx,ty,B,B));
+      });
+     }
     }
-    else if(mono)zipper(X(o.x),Y(o.y+o.h),o.w*B,o.h*B,X(o.x),X(o.x+o.w),paint);else paint();
+    else if(mono)tiles((x,y)=>{if(x<W&&x+B>0)zipper(x,y,()=>paint(x,y))});
+    else tiles(paint);
    }
    else spikeArt(X(o.x),Y(o.y),B);}}
  cx.globalAlpha=1;
@@ -1050,7 +1070,7 @@ function draw(dt){
   }else if(P.m==='w'){
    cx.translate(X(P.x),Y(P.y));cx.rotate(P.rot);drawWave(cx);
   }else{
-   cx.translate(X(P.x),Y(P.y+HALF));cx.rotate(P.rot+P.tilt);drawCube(cx,B,mono?'#8c8c8c':`hsl(${hue},95%,62%)`);
+   cx.translate(X(P.x),Y(P.y+HALF));cx.rotate(P.rot+P.tilt);drawCube(cx,B,mono?'#8c8c8c':`hsl(${hue},95%,62%)`,(P.x-4)*4/S);
   }
   cx.restore()
  }
