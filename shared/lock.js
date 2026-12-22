@@ -677,6 +677,36 @@
   var fxGuestListed=false;
   var soundBaseline = false, lastSoundId = null;
 
+  // Admins use the existing audience-aware effect channel. Moderators have
+  // a separate timestamp-only signal so they never need general sound access.
+  var bangSeen=null, bangReady=false, bangOverlay=null;
+  function gotBang(value) {
+    if (!bangReady) { bangReady=true; bangSeen=value; return; }
+    if (typeof value!=="number" || value<=bangSeen) return;
+    bangSeen=value;
+    if (Math.abs(Date.now()+serverOffset-value)<10000) showBang();
+  }
+  function hideBang() {
+    var node=bangOverlay;
+    bangOverlay=null;
+    if (node && node.parentNode) node.parentNode.removeChild(node);
+  }
+  function showBang() {
+    if (isExempt() || locked || document.hidden || (jsBox && jsBox.style.display==="flex")) return;
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // One silent fade. Overlapping events never stack or restart it.
+    if (bangOverlay) return;
+    var node=bangOverlay=el("sn-flashbang","position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#fff;opacity:0;pointer-events:none;z-index:"+Z+";");
+    node.setAttribute("aria-hidden","true");
+    root().appendChild(node);
+    try { node.setAttribute("popover","manual"); node.showPopover(); } catch(e) { node.removeAttribute("popover"); }
+    function done(){ if (bangOverlay===node) hideBang(); }
+    setTimeout(done,1700);
+    if (!node.animate) { done();return; }
+    var fade=node.animate([{opacity:0},{opacity:.86,offset:.16},{opacity:0}],{duration:1350,easing:"linear"});
+    fade.onfinish=done;fade.oncancel=done;
+  }
+
   function gotSound(v) {
     var id = v && typeof v === "object" && typeof v.id === "number" ? v.id : null;
     dbg("sound", v ? JSON.stringify(v) : "(none)");
@@ -691,12 +721,14 @@
     if (!v.file) { stopSound(); return; }                                   // "Stop sound" was pressed
     if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
     if (v.file === GLITCH_SIGNAL) { glitchStart(id); return; }              // silent: a sound that's playing carries on
+    if (v.file === "__flashbang__.mp3") { showBang(); return; }
     if (v.file === BLINK_SIGNAL) { blinkStart(); return; }                  // silent too
     if (String(v.file).indexOf(FLASH_SIGNAL) === 0) { flashStart(String(v.file)); return; }   // silent too
     playSound(v.file);
   }
 
   function stopSound() {
+    hideBang();
     jsStop();                                                               // also pauses the audio
     glitchStop();
     blinkStop();
@@ -2062,6 +2094,7 @@
     lastCheck = t;
     var answers = [restGet("message/public", gotMessage), restGet("sound/public", gotSound), restGet("poll/public", gotPoll)];
     restGet("boost/public", gotBoost);
+    restGet("flashbang/event", gotBang);
     // the loading screen waits for the first answers, so a locked site is already locked when it goes away
     if (!loadSig.status) Promise.all(answers).then(function () { loadSignal("status"); });
   }
@@ -2112,6 +2145,7 @@
     watch("message/public", gotMessage);
     watch("poll/public", gotPoll);
     watch("sound/public", gotSound);
+    watch("flashbang/event", gotBang);
     watch("boost/public", gotBoost);
     onReady(startPresence);
   }

@@ -877,7 +877,11 @@
 
       <!-- MESSAGE: what's showing now, a new message or poll, recent messages -->
       <section class="tabPane" id="pane-message" role="tabpanel" aria-labelledby="tab-message">
-        <div id="roleBadge" class="hidden">Moderator access: notifications and live traffic only.</div>
+        <div id="roleBadge" class="hidden">Moderator access includes messages, polls, live traffic and one flashbang every 30 minutes.
+          <button id="modBang" class="fx" type="button" style="margin-top:10px;width:100%" disabled>
+            <span class="fxIcon" aria-hidden="true">&#9728;</span><span class="fxText"><b>Flashbang</b><small id="bangWait">Checking availability…</small></span>
+          </button>
+        </div>
 
         <div class="block">
           <h2>On screen now</h2>
@@ -957,6 +961,7 @@
                 <span aria-hidden="true"></span><b id="glitchRepeatText">Loop off</b>
               </button>
             </div>
+            <button id="adminBang" class="fx" type="button"><span class="fxIcon" aria-hidden="true">&#9728;</span><span class="fxText"><b>Flashbang</b><small>Brief white fade · No cooldown</small></span></button>
             <button id="blinkBtn" class="fx" type="button"><span class="fxIcon">&#128065;&#65039;</span><span class="fxText"><b>Blink</b><small>The screen shuts like an eye</small></span></button>
             <button id="blurBtn" class="fx" type="button"><span class="fxIcon">&#127787;&#65039;</span><span class="fxText"><b id="blurLabel">Blur screens</b><small id="blurSub">Fades to blurry over 1 second</small></span></button>
             <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b id="discoLabel">Disco</b><small id="discoSub">Strobing party colors until you stop it</small></span></button>
@@ -1183,7 +1188,7 @@
           </details>
           <details class="more">
             <summary>What moderators can do</summary>
-            <p>Moderators see <b>Message</b> and <b>Traffic</b>. They can send a notification or poll (one every 2 minutes) and clear what is showing. They can't use the effects, sounds, loading sentences or clearing of traffic.</p>
+            <p>Moderators see <b>Message</b> and <b>Traffic</b>. They can send a notification or poll (one every 2 minutes) and clear what is showing. Each moderator can send one flashbang to everyone every 30 minutes. Other effects, sounds, loading sentences and clearing traffic are admin-only.</p>
           </details>
         </div>
 
@@ -1230,6 +1235,7 @@
 
   // Same idea for the blink: the screen shuts like an eye and opens again. Must match lock.js.
   const BLINK_SIGNAL = "__blink__.mp3";
+  const BANG_SIGNAL = "__flashbang__.mp3";
 
   // Image flash: "__flash__/cat.png.mp3" makes pages flash the picture cat.png from the "flashes"
   // folder (the one next to "shared"). Must match lock.js.
@@ -2144,7 +2150,7 @@
       }
 
       if (!v.file) { audio.pause(); jump.stop(); tellParentStop(); return; }  // admin pressed Stop
-      if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL || String(v.file).startsWith(FLASH_SIGNAL)) return;  // visual only, and lock.js on the page shows it
+      if (v.file === GLITCH_SIGNAL || v.file === BLINK_SIGNAL || v.file === BANG_SIGNAL || String(v.file).startsWith(FLASH_SIGNAL)) return;  // visual only, and lock.js on the page shows it
       if (Date.now() - id > SOUND_MAX_AGE_MS) { dbg("last sound", "skipped (too old)"); return; }
       const url = soundUrl(v.file);
       if (!url) { dbg("last sound", "skipped (bad file path)"); return; }
@@ -2229,7 +2235,7 @@
     const soundSearch = $("soundSearch");
     let allSounds = []; // every audio file found in the sounds folder (the search filters this list)
     let key = null; // set once signed in
-    let role = null; // "admin" (everything) or "mod" (notifications + live traffic only)
+    let role = null; // "admin" (everything) or "mod" (notifications, flashbang + live traffic)
     let owner = false; // true only for the owner's own account. Admins get every tab but can't change accounts.
     let stopTraffic = null; // call this to stop watching live traffic
     let stopVisits = null;  // call this to stop watching recent traffic
@@ -2344,6 +2350,7 @@
       $("clearTraffic").classList.toggle("hidden", !isAdmin);   // moderators can't clear traffic
       $("roleBadge").classList.toggle("hidden", role !== "mod");
       updateSendCooldown();
+      watchBang();
     }
 
     function signOut() {
@@ -2351,6 +2358,7 @@
       authApi.signOut(auth).catch(() => {});
       key = null;
       role = null;
+      stopBang();
       owner = false;
       fxReset();
       clearReview();
@@ -3279,7 +3287,7 @@
     // Buttons that are easy to hit by accident ask for a second tap: the first one turns the button red and
     // says "Tap again to confirm", and it goes back to normal after 3 seconds. needsConfirm() can say a
     // press doesn't need it (unlocking is always one tap). Returns a function that puts the label back.
-    function twoTap(btn, idleText, needsConfirm, run) {
+    function twoTap(btn, idleText, needsConfirm, run, allowedRole="admin") {
       const label = btn.querySelector("b");
       let timer = null;
       const reset = () => {
@@ -3289,7 +3297,7 @@
         label.textContent = idleText();
       };
       btn.addEventListener("click", () => {
-        if (role !== "admin") return;
+        if (role !== allowedRole || btn.disabled) return;
         if (btn.classList.contains("armed")) { reset(); run(); return; }
         if (!needsConfirm()) { run(); return; }
         btn.classList.add("armed");
@@ -3297,6 +3305,54 @@
         timer = setTimeout(reset, 3000);
       });
       return reset;
+    }
+
+    // Server time and a private UID record keep each moderator's cooldown independent.
+    const bangButton=$("modBang"), bangWait=$("bangWait");
+    const resetBang=twoTap(bangButton,()=>"Flashbang",()=>true,sendModBang,"mod");
+    const resetAdminBang=twoTap($("adminBang"),()=>"Flashbang",()=>true,()=>sendEffect(BANG_SIGNAL,"Flashbang"));
+    let bangOff=null, bangTimer=null, bangLast=null, bangBusy=false, bangUid=null;
+    function stopBang(){
+      if(bangOff)bangOff();
+      bangOff=null;clearInterval(bangTimer);bangTimer=null;
+      bangUid=null;bangLast=null;bangBusy=false;bangButton.disabled=true;
+      resetBang();resetAdminBang();
+    }
+    function renderBang(){
+      const left=bangLast===null?0:Math.max(0,bangLast+1800000-serverNow());
+      bangButton.disabled=role!=="mod"||bangLast===null||bangBusy||left>0;
+      if(bangButton.disabled)resetBang();
+      bangWait.textContent=bangBusy?"Sending…":bangLast===null?"Checking availability…":
+        left?"Ready in "+formatWait(left):"Send to everyone · Brief white fade";
+      if(left&&!bangTimer)bangTimer=setInterval(renderBang,500);
+      if(!left&&bangTimer){clearInterval(bangTimer);bangTimer=null}
+    }
+    function watchBang(){
+      stopBang();
+      if(role!=="mod")return;
+      const uid=bangUid=auth.currentUser.uid;
+      renderBang();
+      bangOff=onValue(ref(db,"flashbang/times/"+uid),snap=>{
+        if(uid!==bangUid)return;
+        bangLast=Number(snap.val())||0;renderBang();
+      },()=>{
+        if(uid!==bangUid)return;
+        stopBang();bangWait.textContent="Unavailable · Reload to retry";
+      });
+    }
+    async function sendModBang(){
+      const uid=bangUid;
+      if(!uid||role!=="mod"||uid!==auth.currentUser?.uid||bangButton.disabled)return;
+      bangBusy=true;renderBang();
+      try{
+        goOnline(db);
+        await update(ref(db,"flashbang"),{event:serverTimestamp(),["times/"+uid]:serverTimestamp()});
+        if(uid===bangUid)setStatus("Flashbang sent to everyone.","ok");
+      }catch(e){
+        if(uid===bangUid)setStatus(isDenied(e)?"Flashbang unavailable. Check the cooldown or your access.":"Flashbang failed. Check your connection.","err");
+      }finally{
+        if(uid===bangUid){bangBusy=false;renderBang()}
+      }
     }
 
     const lockReset = twoTap($("lockBtn"),()=>isLocked()?"Unlock screens":"Lock screens",
