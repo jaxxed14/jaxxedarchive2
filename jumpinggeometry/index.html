@@ -312,7 +312,7 @@ function build(n){
 /* ---------- player icons ---------- */
 // 'Auto' (colour 0) keeps the original look: the cube matches the level, the ship is orange, the wave cyan.
 const ICON_KEY='cubedash_icon';
-const STYLES={cube:['Default','Visor','Cross','Target','Grin','Gem','Classic'],ship:['Classic','Dart','Saucer'],wave:['Arrow','Diamond','Comet']};
+const STYLES={cube:['Default','Visor','Cross','Target','Grin','Gem','Classic'],ship:['Default','Dart','Saucer','Classic'],wave:['Default','Diamond','Comet','Arrow']};
 const MAIN=[0,'#a4ff81','#63edff','#4d7cff','#b06bff','#ff6bc1','#ff4d5e','#ff9154','#ffe14d','#ffffff'];
 const DETAIL=[0,'#ffffff','#a4ff81','#63edff','#b06bff','#ff6bc1','#ff4d5e','#ffe14d'];
 const icon={cube:0,ship:0,wave:0,main:0,detail:0};
@@ -359,6 +359,18 @@ function drawShip(c,thrust){
  const hull=(points,fill,edge)=>shape(c,points.map(([x,y])=>[x*B,y*B]),fill,edge);
  hull([[HULL_BACK,-.12],[HULL_BACK-(thrust?.62:.24),0],[HULL_BACK,.12]],thrust?'#fff3a0':'#ff8652');
  const style=STYLES.ship[icon.ship];
+ if(style==='Default'){
+  // The exhaust starts at HULL_BACK. The narrow nose ends at the last collision sample.
+  const body=MAIN[icon.main]||'#b2b2b2',fin=DETAIL[icon.detail]||'#fff';
+  c.save();c.lineJoin='round';
+  const plate=(points,color=body)=>hull(points,color,'#070707');
+  plate([[HULL_BACK,-.10],[.30,-.10],[.30,.10],[HULL_BACK,.10]]);
+  plate([[.25,-.19],[.48,-.10],[.48,.17],[.25,.26]]);
+  plate([[.47,-.06],[.87,-.06],[.87,.22],[.47,.22]]);
+  plate([[.87,-.10],[1.20,-.04],[1.20,.12],[.87,.22]]);
+  plate([[.35,-.27],[.44,-.27],[.44,-.13],[1.06,-.08],[1.06,0],[.35,0]],fin);
+  c.restore();return;
+ }
  if(style==='Dart'){
   hull([[HULL_BACK,-.3],[1.38,.02],[HULL_BACK,.3]],main,'#fff');
   hull([[.4,-.08],[.88,.02],[.4,.12]],wing);
@@ -378,6 +390,26 @@ function drawWave(c){
  const main=MAIN[icon.main]||'#efffff',edge=DETAIL[icon.detail]||'#30daf9';
  const form=points=>shape(c,points.map(([x,y])=>[x*B,y*B]),main,edge);
  const style=STYLES.wave[icon.wave];
+ if(style==='Default'){
+  // Draw nose-up in reference coordinates, then turn to face the direction of travel.
+  const body=MAIN[icon.main]||'#aeaeae',inset=DETAIL[icon.detail]||'#fff';
+  c.save();c.rotate(Math.PI/2);c.scale(B*.28/104,B*.36/124);c.translate(0,-76);
+  c.lineJoin='round';c.strokeStyle='#050505';c.lineWidth=5;
+  const paint=color=>{c.fillStyle=color;c.fill();c.stroke()};
+  for(const x of [-29,29]){
+   c.beginPath();c.rect(x-5,2.5,10,17);paint('#d3d3d3');
+   c.beginPath();c.rect(x-8,16,16,24);paint(inset);
+  }
+  c.beginPath();c.moveTo(-5,10);c.quadraticCurveTo(0,4,5,10);
+  c.lineTo(31,38);c.quadraticCurveTo(38,38,41,31);
+  c.quadraticCurveTo(50,41,50,64);c.lineTo(50,72);
+  c.bezierCurveTo(50,100,28,121.5,0,121.5);
+  c.bezierCurveTo(-28,121.5,-50,100,-50,72);c.lineTo(-50,64);
+  c.quadraticCurveTo(-50,41,-41,31);c.quadraticCurveTo(-38,38,-31,38);
+  c.closePath();paint(body);
+  c.beginPath();c.arc(0,71,32,0,2*Math.PI);paint(inset);
+  c.restore();return;
+ }
  if(style==='Diamond')form([[.49,0],[.17,-.22],[-.14,0],[.17,.22]]);
  else if(style==='Comet'){c.beginPath();c.arc(.07*B,0,.21*B,0,7);c.fillStyle=main;c.fill();c.strokeStyle=edge;c.lineWidth=2;c.stroke()}
  else form([[.49,0],[-.14,-.23],[-.04,0],[-.14,.23]]);
