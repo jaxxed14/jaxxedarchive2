@@ -98,9 +98,17 @@ const flights=['',
  '','','','s','s','','ss','w','w','s',
  'sw','ww','','ws','ss','ww','sws','wsw'
 ];
+const MINI_SCALE=.6;
+const sizeOf=p=>p.mini?MINI_SCALE:1;
+const waveSlope=mini=>mini?2:1;
+const portalName=p=>p.sizeOnly?(p.mini?'MINI':'NORMAL'):(p.mini?'MINI ':'')+modes[p.m][0];
 function modeLabel(n){
  if(n===FINAL)return '17s · all modes';
  if(n===19)return 'Wave challenge';
+ if(n===13)return 'cube · mini cube';
+ if(n===10||n===15)return 'cube · mini ship';
+ if(n===12||n===16)return 'cube · wave · mini wave';
+ if(n===18)return 'all modes · mini wave';
  const route=flights[n];
  return ['cube',...(route.includes('s')?['ship']:[]),...(route.includes('w')?['wave']:[])].join(' · ');
 }
@@ -176,22 +184,26 @@ function build(n){
   // Start in wave. An open runway lets the player choose when to lift off.
   L.startMode='w';x=4;
   const points=[[0,5,5],[9,5,5],[15,5,1.45]];
-  let at=15,y=5;
+  let at=15,y=5,mini=false;
+  function resize(on){
+   mini=on;
+   L.pt.push({x:x+at,m:'w',sizeOnly:true,mini});
+  }
   // Each diagonal follows the wave's exact speed. Flat sections require tapping.
   function turns(half,...heights){
    for(const next of heights){
-    at+=Math.abs(next-y);y=next;points.push([at,y,half]);
+    at+=Math.abs(next-y)/waveSlope(mini);y=next;points.push([at,y,half]);
    }
   }
   function straight(length,half){at+=length;points.push([at,y,half])}
   turns(1.15,8,3,6,2,7,4,8,5);
-  straight(7,1);
+  straight(7,1.2);resize(true);
   turns(.96,2,8,5,7,3,6,2,5,3,8,4);
-  straight(9,.89);
+  resize(false);straight(9,.89);
   turns(.88,7,5,8,2,6,4,7,3,5,2,8,5);
-  straight(10,.81);
+  straight(10,.88);resize(true);
   turns(.82,3,7,5,8,4,6,2,7,3,8,2,5);
-  straight(8,.76);
+  resize(false);straight(8,.76);
   turns(.78,8,2,6,4,7,5,8,3,6,2,8,5);
   straight(6,.72);
   turns(.75,2,7,4,8,2,5);
@@ -243,19 +255,20 @@ function build(n){
    F.push([x+i,center-half]);C.push([x+i,center+half]);
   }
   F.push([end-1,0],[end,0]);C.push([end-1,CE],[end,CE]);
-  L.ws.push({x0:x,x1:end,F,C});L.pt.push({x:x+2,m:'s'});
+  L.ws.push({x0:x,x1:end,F,C});L.pt.push({x:x+2,m:'s',mini:n===10||n===15});
   x=end;L.pt.push({x,m:'c'});x+=10;
  };
- const wave=()=>{ // corridor walls are polylines that rise/fall at exactly 45 degrees (the wave's own slope)
+ const wave=mini=>{
+  const slope=waveSlope(mini);
   const g=lp(6.5,3),h=g/2,F=[[x,0],[x+6,0]],C=[[x,CE],[x+6,CE]],xe=x+wl-8;
   let c=5,xx=x+12,dir=r()<.5?1:-1;
   F.push([xx,c-h]);C.push([xx,c+h]);
   while(xx<xe-.01){
    let rl=Math.max(2,Math.round(lp(7,2)+r()*2-1)),av=dir>0?CE-h-c:c-h;
    if(av<1){dir=-dir;av=dir>0?CE-h-c:c-h}
-   rl=Math.min(rl,av,xe-xx);xx+=rl;c+=dir*rl;F.push([xx,c-h]);C.push([xx,c+h]);dir=-dir}
+   rl=Math.min(rl,av,(xe-xx)*slope);xx+=rl/slope;c+=dir*rl;F.push([xx,c-h]);C.push([xx,c+h]);dir=-dir}
   F.push([xe+6,0],[x+wl,0]);C.push([xe+6,CE],[x+wl,CE]);
-  L.ws.push({x0:x,x1:x+wl,F,C});L.pt.push({x:x+2,m:'w'});
+  L.ws.push({x0:x,x1:x+wl,F,C});L.pt.push({x:x+2,m:'w',mini});
   x+=wl;L.pt.push({x:x,m:'c'});x+=8};
  if(n===BONUS){
   // Seven continuous one-minute passages, cube only.
@@ -344,8 +357,16 @@ function build(n){
   add('s',14);x=23;x+=patterns.steps()+8;
   x+=patterns.bridge();L.end=x+9;return L;
  }
+ if(n===13){
+  // A low course for the shorter mini jump, with flat ground at both gates.
+  L.pt.push({x:11,m:'c',sizeOnly:true,mini:true});
+  for(let i=0;i<3;i++){
+   block(0,3,1);gap(3,2);block(5,3,1);spike(11);x+=17;
+  }
+  L.pt.push({x,m:'c',sizeOnly:true,mini:false});x+=8;
+ }
  let e=18+cs;
- for(let i=0;i<nw;i++){cube(e);if(route[i]==='s')ship();else wave();e=x+cs}
+ for(let i=0;i<nw;i++){cube(e);if(route[i]==='s')ship();else wave((n===12||n===16||n===18)&&i===nw-1);e=x+cs}
  cube(e);L.end=x+4;return L}
 
 /* ---------- player icons ---------- */
@@ -554,7 +575,7 @@ function syncMusic(){
 }
 function reset(){
  const point=practice && checkpoints.at(-1);
- P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',rot:0,tilt:0};
+ P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',mini:false,rot:0,tilt:0};
  if(!point&&L.startMode)enterMode(L.startMode);
  // Rebuild portal flags from position so returning across a portal works in either direction.
  L.pt.forEach(p=>p.d=Number(p.x<=P.x));
@@ -575,7 +596,7 @@ function recordBest(percent){
  return percent;
 }
 function die(){if(dead)return;dead=1;newBest=recordBest(Math.min(99,Math.floor((P.x-4)/(L.end-4)*100)));if(newBest)sync();syncMusic();deathSound();dt0=1.2;att++;
- for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF:0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
+ for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF*sizeOf(P):0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
 const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
 // Hitbox numbers. The collisions and the after-death outlines both read these.
 // Spike: the cube dies if its centre is within SPIKE_REACH of the spike's centre, below SPIKE_TOP.
@@ -586,32 +607,38 @@ const SPIKE_REACH=.63,SPIKE_TOP=.46,PIT_LIP=.12;
 // and the block's top is still under the small square, the cube is moved up onto it.
 const CORE=.15;
 // The cube uses a bottom coordinate, flying modes use the center line.
-function enterMode(m){
- const center=P.y+(P.m==='c'?HALF:0);
+function crossPortal(p){
+ if(p.sizeOnly){P.mini=p.mini;return}
+ enterMode(p.m,!!p.mini);
+}
+function enterMode(m,mini=false){
+ const center=P.y+(P.m==='c'?HALF*sizeOf(P):0);
+ P.mini=mini;
  P.m=m;P.rot=0;P.tilt=0;P.vy=0;P.g=0;buf=0;tr=[];
- P.y=m==='c'?Math.max(0,center-HALF):center;
+ P.y=m==='c'?Math.max(0,center-HALF*sizeOf(P)):center;
  if(m==='w')tr.push([P.x,P.y]);
 }
 function cubeStep(){
+ const size=sizeOf(P),half=HALF*size,core=CORE*size,jump=P.mini ? .78 : 1;
  // Decay only the visual offset, including during a buffered jump.
  P.tilt*=Math.exp(-36*DT);
  if(Math.abs(P.tilt)<.0005)P.tilt=0;
- if((hold||buf>0)&&P.g){P.vy=V0;buf=0;P.g=0}
+ if((hold||buf>0)&&P.g){P.vy=V0*jump;buf=0;P.g=0}
  const oldY=P.y;
  P.y+=P.vy*DT-G*DT*DT/2;P.vy-=G*DT;P.x+=S*DT;P.g=0;
  let floor=0;
  for(const o of near()){
   if(o.fake)continue;
   if(o.t==='v'){
-   if(P.x>o.x+PIT_LIP&&P.x<o.x+o.w-PIT_LIP&&P.y<=0)return die();
+   if(P.x>o.x+(PIT_LIP*size)&&P.x<o.x+o.w-(PIT_LIP*size)&&P.y<=0)return die();
   }else if(o.t==='s'){
    // The spike's dangerous core is narrower than its base.
-   if(Math.abs(P.x-o.x-.5)<SPIKE_REACH&&P.y<o.y+SPIKE_TOP&&P.y+1>o.y) return die();
-  }else if(P.x+HALF>o.x&&P.x-HALF<o.x+o.w&&P.y<o.y+o.h&&P.y+1>o.y){
-   const top=o.y+o.h,mid=P.y+HALF;
-   if(P.x+CORE>o.x&&P.x-CORE<o.x+o.w&&mid-CORE<top&&mid+CORE>o.y)return die();
+   if(Math.abs(P.x-o.x-.5)<SPIKE_REACH*size&&P.y<o.y+SPIKE_TOP*size&&P.y+size>o.y) return die();
+  }else if(P.x+half>o.x&&P.x-half<o.x+o.w&&P.y<o.y+o.h&&P.y+size>o.y){
+   const top=o.y+o.h,mid=P.y+half;
+   if(P.x+core>o.x&&P.x-core<o.x+o.w&&mid-core<top&&mid+core>o.y)return die();
    // Landing: either it came from above, or it clipped the edge low enough to be moved up.
-   if(P.vy<=0&&(oldY>=top-1e-7||mid-CORE>=top))floor=Math.max(floor,top);
+   if(P.vy<=0&&(oldY>=top-1e-7||mid-core>=top))floor=Math.max(floor,top);
   }
  }
  if(P.y<=floor+1e-7){
@@ -619,36 +646,38 @@ function cubeStep(){
   const flat=Math.round(P.rot/HP)*HP;
   P.tilt+=P.rot-flat;
   P.rot=flat;
- }else P.rot+=Math.PI*DT/AIR;
+ }else P.rot+=Math.PI*DT/(AIR*jump);
 }
 const SHIP_TAIL=.64;
 // The ship and wave are tested at three points. Each reaches r tiles up and down.
 function hullPoints(){
- const ship=P.m==='s';
+ const ship=P.m==='s',size=sizeOf(P);
  return[0,1,2].map(i=>{
   // Sample along the pitched hull from the fixed exhaust to the nose.
-  const along=.12+i*.54;
-  return{x:ship?P.x-SHIP_TAIL+along*Math.cos(P.rot):P.x+(i-1)*.14,
+  const along=(.12+i*.54)*size;
+  return{x:ship?P.x-SHIP_TAIL*size+along*Math.cos(P.rot):P.x+(i-1)*.14*size,
          y:ship?P.y-along*Math.sin(P.rot):P.y,
-         r:ship?(i===1?.29:.16):.14};
+         r:size*(ship?(i===1?.29:.16):.14)};
  });
 }
 function flyStep(){
- const ship=P.m==='s';
+ const ship=P.m==='s',size=sizeOf(P);
  if(ship){
   // Acceleration reverses on release. The nose follows velocity with a short lag.
   // Less downward pull and a quicker recovery when the engine fires.
-  P.vy=clamp(P.vy+(hold?39:-22)*DT,-8.4,9.6);
+  P.vy=clamp(P.vy+(hold?39:-22)*DT/(P.mini ? .8 : 1),-8.4,9.6);
   P.y+=P.vy*DT;
-  if(P.y<=.34||P.y>=CE-.34){P.y=clamp(P.y,.34,CE-.34);P.vy=0}
+  if(P.y<=.34*size||P.y>=CE-.34*size){P.y=clamp(P.y,.34*size,CE-.34*size);P.vy=0}
   const pitch=-Math.atan2(P.vy,S)*.88;
   P.rot+=(pitch-P.rot)*(1-Math.exp(-20*DT));
   // Keep the tilted nose clear of the flat floor and ceiling.
-  P.rot=clamp(P.rot,-Math.asin(Math.min(1,(CE-P.y-.16)/1.38)),Math.asin(Math.min(1,(P.y-.16)/1.38)));
+  P.rot=clamp(P.rot,-Math.asin(Math.min(1,(CE-P.y-.16*size)/(1.38*size))),Math.asin(Math.min(1,(P.y-.16*size)/(1.38*size))));
  }else{
-  P.vy=hold?S:-S;P.y=clamp(P.y+P.vy*DT,.15,CE-.15);
-  // Only the icon turns gradually. Velocity and trail change on this tick.
-  const target=P.y<=.15||P.y>=CE-.15?0:hold?-HP/2:HP/2;
+  const slope=waveSlope(P.mini),edge=.15*size;
+  P.vy=(hold?S:-S)*slope;
+  P.y=clamp(P.y+P.vy*DT,edge,CE-edge);
+  // Input changes direction immediately. Only the icon eases through the turn.
+  const target=P.y<=edge||P.y>=CE-edge?0:-Math.atan(P.vy/S);
   P.rot+=(target-P.rot)*(1-Math.exp(-36*DT));
  }
  P.x+=S*DT;
@@ -660,15 +689,15 @@ function flyStep(){
  }
  // Sample in simulation time so corners stay crisp even between display frames.
  // The ship's trail starts from its flame, at the back of the hull.
- const back=ship?SHIP_TAIL-HULL_BACK*Math.cos(P.rot):0;
- tr.push([P.x-back,ship?P.y-HULL_BACK*Math.sin(P.rot):P.y]);
+ const back=ship?SHIP_TAIL*size-HULL_BACK*size*Math.cos(P.rot):0;
+ tr.push([P.x-back,ship?P.y-HULL_BACK*size*Math.sin(P.rot):P.y]);
  if(tr.length>(ship?78:170))tr.shift();
 }
 function step(){
  if(buf>0)buf-=DT;
  if(P.m==='c')cubeStep();else flyStep();
  if(dead)return;
- for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;enterMode(p.m)}
+ for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;crossPortal(p)}
  if(P.x>=L.end){
   if(practice)return pauseRun(true);
   st='win';syncMusic();winSound();recordBest(100);if(lv<FINAL&&prog<lv+1)prog=lv+1;save();sync()
@@ -986,6 +1015,7 @@ function vzip(x,y,paint){
 // Green = you (spikes and landing), small blue square = the part of the cube that dies on a block,
 // red = kills you, blue = solid.
 function drawHitboxes(cam,X,Y){
+ const scale=sizeOf(P);
  cx.save();cx.lineWidth=2;cx.lineJoin='miter';
  const box=(x,y,w,h,color)=>{cx.strokeStyle=color;cx.strokeRect(X(x),Y(y+h),w*B,h*B)};
  const line=(x1,y1,x2,y2,color)=>{cx.strokeStyle=color;cx.beginPath();cx.moveTo(X(x1),Y(y1));cx.lineTo(X(x2),Y(y2));cx.stroke()};
@@ -993,10 +1023,10 @@ function drawHitboxes(cam,X,Y){
  for(let c=Math.max(0,Math.floor(cam));c<cam+W/B+1;c++)for(const o of L.bk[c]||[]){
   if(o.fake||seen.has(o))continue;seen.add(o);
   if(o.t==='b')box(o.x,o.y,o.w,o.h,'#3da5ff');
-  // Against the cube's 1-tile box, this small box gives the same hits as SPIKE_REACH.
-  else if(o.t==='s')box(o.x+.5-(SPIKE_REACH-HALF),o.y,2*(SPIKE_REACH-HALF),SPIKE_TOP,'#ff3b4f');
+  // Against the cube's current box, this small box gives the same hits as SPIKE_REACH.
+  else if(o.t==='s')box(o.x+.5-(SPIKE_REACH-HALF)*scale,o.y,2*(SPIKE_REACH-HALF)*scale,SPIKE_TOP*scale,'#ff3b4f');
   // Pits are tested against the middle of the cube's bottom edge (the dot).
-  else line(o.x+PIT_LIP,0,o.x+o.w-PIT_LIP,0,'#ff3b4f');
+  else line(o.x+PIT_LIP*scale,0,o.x+o.w-PIT_LIP*scale,0,'#ff3b4f');
  }
  for(const w of L.ws){
   if(X(w.x1)<0||X(w.x0)>W)continue;
@@ -1007,8 +1037,9 @@ function drawHitboxes(cam,X,Y){
    }
  }
  if(P.m==='c'){
-  box(P.x-HALF,P.y,1,1,'#3dff6e');
-  box(P.x-CORE,P.y+HALF-CORE,2*CORE,2*CORE,'#3da5ff');
+  const size=sizeOf(P),half=HALF*size,core=CORE*size;
+  box(P.x-half,P.y,size,size,'#3dff6e');
+  box(P.x-core,P.y+half-core,2*core,2*core,'#3da5ff');
   cx.fillStyle='#3dff6e';cx.fillRect(X(P.x)-3,Y(P.y)-3,6,6);
  }else for(const {x,y,r} of hullPoints()){
   line(x,y-r,x,y+r,'#3dff6e');
@@ -1120,10 +1151,10 @@ function draw(dt){
  cx.globalAlpha=1;
  for(const p of L.pt){
   const x=X(p.x);if(x< -50||x>W+50)continue;
-  const [label,modeColor]=modes[p.m],color=mono?'#ffffff':modeColor;
+  const label=portalName(p),color=mono?'#ffffff':p.mini?'#ff9ee9':modes[p.m][1],width=label.length>6?92:64;
   cx.save();cx.fillStyle=color+'22';cx.fillRect(x-10,Y(CE),20,CE*B);
   cx.strokeStyle=color;cx.lineWidth=2;cx.setLineDash([6,7]);cx.strokeRect(x-10,Y(CE),20,CE*B);
-  cx.fillStyle=color;cx.fillRect(x-29,GY+4,58,22);
+  cx.fillStyle=color;cx.fillRect(x-width/2,GY+4,width,22);
   cx.fillStyle='#10131c';cx.textAlign='center';cx.font='bold 13px GD,system-ui';cx.fillText(label,x,GY+20);cx.restore()
  }
  // Checkpoint pins mark the saved player position without changing collisions.
@@ -1131,7 +1162,7 @@ function draw(dt){
   for(let i=checkpoints.length-1;i>=0;i--){
    const point=checkpoints[i],x=X(point.x);
    if(x< -14)break;
-   const y=Y(point.y+(point.m==='c'?HALF:0));
+   const y=Y(point.y+(point.m==='c'?HALF*sizeOf(point):0));
    cx.save();cx.translate(x,y);cx.rotate(Math.PI/4);
    cx.strokeStyle='#75ffcd';cx.lineWidth=3;cx.fillStyle='#11372f';
    cx.fillRect(-7,-7,14,14);cx.strokeRect(-7,-7,14,14);cx.restore();
@@ -1140,13 +1171,14 @@ function draw(dt){
  // finish line
  cx.fillStyle='rgba(255,255,255,.8)';cx.fillRect(X(L.end),0,6,GY);
  if(!dead){
+  const size=sizeOf(P);
   if(P.m!=='c'){
    const wave=P.m==='w',color=MAIN[icon.main]||(wave?FLIGHT_COLOR:modes[P.m][1]);
    cx.save();cx.lineJoin='round';cx.lineCap='round';cx.beginPath();
    tr.forEach(([x,y],i)=>i?cx.lineTo(X(x),Y(y)):cx.moveTo(X(x),Y(y)));
    if(wave){
-    cx.lineJoin='miter';cx.miterLimit=2;cx.lineCap='butt';
-    cx.strokeStyle=color;cx.lineWidth=B*.46;cx.stroke();
+    cx.lineJoin='miter';cx.miterLimit=3;cx.lineCap='butt';
+    cx.strokeStyle=color;cx.lineWidth=B*.46*sizeOf(P);cx.stroke();
    }else{
     cx.strokeStyle=color+'55';cx.lineWidth=10;cx.stroke();
     cx.strokeStyle=color;cx.lineWidth=2;cx.stroke();
@@ -1155,11 +1187,11 @@ function draw(dt){
   }
   cx.save();cx.lineJoin='round';
   if(P.m==='s'){
-   cx.translate(X(P.x-SHIP_TAIL),Y(P.y));cx.rotate(P.rot);drawShip(cx,hold);
+   cx.translate(X(P.x-SHIP_TAIL*size),Y(P.y));cx.rotate(P.rot);cx.scale(size,size);drawShip(cx,hold);
   }else if(P.m==='w'){
-   cx.translate(X(P.x),Y(P.y));cx.rotate(P.rot);drawWave(cx);
+   cx.translate(X(P.x),Y(P.y));cx.rotate(P.rot);cx.scale(size,size);drawWave(cx);
   }else{
-   cx.translate(X(P.x),Y(P.y+HALF));cx.rotate(P.rot+P.tilt);drawCube(cx,B,mono?'#8c8c8c':`hsl(${hue},95%,62%)`);
+   cx.translate(X(P.x),Y(P.y+HALF*size));cx.rotate(P.rot+P.tilt);drawCube(cx,B*size,mono?'#8c8c8c':`hsl(${hue},95%,62%)`);
   }
   cx.restore()
  }
@@ -1174,7 +1206,7 @@ function draw(dt){
  cx.fillText(stageName(lv)+'   /   Attempt '+att,20,H-14,260);
  cx.textAlign='center';cx.fillStyle=mono?'#fff':modes[P.m][1];
  const hint={c:'Tap to jump  •  Hold to repeat',s:'Hold for thrust  •  Release to descend',w:'Hold to rise  •  Release to dive'};
- cx.fillText(modes[P.m][0]+'   /   '+hint[P.m],W/2,H-14,340);
+ cx.fillText((P.mini?'MINI ':'')+modes[P.m][0]+'   /   '+hint[P.m],W/2,H-14,340);
  if(lv===BONUS){
   const seconds=Math.min(447,Math.floor(pc*447));
   cx.fillStyle='#fff';cx.textAlign='right';
@@ -1182,7 +1214,7 @@ function draw(dt){
   for(let i=1;i<=7;i++)cx.fillRect(280+400*i*60/447,16,2,10);
  }
  const next=L.pt.find(p=>!p.d);
- if(next){cx.fillStyle=mono?'#fff':modes[next.m][1];cx.textAlign='right';cx.fillText('Next   ›   '+modes[next.m][0],W-24,H-14)}
+ if(next){cx.fillStyle=mono?'#fff':modes[next.m][1];cx.textAlign='right';cx.fillText('Next   ›   '+portalName(next),W-24,H-14)}
  cx.fillStyle='#fff';cx.textAlign='center';cx.fillText((pc*100|0)+'%',711,27);
  cx.textAlign='right';cx.fillText('Ⅱ  Pause (Esc)',W-20,30);
  // "New best" pops in while the death pause runs (dt0 counts down from 1.2 s).
