@@ -324,7 +324,7 @@ function shape(c,points,fill,edge){
  c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=2;c.stroke()}
 }
 // Cube is centred on (0,0) and s pixels wide.
-function drawCube(c,s,auto){
+function drawCube(c,s,auto,pilot=false){
  const main=MAIN[icon.main]||auto,ink=DETAIL[icon.detail]||'#10131c',u=s/44;
  const box=(x,y,w,h,f=ink)=>{c.fillStyle=f;c.fillRect(x*u,y*u,w*u,h*u)};
  if(STYLES.cube[icon.cube]==='Default'){
@@ -336,9 +336,9 @@ function drawCube(c,s,auto){
   };
   const mono=auto==='#8c8c8c';
   ring(22,11,'#000');
-  ring(20,12,MAIN[icon.main]||(mono?'#fff':'#00ff25'));
+  ring(20,12,MAIN[icon.main]||(mono?'#fff':pilot?FLIGHT_COLOR:'#00ff25'));
   box(-5,-5,10,10,'#000');
-  box(-4,-4,8,8,DETAIL[icon.detail]||(mono?'#ddd':'#00fff2'));
+  box(-4,-4,8,8,DETAIL[icon.detail]||(mono||pilot?'#ddd':'#00fff2'));
   return;
  }
  box(-22,-22,44,44,'#fff');box(-19,-19,38,38,main);
@@ -353,7 +353,7 @@ function drawCube(c,s,auto){
 }
 // Local (0,0) is the ship's pivot. Every hull's flat back is on the back of the hitbox (x = HULL_BACK),
 // and the flame starts there.
-const HULL_BACK=.12;
+const HULL_BACK=.12,FLIGHT_COLOR='#00f5ff';
 function drawShip(c,thrust){
  const main=MAIN[icon.main]||'#ff9154',wing=DETAIL[icon.detail]||'#522e6c',glass='#14223d';
  const hull=(points,fill,edge)=>shape(c,points.map(([x,y])=>[x*B,y*B]),fill,edge);
@@ -361,13 +361,16 @@ function drawShip(c,thrust){
  const style=STYLES.ship[icon.ship];
  if(style==='Default'){
   // The exhaust starts at HULL_BACK. The narrow nose ends at the last collision sample.
-  const body=MAIN[icon.main]||'#b2b2b2',fin=DETAIL[icon.detail]||'#fff';
+  const body=MAIN[icon.main]||FLIGHT_COLOR,fin=DETAIL[icon.detail]||'#fff';
   c.save();c.lineJoin='round';
   const plate=(points,color=body)=>hull(points,color,'#070707');
   plate([[HULL_BACK,-.10],[.30,-.10],[.30,.10],[HULL_BACK,.10]]);
   plate([[.25,-.19],[.48,-.10],[.48,.17],[.25,.26]]);
   plate([[.47,-.06],[.87,-.06],[.87,.22],[.47,.22]]);
   plate([[.87,-.10],[1.20,-.04],[1.20,.12],[.87,.22]]);
+  // Seat the selected cube behind the rail in the ship's local coordinates.
+  c.save();c.translate(.68*B,-.34*B);
+  drawCube(c,.52*B,body,true);c.restore();
   plate([[.35,-.27],[.44,-.27],[.44,-.13],[1.06,-.08],[1.06,0],[.35,0]],fin);
   c.restore();return;
  }
@@ -385,15 +388,15 @@ function drawShip(c,thrust){
  }
  c.fillStyle='#fff';c.fillRect(HULL_BACK*B-1,-7,5,14);
 }
-// Every wave icon starts at the back of the wave's hitbox, .14 behind the point the trail ends on.
+// The wave pivots at the trail endpoint, independent of its visual size.
 function drawWave(c){
  const main=MAIN[icon.main]||'#efffff',edge=DETAIL[icon.detail]||'#30daf9';
  const form=points=>shape(c,points.map(([x,y])=>[x*B,y*B]),main,edge);
  const style=STYLES.wave[icon.wave];
  if(style==='Default'){
   // Draw nose-up in reference coordinates, then turn to face the direction of travel.
-  const body=MAIN[icon.main]||'#aeaeae',inset=DETAIL[icon.detail]||'#fff';
-  c.save();c.rotate(Math.PI/2);c.scale(B*.28/104,B*.36/124);c.translate(0,-76);
+  const body=MAIN[icon.main]||FLIGHT_COLOR,inset=DETAIL[icon.detail]||'#fff';
+  c.save();c.rotate(Math.PI/2);c.scale(B*.76/104,B*.90/124);c.translate(0,-71);
   c.lineJoin='round';c.strokeStyle='#050505';c.lineWidth=5;
   const paint=color=>{c.fillStyle=color;c.fill();c.stroke()};
   for(const x of [-29,29]){
@@ -1098,11 +1101,17 @@ function draw(dt){
  cx.fillStyle='rgba(255,255,255,.8)';cx.fillRect(X(L.end),0,6,GY);
  if(!dead){
   if(P.m!=='c'){
-   const color=MAIN[icon.main]||modes[P.m][1];
+   const wave=P.m==='w',color=MAIN[icon.main]||(wave?FLIGHT_COLOR:modes[P.m][1]);
    cx.save();cx.lineJoin='round';cx.lineCap='round';cx.beginPath();
    tr.forEach(([x,y],i)=>i?cx.lineTo(X(x),Y(y)):cx.moveTo(X(x),Y(y)));
-   cx.strokeStyle=color+'55';cx.lineWidth=10;cx.stroke();
-   cx.strokeStyle=P.m==='w'&&!icon.main?'#e6ffff':color;cx.lineWidth=P.m==='w'?4:2;cx.stroke();cx.restore();
+   if(wave){
+    cx.lineJoin='miter';cx.miterLimit=2;cx.lineCap='butt';
+    cx.strokeStyle=color;cx.lineWidth=B*.46;cx.stroke();
+   }else{
+    cx.strokeStyle=color+'55';cx.lineWidth=10;cx.stroke();
+    cx.strokeStyle=color;cx.lineWidth=2;cx.stroke();
+   }
+   cx.restore();
   }
   cx.save();cx.lineJoin='round';
   if(P.m==='s'){
