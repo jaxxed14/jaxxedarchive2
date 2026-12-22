@@ -416,7 +416,7 @@ function drawCube(c,s,auto,pilot=false){
   default:box(-13,-9,5,15);box(8,-9,5,15);
  }
 }
-// Local (0,0) is the ship's pivot. Every hull's flat back is on the back of the hitbox (x = HULL_BACK),
+// Every ship rotates around (HULL_BACK, 0), the center of its exhaust,
 // and the flame starts there.
 const HULL_BACK=.12,FLIGHT_COLOR='#00f5ff';
 function drawShip(c,thrust){
@@ -656,7 +656,8 @@ function cubeStep(){
   P.rot=flat;
  }else P.rot+=Math.PI*DT/(AIR*jump);
 }
-const SHIP_TAIL=.64;
+// Preserve the level-flight footprint at every pitch.
+const shipRear=()=>P.x-(.64-HULL_BACK)*sizeOf(P);
 // The ship and wave are tested at three points. Each reaches r tiles up and down.
 function hullPoints(){
  const size=sizeOf(P);
@@ -665,13 +666,8 @@ function hullPoints(){
   const r=.14*size;
   return [-r,0,r].map(dx=>({x:P.x+dx,y:P.y,r}));
  }
- return[0,1,2].map(i=>{
-  // Sample along the pitched hull from the fixed exhaust to the nose.
-  const along=(.12+i*.54)*size;
-  return{x:P.x-SHIP_TAIL*size+along*Math.cos(P.rot),
-         y:P.y-along*Math.sin(P.rot),
-         r:size*(i===1?.29:.16)};
- });
+ const rear=shipRear();
+ return [0,1,2].map(i=>({x:rear+i*.54*size,y:P.y,r:size*(i===1?.29:.16)}));
 }
 // A new input interrupts the visual turn at its current angle.
 const WAVE_TURN_TICKS=Math.round(.075/DT);
@@ -694,7 +690,7 @@ function flyStep(){
   const pitch=-Math.atan2(P.vy,S)*.88;
   P.rot+=(pitch-P.rot)*(1-Math.exp(-20*DT));
   // Keep the tilted nose clear of the flat floor and ceiling.
-  P.rot=clamp(P.rot,-Math.asin(Math.min(1,(CE-P.y-.16*size)/(1.38*size))),Math.asin(Math.min(1,(P.y-.16*size)/(1.38*size))));
+  P.rot=clamp(P.rot,-Math.asin(Math.min(1,(CE-P.y-.16*size)/((1.38-HULL_BACK)*size))),Math.asin(Math.min(1,(P.y-.16*size)/((1.38-HULL_BACK)*size))));
  }else{
   const slope=waveSlope(P.mini),edge=.15*size;
   P.vy=(hold?S:-S)*slope;
@@ -712,8 +708,7 @@ function flyStep(){
  }
  // Sample in simulation time so corners stay crisp even between display frames.
  // The ship's trail starts from its flame, at the back of the hull.
- const back=ship?SHIP_TAIL*size-HULL_BACK*size*Math.cos(P.rot):0;
- tr.push([P.x-back,ship?P.y-HULL_BACK*size*Math.sin(P.rot):P.y]);
+ tr.push([ship?shipRear():P.x,P.y]);
  if(tr.length>(ship?78:170))tr.shift();
 }
 function step(){
@@ -1237,7 +1232,8 @@ function draw(dt){
   }
   cx.save();cx.lineJoin='round';
   if(P.m==='s'){
-   cx.translate(X(P.x-SHIP_TAIL*size),Y(P.y));cx.rotate(P.rot);cx.scale(size,size);drawShip(cx,hold);
+   cx.translate(X(shipRear()),Y(P.y));cx.rotate(P.rot);cx.scale(size,size);
+   cx.translate(-HULL_BACK*B,0);drawShip(cx,hold);
   }else if(P.m==='w'){
    cx.translate(X(P.x),Y(P.y));cx.rotate(P.waveAngle);cx.scale(size,size);drawWave(cx);
   }else{
