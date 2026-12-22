@@ -108,7 +108,7 @@ function modeLabel(n){
  if(n===13)return 'cube · mini cube';
  if(n===10||n===15)return 'cube · mini ship';
  if(n===12||n===16)return 'cube · wave · mini wave';
- if(n===18)return 'all modes · mini wave';
+ if(n===18)return 'all modes · mini trio';
  const route=flights[n];
  return ['cube',...(route.includes('s')?['ship']:[]),...(route.includes('w')?['wave']:[])].join(' · ');
 }
@@ -170,14 +170,14 @@ function build(n){
    last=bag.pop();return last;
   };
  }
- const channel=(mode,points)=>{
+ const channel=(mode,points,mini=false)=>{
   const F=[],C=[];
   for(const [dx,center,half] of points){
    F.push([x+dx,center-half]);C.push([x+dx,center+half]);
   }
   const end=F.at(-1)[0];
   L.ws.push({x0:x,x1:end,F,C});
-  if(mode)L.pt.push({x,m:mode});
+  if(mode)L.pt.push({x,m:mode,mini});
   x=end;
  };
  if(n===19){
@@ -362,6 +362,23 @@ function build(n){
   add('s',14);x=23;x+=patterns.steps()+8;
   x+=patterns.bridge();L.end=x+9;return L;
  }
+ if(n===18){
+  // Keep the normal wave opener, then introduce the three mini forms in sequence.
+  cube(18+cs);wave(false);cube(x+cs);
+  channel('s',[[0,5,5],[8,5,5],[13,4,2.8],[21,6.4,2.6],
+   [32,3.6,2.6],[41,5.8,2.7],[47,5,5]],true);
+  L.pt.push({x,m:'c',mini:true});x+=10;
+  // Allow the mini cube to land before the first jump.
+  block(0,4,1);gap(4,2);block(6,4,1);spike(14);
+  block(19,3,1);gap(22,2);block(24,4,1);x+=35;
+  // Mini wave climbs two tiles per tile forward. Space turns 2.25 tiles apart.
+  channel('w',[[0,5,5],[6,5,5],[10,5,3],[11.125,7.25,2.7],
+   [13.375,2.75,2.7],[15.625,7.25,2.7],[17.875,2.75,2.7],
+   [20.125,7.25,2.7],[22.375,2.75,2.7],[24.625,7.25,2.7],
+   [28,5,5],[31,5,5]],true);
+  L.pt.push({x,m:'c'});x+=10;
+  x+=patterns.terrace();L.end=x+9;return L;
+ }
  if(n===13){
   // A low course for the shorter mini jump, with flat ground at both gates.
   L.pt.push({x:11,m:'c',sizeOnly:true,mini:true});
@@ -371,7 +388,7 @@ function build(n){
   L.pt.push({x,m:'c',sizeOnly:true,mini:false});x+=8;
  }
  let e=18+cs;
- for(let i=0;i<nw;i++){cube(e);if(route[i]==='s')ship();else wave((n===12||n===16||n===18)&&i===nw-1);e=x+cs}
+ for(let i=0;i<nw;i++){cube(e);if(route[i]==='s')ship();else wave((n===12||n===16)&&i===nw-1);e=x+cs}
  cube(e);L.end=x+4;return L}
 
 /* ---------- player icons ---------- */
