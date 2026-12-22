@@ -72,7 +72,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // The bonus shares the final unlock so existing level-20 saves keep access.
 const FINAL=20, BONUS=21;
 const lastChoice=()=>prog>=FINAL?BONUS:prog;
-const stageName=n=>n===BONUS?'IMPOSSIBLE':'Level '+n;
+const stageName=n=>n===BONUS?'IMPOSSIBLE':n===FINAL?'Acheron':'Level '+n;
 let practice=false,checkpoints=[];
 let toast='',tt=0,ci=0,st='menu',lv=1,sel=1,prog=1,att=1,L,P,hold=0,buf=0,dead=0,dt0=0,pts=[],tr=[],hue=0;
 const KEY='cubedash_v1',IB=[W-140,12,124,30];let storageOK=true;
@@ -895,7 +895,7 @@ function menu(){
  for(let i=1;i<=FINAL;i++){const [x,y,w,h]=cell(i),ok=i<=prog,hh=(i*47+200)%360;
   cx.fillStyle=ok?`hsl(${hh},55%,32%)`:'#1b2030';cx.fillRect(x,y,w,h);
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
-  cx.fillStyle=ok?'#fff':'#4a5272';cx.font=(ok?'900 30px':'900 20px')+' GD,"Trebuchet MS",Verdana,sans-serif';centred(ok?String(i):'locked',x+w/2,y+(ok?23:30));
+  cx.fillStyle=ok?'#fff':'#4a5272';cx.font=(ok&&i!==FINAL?'900 30px':'900 20px')+' GD,"Trebuchet MS",Verdana,sans-serif';centred(ok?(i===FINAL?stageName(i):String(i)):'locked',x+w/2,y+(ok?23:30));
   if(ok){cx.font='10px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#bfe';centred(modeLabel(i),x+w/2,y+44)}}
  const [x,y,w,h]=cell(BONUS),available=lastChoice()===BONUS;
  const band=cx.createLinearGradient(x,y,x+w,y);
@@ -905,7 +905,7 @@ function menu(){
  cx.fillStyle=available?'#ffe8eb':'#deacb9';cx.textAlign='center';
  cx.font='900 24px GD,"Trebuchet MS",Verdana,sans-serif';centred('IMPOSSIBLE',x+w/2,y+22);
  cx.font='12px GD,system-ui';cx.fillStyle=available?'#ff9eaf':'#bcaebf';
- centred('7 min  /  Cube only  /  '+(available?'Memory challenge':'Unlocks with level 20'),x+w/2,y+46);
+ centred('7 min  /  Cube only  /  '+(available?'Memory challenge':'Unlocks with '+stageName(FINAL)),x+w/2,y+46);
  cx.textAlign='center';
  cx.fillStyle='#9aa4bd';cx.font='14px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillText('Arrows to select   /   Space to start   /   Esc to pause',W/2,H-46);
  cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.textAlign='center';
