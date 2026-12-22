@@ -185,12 +185,12 @@ function build(n){
   x=end;
  };
  if(n===19){
-  // A short centered launch gives players a moment to see the first reversal.
-  L.startMode='w';L.startMini=true;x=4;L.launchEnd=x+S*.5;
+  // Start on a safe floor. The player chooses when to lift into the funnel.
+  L.startMode='w';L.startMini=true;x=4;
   L.drop={time:7.2,x:x+S*7.2,speed:19.225};
   L.islands=[];
-  let at=L.launchEnd-x,y=5,mini=true;
-  const points=[[0,5,2.7],[at,5,2.1]];
+  let at=10,y=5,mini=true;
+  const points=[[0,4.5,4.5],[6,4,4],[at,5,1.85]];
   // Cross the portal mid-slope. Keeping the same input carries the wave through.
   function run(small,half,...heights){
    if(small!==mini){
@@ -212,8 +212,9 @@ function build(n){
    at+=length;y=5;points.push([at,y,2.6]);
   }
   function shelf(length,half){at+=length;points.push([at,y,half])}
-  // Four quick lifts, then carry the last one through the normal-size portal.
-  run(true,1.43,3.25,6.75,3.25,6.75,3.25,6.75,3.25,5);
+  // Short level lane for compact taps, then lift through the normal portal.
+  shelf(6,1.65);
+  shelf(1.45,2.6);
   run(false,1.95,8,4,7,2,6,3,5);
   run(true,2.2,8,2,7,4);
   run(false,1.75,2,8,3,6,2,5);
@@ -642,11 +643,11 @@ function reset(){
  P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',mini:false,rot:0,tilt:0};
  if(!point&&L.startMode){
   enterMode(L.startMode,!!L.startMini);
-  if(L.launchEnd)P.y=CE/2;
+  P.y=.15*sizeOf(P);
  }
  // Rebuild portal flags from position so returning across a portal works in either direction.
  L.pt.forEach(p=>p.d=Number(p.x<=P.x));
- dead=0;tr=P.m==='w'?[[P.x,P.y]]:[];pts=[];buf=0;fade=point||L.launchEnd?0:1;syncMusic();
+ dead=0;tr=P.m==='w'?[[P.x,P.y]]:[];pts=[];buf=0;fade=point||L.startMode?0:1;syncMusic();
 }
 function start(n){GY=n===BONUS?396:480;lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
 // Furthest percent reached on each level, from normal runs only (practice doesn't count).
@@ -756,7 +757,7 @@ function flyStep(){
   P.rot=clamp(P.rot,-Math.asin(Math.min(1,(CE-P.y-.16*size)/((1.38-HULL_BACK)*size))),Math.asin(Math.min(1,(P.y-.16*size)/((1.38-HULL_BACK)*size))));
  }else{
   const slope=waveSlope(P.mini),edge=.15*size;
-  P.vy=L.launchEnd&&P.x<L.launchEnd-1e-8?0:(hold?speed:-speed)*slope;
+  P.vy=(hold?speed:-speed)*slope;
   P.y=clamp(P.y+P.vy*DT,edge,CE-edge);
   // Input changes direction immediately. Only the icon eases through the turn.
   const target=P.y<=edge||P.y>=CE-edge?0:-Math.atan(P.vy/speed);
@@ -1136,14 +1137,31 @@ function drawHitboxes(cam,X,Y){
   // Pits are tested against the middle of the cube's bottom edge (the dot).
   else line(o.x+PIT_LIP*scale,0,o.x+o.w-PIT_LIP*scale,0,'#ff3b4f');
  }
+ // Trace the same wall vertices used by flyStep, including every tooth.
+ cx.save();cx.lineJoin='round';cx.lineCap='round';
+ cx.beginPath();
  for(const w of L.ws){
   if(X(w.x1)<0||X(w.x0)>W)continue;
-  for(const [points,wall] of[[w.F,y=>y>.01],[w.C,y=>y<CE-.01]])
-   for(let i=1;i<points.length;i++){
-    const[x1,y1]=points[i-1],[x2,y2]=points[i];
-    if(wall(y1)||wall(y2))line(x1,y1,x2,y2,'#ff3b4f');
+  for(const edge of [w.F,w.C]){
+   let drawing=false;
+   for(let i=1;i<edge.length;i++){
+    const [a,b]=edge[i-1],[c,d]=edge[i];
+    if(X(a)>W+5)break;
+    if(X(c)<-5)continue;
+    const solid=edge===w.F?Math.max(b,d)>.01:Math.min(b,d)<CE-.01;
+    if(!solid){drawing=false;continue}
+    if(!drawing)cx.moveTo(X(a),Y(b));
+    cx.lineTo(X(c),Y(d));drawing=true;
    }
+  }
  }
+ for(const q of L.islands||[]){
+  cx.moveTo(X(q.x-q.w),Y(q.y));cx.lineTo(X(q.x),Y(q.y+q.h));
+  cx.lineTo(X(q.x+q.w),Y(q.y));cx.lineTo(X(q.x),Y(q.y-q.h));cx.closePath();
+ }
+ cx.lineWidth=6;cx.strokeStyle='#10091e';cx.stroke();
+ cx.lineWidth=2.5;cx.strokeStyle='#fff347';cx.stroke();
+ cx.restore();
  if(P.m==='c'){
   const size=sizeOf(P),half=HALF*size,core=CORE*size;
   box(P.x-half,P.y,size,size,'#3dff6e');
@@ -1396,10 +1414,10 @@ function draw(dt){
   }
   cx.restore()
  }
- if(dead)drawHitboxes(cam,X,Y);
  for(let i=pts.length-1;i>=0;i--){const p=pts[i];p.vy-=30*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt;if(p.l<=0){pts.splice(i,1);continue}
   cx.globalAlpha=Math.min(1,p.l*2);cx.fillStyle='#fff';cx.fillRect(X(p.x),Y(p.y),8,8)}
  cx.globalAlpha=1;
+ if(dead)drawHitboxes(cam,X,Y);
  // HUD
  if(hell){
   cx.save();cx.font='bold 13px Trebuchet MS, sans-serif';cx.textAlign='left';cx.fillStyle='#ffb296';
