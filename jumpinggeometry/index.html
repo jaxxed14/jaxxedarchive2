@@ -196,18 +196,22 @@ function build(n){
    }
   }
   function straight(length,half){at+=length;points.push([at,y,half])}
-  turns(1.65,8,3,7,2,7,5);
-  straight(5,1.55);
-  turns(1.5,2,8,4,7,3,6,3,5);
-  // Give both size changes a wide, level approach.
-  straight(4,2);resize(true);
-  straight(2,2);
-  turns(1.8,8,2,7,3,8,2,5);
-  straight(2,2);resize(false);
-  straight(4,1.65);
-  turns(1.42,2,7,4,8,3,6,2,5);
-  straight(5,1.35);
-  turns(1.32,8,3,6,2,7,4,8,2,5);
+  turns(1.4,8,3,7,2,7,4,8,5);
+  straight(6,1.3);
+  turns(1.25,2,8,4,7,3,6,2,5);
+  straight(4,1.85);resize(true);
+  straight(2,1.85);
+  turns(1.48,8,2,7,3,8,2,5);
+  // Funnel into a one-second burst of mini-wave taps, then give room to exit.
+  straight(3,1.24);
+  straight(11,1.24);
+  straight(3,1.7);
+  turns(1.45,2,8,3,7,5);
+  straight(2,1.9);resize(false);
+  straight(4,1.5);
+  turns(1.16,2,7,4,8,3,6,2,5);
+  straight(6,1.12);
+  turns(1.07,8,3,6,2,7,4,8,2,5);
   straight(5,5);
   channel(null,points);L.end=x;
   return L;
