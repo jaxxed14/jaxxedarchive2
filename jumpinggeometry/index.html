@@ -90,7 +90,16 @@ function rs(){
  const k=Math.min(innerWidth/W,Math.max(1,innerHeight-bottom)/H),d=devicePixelRatio||1;cv.style.width=W*k+'px';cv.style.height=H*k+'px';cv.width=Math.round(W*k*d);cv.height=Math.round(H*k*d);cx.setTransform(k*d,0,0,k*d,0,0)}
 addEventListener('resize',rs);rs();
 
-const ev=(a,x)=>{for(let i=1;i<a.length;i++)if(x<=a[i][0]){const p=a[i-1],q=a[i];return p[1]+(q[1]-p[1])*(x-p[0])/((q[0]-p[0])||1)}return a[a.length-1][1]};
+const ev=(a,x)=>{
+ if(a.length>256){
+  // The sawtooth corridor has thousands of vertices. Locate the surrounding pair.
+  let lo=0,hi=a.length-1;
+  if(x>=a[hi][0])return a[hi][1];
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(a[mid][0]<x)lo=mid;else hi=mid}
+  const p=a[lo],q=a[hi];
+  return p[1]+(q[1]-p[1])*(x-p[0])/((q[0]-p[0])||1);
+ }
+ for(let i=1;i<a.length;i++)if(x<=a[i][0]){const p=a[i-1],q=a[i];return p[1]+(q[1]-p[1])*(x-p[0])/((q[0]-p[0])||1)}return a[a.length-1][1]};
 /* ---------- level generation (seeded, built from patterns that are always passable) ---------- */
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // Each letter is a flight section, with cube runs between sections.
@@ -102,6 +111,11 @@ const MINI_SCALE=.6;
 const sizeOf=p=>p.mini?MINI_SCALE:1;
 const waveSlope=mini=>mini?2:1;
 const portalName=p=>p.sizeOnly?(p.mini?'MINI':'NORMAL'):(p.mini?'MINI ':'')+modes[p.m][0];
+// Both speed and song position follow world position, including practice resets.
+function runTime(x){
+ const d=L.drop;
+ return d&&x>d.x?d.time+(x-d.x)/d.speed:(x-4)/S;
+}
 function build(n){
  const seed=n===BONUS?FINAL:n;
  const r=rng(seed*7919+13),d=(seed-1)/19,lp=(a,b)=>a+(b-a)*d,L={bk:{},ws:[],pt:[]};
@@ -172,7 +186,9 @@ function build(n){
  };
  if(n===19){
   // Start in wave. An open runway lets the player choose when to lift off.
-  L.startMode='w';L.speed=13.2;x=4;
+  L.startMode='w';x=4;
+  L.drop={time:7.2,x:x+S*7.2,speed:19.225};
+  L.islands=[];
   const points=[[0,5,5],[10,5,5],[16,5,2.3]];
   let at=16,y=5,mini=false;
   // Cross the portal mid-slope. Keeping the same input carries the wave through.
@@ -187,20 +203,39 @@ function build(n){
     points.push([at,y,half]);
    }
   }
-  // Stalemate builds for about seven seconds before the second mini passage.
-  run(false,1.85,8,2,7,3,8,2,5);
-  run(true,2.15,7.64,2.36,7.64,2.36,7.64,2.36,5);
-  run(false,1.65,8,3,7,2,8,2,5);
-  run(true,2.15,7.64,2.36,7.64,2.36,7.64,5);
-  run(false,1.48,2,8,4,7,2,8,3,5);
-  run(true,2.1,7.64,2.36,7.64,2.36,7.64,2.36,5);
-  run(false,1.52,8,2,6,3,8,2,5);
-  run(true,2.15,7.64,2.36,7.64,2.36,5);
-  run(false,1.45,8,3,7,2,8,3,5);
-  run(true,2.1,7.64,2.36,7.64,2.36,7.64,5);
-  run(false,1.38,2,7,3,8,2,6,3,5);
-  run(true,2.1,7.64,2.36,7.64,2.36,5);
-  run(false,1.35,8,2,7,4,8,2,5);
+  // A chamber lets the player choose either side of a floating diamond.
+  function fork(length,height){
+   points.push([at+5,5,5],[at+length-5,5,5]);
+   L.islands.push({x:x+at+length/2,y:height,w:3,h:1.7});
+   at+=length;y=5;points.push([at,y,2.6]);
+  }
+  function shelf(length,half){at+=length;points.push([at,y,half])}
+  // Staggered climbs and a slow mini descent lead to an open speed gate.
+  run(false,1.95,8,4,7,2,6,3,5);
+  run(true,2.2,8,2,7,4);
+  run(false,1.75,2,8,3,6,2,5);
+  shelf(L.drop.x-x-at,3.5);
+  shelf(5,2.85);
+  // Long dives, then take the high or low line around the first island.
+  run(false,1.8,8,2,7,3,8,2,5);
+  fork(22,4.6);
+  run(false,1.7,8,5);
+  run(true,2.25,2,8,3);
+  run(false,1.75,1.9,6,2,8,4);
+  shelf(7,2.1);
+  run(false,1.6,8,3,7,2,5);
+  run(true,2.3,8,2,8,2,5);
+  run(false,1.78,8,2,7,3,8,4);
+  run(true,2.25,2,8,2,6);
+  run(false,1.6,8,3,7,2,6);
+  shelf(9,2.15);
+  run(false,1.55,2,8,4,7,3,5);
+  run(true,2.25,8,2,8,4);
+  run(false,1.7,2,6,3,8,5);
+  fork(21,5.9);
+  run(false,1.6,2,5);
+  run(true,2.25,8,2,8,2,5);
+  run(false,1.5,8,3,7,2,8,4,7,2,5);
   points.push([at+6,5,5]);
   channel(null,points);L.end=x;
   // Cut teeth into the rock. The original clearance remains available at each tip.
@@ -567,7 +602,7 @@ let levelMusic;
 // A gain node does the fading because iPhones ignore an audio element's volume.
 function fadeMusic(){
  if(!musicGain||!songs[lv]||st!=='play'||dead)return;
- const t=(P.x-4)/(L.speed||S),left=(L.end-P.x)/(L.speed||S);
+ const t=runTime(P.x),left=runTime(L.end)-t;
  musicGain.gain.value=clamp(.15+.85*(t-fadeFrom),0,1)*clamp(left/1.5,0,1);
 }
 function syncMusic(){
@@ -580,7 +615,7 @@ function syncMusic(){
   levelMusic.volume=.55;
   levelMusic.addEventListener('timeupdate',()=>{
    if(!levelMusic.paused&&!levelMusic.seeking&&st==='play'&&!dead){
-    const time=(P.x-4)/(L.speed||S);
+    const time=runTime(P.x);
     const ranges=levelMusic.seekable;
     if(ranges.length&&time<=ranges.end(ranges.length-1)&&Math.abs(levelMusic.currentTime-time)>.18){
      levelMusic.currentTime=time;
@@ -595,7 +630,7 @@ function syncMusic(){
   musicGain=a.createGain();
   a.createMediaElementSource(levelMusic).connect(musicGain).connect(a.destination);
  }
- levelMusic.currentTime=fadeFrom=(P.x-4)/(L.speed||S);
+ levelMusic.currentTime=fadeFrom=runTime(P.x);
  fadeMusic();
  if(levelMusic.paused)levelMusic.play().catch(()=>{}); // Audio must never block a run.
 }
@@ -701,7 +736,7 @@ function turnWave(target){
  P.waveAngle=target+(P.turnFrom-target)*(1-t)**3;
 }
 function flyStep(){
- const speed=L.speed||S;
+ const speed=L.drop&&P.x>=L.drop.x-1e-8?L.drop.speed:S;
  const ship=P.m==='s',size=sizeOf(P);
  if(ship){
   // Acceleration reverses on release. The nose follows velocity with a short lag.
@@ -724,6 +759,9 @@ function flyStep(){
  P.x+=speed*DT;
  for(const w of L.ws)if(P.x>w.x0&&P.x<w.x1){
   for(const {x,y,r:radius} of hullPoints()){
+   if(L.islands)for(const q of L.islands){
+    if(Math.abs(x-q.x)/q.w+Math.max(0,Math.abs(y-q.y)-radius)/q.h<1)return die();
+   }
    const f=ev(w.F,x),e=ev(w.C,x);
    if((f>.01&&y-radius<f)||(e<CE-.01&&y+radius>e))return die();
   }
@@ -1114,7 +1152,7 @@ function drawHitboxes(cam,X,Y){
 // Stalemate pulse sampled from the bass of the supplied clip at 20 Hz.
 const bass19='1332523333332322234232232222222212222323333333341000000001103520000555556544555553100000444555565556554520000000000026210003444333222233331100001322223333333334333333333333334421001112443433233333333334332333333333333323333333333362100011114443533333222223333322333333333343233333333333444210011134444332333333333344333333333333344333333333333621000111144433243443323343343133333433333432233333333334423333333332444323333334333344334444344333432343344443434443333443433353333333333322111000';
 function inferno(cam){
- const t=(P.x-4)/(L.speed||S),k=Math.floor(t*20),pulse=(+bass19[k]||0)/9;
+ const t=runTime(P.x),k=Math.floor(t*20),pulse=(+bass19[k]||0)/9;
  const mod=(v,n)=>((v%n)+n)%n;
  cx.save();
  const sky=cx.createLinearGradient(0,0,0,GY);
@@ -1288,21 +1326,30 @@ function draw(dt){
   cx.fillStyle=color;cx.fillRect(x-width/2,GY+4,width,22);
   cx.fillStyle='#10131c';cx.textAlign='center';cx.font='bold 13px GD,system-ui';cx.fillText(label,x,GY+20);cx.restore()
  }
- // Checkpoint pins mark the saved player position without changing collisions.
- if(practice){
-  for(let i=checkpoints.length-1;i>=0;i--){
-   const point=checkpoints[i],x=X(point.x);
-   if(x< -14)break;
-   const y=Y(point.y+(point.m==='c'?HALF*sizeOf(point):0));
-   cx.save();cx.translate(x,y);cx.rotate(Math.PI/4);
-   cx.strokeStyle='#75ffcd';cx.lineWidth=3;cx.fillStyle='#11372f';
-   cx.fillRect(-7,-7,14,14);cx.strokeRect(-7,-7,14,14);cx.restore();
+ if(hell){
+  cx.save();
+  for(const q of L.islands){
+   const x=X(q.x),y=Y(q.y),w=q.w*B,h=q.h*B;
+   if(x+w<0||x-w>W)continue;
+   for(const [scale,fill,edge] of [[1,'#09010a','#ffb55b'],[.88,'#430311','#ff241c'],[.64,'#0a0207','#aa0715'],[.21,'#ff4726','#ffca76']]){
+    shape(cx,[[x-w*scale,y],[x,y-h*scale],[x+w*scale,y],[x,y+h*scale]],fill,edge);
+   }
   }
+  const gate=X(L.drop.x);
+  if(gate>-50&&gate<W+50){
+   cx.fillStyle='#ffce4322';cx.fillRect(gate-15,Y(CE),30,B*CE);
+   cx.strokeStyle='#ffd64e';cx.lineWidth=3;
+   for(let j=0;j<3;j++)for(const y of [Y(8),Y(2)]){
+    const x=gate-20+j*14;
+    cx.beginPath();cx.moveTo(x,y-13);cx.lineTo(x+11,y);cx.lineTo(x,y+13);cx.stroke();
+   }
+   cx.fillStyle='#ffdb54';cx.textAlign='center';cx.font='bold 17px GD,system-ui';cx.fillText('4x',gate,GY+22);
+  }
+  cx.restore();
  }
  // finish line
  cx.fillStyle='rgba(255,255,255,.8)';cx.fillRect(X(L.end),0,6,GY);
  if(!dead){
-  const size=sizeOf(P);
   if(P.m!=='c'){
    const wave=P.m==='w',color=MAIN[icon.main]||(wave?FLIGHT_COLOR:modes[P.m][1]);
    cx.save();cx.lineJoin='round';cx.lineCap='round';cx.beginPath();
@@ -1316,6 +1363,22 @@ function draw(dt){
    }
    cx.restore();
   }
+ }
+ // Pins sit above the entire trail, but the player stays visible at respawn.
+ if(practice){
+  for(let i=checkpoints.length-1;i>=0;i--){
+   const point=checkpoints[i],x=X(point.x);
+   if(x< -18)break;
+   const y=Y(point.y+(point.m==='c'?HALF*sizeOf(point):0));
+   cx.save();cx.translate(x,y);cx.rotate(Math.PI/4);
+   cx.fillStyle='#81ff65';cx.strokeStyle='#080918';cx.lineWidth=5;
+   cx.fillRect(-8,-8,16,16);cx.strokeRect(-8,-8,16,16);
+   cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.strokeRect(-7,-7,14,14);
+   cx.fillStyle='#10381e';cx.fillRect(-3,-3,6,6);cx.restore();
+  }
+ }
+ if(!dead){
+  const size=sizeOf(P);
   cx.save();cx.lineJoin='round';
   if(P.m==='s'){
    cx.translate(X(shipRear()),Y(P.y));cx.rotate(P.rot);cx.scale(size,size);
@@ -1334,7 +1397,7 @@ function draw(dt){
  // HUD
  if(hell){
   cx.save();cx.font='bold 13px Trebuchet MS, sans-serif';cx.textAlign='left';cx.fillStyle='#ffb296';
-  cx.fillText('KzX  /  STALEMATE',20,27);cx.restore();
+  cx.fillText('KzX  /  STALEMATE'+(P.x>=L.drop.x?'    •    4x':''),20,27);cx.restore();
  }
  const pc=Math.max(0,Math.min(1,(P.x-4)/(L.end-4)));
  cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(280,16,400,10);cx.fillStyle='#fff';cx.fillRect(280,16,400*pc,10);
