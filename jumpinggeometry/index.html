@@ -936,7 +936,7 @@ function flyStep(dt=DT){
  if(ship){
   // Acceleration reverses on release. The nose follows velocity with a short lag.
   // Less downward pull and a quicker recovery when the engine fires.
-  P.vy=clamp(P.vy+(hold?39:-22)*dt/(P.mini ? .8 : 1),-8.4,9.6);
+  P.vy=clamp(P.vy+(hold?37:-22)*dt/(P.mini ? .8 : 1),-8.4,9.12);
   P.y+=P.vy*dt;
   if(P.y<=.34*size||P.y>=CE-.34*size){P.y=clamp(P.y,.34*size,CE-.34*size);P.vy=0}
   const pitch=-Math.atan2(P.vy,S)*.88;
