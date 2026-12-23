@@ -87,3 +87,13 @@ test('authenticated roll endpoint ignores submitted scores and IDs, refuses gues
   banned=true;
   assert.equal((await call()).status,403);
 });
+
+test('recent board keeps repeated players and returns the last 100 rolls in reverse insertion order',async()=>{
+  const db=database();
+  assert.deepEqual((await board(db,'recent')).rows,[]);
+  const insert=db.sql.prepare('INSERT INTO rng_scores(uid,name,value,at) VALUES(?,?,?,?)');
+  for(let i=1;i<=102;i++) insert.run(i%2?'a':'b',i%2?'Ann':'Ben',i+'.000',Math.floor(i/2));
+  const {rows}=await board(db,'recent');
+  assert.deepEqual(rows.map(r=>r.value),Array.from({length:100},(_,i)=>(102-i)+'.000'));
+  assert.deepEqual({...rows[0]},{uid:'b',name:'Ben',value:'102.000',at:51});
+});

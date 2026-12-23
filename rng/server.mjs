@@ -26,7 +26,9 @@ export async function board(db, sort) {
   if (sort === 'crown') return {champion:top?.uid || null};
   const order = sort === 'low' ? 'length(low),low,last_at,uid' : 'length(best) DESC,best DESC,last_at,uid';
   const col = sort === 'low' ? 'low' : 'best';
-  const sql = sort === 'rolls'
+  const sql = sort === 'recent'
+    ? 'SELECT uid,name,value,at FROM rng_scores ORDER BY id DESC LIMIT 100'
+    : sort === 'rolls'
     ? 'SELECT uid,name,rolls FROM rng_players ORDER BY rolls DESC,last_at,uid LIMIT 100'
     : 'SELECT uid,name,' + col + ' AS value,(SELECT MIN(at) FROM rng_scores s WHERE s.uid=p.uid AND s.value=p.' + col + ') AS at FROM rng_players p ORDER BY ' + order + ' LIMIT 100';
   const { results } = await db.prepare(sql).all();

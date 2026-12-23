@@ -327,6 +327,8 @@
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
     mode=b.dataset.mode;
     document.querySelectorAll('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+    text('boardLimit',mode==='recent'?'LAST 100':'TOP 100');
+    $('board').setAttribute('aria-label',mode==='recent'?'Recent rolls, newest first':'Rankings');
     text('metric',mode==='rolls'?'Rolls':'Number');
     empty('Loading…');$('board').scrollTop=0;loadBoard();
   });
