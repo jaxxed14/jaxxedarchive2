@@ -833,6 +833,7 @@ function newMatch(o) {
   $('unrated').textContent = unrated ? 'Unrated game. Ratings and W/L/D won’t change. Both players need separate signed-in accounts.' : '';
   show('unrated', unrated);
   refresh(); go('match'); sfx.start();
+  spdUi();
   if (G.ai) aiTurn();
   if (cheatEnabled) runCheat();
 }
@@ -1148,6 +1149,7 @@ document.addEventListener('keydown', e => {
   if (!mode) return;
   kbuf = '';
   cheatEnabled = mode;
+  spdUi();
   flash((mode === 'worst' ? 'Best' : 'Worst') + '-move cheat enabled for this session.');
   runCheat();
 });
@@ -1430,15 +1432,32 @@ function aiTurn() {
   if (g.ai === 3) sfPick(g.moves, t === undefined ? SF_MS : Math.round(Math.max(50, Math.min(SF_MS, t * 200))), () => G === g && !g.res).then(m => setTimeout(() => play(m), Math.max(0, wait - (Date.now() - t0))));
   else setTimeout(() => { if (G === g && !g.res) play(pick(g.s, g.ai, t)); }, wait);
 }
+/* how fast the best-move cheat plays against the computer: a random time between the two sliders */
+let spd = [2.8, 5.2];
+try { const v = JSON.parse(store('l', 'duelchess_spd')); if (v[0] >= .5 && v[1] <= 15 && v[0] <= v[1]) spd = v; } catch (e) {}
+const spdBox = document.createElement('div'); spdBox.className = 'small hidden';
+spdBox.style.cssText = 'width:min(100%,320px);display:grid;grid-template-columns:auto 1fr 3.5em;gap:2px 8px;align-items:center';
+spdBox.innerHTML = ['Fastest', 'Slowest'].map((n, i) => '<span>' + n + '</span><input type="range" min="0.5" max="15" step="0.5" data-i="' + i + '" aria-label="' + n + ' seconds per move"><span></span>').join('');
+$('gst').after(spdBox);
+function spdUi() {
+  spdBox.querySelectorAll('input').forEach(x => { x.value = spd[x.dataset.i]; x.nextElementSibling.textContent = spd[x.dataset.i] + 's'; });
+  spdBox.classList.toggle('hidden', !(cheatEnabled === 'best' && G && G.ai));
+}
+spdBox.addEventListener('input', e => {
+  const i = +e.target.dataset.i; spd[i] = +e.target.value;
+  if (spd[0] > spd[1]) spd[1 - i] = spd[i];      // the two can't cross
+  store('l', 'duelchess_spd', JSON.stringify(spd)); spdUi();
+});
 function runCheat() {
   if (!cheatEnabled || !G || G.res || G.think || G.s.t !== G.my) return;
   const g = G, n = g.moves.length, worst = cheatEnabled === 'worst';
   if (autoJob && autoJob.g === g && autoJob.n === n && autoJob.worst === worst) return;
   const job = { g, n, worst };
   autoJob = job;
-  const total = 2800 + Math.random() * 2400, t0 = Date.now();
+  const timed = !worst && g.ai;
+  const total = timed ? (spd[0] + Math.random() * (spd[1] - spd[0])) * 1000 : 2800 + Math.random() * 2400, t0 = Date.now();
   const still = () => autoJob === job && G === g && !g.res && g.s.t === g.my && g.moves.length === n;
-  sfPick(g.moves, SF_MS, still, worst).then(m => {
+  sfPick(g.moves, timed ? Math.round(Math.min(SF_MS, total * .6)) : SF_MS, still, worst).then(m => {
     if (!still()) return;
     m = m || (worst ? lowestMove(g.s) : pick(g.s, 3));
     if (!m) { autoJob = null; return; }
