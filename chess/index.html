@@ -62,7 +62,12 @@ input[type=text]:focus{border-color:var(--ac)}
 .match-info{--bs:100%;width:min(100%,620px);text-align:center}
 .pbar span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board-space{container-type:size;flex:1;width:100%;max-height:calc(100vw - 16px);min-height:180px;display:grid;place-items:center}
-#bw{--bs:100cqmin;user-select:none}
+#bw{--bs:100cqmin;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#board{touch-action:none}
+#board.moving .sq{cursor:grabbing}
+.sq.mark-ready{outline:3px solid #ffb348;outline-offset:-3px}
+.pcw.held{transition:none;transform:var(--held-position)!important;z-index:10}
+#pl .pcw.held .pc{animation:none;transform:scale(1.1);filter:drop-shadow(0 7px 5px #0007)}
 #app:has(#s-match:not(.hidden)){overflow-x:clip}
 #marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;border-radius:10px}
 @media(min-aspect-ratio:11/10) and (min-width:560px){
@@ -981,7 +986,7 @@ const WORST_PHRASE = 'jaxson is the best person ever';
 const BEST_PHRASE = 'oh potato snout and then your lungs fall out';
 let kbuf = '', cheatEnabled = '', autoJob = null;
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') clearMarks();
+  if (e.key === 'Escape') { cancelGesture(); clearMarks(); }
   if (e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) return;
   kbuf = (kbuf + e.key.toLowerCase()).slice(-Math.max(WORST_PHRASE.length, BEST_PHRASE.length));
   const mode = kbuf.endsWith(WORST_PHRASE) ? 'worst' : kbuf.endsWith(BEST_PHRASE) ? 'best' : '';
@@ -994,9 +999,9 @@ document.addEventListener('keydown', e => {
 
 /* Local annotations use display coordinates, just like the visible grid. */
 const board = $('board'), marks = $('marks'), notes = new Map();
-let drag = null;
+let gesture = null;
 function clearMarks() {
-  notes.clear(); drag = null; marks.replaceChildren();
+  endGesture(); notes.clear(); marks.replaceChildren();
 }
 function cellAt(e) {
   const r = board.getBoundingClientRect();
@@ -1007,7 +1012,7 @@ function cellAt(e) {
 function paintMarks() {
   let svg = '';
   const center = i => [(i % 8 + .5) * 12.5, (Math.floor(i / 8) + .5) * 12.5];
-  for (const {from, to, color} of [...notes.values(), ...(drag && drag.to != null ? [drag] : [])]) {
+  for (const {from, to, color} of notes.values()) {
     const [x,y] = center(from), [u,v] = center(to);
     if (from === to) {
       svg += '<rect x="' + (x-6.25) + '" y="' + (y-6.25) + '" width="12.5" height="12.5" fill="' + (color || '#ef3838') + '" opacity=".51"/>';
@@ -1025,40 +1030,104 @@ function paintMarks() {
   marks.innerHTML = svg;
 }
 board.addEventListener('contextmenu', e => e.preventDefault());
+// A short tap selects, immediate motion drags, and a stationary hold annotates.
+const gameSquare = cell => G.my === 'b' ? 63 - cell : cell;
+function endGesture() {
+  const g = gesture;
+  if (!g) return;
+  gesture = null;
+  clearTimeout(g.timer);
+  g.origin.classList.remove('mark-ready');
+  if (g.piece) {
+    g.piece.classList.remove('held');
+    g.piece.style.removeProperty('--held-position');
+    board.classList.remove('moving');
+  }
+  if (board.hasPointerCapture(g.id)) board.releasePointerCapture(g.id);
+}
+function cancelGesture() {
+  const moving = gesture && gesture.piece;
+  endGesture();
+  if (moving && G) { G.sel = null; draw(); }
+}
+function trackPiece(e) {
+  const g = gesture;
+  if (g.mark) return;
+  if (!g.moved) {
+    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < (g.touch ? 9 : 4)) return;
+    g.moved = true;
+    clearTimeout(g.timer);
+    const i = gameSquare(g.from), p = G.s.b[i];
+    if (G.res || G.my !== G.s.t || !p || isW(p) !== (G.my === 'w')) return;
+    notes.clear(); marks.replaceChildren();
+    G.sel = i; draw();
+    g.piece = PE[i];
+    g.piece.classList.add('held');
+    board.classList.add('moving');
+  }
+  if (!g.piece) return;
+  const r = board.getBoundingClientRect();
+  const x = (e.clientX - r.left) * 800 / r.width - 50;
+  const y = (e.clientY - r.top) * 800 / r.height - 50;
+  g.piece.style.setProperty('--held-position', 'translate(' + x + '%, ' + y + '%)');
+}
 board.addEventListener('pointerdown', e => {
-  if (e.button === 0) { clearMarks(); return; }
+  if (gesture || !G || (e.button !== 0 && e.button !== 2)) return;
   const from = cellAt(e);
-  if (e.button !== 2 || from == null) return;
+  if (from == null) return;
   e.preventDefault();
-  drag = { id:e.pointerId, from, to:from, color:e.shiftKey ? '#35d573' : e.ctrlKey ? '#329aff' : e.altKey ? '#ef3838' : '' };
   board.setPointerCapture(e.pointerId);
-  paintMarks();
+  const g = {
+    id: e.pointerId, from, origin: board.children[from], x: e.clientX, y: e.clientY,
+    touch: e.pointerType === 'touch' || e.pointerType === 'pen', mark: e.button === 2,
+    color: e.shiftKey ? '#35d573' : e.ctrlKey ? '#329aff' : e.altKey ? '#ef3838' : ''
+  };
+  gesture = g;
+  if (g.touch && !g.mark) {
+    g.timer = setTimeout(() => {
+      if (gesture !== g || g.moved) return;
+      g.mark = true;
+      g.origin.classList.add('mark-ready');
+    }, 400);
+  }
 });
 board.addEventListener('pointermove', e => {
-  if (!drag || drag.id !== e.pointerId) return;
-  const to = cellAt(e);
-  if (to !== drag.to) { drag.to = to; paintMarks(); }
+  if (gesture && gesture.id === e.pointerId) trackPiece(e);
 });
 board.addEventListener('pointerup', e => {
-  if (!drag || drag.id !== e.pointerId) return;
-  drag.to = cellAt(e);
-  if (drag.to != null) {
-    const key = drag.from + ':' + drag.to;
-    if (notes.has(key) && notes.get(key).color === drag.color) notes.delete(key);
-    else notes.set(key, drag);
+  const g = gesture;
+  if (!g || g.id !== e.pointerId) return;
+  const to = cellAt(e);
+  trackPiece(e);
+  endGesture();
+  if (g.mark) {
+    if (to == null) return;
+    const key = g.from + ':' + to;
+    if (notes.has(key) && notes.get(key).color === g.color) notes.delete(key);
+    else notes.set(key, { from: g.from, to, color: g.color });
+    paintMarks();
+  } else if (g.piece) {
+    const from = gameSquare(g.from);
+    if (to != null && G.sel === from && G.ls.some(m => m.f === from && m.t === gameSquare(to))) {
+      clickSq(gameSquare(to));
+    } else {
+      G.sel = null; draw();
+    }
+  } else if (!g.moved && to === g.from) {
+    clearMarks();
+    clickSq(gameSquare(to));
   }
-  drag = null; paintMarks();
 });
-board.addEventListener('lostpointercapture', () => {
-  if (drag) { drag = null; paintMarks(); }
-});
-window.addEventListener('blur', () => {
-  if (drag) { drag = null; paintMarks(); }
-});
+for (const type of ['pointercancel', 'lostpointercapture']) {
+  board.addEventListener(type, e => {
+    if (gesture && gesture.id === e.pointerId) cancelGesture();
+  });
+}
+window.addEventListener('blur', cancelGesture);
 
 /* ---------- events ---------- */
 document.addEventListener('pointerdown', () => { if (AC && AC.state === 'suspended') AC.resume(); }, { once: true });
-$('board').addEventListener('click', e => { const q = e.target.closest('.sq'); if (q) clickSq(+q.dataset.i); });
+
 $('promo').addEventListener('click', e => {
   const b = e.target.closest('[data-p]'); if (!b || !pendingPromo) return;
   const m = pendingPromo.find(x => x.pr === b.dataset.p); pendingPromo = null; show('promoM', false); if (m) doMove(m);
