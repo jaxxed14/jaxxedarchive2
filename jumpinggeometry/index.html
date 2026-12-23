@@ -314,9 +314,9 @@ function build(n){
   // > walk off, ! low exit, ^ spiked post, t triple, - suspended crossing,
   // * false block, ? hidden teeth. Rows join directly, including at height.
   const score=[
-   '0c 05t 17 26> runway:39 0b 29 17> 0a 06t 17 29 25',
-   '36 36> 17! 2c 19 doors:43 09! 08 28^ 37 59 69',
-   '69- 65- 76 79^ 4bt 15> 05! 16? 17 08t ascent:40 overlook:12 plunge:10',
+   '0c 15t 27 26> runway:39:1 3b 49 47> 3a 46t 57 59 55',
+   '66 66> 57! 6c 69 doors:43:6 89! 88 98^ 97 a9 a9',
+   'a9- a5- b6 b9^ abt b5> a5! b6? b7 c8t ascent:40:12 overlook:12 plunge:10',
    'landing:11 06 25 48 65^ 75 95 a7 b9> 88! 88- 89 98? a6! c9 b5 c5 d7 c7',
    'a6 a7- 8a- 77 57- 37> 06* stairs:47 06 07t 18? 17 08',
    '05! 17 36> 1b! tunnel:53 05 23> 16^ 25 45 66t 74> 6b 66',
@@ -353,7 +353,8 @@ function build(n){
   L.end=4+Math.round(S*447);
   const notes=score.flatMap((line,bar)=>line.split(' ').map(token=>{
    if(token.includes(':')){
-    const [name,span]=token.split(':');return {name,span:+span,y:0,bar};
+    // A named passage can start on an elevated platform.
+    const [name,span,height=0]=token.split(':');return {name,span:+span,y:+height,bar};
    }
    return {
    y:parseInt(token[0],36),span:parseInt(token[1],36),kind:token[2],bar};
@@ -372,23 +373,23 @@ function build(n){
   const teeth=(at,n,h=0)=>{for(let k=0;k<n;k++)spike(at+k,h)};
   const island=(at,w,h)=>block(at,w,1,h-1);
   const passages={
-   // Start with a continuous runway. Only the second step is a real jump.
+   // Gain height gradually over the entire intro. Each passage hands
+   // the cube to the next at its new elevation, with room to time the exit.
    runway(){
-    block(2,8,1);spike(6,1);block(10,6,2);block(16,6,1);
-    cap(17,3,4);teeth(23,2);block(28,4,1,2);
+    block(1,8,1);spike(4,1);block(9,8,2);teeth(13,2,2);
+    block(17,6,3);cap(19,3,6);teeth(23,4);
+    island(27,4,3);teeth(31,3);block(34,6,3);
    },
-   // The two doorways look alike. The second opens onto the upper road.
    doors(){
-    cap(1,4,3);teeth(7,2);block(11,4,1);island(17,5,3);
-    block(23,2,2);teeth(23,2,2);block(27,4,2);spike(32);
+    island(1,8,6);cap(2,3,9);spike(7,6);
+    island(10,6,7);island(19,4,7);island(26,6,8);
+    teeth(29,2,8);island(34,10,8);teeth(1,43);
    },
-   // Reach the runway as the music thins out at 38.4 s. The lip is
-   // high above the last spikes. Touch down around x=420 (40 s).
+   // Two final steps across floating platforms before the quiet runway.
    ascent(){
-    teeth(1,3);block(4,3,1);teeth(7,33);
-    for(const [at,w,h] of [[9,3,3],[14,3,5],[19,4,6],[24,4,8],
-                           [30,3,10],[35,3,12]])island(at,w,h);
-    spike(22,6);
+    island(1,6,12);spike(4,12);island(9,5,12);
+    island(17,7,13);teeth(21,2,13);island(26,4,13);
+    island(33,7,14);spike(37,14);teeth(1,39);
    },
    overlook(){
     island(0,14,14);teeth(0,12);cap(8,3,17);
@@ -551,6 +552,11 @@ function build(n){
    }
    x+=span;
   }
+  // Fit even the tallest real structure between the HUD and preview floor.
+  let highest=1;
+  for(const column of Object.values(L.bk))for(const o of column)
+   if(!o.fake)highest=Math.max(highest,o.y+o.h);
+  L.echoHeight=highest;
   return L;
  }
  if(n===1){
@@ -1316,30 +1322,19 @@ function gdBack(cam){
   cx.fillStyle='#1c4f9f';cx.fillRect(t+x,row+y,w,h);cx.fillStyle='rgba(40,125,255,.5)';cx.fillRect(t+x,row+y,w-6,h-6);
  }
 }
-// The echo shows the true route, with the point 10 tiles ahead above the cube.
-// Fit the full elevation range including the floor. Keeping horizontal spacing
-// fixed means the preview always gives the same amount of warning.
+// Keep the same scale in both axes for the entire run. The tile ten
+// spaces ahead stays directly above the cube, even during a camera pan.
 function drawEcho(){
- const dx=B/2,seen=new Set();
- let peak=0;
- // Ease into tall objects before they enter the preview and out after they pass.
- for(let c=Math.max(0,Math.floor(P.x)-14);c<=P.x+58;c++)for(const o of L.bk[c]||[]){
-  if(o.fake||o.t==='v'||seen.has(o))continue;
-  seen.add(o);
-  const distance=Math.max(0,P.x-o.x-o.w,o.x-P.x-44);
-  const t=clamp(1-distance/14,0,1);
-  peak=Math.max(peak,(o.y+o.h)*t*t*(3-2*t));
- }
- const base=clamp(44+peak*dx,181,268);
- const dy=Math.min(dx,(base-44)/Math.max(1,peak));
+ const base=268,unit=Math.min(B/2,(base-44)/L.echoHeight),left=P.x+10-216/unit;
  cx.save();cx.globalAlpha=.3;cx.fillStyle='#001c5c';cx.fillRect(0,base,W,2);
- for(const o of seen){
-  const x=216+(o.x-P.x-10)*dx,y=base-o.y*dy;
-  if(x>=W||x+o.w*dx<=0)continue;
-  if(o.t==='b')cx.fillRect(x,y-o.h*dy,o.w*dx,o.h*dy);
+ const start=Math.max(0,Math.floor(left));
+ for(let c=start;c<left+W/unit;c++)for(const o of L.bk[c]||[]){
+  if(o.fake||o.t==='v'||Math.max(start,Math.floor(o.x))!==c)continue;
+  const x=(o.x-left)*unit,y=base-o.y*unit;
+  if(o.t==='b')cx.fillRect(x,y-o.h*unit,o.w*unit,o.h*unit);
   else{
-   const baseY=o.down?y-dy:y;
-   cx.beginPath();cx.moveTo(x,baseY);cx.lineTo(x+dx/2,o.down?y:y-dy);cx.lineTo(x+dx,baseY);cx.fill();
+   const baseY=o.down?y-unit:y;
+   cx.beginPath();cx.moveTo(x,baseY);cx.lineTo(x+unit/2,o.down?y:y-unit);cx.lineTo(x+unit,baseY);cx.fill();
   }
  }
  cx.restore();
