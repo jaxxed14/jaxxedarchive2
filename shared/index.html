@@ -608,7 +608,8 @@
   #loadingCount { font-weight: 600; color: #a0a0a0; }
   #loadingSection .btn:disabled { opacity: .6; cursor: default; }
   #specialCount { font-weight: 600; color: #a0a0a0; }
-  #specialSection .btn:disabled { opacity: .6; cursor: default; }
+  #specialSection .btn:disabled, #pickSection .btn:disabled { opacity: .6; cursor: default; }
+  #pickSelect { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #3a3a3a; background: #1c1c1c; color: #f1f1f1; font: inherit; font-size: 16px; }
   #sendBtn:disabled { opacity: .6; cursor: default; }
   #pollAdminQ { font-weight: 600; margin: 2px 0 8px; overflow-wrap: anywhere; }
   #pollAdminState { font-weight: 600; color: #a0a0a0; }
@@ -1152,6 +1153,16 @@
             <button id="loadingUndoBtn" class="btn hidden" type="button">Undo changes</button>
           </div>
           <div class="hint">One sentence per line. Each time a page loads, it shows a random one.</div>
+        </div>
+
+        <div class="block hidden" id="pickSection">
+          <h2 id="pickTitle">jaxxed's pick <span id="pickState"></span></h2>
+          <select id="pickSelect" aria-labelledby="pickTitle" disabled></select>
+          <div class="row">
+            <button id="pickSaveBtn" class="btn primary" type="button" disabled>Pin to the main page</button>
+            <button id="pickRemoveBtn" class="btn danger hidden" type="button">Remove pick</button>
+          </div>
+          <div class="hint">The game you pick is highlighted at the top of the menu, above all the others.</div>
         </div>
 
         <div class="block hidden" id="specialSection">
@@ -2352,6 +2363,7 @@
       $("whoName").textContent = owner ? "Owner" : isAdmin ? "Admin" : "Moderator";
       $("buildTag").textContent = BUILD;
       $("loadingSection").classList.toggle("hidden", !isAdmin);
+      $("pickSection").classList.toggle("hidden", !isAdmin);
       $("specialSection").classList.toggle("hidden", !isAdmin);   // moderators can't post to the update log
       $("clearTraffic").classList.toggle("hidden", !isAdmin);   // moderators can't clear traffic
       $("roleBadge").classList.toggle("hidden", role !== "mod");
@@ -2416,6 +2428,7 @@
       msgState = null;
       stopLoadingWatch();
       stopSpecialWatch();
+      stopPickWatch();
       stopBoostWatch();
       stopPollWatch();
       $("trafficList").textContent = "";
@@ -2518,7 +2531,7 @@
         readRecent();
         renderRecent();
         setStatus("");
-        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startBoostWatch(); loadAccounts(); startWho(); fxStart(); }
+        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startPickWatch(); startBoostWatch(); loadAccounts(); startWho(); fxStart(); }
         startTraffic();
         startVisits();
         startMsgWatch();
@@ -3531,6 +3544,71 @@
       }
       publish("loading", { id: Date.now(), text }, "Loading sentences saved.",
         "Rejected. Add the \"loading\" rules to your Firebase database rules and publish them.");
+    });
+
+    // ----- jaxxed's pick: pick/public = {id, text}, text is the game's folder ("" = no pick). The menu
+    // (archive/index.html) shows that game at the top. The list of games is read from the menu itself.
+    // Same shape as the loading sentences, so its database rules are a copy of the "loading" rules. -----
+    const PICK_DENIED = "Rejected. Add the \"pick\" rules to your Firebase database rules (a copy of the \"loading\" rules with the name changed) and publish them.";
+    const pickSelect = $("pickSelect");
+    let stopPick = null, savedPick = null, pickGames = null;
+
+    function updatePickUi() {
+      const ready = savedPick !== null && !!pickGames;
+      pickSelect.disabled = !ready;
+      $("pickSaveBtn").disabled = !ready || !pickSelect.value || pickSelect.value === savedPick;
+      $("pickRemoveBtn").classList.toggle("hidden", !savedPick);
+      $("pickState").textContent = savedPick === null ? ""
+        : savedPick ? "· showing " + ((pickGames && pickGames.get(savedPick)) || savedPick) : "· none";
+    }
+
+    async function loadPickGames() {
+      try {
+        const res = await fetch("../archive/index.html", { cache: "no-store" });
+        if (!res.ok) throw new Error("http " + res.status);
+        const page = new DOMParser().parseFromString(await res.text(), "text/html");
+        const games = Array.from(page.querySelectorAll(".catalog a.card"), (card) => [
+          card.getAttribute("href").split("?")[0].replace(/^(\.\.\/)+|\/+$/g, ""),
+          card.querySelector(".card-title").textContent.trim()
+        ]).sort((a, b) => a[1].localeCompare(b[1]));
+        pickGames = new Map(games);
+        pickSelect.replaceChildren(new Option("Choose a game…", ""), ...games.map(([id, name]) => new Option(name, id)));
+        pickSelect.value = pickGames.has(savedPick) ? savedPick : "";
+      } catch (e) {
+        setStatus("Couldn't load the list of games. Refresh the panel.", "err");
+      }
+      updatePickUi();
+    }
+
+    function startPickWatch() {
+      stopPickWatch();
+      stopPick = onValue(
+        ref(db, "pick/public"),
+        (snap) => {
+          const v = snap.val();
+          savedPick = v && typeof v.text === "string" ? v.text : "";
+          if (pickGames) pickSelect.value = pickGames.has(savedPick) ? savedPick : "";
+          updatePickUi();
+        },
+        () => { $("pickState").textContent = "· can't read it. Add the \"pick\" database rules."; }
+      );
+      loadPickGames();
+    }
+
+    function stopPickWatch() {
+      if (stopPick) { stopPick(); stopPick = null; }
+      savedPick = null;
+      updatePickUi();
+    }
+
+    pickSelect.addEventListener("change", updatePickUi);
+    $("pickSaveBtn").addEventListener("click", async () => {
+      if (role !== "admin" || savedPick === null || !pickSelect.value) return;
+      await publish("pick", { id: Date.now(), text: pickSelect.value }, "Pinned. The menu shows it within a minute.", PICK_DENIED);
+    });
+    $("pickRemoveBtn").addEventListener("click", async () => {
+      if (role !== "admin" || !savedPick) return;
+      await publish("pick", { id: Date.now(), text: "" }, "Pick removed.", PICK_DENIED);
     });
 
     // ----- update log special: changelog/public = {id, text}, one line per item.

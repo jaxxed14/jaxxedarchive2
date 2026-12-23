@@ -49,6 +49,7 @@
       version: '1.5.0',
       date: '2026-12-23',
       added: [
+        "jaxxed's pick: a highlighted game pinned to the top of the menu.",
         'Chess: time limits for online, invite and computer games, from 1 minute to 15 minutes. The Medium bot plays worse when it is short on time.',
         'Jumping Geometry: Icons button in the menu to pick your cube, ship, wave and colors.',
         'Jumping Geometry: Level 20 is now black and white, pulsing to the beat.',
