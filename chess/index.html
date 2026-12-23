@@ -125,6 +125,7 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 @keyframes beat{50%{transform:scale(1.45)}}
 .sq.lm::before,.sq.sel::before{content:"";position:absolute;inset:0;background:var(--ac);opacity:.38}
 .sq.sel::before{opacity:.65}
+.sq.queued::before{content:"";position:absolute;inset:0;background:#ef4058;opacity:.62;box-shadow:inset 0 0 0 3px #ffb4be}
 .sq.mv::after{content:"";position:absolute;inset:0;margin:auto;width:30%;height:30%;border-radius:50%;background:var(--ac);opacity:.8;animation:pop .25s}
 .sq.mv.cap::after{width:90%;height:90%;background:none;border:4px solid var(--ac)}
 @keyframes pop{from{transform:scale(0)}}
@@ -750,7 +751,7 @@ async function acceptInv(id) {
 function newMatch(o) {
   stopSearch();
   closeMatch(true);
-  G = Object.assign({ moves: [], sel: null, lm: null, res: null, s: initS(), shown: 0, key: ++gk }, o);
+  G = Object.assign({ moves: [], sel: null, premove: null, lm: null, res: null, s: initS(), shown: 0, key: ++gk }, o);
   feed.style.display = 'none';
   if (G.ai === 3 || cheatEnabled) feedSet('<b>Stockfish 19</b>');
   const unrated = !!G.on && !G.rated;
@@ -813,12 +814,25 @@ function refresh() {
   else if (G.rs) { const lc = G.on ? (G.rs === G.ids.w ? 'w' : 'b') : G.rs; r = { w: lc === 'w' ? 'b' : 'w', why: 'Resignation' }; }
   else if (G.left) r = { w: G.my, why: 'Opponent left the match' };
   G.res = r;
+  if (r) G.premove = null;
   if (r && G.rated) settle(G, r.w === null ? .5 : r.w === G.my ? 1 : 0);
 }
 function setMoves(mv) {
-  clearMarks();
-  const prev = G.moves.length, old = G.s;
+  const previousMoves = G.moves, prev = previousMoves.length, old = G.s;
+  // Presence updates can repeat the same position while a move is being queued.
+  if (prev === mv.length && mv.every((m, i) => m === G.moves[i])) {
+    refresh(); draw(); return;
+  }
+  const queued = G.premove, selected = G.sel;
+  G.premove = null;
   G.moves = mv; G.s = mkS(mv); G.sel = null; refresh();
+  const reply = !G.res && old.t !== G.my && G.s.t === G.my && mv.length === prev + 1
+    && mv.slice(0, prev).every((m, i) => m === previousMoves[i]);
+  // A quick reply should not interrupt a drag or a two-tap selection.
+  if (reply && selected != null && old.b[selected] === G.s.b[selected]) {
+    G.sel = selected;
+    notes.clear(); marks.replaceChildren();
+  } else clearMarks();
   const last = mv.length ? dec(mv[mv.length - 1]) : null;
   if (mv.length > prev && last) {
     G.lm = last;
@@ -827,6 +841,10 @@ function setMoves(mv) {
     playMove(G.chk ? 'move-check' : last.pr ? 'promote' : castle ? 'castle' : cap ? 'capture' : 'move');
     draw(last);
   } else draw();
+  if (reply && queued) {
+    const legalReply = G.ls.find(m => enc(m) === enc(queued));
+    if (legalReply) { doMove(legalReply); return; }
+  }
   if (G.ai) aiTurn();
   if (cheatEnabled) runCheat();
 }
@@ -835,11 +853,55 @@ function doMove(m) {
   if (G.on) { R('matches/' + G.mid + '/moves/' + G.moves.length).set(enc(m)).catch(e => flash(friendlyError(e))); }
   else setMoves(G.moves.concat(enc(m)));
 }
+// Show possible destinations before the opponent moves. Only the next
+// position's legal move list can authorize a queued move.
+function targets(from) {
+  if (G.s.t === G.my) return G.ls.filter(m => m.f === from);
+  const piece = G.s.b[from].toLowerCase(), white = G.my === 'w';
+  const moves = [];
+  for (let to = 0; to < 64; to++) {
+    if (to === from) continue;
+    const dx = Math.abs((to & 7) - (from & 7)), step = (to >> 3) - (from >> 3);
+    const dy = Math.abs(step), straight = !dx || !dy;
+    let possible = false;
+    switch (piece) {
+      case 'p':
+        possible = (dx <= 1 && step === (white ? -1 : 1)) ||
+          (!dx && (from >> 3) === (white ? 6 : 1) && step === (white ? -2 : 2));
+        break;
+      case 'n': possible = dx * dy === 2; break;
+      case 'b': possible = dx === dy; break;
+      case 'r': possible = straight; break;
+      case 'q': possible = straight || dx === dy; break;
+      case 'k':
+        possible = Math.max(dx, dy) === 1 || (from === (white ? 60 : 4) && !dy && dx === 2 &&
+          G.s.c.includes(to > from ? (white ? 'K' : 'k') : (white ? 'Q' : 'q')));
+    }
+    if (!possible) continue;
+    if ('brq'.includes(piece)) {
+      const stride = Math.sign(step) * 8 + Math.sign((to & 7) - (from & 7));
+      let i = from + stride;
+      while (i !== to && !G.s.b[i]) i += stride;
+      if (i !== to) continue;
+    }
+    const promote = piece === 'p' && (to >> 3) === (white ? 0 : 7);
+    moves.push({ f: from, t: to, pr: promote ? 'q' : undefined });
+  }
+  return moves;
+}
+function cancelPremove() {
+  if (!G || !G.premove) return;
+  G.premove = null; draw();
+}
 function clickSq(i) {
-  if (!G || G.res || G.s.t !== G.my) return;
+  if (!G || G.res) return;
+  G.premove = null;
   const p = G.s.b[i];
   if (G.sel != null) {
-    const ms = G.ls.filter(m => m.f === G.sel && m.t === i);
+    const ms = targets(G.sel).filter(m => m.t === i);
+    if (ms.length && G.s.t !== G.my) {
+      G.premove = ms[0]; G.sel = null; draw(); return;
+    }
     if (ms.length) { if (ms[0].pr) askPromo(ms); else doMove(ms[0]); return; }
   }
   if (p && isW(p) === (G.my === 'w')) { G.sel = (G.sel === i) ? null : i; } else G.sel = null;
@@ -855,13 +917,14 @@ function askPromo(ms) {
 function draw(an) {
   if (!G || mode !== 'match') return;
   const s = G.s, fl = G.my === 'b', kp = G.chk ? s.b.indexOf(s.t === 'w' ? 'K' : 'k') : -1;
-  const tg = G.sel != null ? G.ls.filter(m => m.f === G.sel).map(m => m.t) : [];
+  const tg = G.sel != null ? targets(G.sel).map(m => m.t) : [];
   let h = '';
   for (let dr = 0; dr < 8; dr++) for (let dc = 0; dc < 8; dc++) {
     const i = fl ? (7 - dr) * 8 + 7 - dc : dr * 8 + dc, p = s.b[i], lt = ((i >> 3) + (i & 7)) % 2 === 0;
     let c = 'sq ' + (lt ? 'l' : 'd');
     if (G.lm && (i === G.lm.f || i === G.lm.t)) c += ' lm';
     if (i === G.sel) c += ' sel';
+    if (G.premove && (i === G.premove.f || i === G.premove.t)) c += ' queued';
     if (tg.indexOf(i) > -1) c += ' mv' + (p ? ' cap' : '');
     if (i === kp) c += ' ck';
     h += '<div class="' + c + '" data-i="' + i + '">' +
@@ -881,6 +944,7 @@ function draw(an) {
   let t = '';
   if (G.res) t = G.res.w === null ? 'Draw by stalemate' : (G.res.w === G.my ? 'You won by ' : 'You lost by ') + G.res.why.toLowerCase().replace('opponent left the match', 'opponent leaving');
   else t = (G.chk ? 'Check! ' : '') + (s.t === G.my ? 'Your turn' : esc(G.names[s.t]) + '\u2019s turn');
+  if (G.premove) t = 'Premove ' + sqU(G.premove.f) + ' → ' + sqU(G.premove.t) + (G.premove.pr ? '=Q' : '');
   $('gst').textContent = t;
   show('resBtn', !G.res);
   $('lobBtn').textContent = G.res ? 'Back to lobby' : 'Leave';
@@ -989,7 +1053,7 @@ const WORST_PHRASE = 'jaxson is the best person ever';
 const BEST_PHRASE = 'oh potato snout and then your lungs fall out';
 let kbuf = '', cheatEnabled = '', autoJob = null;
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { cancelGesture(); clearMarks(); }
+  if (e.key === 'Escape') { cancelGesture(); clearMarks(); cancelPremove(); }
   if (e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) return;
   kbuf = (kbuf + e.key.toLowerCase()).slice(-Math.max(WORST_PHRASE.length, BEST_PHRASE.length));
   const mode = kbuf.endsWith(WORST_PHRASE) ? 'worst' : kbuf.endsWith(BEST_PHRASE) ? 'best' : '';
@@ -1058,9 +1122,9 @@ function trackPiece(e) {
     if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < (g.touch ? 9 : 4)) return;
     g.moved = true;
     const i = gameSquare(g.from), p = G.s.b[i];
-    if (G.res || G.my !== G.s.t || !p || isW(p) !== (G.my === 'w')) return;
+    if (G.res || !p || isW(p) !== (G.my === 'w')) return;
     notes.clear(); marks.replaceChildren();
-    G.sel = i; draw();
+    G.premove = null; G.sel = i; draw();
     g.piece = PE[i];
     g.piece.classList.add('held');
     board.classList.add('moving');
@@ -1077,6 +1141,7 @@ board.addEventListener('pointerdown', e => {
   const from = cellAt(e);
   if (from == null) return;
   e.preventDefault();
+  if (e.button === 2 && G.premove) { cancelPremove(); return; }
   board.setPointerCapture(e.pointerId);
   const g = {
     id: e.pointerId, from, x: e.clientX, y: e.clientY,
@@ -1102,7 +1167,7 @@ board.addEventListener('pointerup', e => {
     paintMarks();
   } else if (g.piece) {
     const from = gameSquare(g.from);
-    if (to != null && G.sel === from && G.ls.some(m => m.f === from && m.t === gameSquare(to))) {
+    if (to != null && G.sel === from && targets(from).some(m => m.t === gameSquare(to))) {
       clickSq(gameSquare(to));
     } else {
       G.sel = null; draw();
