@@ -316,8 +316,8 @@ function build(n){
   const score=[
    '0c 05t 17 26> runway:39 0b 29 17> 0a 06t 17 29 25',
    '36 36> 17! 2c 19 doors:43 09! 08 28^ 37 59 69',
-   '69- 65- 76 79^ 4bt 15> 05! 16? 17 08t bridge:48 07 27',
-   '4bt 66> 55> 48 65^ 75 95 a7 b9> 88! 88- 89 98? a6! c9 b5 c5 d7 c7',
+   '69- 65- 76 79^ 4bt 15> 05! 16? 17 08t ascent:40 overlook:12 plunge:10',
+   'landing:11 06 25 48 65^ 75 95 a7 b9> 88! 88- 89 98? a6! c9 b5 c5 d7 c7',
    'a6 a7- 8a- 77 57- 37> 06* stairs:47 06 07t 18? 17 08',
    '05! 17 36> 1b! tunnel:53 05 23> 16^ 25 45 66t 74> 6b 66',
    '64 83> 76> 56! 55^ 68- 3b 06! 09t 07? 19 13> viaduct:56',
@@ -368,7 +368,7 @@ function build(n){
    for(let i=1;i<w;i++)tooth(at+i,base);
    return first;
   };
-  // One-off passages with their own timing. Each starts and ends on the floor.
+  // One-off passages. The ascent, overlook and plunge form one continuous climb and drop.
   const teeth=(at,n,h=0)=>{for(let k=0;k<n;k++)spike(at+k,h)};
   const island=(at,w,h)=>block(at,w,1,h-1);
   const passages={
@@ -382,12 +382,23 @@ function build(n){
     cap(1,4,3);teeth(7,2);block(11,4,1);island(17,5,3);
     block(23,2,2);teeth(23,2,2);block(27,4,2);spike(32);
    },
-   // Broken bridge, then a false extension that hides a second hop.
-   bridge(){
-    teeth(1,3);block(4,2,1);teeth(6,3);island(9,3,2);teeth(12,3);
-    island(15,2,3);island(17,3,3).fake=1;teeth(17,3);island(20,4,2);
-    cap(25,3,4);spike(31);spike(37);teeth(42,2);
+   // Reach the runway as the music thins out at 38.4 s. The lip is
+   // high above the last spikes. Touch down around x=420 (40 s).
+   ascent(){
+    teeth(1,3);block(4,3,1);teeth(7,33);
+    for(const [at,w,h] of [[9,3,3],[14,3,5],[19,4,6],[24,4,8],
+                           [30,3,10],[35,3,12]])island(at,w,h);
+    spike(22,6);
    },
+   overlook(){
+    island(0,14,14);teeth(0,12);cap(8,3,17);
+   },
+   plunge(){
+    L.plunge={lip:x+1,height:14};
+    spike(1,14);teeth(0,9);
+   },
+   // A clear landing zone, then a double before the next climb.
+   landing(){teeth(6,2)},
    // Ascending posts give way to a long, descending staircase.
    stairs(){
     teeth(1,2);block(3,2,1);teeth(5,3);block(8,1,2);teeth(9,4);
@@ -929,6 +940,17 @@ function flyStep(dt=DT){
 // a full jump. A second easing stage rounds off the start and end of a pan.
 // Fixed-tick updates keep the same framing on slow displays and after retries.
 function followHeight(){
+ // On the long blind jump, wait until past the apex to pan. The fraction
+ // of impact speed measures elapsed descent time for any takeoff.
+ const drop=L.plunge;
+ if(drop&&P.x>drop.lip&&P.x<drop.lip+10&&P.vy<0){
+  const peak=drop.height+V0*V0/(2*G);
+  const t=clamp((-P.vy/Math.sqrt(2*G*peak)-.26)/.74,0,1);
+  if(t>0){
+   P.view=P.panY=P.focusY=(peak-4.6)*(1-t*t*(3-2*t));
+   return;
+  }
+ }
  const low=Math.max(0,P.y-4.6),high=Math.max(0,P.y-1.8);
  P.focusY=clamp(P.focusY,low,high);
  const rate=P.focusY<P.view?19:14;
@@ -1294,17 +1316,31 @@ function gdBack(cam){
   cx.fillStyle='#1c4f9f';cx.fillRect(t+x,row+y,w,h);cx.fillStyle='rgba(40,125,255,.5)';cx.fillRect(t+x,row+y,w-6,h-6);
  }
 }
-// The echo: what is really 10 tiles ahead of the spot above the cube. No fakes, nothing hidden.
+// The echo shows the true route, with the point 10 tiles ahead above the cube.
+// Fit the full elevation range including the floor. Keeping horizontal spacing
+// fixed means the preview always gives the same amount of warning.
 function drawEcho(){
- const s=B/2,base=BONUS_FLOOR-215+P.view*s,seen=new Set();
- // Keep the half-scale preview out of the play lane and the progress bar.
- cx.save();cx.beginPath();cx.rect(0,40,W,178);cx.clip();
- cx.globalAlpha=.3;cx.fillStyle='#001c5c';cx.fillRect(0,base,W,2);
- for(let c=Math.floor(P.x);c<P.x+45;c++)for(const o of L.bk[c]||[]){
-  if(o.fake||o.t==='v'||seen.has(o))continue;seen.add(o);
-  const x=216+(o.x-P.x-10)*s,y=base-o.y*s;
-  if(o.t==='b')cx.fillRect(x,y-o.h*s,o.w*s,o.h*s);
-  else{const baseY=o.down?y-s:y;cx.beginPath();cx.moveTo(x,baseY);cx.lineTo(x+s/2,o.down?y:y-s);cx.lineTo(x+s,baseY);cx.fill()}
+ const dx=B/2,seen=new Set();
+ let peak=0;
+ // Ease into tall objects before they enter the preview and out after they pass.
+ for(let c=Math.max(0,Math.floor(P.x)-14);c<=P.x+58;c++)for(const o of L.bk[c]||[]){
+  if(o.fake||o.t==='v'||seen.has(o))continue;
+  seen.add(o);
+  const distance=Math.max(0,P.x-o.x-o.w,o.x-P.x-44);
+  const t=clamp(1-distance/14,0,1);
+  peak=Math.max(peak,(o.y+o.h)*t*t*(3-2*t));
+ }
+ const base=clamp(44+peak*dx,181,268);
+ const dy=Math.min(dx,(base-44)/Math.max(1,peak));
+ cx.save();cx.globalAlpha=.3;cx.fillStyle='#001c5c';cx.fillRect(0,base,W,2);
+ for(const o of seen){
+  const x=216+(o.x-P.x-10)*dx,y=base-o.y*dy;
+  if(x>=W||x+o.w*dx<=0)continue;
+  if(o.t==='b')cx.fillRect(x,y-o.h*dy,o.w*dx,o.h*dy);
+  else{
+   const baseY=o.down?y-dy:y;
+   cx.beginPath();cx.moveTo(x,baseY);cx.lineTo(x+dx/2,o.down?y:y-dy);cx.lineTo(x+dx,baseY);cx.fill();
+  }
  }
  cx.restore();
 }
