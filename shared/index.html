@@ -2409,6 +2409,7 @@
       lockView.classList.remove("hidden");
       panel.classList.remove("signedIn");
       if (stopTraffic) { stopTraffic(); stopTraffic = null; }
+      delete pollers.presence;
       if (stopStatsLink) { stopStatsLink(); stopStatsLink = null; }
       stopVisitsWatch();
       if (stopMsg) { stopMsg(); stopMsg = null; }
@@ -4348,6 +4349,44 @@
     const RENAMED = { "Duel Chess": "Chess" };
     const shownName = (name) => Object.prototype.hasOwnProperty.call(RENAMED, name) ? RENAMED[name] : name;
 
+    // ----- auto update: the live connection can drop quietly (iPads and iPhones especially), which would leave the
+    // traffic numbers frozen. So while the panel is on screen they are also read again every 10 seconds. -----
+    const POLL_MS = 10000;
+    const pollers = {};        // { database path: { got: handler, query } }
+    let pollTimer10 = null, polling = false;
+    // gives plain JSON the two things the handlers use from a database snapshot
+    const asSnap = (key, value) => ({
+      key,
+      val: () => value,
+      forEach: (fn) => { if (value && typeof value === "object") Object.keys(value).forEach((k) => { fn(asSnap(k, value[k])); }); }
+    });
+    async function pollTraffic() {
+      if (polling || !role || document.hidden || !auth.currentUser) return;
+      polling = true;
+      try {
+        goOnline(db);
+        const token = await auth.currentUser.getIdToken();
+        const base = String(db.app.options.databaseURL).replace(/\/$/, "");
+        await Promise.all(Object.entries(pollers).map(async ([path, p]) => {
+          const url = base + "/" + path + ".json?auth=" + encodeURIComponent(token) + (p.query ? "&" + p.query : "");
+          const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+          if (!res.ok) throw new Error(path + ": http " + res.status);
+          const data = await res.json();
+          if (role && pollers[path] === p) p.got(asSnap(path, data));   // not if they signed out meanwhile
+        }));
+      } catch (e) {
+        dbg("traffic refresh", "failed: " + ((e && e.message) || e));
+      } finally {
+        polling = false;
+      }
+    }
+    function startPolling() {
+      if (!pollTimer10) pollTimer10 = setInterval(pollTraffic, POLL_MS);
+    }
+    document.addEventListener("visibilitychange", pollTraffic);
+    window.addEventListener("focus", pollTraffic);
+    window.addEventListener("online", pollTraffic);
+
     // ----- live traffic: how many people have each page (or the menu) open right now -----
     // Site statistics use the existing presence and recent traffic subscriptions.
     let stopStatsLink = null, selectedHour = 23, hourlyLabels = [];
@@ -4495,9 +4534,7 @@
         list.appendChild(d);
       };
       note("Loading...");
-      stopTraffic = onValue(
-        ref(db, "presence"),
-        (snap) => {
+      const gotPresence = (snap) => {
           try {
             const pages = new Map(), samples = [];
             let sum = 0;
@@ -4522,7 +4559,11 @@
             console.error(e);
             note("Couldn't show traffic: " + ((e && e.message) || e));
           }
-        },
+      };
+      pollers.presence = { got: gotPresence };
+      stopTraffic = onValue(
+        ref(db, "presence"),
+        gotPresence,
         (err) => {
           console.error(err);
           showConnections(null,0,[]);
@@ -4741,15 +4782,16 @@
       peopleData = null;
       peopleError = false;
       backfilled.clear();
-      stopPeople = onValue(
-        ref(db, "visitors"),
-        (snap) => {
+      const gotPeople = (snap) => {
           const ids = new Set();
           snap.forEach((g) => { ids.add(g.key); });
           peopleData = ids;
           peopleError = false;
           renderVisits();
-        },
+      };
+      stopPeople = onValue(
+        ref(db, "visitors"),
+        gotPeople,
         (err) => {
           console.error(err);
           peopleError = true;
@@ -4757,9 +4799,7 @@
         }
       );
       // All-time totals: one small number per page, so this costs almost nothing to download
-      stopTotals = onValue(
-        ref(db, "visitTotals"),
-        (snap) => {
+      const gotTotals = (snap) => {
           try {
             const data = {};
             snap.forEach((g) => { const n = Number(g.val()); if (n > 0) data[g.key] = n; });
@@ -4772,7 +4812,10 @@
           } catch (e) {
             console.error(e);
           }
-        },
+      };
+      stopTotals = onValue(
+        ref(db, "visitTotals"),
+        gotTotals,
         (err) => {
           console.error(err);
           dbg("visit totals error", (err && (err.code || err.message)) || String(err));
@@ -4780,9 +4823,7 @@
           renderVisits();
         }
       );
-      stopVisits = onValue(
-        ref(db, "visits"),
-        (snap) => {
+      const gotVisits = (snap) => {
           try {
             const data = {};
             snap.forEach((g) => {
@@ -4797,7 +4838,10 @@
           } catch (e) {
             console.error(e);
           }
-        },
+      };
+      stopVisits = onValue(
+        ref(db, "visits"),
+        gotVisits,
         (err) => {
           console.error(err);
           dbg("visits error", (err && (err.code || err.message)) || String(err));
@@ -4806,6 +4850,10 @@
         }
       );
       lastClean = 0;
+      pollers.visitors = { query: "shallow=true", got: gotPeople };
+      pollers.visitTotals = { got: gotTotals };
+      pollers.visits = { got: gotVisits };
+      startPolling();
       visitTick = setInterval(() => {
         renderVisits(); // moves the time window forward
         if (Date.now() - lastClean > 10 * 60 * 1000) { lastClean = Date.now(); cleanVisits(); }
@@ -4813,12 +4861,14 @@
     }
 
     function stopVisitsWatch() {
+      delete pollers.visitors; delete pollers.visitTotals; delete pollers.visits;
       if (stopPeople) { stopPeople(); stopPeople = null; }
       if (stopVisits) { stopVisits(); stopVisits = null; }
       if (stopTotals) { stopTotals(); stopTotals = null; }
       if (visitTick) { clearInterval(visitTick); visitTick = null; }
       visitData = null;
       totalsData = null;
+      peopleData = null;
     }
 
     function setVisitHours(h) {
@@ -4866,13 +4916,17 @@
 
     // What would be deleted for the selected range, worked out from what is already on screen
     function clearPlan() {
-      let count = 0, menu = 0;
+      let count = 0, menu = 0, cover = 0;   // coverup visits are cleared too, but never counted as visits
       if (visitAll) {
-        if (!totalsData && !totalsError) return { ready: false, all: true, count: 0, menu: 0 };
-        for (const g of Object.keys(totalsData || {})) { count += totalsData[g]; if (isMenuName(g)) menu += totalsData[g]; }
-        return { ready: true, all: true, count, menu };
+        if (!totalsData && !totalsError) return { ready: false, all: true, count: 0, menu: 0, cover: 0 };
+        for (const g of Object.keys(totalsData || {})) {
+          if (g === "Coverup") { cover += totalsData[g]; continue; }
+          count += totalsData[g];
+          if (isMenuName(g)) menu += totalsData[g];
+        }
+        return { ready: true, all: true, count, menu, cover };
       }
-      if (!visitData) return { ready: false, all: false, count: 0, menu: 0 };
+      if (!visitData) return { ready: false, all: false, count: 0, menu: 0, cover: 0 };
       const cutoff = serverNow() - visitHours * 3600 * 1000;
       const paths = [], perPage = {};
       for (const g of Object.keys(visitData)) {
@@ -4880,12 +4934,15 @@
           if (v.t < cutoff) continue;
           paths.push(g + "/" + v.id);
           perPage[g] = (perPage[g] || 0) + 1;
+          if (g === "Coverup") { cover++; continue; }
           count++;
           if (isMenuName(g)) menu++;
         }
       }
-      return { ready: true, all: false, count, menu, paths, perPage };
+      return { ready: true, all: false, count, menu, cover, paths, perPage };
     }
+
+    const coverNote = (plan) => (plan.cover ? " + " + plan.cover.toLocaleString() + " coverup" : "");
 
     function setClearMsg(text, kind) { const m = $("clearMsg"); m.textContent = text || ""; m.className = kind || ""; }
 
@@ -4899,19 +4956,20 @@
       if (role !== "admin" || box.classList.contains("hidden")) return;
       if (clearArmed !== null && clearArmed !== rangeKey()) disarmClear();   // they picked another range
       const plan = clearPlan(), btn = $("clearTrafficBtn"), cancel = $("clearCancelBtn");
-      const armed = clearArmed !== null && plan.count > 0;
+      const amount = plan.count + plan.cover;
+      const armed = clearArmed !== null && amount > 0;
       btn.classList.toggle("armed", armed);
       cancel.classList.toggle("hidden", !armed);
-      btn.disabled = clearBusy || !plan.ready || plan.count === 0;
+      btn.disabled = clearBusy || !plan.ready || amount === 0;
       if (clearBusy) btn.textContent = "Clearing...";
       else if (!plan.ready) btn.textContent = "Clear traffic";
-      else if (plan.count === 0) btn.textContent = "Nothing to clear in this range";
+      else if (amount === 0) btn.textContent = "Nothing to clear in this range";
       else {
         // the total above leaves out the menu row but Clear removes it too, so say how much of the number is menu
         const menuNote = plan.menu ? ", incl. " + plan.menu.toLocaleString() + " menu" : "";
         btn.textContent = armed
-          ? "Yes, delete " + visitsWord(plan.count) + (plan.menu ? " (incl. " + plan.menu.toLocaleString() + " menu)" : "")
-          : "Clear " + rangeWords() + " (" + visitsWord(plan.count) + menuNote + ")";
+          ? "Yes, delete " + visitsWord(plan.count) + (plan.menu ? " (incl. " + plan.menu.toLocaleString() + " menu)" : "") + coverNote(plan)
+          : "Clear " + rangeWords() + " (" + visitsWord(plan.count) + menuNote + coverNote(plan) + ")";
       }
     }
 
@@ -4921,7 +4979,7 @@
     async function doClear() {
       if (role !== "admin" || clearBusy) return;
       const plan = clearPlan();
-      if (!plan.ready || plan.count === 0) return;
+      if (!plan.ready || plan.count + plan.cover === 0) return;
       const words = rangeWords();
       disarmClear();
       clearBusy = true;
@@ -4955,7 +5013,7 @@
             await withTimeout(update(ref(db, "visits"), part), 15000);
           }
         }
-        setClearMsg("Deleted " + visitsWord(plan.count) + " (" + words + ").", "ok");
+        setClearMsg("Deleted " + visitsWord(plan.count) + coverNote(plan) + " (" + words + ").", "ok");
         dbg("traffic clear", "deleted " + plan.count + " (" + words + ")");
       } catch (e) {
         console.error(e);
