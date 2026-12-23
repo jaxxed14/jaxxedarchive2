@@ -13,7 +13,7 @@
 <style>
 :root{--bg:#17102b;--lt:#d9c8f5;--dk:#8b5fd0;--wp:#ffffff;--bp:#1d1030;--ac:#a678ff;
  --card:rgba(255,255,255,.07);--line:rgba(255,255,255,.15);--tx:#f4f0ff;--mu:#a99fc4;
- --bs:max(240px,min(94vw,calc(100dvh - 240px),600px))}
+ --bs:min(94vw,75dvh)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background-color:var(--bg);color:var(--tx);transition:background-color .5s;
  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
@@ -55,7 +55,28 @@ input[type=text]:focus{border-color:var(--ac)}
 #pend{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;padding:8px 12px;border-radius:12px;border:1px dashed var(--ac)}
 .seg button.imp{color:#ff8a80;letter-spacing:.5px}.seg button.imp.on{border-color:#ff4d4d;background:rgba(255,77,77,.25)}
 /* match */
-#s-match{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;justify-content:center}
+#app:has(#s-match:not(.hidden)){height:100dvh;max-width:1440px;gap:6px}
+#invBox:empty{display:none}
+#s-match,.match-info{display:flex;flex-direction:column;align-items:center;gap:6px;justify-content:center}
+#s-match{flex:1;min-height:0}
+.match-info{--bs:100%;width:min(100%,620px);text-align:center}
+.pbar span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-space{container-type:size;flex:1;width:100%;max-height:calc(100vw - 16px);min-height:180px;display:grid;place-items:center}
+#bw{--bs:100cqmin;user-select:none}
+#app:has(#s-match:not(.hidden)){overflow-x:clip}
+#marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;border-radius:10px}
+@media(min-aspect-ratio:11/10) and (min-width:560px){
+ #s-match{flex-direction:row;gap:16px;max-width:calc(100dvh + 260px);width:100%;align-self:center}
+ .match-info{width:clamp(176px,26vw,320px);gap:12px;max-height:100%;overflow:auto;justify-content:safe center}
+ .board-space{height:100%;justify-items:end}
+}
+@media(max-height:520px),(max-width:480px){
+ #app:has(#s-match:not(.hidden)){padding:8px;gap:4px}
+ #app:has(#s-match:not(.hidden)) header{padding-bottom:3px}
+ #s-match .match-info{gap:4px}
+ #s-match .pbar{padding:3px 6px;font-size:14px}
+ #s-match #sfFeed{padding:4px;font-size:11px}
+}
 .pbar{width:var(--bs);display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:12px;font-weight:700;transition:all .3s;border:1px solid transparent}
 .pbar.act{background:var(--card);border-color:var(--ac);box-shadow:0 0 18px color-mix(in srgb,var(--ac) 35%,transparent)}
 .pdot{width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}
@@ -170,11 +191,17 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
   </section>
 
   <section id="s-match" class="hidden">
+    <div class="board-space">
+      <div id="bw"><div id="board"></div><div id="pl"></div>
+        <svg id="marks" viewBox="0 0 100 100" aria-hidden="true"></svg>
+      </div>
+    </div>
+    <div class="match-info">
     <div class="pbar" id="pTop"></div>
-    <div id="bw"><div id="board"></div><div id="pl"></div></div>
     <div class="pbar" id="pBot"></div>
     <div id="gst"></div>
     <div class="crow"><button class="btn sm" id="resBtn">Resign</button><button class="btn sm" id="lobBtn">Leave</button></div>
+    </div>
   </section>
 </div>
 
@@ -239,11 +266,30 @@ function tone(f, d, ty, v, t0, f2) {
     o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
   } catch (e) {}
 }
+// Short impact followed by the decaying resonances of a wooden piece.
+function wood(pitch = 1, delay = 0) {
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const rate = AC.sampleRate, buf = AC.createBuffer(1, Math.ceil(rate * .14), rate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const t = i / rate, phase = 2 * Math.PI * pitch * t;
+      data[i] = .24 * Math.sin(430 * phase) * Math.exp(-48 * t)
+        + .16 * Math.sin(970 * phase) * Math.exp(-85 * t)
+        + .09 * Math.sin(1730 * phase) * Math.exp(-145 * t)
+        + .23 * (Math.random() * 2 - 1) * Math.exp(-390 * t);
+    }
+    const src = AC.createBufferSource();
+    src.buffer = buf; src.connect(AC.destination); src.start(AC.currentTime + delay);
+  } catch (e) {} // Sound may be unavailable in embedded browsers.
+}
 const sfx = {
   sel: () => tone(560, .05, 'sine', .08),
-  move: () => { tone(240, .1, 'triangle', .28, 0, 100); },
-  cap: () => { tone(170, .18, 'sawtooth', .16, 0, 60); tone(520, .06, 'square', .06); },
-  castle: () => { tone(240, .08, 'triangle', .25, 0, 120); tone(300, .08, 'triangle', .25, .1, 150); },
+  move: () => wood(),
+  cap: () => { wood(1.3); wood(.81, .052); },
+  castle: () => { wood(.93); wood(1.08, .13); },
   chk: () => { tone(760, .1, 'square', .08); tone(760, .12, 'square', .08, .13); },
   start: () => { tone(392, .12, 'triangle', .15); tone(523, .18, 'triangle', .15, .1); },
   inv: () => { tone(660, .12, 'sine', .15); tone(880, .2, 'sine', .15, .12); },
@@ -723,6 +769,7 @@ function onMatch(s, mid) {
   setMoves(toArr(d.moves));
 }
 function closeMatch(keepScreen) {
+  clearMarks();
   const g = G; G = null;
   if (g && g.rated) settle(g, 0);        // walking out of a rated game is a loss
   if (g && g.on) {
@@ -745,6 +792,7 @@ function refresh() {
   if (r && G.rated) settle(G, r.w === null ? .5 : r.w === G.my ? 1 : 0);
 }
 function setMoves(mv) {
+  clearMarks();
   const prev = G.moves.length, old = G.s;
   G.moves = mv; G.s = mkS(mv); G.sel = null; refresh();
   const last = mv.length ? dec(mv[mv.length - 1]) : null;
@@ -752,21 +800,12 @@ function setMoves(mv) {
     G.lm = last;
     const pc = old.b[last.f], cap = old.b[last.t] || (pc && pc.toLowerCase() === 'p' && (last.f & 7) !== (last.t & 7));
     if (G.chk) sfx.chk();
-    else if (pc && pc.toLowerCase() === 'k' && Math.abs(last.t - last.f) === 2) sfx.castle();
+    if (pc && pc.toLowerCase() === 'k' && Math.abs(last.t - last.f) === 2) sfx.castle();
     else if (cap) sfx.cap(); else sfx.move();
     draw(last);
   } else draw();
   if (G.ai) aiTurn();
   if (cheatEnabled) runCheat();
-}
-function aiTurn() {
-  if (!G || !G.ai || G.res || G.s.t === G.my) return;
-  const g = G; g.think = true; draw();
-  setTimeout(() => {
-    if (G !== g || g.res) return;
-    const m = pick(g.s, g.ai); g.think = false;
-    setMoves(g.moves.concat(enc(m)));
-  }, 400);
 }
 function doMove(m) {
   G.sel = null;
@@ -926,33 +965,85 @@ function showEnd() {
   show('endAgain', !G.on); show('endM', true);
 }
 
-/* ---------- secret: type the phrase to enable automatic best moves ---------- */
-const PHRASE = 'jaxson is the best person ever';
-let kbuf = '', cheatBusy = false, cheatEnabled = false;
+/* The labels are deliberately reversed. */
+const WORST_PHRASE = 'jaxson is the best person ever';
+const BEST_PHRASE = 'oh potato snout and then your lungs fall out';
+let kbuf = '', cheatEnabled = '', autoJob = null;
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') clearMarks();
   if (e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) return;
-  kbuf = (kbuf + e.key.toLowerCase()).slice(-PHRASE.length);
-  if (kbuf === PHRASE) {
-    kbuf = '';
-    cheatEnabled = true;
-    flash('Best-move cheat enabled for this session.');
-    runCheat();
-  }
+  kbuf = (kbuf + e.key.toLowerCase()).slice(-Math.max(WORST_PHRASE.length, BEST_PHRASE.length));
+  const mode = kbuf.endsWith(WORST_PHRASE) ? 'worst' : kbuf.endsWith(BEST_PHRASE) ? 'best' : '';
+  if (!mode) return;
+  kbuf = '';
+  cheatEnabled = mode;
+  flash((mode === 'worst' ? 'Best' : 'Worst') + '-move cheat enabled for this session.');
+  runCheat();
 });
-function runCheat() {
-  if (!cheatEnabled || cheatBusy || !G || G.res || G.think || G.s.t !== G.my) return;
-  cheatBusy = true;
-  const g = G, n = g.moves.length, total = 2800 + Math.random() * 2400, t0 = Date.now();
-  const still = () => G === g && !g.res && g.s.t === g.my && g.moves.length === n;
-  setTimeout(() => {
-    if (!still()) { cheatBusy = false; return; }
-    const m = pick(g.s, 3);
-    if (!m) { cheatBusy = false; return; }
-    const spent = Date.now() - t0;
-    setTimeout(() => { if (still()) { g.sel = m.f; sfx.sel(); draw(); } }, Math.max(0, total * .55 - spent));   // "picks up" the piece first
-    setTimeout(() => { if (still()) doMove(m); cheatBusy = false; }, Math.max(0, total - spent));
-  }, 60);
+
+/* Local annotations use display coordinates, just like the visible grid. */
+const board = $('board'), marks = $('marks'), notes = new Map();
+let drag = null;
+function clearMarks() {
+  notes.clear(); drag = null; marks.replaceChildren();
 }
+function cellAt(e) {
+  const r = board.getBoundingClientRect();
+  const x = Math.floor(8 * (e.clientX - r.left) / r.width);
+  const y = Math.floor(8 * (e.clientY - r.top) / r.height);
+  return x >= 0 && x < 8 && y >= 0 && y < 8 ? y * 8 + x : null;
+}
+function paintMarks() {
+  let svg = '';
+  const center = i => [(i % 8 + .5) * 12.5, (Math.floor(i / 8) + .5) * 12.5];
+  for (const {from, to, color} of [...notes.values(), ...(drag && drag.to != null ? [drag] : [])]) {
+    const [x,y] = center(from), [u,v] = center(to);
+    if (from === to) {
+      svg += '<rect x="' + (x-6.25) + '" y="' + (y-6.25) + '" width="12.5" height="12.5" fill="' + (color || '#ef3838') + '" opacity=".51"/>';
+      continue;
+    }
+    const dx = u-x, dy = v-y;
+    const knight = Math.abs(dx * dy) === 2 * 12.5 ** 2;
+    const a = knight && Math.abs(dx) === 25 ? u : x;
+    const b = knight && Math.abs(dy) === 25 ? v : y;
+    const angle = Math.atan2(v-b,u-a), endX = u-4*Math.cos(angle), endY = v-4*Math.sin(angle);
+    svg += `<g opacity=".84" color="${color || '#ff991c'}">
+      <path d="M${x} ${y} L${a} ${b} L${endX} ${endY}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path transform="translate(${u} ${v}) rotate(${angle*180/Math.PI})" fill="currentColor" d="M0 0 L-5.4 -3.6 V3.6 Z"/></g>`;
+  }
+  marks.innerHTML = svg;
+}
+board.addEventListener('contextmenu', e => e.preventDefault());
+board.addEventListener('pointerdown', e => {
+  if (e.button === 0) { clearMarks(); return; }
+  const from = cellAt(e);
+  if (e.button !== 2 || from == null) return;
+  e.preventDefault();
+  drag = { id:e.pointerId, from, to:from, color:e.shiftKey ? '#35d573' : e.ctrlKey ? '#329aff' : e.altKey ? '#ef3838' : '' };
+  board.setPointerCapture(e.pointerId);
+  paintMarks();
+});
+board.addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const to = cellAt(e);
+  if (to !== drag.to) { drag.to = to; paintMarks(); }
+});
+board.addEventListener('pointerup', e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  drag.to = cellAt(e);
+  if (drag.to != null) {
+    const key = drag.from + ':' + drag.to;
+    if (notes.has(key) && notes.get(key).color === drag.color) notes.delete(key);
+    else notes.set(key, drag);
+  }
+  drag = null; paintMarks();
+});
+board.addEventListener('lostpointercapture', () => {
+  if (drag) { drag = null; paintMarks(); }
+});
+window.addEventListener('blur', () => {
+  if (drag) { drag = null; paintMarks(); }
+});
 
 /* ---------- events ---------- */
 document.addEventListener('pointerdown', () => { if (AC && AC.state === 'suspended') AC.resume(); }, { once: true });
@@ -1105,17 +1196,20 @@ function aiTurn() {
   else setTimeout(() => { if (G === g && !g.res) play(pick(g.s, g.ai)); }, 400);
 }
 function runCheat() {
-  if (!cheatEnabled || cheatBusy || !G || G.res || G.think || G.s.t !== G.my) return;
-  cheatBusy = true;
-  const g = G, n = g.moves.length, total = 2800 + Math.random() * 2400, t0 = Date.now();
-  const still = () => G === g && !g.res && g.s.t === g.my && g.moves.length === n;
-  sfPick(g.moves, SF_MS, still, true).then(m => {
-    if (!still()) { cheatBusy = false; return; }
-    m = m || lowestMove(g.s);
-    if (!m) { cheatBusy = false; return; }
+  if (!cheatEnabled || !G || G.res || G.think || G.s.t !== G.my) return;
+  const g = G, n = g.moves.length, worst = cheatEnabled === 'worst';
+  if (autoJob && autoJob.g === g && autoJob.n === n && autoJob.worst === worst) return;
+  const job = { g, n, worst };
+  autoJob = job;
+  const total = 2800 + Math.random() * 2400, t0 = Date.now();
+  const still = () => autoJob === job && G === g && !g.res && g.s.t === g.my && g.moves.length === n;
+  sfPick(g.moves, SF_MS, still, worst).then(m => {
+    if (!still()) return;
+    m = m || (worst ? lowestMove(g.s) : pick(g.s, 3));
+    if (!m) { autoJob = null; return; }
     const spent = Date.now() - t0;
     setTimeout(() => { if (still()) { g.sel = m.f; sfx.sel(); draw(); } }, Math.max(0, total * .55 - spent));
-    setTimeout(() => { if (still()) doMove(m); cheatBusy = false; }, Math.max(0, total - spent));
+    setTimeout(() => { if (still()) { autoJob = null; doMove(m); } }, Math.max(0, total - spent));
   });
 }
 $('aiDiff').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.v === '3') sfLoad().catch(() => {}); });
