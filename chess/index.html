@@ -172,7 +172,7 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
     <div class="card">
       <h2 id="hello"></h2>
       <p class="muted small" id="acctLine"></p>
-      <p class="muted">Find a match near your skill, invite someone who&rsquo;s online, or play the computer.</p>
+      <p class="muted">Matches and invites count toward your rating and record when both players are signed in.</p>
       <button id="findBtn" class="btn p big">Find a match</button>
       <div class="lab">Difficulty</div>
       <div class="seg" id="aiDiff"><button data-v="1">Easy</button><button data-v="2" class="on">Medium</button><button data-v="3" class="imp">IMPOSSIBLE</button></div>
@@ -200,6 +200,7 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
     <div class="pbar" id="pTop"></div>
     <div class="pbar" id="pBot"></div>
     <div id="gst"></div>
+    <div id="unrated" class="hidden small" role="status" style="color:#ffcf80"></div>
     <div class="crow"><button class="btn sm" id="resBtn">Resign</button><button class="btn sm" id="lobBtn">Leave</button></div>
     </div>
   </section>
@@ -266,31 +267,20 @@ function tone(f, d, ty, v, t0, f2) {
     o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
   } catch (e) {}
 }
-// Short impact followed by the decaying resonances of a wooden piece.
-function wood(pitch = 1, delay = 0) {
+const moveClips = {};
+for (const name of ['move', 'capture', 'castle', 'promote', 'move-check']) {
+  const clip = new Audio('sounds/' + name + '.mp3');
+  clip.preload = 'auto';
+  moveClips[name] = clip;
+}
+function playMove(name) {
   if (muted) return;
-  try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    if (AC.state === 'suspended') AC.resume();
-    const rate = AC.sampleRate, buf = AC.createBuffer(1, Math.ceil(rate * .14), rate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) {
-      const t = i / rate, phase = 2 * Math.PI * pitch * t;
-      data[i] = .24 * Math.sin(430 * phase) * Math.exp(-48 * t)
-        + .16 * Math.sin(970 * phase) * Math.exp(-85 * t)
-        + .09 * Math.sin(1730 * phase) * Math.exp(-145 * t)
-        + .23 * (Math.random() * 2 - 1) * Math.exp(-390 * t);
-    }
-    const src = AC.createBufferSource();
-    src.buffer = buf; src.connect(AC.destination); src.start(AC.currentTime + delay);
-  } catch (e) {} // Sound may be unavailable in embedded browsers.
+  const clip = moveClips[name];
+  clip.currentTime = 0;
+  clip.play().catch(() => {}); // Autoplay may be blocked before the first interaction.
 }
 const sfx = {
   sel: () => tone(560, .05, 'sine', .08),
-  move: () => wood(),
-  cap: () => { wood(1.3); wood(.81, .052); },
-  castle: () => { wood(.93); wood(1.08, .13); },
-  chk: () => { tone(760, .1, 'square', .08); tone(760, .12, 'square', .08, .13); },
   start: () => { tone(392, .12, 'triangle', .15); tone(523, .18, 'triangle', .15, .1); },
   inv: () => { tone(660, .12, 'sine', .15); tone(880, .2, 'sine', .15, .12); },
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .25, 'triangle', .16, i * .12)),
@@ -590,9 +580,19 @@ function renderMe() {
   $('acctLine').textContent = !account ? 'Playing as a guest: nothing is saved once you leave.'
     : rec ? 'Rating ' + rec.r + ' \u00b7 ' + rec.w + 'W ' + rec.l + 'L ' + rec.d + 'D' : '';
 }
-function refreshRec() {
-  const a = account;
-  JXAccount.rank.load('chess').then(v => { if (account === a) { rec = v; if (mode === 'lobby') renderMe(); } });
+let rankVersion = 0, savingRank = Promise.resolve();
+async function refreshRec() {
+  const a = account, version = ++rankVersion;
+  if (!a) return;
+  await savingRank;
+  if (version !== rankVersion || account !== a) return;
+  const v = await JXAccount.rank.load('chess');
+  if (version !== rankVersion || account !== a) return;
+  if (v) rec = v;
+  if (mode === 'lobby') renderMe();
+}
+function playerRecord() {
+  return { u: account ? account.uid : '', r: rec ? rec.r : 1000 };
 }
 
 /* ---------- matchmaking ---------- */
@@ -603,7 +603,7 @@ async function findMatch() {
   if (!account && !(await JXAccount.nudge({ text: 'Make an account to get a rating and be matched with players of your skill. As a guest nothing is saved.', guest: 'Find a match as guest' }))) return;
   await naming;
   if (mode !== 'lobby' || mm) return;
-  if (account) rec = await JXAccount.rank.load('chess');
+  if (account) await refreshRec();
   if (mode !== 'lobby' || mm) return;
   if (out) stopOut();
   const myR = rec ? rec.r : 1000, uid = account ? account.uid : '';
@@ -629,15 +629,21 @@ async function findMatch() {
 let pendT = null;
 function startRated(g) {
   clearInterval(pendT);
-  const beat = () => { if (G === g && !g.saved) JXAccount.rank.pending('chess', g.mid, g.rated.r); else clearInterval(pendT); };
+  const beat = () => { if (G === g && !g.saved && account && account.uid === g.ownerUid) JXAccount.rank.pending('chess', g.mid, g.rated.r); else clearInterval(pendT); };
   beat(); pendT = setInterval(beat, 30000);
 }
 function settle(g, score) {
-  if (!g || !g.rated || g.saved) return;
+  if (!g || !g.rated || g.saved || !account || account.uid !== g.ownerUid) return;
   g.saved = true; clearInterval(pendT);
   // a game that never got going (fewer than two moves, and nobody pressed Resign) doesn't count
   if (g.moves.length < 2 && !g.rs) { JXAccount.rank.pending('chess', null); return; }
-  JXAccount.rank.result('chess', g.mid, score, g.rated.r).then(v => { if (v) { rec = v; if (mode === 'lobby') renderMe(); } });
+  ++rankVersion; // Ignore reads started before this result.
+  savingRank = JXAccount.rank.result('chess', g.mid, score, g.rated.r).then(v => {
+    if (!account || account.uid !== g.ownerUid) return;
+    if (!v) { flash('Could not save your chess result. Check your connection.'); return; }
+    rec = v;
+    if (mode === 'lobby') renderMe();
+  });
 }
 function attach() {
   if (listening) return; listening = true;
@@ -673,7 +679,8 @@ async function sendInvite(id) {
   try {
     const ref = R('challenges/' + id + '/' + me.id);
     await withTimeout(ref.onDisconnect().remove(), 12000);
-    await withTimeout(ref.set({ name: me.name, t: TS }), 12000);
+    await savingRank;
+    await withTimeout(ref.set({ name: me.name, t: TS, ...playerRecord() }), 12000);
     const o = { ref: ref, name: u.name, timer: null };
     out = o;
     o.fn = s => {
@@ -695,7 +702,7 @@ function stopOut() {
 }
 function onChallenges(s) {
   const v = s.val() || {};
-  invList = Object.keys(v).filter(k => v[k] && v[k].name && !v[k].match && !v[k].declined).map(k => ({ id: k, name: v[k].name, t: v[k].t || 0 })).sort((a, b) => a.t - b.t);
+  invList = Object.keys(v).filter(k => v[k] && v[k].name && !v[k].match && !v[k].declined).map(k => ({ id: k, name: v[k].name, u: v[k].u || '', r: v[k].r || 1000, t: v[k].t || 0 })).sort((a, b) => a.t - b.t);
   if (invList.some(i => !seenInv[i.id])) sfx.inv();
   seenInv = {}; invList.forEach(i => { seenInv[i.id] = 1; });
   renderInv();
@@ -717,7 +724,9 @@ async function acceptInv(id) {
   try {
     const mid = R('matches').push().key, white = Math.random() < .5 ? me.id : id, black = white === me.id ? id : me.id;
     const names = {}; names[me.id] = me.name; names[id] = inv.name;
-    await R('matches/' + mid).set({ white: white, black: black, names: names, t: TS });
+    await savingRank;
+    const players = { [me.id]: playerRecord(), [id]: { u: inv.u, r: inv.r } };
+    await R('matches/' + mid).set({ white, black, names, mm: players, t: TS });
     const res = await R('challenges/' + me.id + '/' + id).transaction(c => (c && !c.match && !c.declined) ? Object.assign({}, c, { match: mid }) : undefined, undefined, false);
     if (!res.committed) { R('matches/' + mid).remove().catch(() => {}); flash(inv.name + "'s invite is no longer available.".replace("'", '\u2019')); return; }
     if (out) stopOut();
@@ -731,6 +740,9 @@ function newMatch(o) {
   stopSearch();
   closeMatch(true);
   G = Object.assign({ moves: [], sel: null, lm: null, res: null, s: initS(), shown: 0, key: ++gk }, o);
+  const unrated = !!G.on && !G.rated;
+  $('unrated').textContent = unrated ? 'Unrated game. Ratings and W/L/D won’t change. Both players need separate signed-in accounts.' : '';
+  show('unrated', unrated);
   refresh(); go('match'); sfx.start();
   if (!REDUCE) $('bw').animate([{ transform: 'perspective(900px) rotateX(40deg) scale(.88)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1)' });
   if (G.ai) aiTurn();
@@ -749,7 +761,7 @@ async function enterMatch(mid) {
     const oid = my === 'w' ? d.black : d.white;
     const theirs = d.mm && d.mm[oid], mine = d.mm && d.mm[me.id];
     const rated = account && mine && mine.u === account.uid && theirs && theirs.u && theirs.u !== account.uid ? theirs : null;
-    newMatch({ rated: rated, on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
+    newMatch({ ownerUid: account && account.uid, rated: rated, on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
     G.fn = s => onMatch(s, mid);
     R('matches/' + mid).on('value', G.fn);
     regPresence();
@@ -799,9 +811,8 @@ function setMoves(mv) {
   if (mv.length > prev && last) {
     G.lm = last;
     const pc = old.b[last.f], cap = old.b[last.t] || (pc && pc.toLowerCase() === 'p' && (last.f & 7) !== (last.t & 7));
-    if (G.chk) sfx.chk();
-    if (pc && pc.toLowerCase() === 'k' && Math.abs(last.t - last.f) === 2) sfx.castle();
-    else if (cap) sfx.cap(); else sfx.move();
+    const castle = pc && pc.toLowerCase() === 'k' && Math.abs(last.t - last.f) === 2;
+    playMove(G.chk ? 'move-check' : last.pr ? 'promote' : castle ? 'castle' : cap ? 'capture' : 'move');
     draw(last);
   } else draw();
   if (G.ai) aiTurn();
@@ -819,7 +830,7 @@ function clickSq(i) {
     const ms = G.ls.filter(m => m.f === G.sel && m.t === i);
     if (ms.length) { if (ms[0].pr) askPromo(ms); else doMove(ms[0]); return; }
   }
-  if (p && isW(p) === (G.my === 'w')) { G.sel = (G.sel === i) ? null : i; sfx.sel(); } else G.sel = null;
+  if (p && isW(p) === (G.my === 'w')) { G.sel = (G.sel === i) ? null : i; } else G.sel = null;
   draw();
 }
 function askPromo(ms) {
@@ -1085,7 +1096,7 @@ $('lobBtn').addEventListener('click', () => closeMatch());
 $('endLobby').addEventListener('click', () => closeMatch());
 $('endView').addEventListener('click', () => show('endM', false));
 $('endAgain').addEventListener('click', () => { const o = G && G.opt; if (o) startAI(o[0], o[1]); });
-$('sfxB').addEventListener('click', () => { muted = !muted; store('l', 'duelchess_mute', muted ? '1' : '0'); $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on'); sfx.sel(); });
+$('sfxB').addEventListener('click', () => { muted = !muted; if (muted) Object.values(moveClips).forEach(c => c.pause()); store('l', 'duelchess_mute', muted ? '1' : '0'); $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on'); sfx.sel(); });
 $('thB').addEventListener('click', () => { syncPickers(); show('themeM', true); });
 $('thDone').addEventListener('click', () => show('themeM', false));
 $('themeM').addEventListener('click', e => { if (e.target === $('themeM')) show('themeM', false); });
@@ -1208,7 +1219,7 @@ function runCheat() {
     m = m || (worst ? lowestMove(g.s) : pick(g.s, 3));
     if (!m) { autoJob = null; return; }
     const spent = Date.now() - t0;
-    setTimeout(() => { if (still()) { g.sel = m.f; sfx.sel(); draw(); } }, Math.max(0, total * .55 - spent));
+    setTimeout(() => { if (still()) { g.sel = m.f; draw(); } }, Math.max(0, total * .55 - spent));
     setTimeout(() => { if (still()) { autoJob = null; doMove(m); } }, Math.max(0, total - spent));
   });
 }
