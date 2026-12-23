@@ -1105,6 +1105,11 @@
           </div>
           <input id="visitsSlider" type="range" min="1" max="24" step="1" value="24" aria-label="Hours to look back">
           <div id="visitsLabel"></div>
+          <div class="statsFoot" style="margin:8px 0 14px;padding:10px 12px;background:#242427;border:1px solid #39393c;border-radius:10px">
+            <strong>Coverup page</strong>
+            <span>Visits <b id="coverVisits">—</b></span>
+            <span>People <b id="coverPeople">—</b></span>
+          </div>
           <div id="visitsList"></div>
           <div id="clearTraffic" class="hidden">
             <div class="row">
@@ -1115,6 +1120,7 @@
           </div>
           <details class="more">
             <summary>How these numbers work</summary>
+            <p>Coverup page counts are separate from archive traffic. A return after 30 minutes away from the study page counts as a new visit. “People” counts distinct browsers. The all-time estimate uses browser storage, so clearing browser data can count someone twice. Clearing traffic also clears the coverup counts for that range.</p>
             <div>"People" is the number of different browsers. A visit is one person opening one page: refreshing or switching between pages doesn't count again until they've been away from the site for 30 minutes. The hour views use visits from the last 24 hours (older ones are deleted automatically). All time is a running total per page that only grows (until you clear it), and it started counting when this feature was added. All time people are counted from December 7, 2026: earlier people can't be recovered, apart from those still in the last 24 hours when it was set up. To delete traffic, pick a range above and press the Clear button under the list. Only All time can clear the older, dateless part of the total.</div>
           </details>
         </div>
@@ -2413,6 +2419,7 @@
       stopPollWatch();
       $("trafficList").textContent = "";
       $("trafficTotal").textContent = "";
+      $("coverVisits").textContent = $("coverPeople").textContent = "—";
       $("visitsList").textContent = "";
       $("visitsTotal").textContent = "";
       resetClear();
@@ -4387,6 +4394,7 @@
       const now = serverNow(), from = now - VISIT_KEEP_MS;
       let missing = false, sum = 0;
       for (const [key, visits] of Object.entries(visitData)) {
+        if (key === "Coverup") continue;
         const name = shownName(key);
         const menu = /^([a-z]+[ _-]?)?menu$/i.test(name);
         for (const v of visits) {
@@ -4537,6 +4545,7 @@
     let visitTick = null;     // keeps the window sliding forward and clears old visits
     let lastClean = 0;
     let visitAll = false;     // true = "All time" is selected (uses the running totals instead)
+    let coverPeopleTotal = 0;
     let totalsData = null;    // { pageName: number } from visitTotals (null until it arrives)
     let totalsError = false;
     let stopTotals = null;    // stops watching visitTotals
@@ -4552,6 +4561,7 @@
       if (role !== "admin" || !visitData || !peopleData) return;
       const add = {};
       for (const name of Object.keys(visitData)) {
+        if (name === "Coverup") continue;
         for (const v of visitData[name]) {
           const who = /^-v([a-z0-9]{12})-/.exec(v.id);
           if (who && !peopleData.has(who[1]) && !backfilled.has(who[1])) { backfilled.add(who[1]); add[who[1]] = serverTimestamp(); }
@@ -4566,7 +4576,33 @@
       visitAll = localStorage.getItem("adminVisitAll") === "1";
     } catch (e) {}
 
+    function renderCoverup() {
+      const visits = $("coverVisits"), people = $("coverPeople");
+      const failed = visitAll ? totalsError : visitError;
+      if (failed || !(visitAll ? totalsData : visitData)) {
+        visits.textContent = people.textContent = failed ? "Unavailable" : "—";
+        return;
+      }
+      if (visitAll) {
+        visits.textContent = (totalsData.Coverup || 0).toLocaleString();
+        people.textContent = coverPeopleTotal.toLocaleString();
+        return;
+      }
+      const cutoff = serverNow() - visitHours * 3600000;
+      const browsers = new Set();
+      let count = 0;
+      for (const entry of visitData.Coverup || []) {
+        if (entry.t < cutoff) continue;
+        count++;
+        const match = /^-v([a-z0-9]{12})-/.exec(entry.id);
+        if (match) browsers.add(match[1]);
+      }
+      visits.textContent = count.toLocaleString();
+      people.textContent = browsers.size.toLocaleString();
+    }
+
     function renderVisits() {
+      renderCoverup();
       showDayStats();
       renderClear();   // keeps the Clear button's label and count up to date
       backfillPeople();
@@ -4599,10 +4635,11 @@
       const people = new Set(); // different browsers seen in the time frame (menu included)
       let unknown = 0;          // older entries, saved without a visitor id
       if (visitAll) {
-        for (const name of Object.keys(totalsData)) counts[shownName(name)] = (counts[shownName(name)] || 0) + totalsData[name];
+        for (const name of Object.keys(totalsData)) if (name !== "Coverup") counts[shownName(name)] = (counts[shownName(name)] || 0) + totalsData[name];
       } else {
         const cutoff = serverNow() - visitHours * 3600 * 1000;
         for (const name of Object.keys(visitData)) {
+          if (name === "Coverup") continue;
           let n = 0;
           for (const v of visitData[name]) {
             if (v.t < cutoff) continue;
@@ -4726,6 +4763,9 @@
           try {
             const data = {};
             snap.forEach((g) => { const n = Number(g.val()); if (n > 0) data[g.key] = n; });
+            // This counter is a browser total, never a page or a visit.
+            coverPeopleTotal = data.CoverupPeople || 0;
+            delete data.CoverupPeople;
             totalsData = data;
             totalsError = false;
             renderVisits();

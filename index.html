@@ -754,5 +754,61 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 })();
 </script>
+<script>
+// Separate from archive traffic. The shell remains loaded behind the archive iframe.
+(function () {
+  const db = 'https://jaxxedarchive-default-rtdb.firebaseio.com';
+  const key = 'jxStudyVisit';
+  const gap = 30 * 60 * 1000;
+  let memory;
+  function read() {
+    try { return JSON.parse(localStorage.getItem(key)) || memory; } catch (_) { return memory; }
+  }
+  function write(v) {
+    memory = v;
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (_) {}
+  }
+  async function put(path, value) {
+    const res = await fetch(db + '/' + path + '.json', {
+      method: 'PUT', body: JSON.stringify({ '.sv': value }), keepalive: true
+    });
+    if (!res.ok) throw new Error('Traffic counter HTTP ' + res.status);
+  }
+  function record() {
+    if (document.hidden || window.__jxShellState.frameUrl()) return;
+    const now = Date.now();
+    let v = read();
+    if (!v || !/^[a-z0-9]{12}$/.test(v.id)) {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), n => (n % 36).toString(36)).join('');
+      v = { id };
+    }
+    if (!(Math.abs(now - v.seen) < gap)) {
+      v.start = now;
+      v.recent = v.total = false;
+    }
+    v.seen = now;
+    // Reserve each write before sending so reloads and tabs share the same visit.
+    function send(field, path, value) {
+      if (v[field]) return;
+      v[field] = true;
+      put(path, value).catch(() => {
+        const current = read();
+        if (current && current.id === v.id && (field === 'person' || current.start === v.start)) {
+          current[field] = false;
+          write(current);
+        }
+      });
+    }
+    send('recent', 'visits/Coverup/-v' + v.id + '-' + v.start.toString(36), 'timestamp');
+    send('total', 'visitTotals/Coverup', { increment: 1 });
+    send('person', 'visitTotals/CoverupPeople', { increment: 1 });
+    write(v);
+  }
+  record();
+  setInterval(record, 30000);
+  document.addEventListener('visibilitychange', record);
+  window.addEventListener('pageshow', record);
+})();
+</script>
 </body>
 </html>
