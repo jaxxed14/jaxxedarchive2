@@ -92,7 +92,8 @@ input[type=text]:focus{border-color:var(--ac)}
 .pdot{width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}
 #bw{position:relative;width:var(--bs);height:var(--bs);flex:none}
 #board{width:100%;height:100%;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));border-radius:10px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.55),0 0 0 4px rgba(255,255,255,.08)}
-#pl{position:absolute;inset:0;pointer-events:none}
+/* Dragged pieces and move effects must never expand the page's scroll area. */
+#pl{position:absolute;inset:0;pointer-events:none;overflow:clip;border-radius:10px}
 .sq{position:relative;min-width:0;min-height:0;cursor:pointer}
 .sq.l{background-color:var(--lt)}.sq.d{background-color:var(--dk)}
 .pcw{position:absolute;left:0;top:0;width:12.5%;height:12.5%;display:flex;align-items:center;justify-content:center;transition:transform .34s cubic-bezier(.25,.9,.3,1);will-change:transform;z-index:2}
