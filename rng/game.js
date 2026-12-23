@@ -295,14 +295,35 @@
   function empty(msg){
     const p=document.createElement('p');p.className='empty';p.textContent=msg;$('board').replaceChildren(p);
   }
+  let recentSnapshot=null, pendingBoard, pollTimer;
+  // An account can only roll once per hour, so its server timestamp identifies each roll.
+  const rollKey=r=>r.uid+':'+r.at;
+  function startPolling(){
+    clearInterval(pollTimer);
+    pollTimer=setInterval(()=>{
+      if(pendingBoard!==boardVersion)loadBoard();
+    },mode==='recent'?3000:60000);
+  }
   async function loadBoard(){
     if(busy||revealing||document.hidden)return;
     const version=++boardVersion;
+    pendingBoard=version;
     try{
       const data=await request('?board='+mode);
       if(version!==boardVersion||revealing)return;
       const board=$('board');
+      const recent=mode==='recent';
+      const previous=recentSnapshot;
+      if(recent){
+        text('boardLimit','LAST 100');
+        const signature=JSON.stringify([player?.uid,data.champion,data.rows]);
+        if(previous?.signature===signature)return;
+        recentSnapshot={signature,keys:new Set(data.rows.map(rollKey))};
+      }
       if(!data.rows.length){empty('No rolls recorded yet.');return;}
+      const firstOld=recent&&previous ? data.rows.findIndex(r=>previous.keys.has(rollKey(r))) : 0;
+      const added=firstOld<0 ? data.rows.length : firstOld;
+      const scroll=board.scrollTop;
       const fragment=document.createDocumentFragment();
       data.rows.forEach((r,i)=>{
         const row=document.createElement('div'),name=document.createElement('div');
@@ -321,11 +342,28 @@
         row.append(rank,name,score);fragment.appendChild(row);
       });
       board.replaceChildren(fragment);
-    }catch{if(version===boardVersion)empty('Rankings unavailable. Use ↻ to retry.');}
+      if(added && scroll>0 && firstOld>0){
+        // Keep the same roll in view while reading older entries.
+        board.scrollTop=scroll+board.children[added].offsetTop-board.firstElementChild.offsetTop;
+      }else if(added && scroll===0 && motion()){
+        for(const row of Array.from(board.children).slice(0,added)){
+          row.animate([{opacity:0,transform:'translateY(-18px)'},{opacity:1,transform:'translateY(0)'}],
+            {duration:360,easing:'cubic-bezier(.2,.8,.25,1)'});
+        }
+      }
+    }catch{
+      if(version!==boardVersion)return;
+      if(mode==='recent' && recentSnapshot)text('boardLimit','Retrying…');
+      else empty('Rankings unavailable. Use ↻ to retry.');
+    }finally{
+      if(pendingBoard===version)pendingBoard=null;
+    }
   }
   $('refresh').onclick=loadBoard;
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
     mode=b.dataset.mode;
+    recentSnapshot=null;
+    startPolling();
     document.querySelectorAll('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
     text('boardLimit',mode==='recent'?'LAST 100':'TOP 100');
     $('board').setAttribute('aria-label',mode==='recent'?'Recent rolls, newest first':'Rankings');
@@ -339,7 +377,7 @@
     if(player)sync('state');else{controls();loadBoard();}
   });
   setInterval(()=>{if(player&&!busy&&!revealing)controls();},500);
-  setInterval(loadBoard,60000);
+  startPolling();
   function resume(){
     if(document.hidden||busy||revealing||testing)return;
     if(player&&Date.now()-lastCheck>5000)sync('state');else loadBoard();
