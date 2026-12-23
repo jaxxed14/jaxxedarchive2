@@ -353,19 +353,11 @@
   .no-results { text-align: center; color: var(--muted); padding: 20px var(--side) 50px; }
   .catalog .card[hidden], .no-results[hidden] { display: none; }
   .catalog { padding-top: 20px; }
-  /* ── jaxxed's pick: the game the admin panel pinned above all the others ── */
-  .pick { width: min(100% - 2 * var(--side), 360px); margin: 22px auto 0; }
-  .pick[hidden] { display: none; }
-  .pick-label { display: block; margin-bottom: 8px; text-align: center; color: #ffd21f; font-size: .95rem; font-weight: 600; letter-spacing: .02em; text-transform: none; }
-  .pick a { display: block; position: relative; padding: 6px; border-radius: 18px; color: var(--text); text-decoration: none; background: var(--surface);
-    box-shadow: 0 0 0 2px #ffd21f, 0 0 34px rgba(255, 210, 31, .28); transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s ease; }
-  .pick a:hover { transform: translateY(-3px); box-shadow: 0 0 0 2px #ffd21f, 0 0 46px rgba(255, 210, 31, .45); }
-  .pick a:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
-  .pick img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 13px; }
-  .pick-name { display: block; padding: 10px 6px 5px; text-align: center; font-size: 1.1rem; font-weight: 600; }
-  .search input { display: block; }
-  .pl-rule { display: none; }
-  @media (max-width: 560px) { .hero { padding-top: 66px; } }
+  /* ── jaxxed's pick: the game the admin panel chose. An ordinary card that always comes first, outlined in purple ── */
+  .catalog .card.picked { order: -1000 !important; box-shadow: 0 0 0 2px #a678ff, 0 0 18px rgba(166, 120, 255, .4); }
+  .pick-tag { position: absolute; top: 8px; left: 8px; z-index: 6; padding: 4px 9px; border-radius: 999px; background: #7c4ddb; color: #fff;
+    font-size: .72rem; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+  @media (max-width: 560px) { .pick-tag { top: 6px; left: 6px; padding: 3px 7px; font-size: .62rem; } }
 
 </style>
 </head>
@@ -783,11 +775,6 @@
     <input type="search" id="site-search" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false">
   </div>
 </div>
-
-<section class="pick" id="pick" aria-labelledby="pick-label" hidden>
-  <span class="pick-label" id="pick-label">jaxxed's pick</span>
-  <a id="pick-link"><img id="pick-img" alt="" width="800" height="600"><span class="pick-name" id="pick-name"></span></a>
-</section>
 
 <main class="catalog" id="catalog">
   <a class="card" href="../jaxxed-ai/" data-live="Jaxxed AI" data-alias="jaxxed ai chat chatbot assistant gpt claude gemini ask question" style="--h:220">
@@ -1756,21 +1743,18 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
   'use strict';
   const URL_ = 'https://jaxxedarchive-default-rtdb.firebaseio.com/pick/public.json';
   const KEY = 'jxPick';
-  const box = document.getElementById('pick'), link = document.getElementById('pick-link'), img = document.getElementById('pick-img');
-  const search = document.getElementById('site-search');
   const cards = [...document.querySelectorAll('.catalog a.card')];
   const idOf = (c) => c.getAttribute('href').split('?')[0].replace(/^(\.\.\/)+|\/+$/g, '');
+  const tag = document.createElement('span');
+  tag.className = 'pick-tag';
+  tag.textContent = "jaxxed's pick";
   let pick = '';
   try { pick = localStorage.getItem(KEY) || ''; } catch (e) {}
   function show() {
     const card = cards.find((c) => idOf(c) === pick);
-    box.hidden = !card || !!search.value.trim();   // out of the way while searching
-    if (!card) return;
-    link.href = card.getAttribute('href');
-    const thumb = card.querySelector('.card-media img');
-    img.hidden = !thumb;
-    if (thumb && img.getAttribute('src') !== thumb.getAttribute('src')) img.src = thumb.getAttribute('src');
-    document.getElementById('pick-name').textContent = card.querySelector('.card-title').textContent.trim();
+    cards.forEach((c) => c.classList.toggle('picked', c === card));
+    if (card) card.querySelector('.card-media').appendChild(tag);
+    else tag.remove();
   }
   async function check() {
     if (document.hidden) return;
@@ -1783,8 +1767,6 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
       show();
     } catch (e) {}
   }
-  search.addEventListener('input', show);
-  search.addEventListener('keyup', show);
   show();
   check();
   setInterval(check, 30000);
