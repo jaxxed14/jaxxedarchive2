@@ -1322,15 +1322,18 @@ function gdBack(cam){
   cx.fillStyle='#1c4f9f';cx.fillRect(t+x,row+y,w,h);cx.fillStyle='rgba(40,125,255,.5)';cx.fillRect(t+x,row+y,w-6,h-6);
  }
 }
-// Keep the same scale in both axes for the entire run. The tile ten
-// spaces ahead stays directly above the cube, even during a camera pan.
+// Keep the ten-tile cue over the cube. Limit the preview by time so a
+// smaller tile size never reveals more of the route.
 function drawEcho(){
- const base=268,unit=Math.min(B/2,(base-44)/L.echoHeight),left=P.x+10-216/unit;
- cx.save();cx.globalAlpha=.3;cx.fillStyle='#001c5c';cx.fillRect(0,base,W,2);
- const start=Math.max(0,Math.floor(left));
- for(let c=start;c<left+W/unit;c++)for(const o of L.bk[c]||[]){
+ const ahead=S*2.5,base=216,unit=(base-44)/L.echoHeight;
+ const left=216-10*unit,width=ahead*unit;
+ const ink=cx.createLinearGradient(left,0,left+width,0);
+ for(const [t,a] of [[0,0],[.1,.28],[.85,.28],[1,0]])ink.addColorStop(t,`rgba(0,28,92,${a})`);
+ cx.save();cx.fillStyle=ink;cx.fillRect(left,base,width,1.5);
+ const start=Math.floor(P.x);
+ for(let c=start;c<P.x+ahead;c++)for(const o of L.bk[c]||[]){
   if(o.fake||o.t==='v'||Math.max(start,Math.floor(o.x))!==c)continue;
-  const x=(o.x-left)*unit,y=base-o.y*unit;
+  const x=left+(o.x-P.x)*unit,y=base-o.y*unit;
   if(o.t==='b')cx.fillRect(x,y-o.h*unit,o.w*unit,o.h*unit);
   else{
    const baseY=o.down?y-unit:y;
