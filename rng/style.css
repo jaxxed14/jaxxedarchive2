@@ -58,7 +58,18 @@ aside{padding:22px;display:flex;flex-direction:column;min-width:0}
 .tableTitle,.score{display:grid;grid-template-columns:27px 1fr minmax(0,1.2fr);gap:6px;align-items:center;padding:10px 6px}
 .tableTitle span:last-child,.score strong{text-align:right}
 #board{contain:size;flex:1;height:0;min-height:220px;overflow:auto;scrollbar-width:thin;scrollbar-color:#334366 transparent;overscroll-behavior:contain}
-.score{font-size:14px;border-bottom:1px solid #ffffff0d;min-height:54px;overflow-wrap:anywhere}
+/* Keep the live feed independent of the game column and let scrolling
+   continue on the page when the list reaches either end. */
+aside:has([data-mode="recent"][aria-pressed="true"]){
+  --roll-height:58px;
+  align-self:start;width:100%;height:auto;
+}
+aside:has([data-mode="recent"][aria-pressed="true"]) #board{
+  flex:none;height:calc(8 * var(--roll-height));
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:auto;
+  scrollbar-gutter:stable;scrollbar-width:auto;scrollbar-color:#758bc1 #101931;
+}
+.score{font-size:14px;border-bottom:1px solid #ffffff0d;min-height:var(--roll-height,54px);overflow-wrap:anywhere}
 .score strong{font-variant-numeric:tabular-nums;letter-spacing:-.025em}
 .score em{color:var(--muted);font:600 13px monospace}
 .score.mine{background:#72fbe412}
