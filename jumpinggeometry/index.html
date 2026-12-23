@@ -63,6 +63,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
 <script src="../shared/account.js?v=2026-12-17b"></script>
 <script>
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),W=960,H=540,B=44,S=10.4,DT=1/240,CE=10,HP=Math.PI/2;
+const BONUS_FLOOR=396;
 let GY=480,fade=0;
 document.fonts?.load('20px GD');
 // World distances are measured in tiles. One flat jump turns through 180 degrees.
@@ -309,43 +310,43 @@ function build(n){
   x+=wl;L.pt.push({x:x,m:'c'});x+=8};
  if(n===BONUS){
   // Each row spans 12.8 seconds of music, except the closing line.
-  // Height, then horizontal distance in tiles (a/b/c = 10/11/12).
+  // Takeoff height and horizontal spacing, one base-36 digit each (a=10, b=11, ...).
   // > walk off, ! low exit, ^ spiked post, t triple, - suspended crossing,
   // * false block, ? hidden teeth. Rows join directly, including at height.
   const score=[
    '0c 05t 17 26> runway:39 0b 29 17> 0a 06t 17 29 25',
-   '36 36> 17! 2c 19 doors:43 09! 08 18^ 27 39 29',
-   '19- 25- 36 39^ 2b 15> 05! 16? 17 08t bridge:48 07 17',
-   '2bt 26> 15> 08 05^ 15 25 37 49> 28! 28- 19 08? 06! 29 15 25 37 37',
-   '26 27- 3a- 47 37- 27> 06* stairs:47 06 07t 18? 17 08',
-   '05! 17 36> 1b! tunnel:53 05 13> 06^ 15 25 36t 34> 1b 16',
-   '24 43> 36> 16! 15^ 28- 1b 06! 09t 07? 19 13> viaduct:56',
-   '0bt 07 15 26t 25 39 27! 13> 05 16^ 27 15- 25 37> 05! 18 29 2a? 17 07',
-   '19 2a> 19! 06 08 16> 0a* 0a! 27 3a 24> 09 1ct 1b 0c',
+   '36 36> 17! 2c 19 doors:43 09! 08 28^ 37 59 69',
+   '69- 65- 76 79^ 4bt 15> 05! 16? 17 08t bridge:48 07 27',
+   '4bt 66> 55> 48 65^ 75 95 a7 b9> 88! 88- 89 98? a6! c9 b5 c5 d7 c7',
+   'a6 a7- 8a- 77 57- 37> 06* stairs:47 06 07t 18? 17 08',
+   '05! 17 36> 1b! tunnel:53 05 23> 16^ 25 45 66t 74> 6b 66',
+   '64 83> 76> 56! 55^ 68- 3b 06! 09t 07? 19 13> viaduct:56',
+   '0bt 07 15 36t 45 69 77! 93> 85 a6^ b7 95- a5 b7> 85! 98 b9 ca? c7 c7',
+   'd9 da> c9! 96 98 86> 5a* 4a! 67 7a 84> 79 8ct 5b 2c',
    '09 09^ 07? 15 2b 19 pulse:60 0c 06t 05',
-   '17 18> 0a 1c 25 37 46> 27> 18! 27 18 0c* 0a 1c 27 37',
-   '3a- 2c- 27- 15 27> 0b 05! 1at 1a 25 36? 38> 1c 1c^ 06 07',
-   '05t 15 29 15> wire:66 06 06^ 07 16 29 19',
-   '27! 26 36 34> 2a 17 05 17- 25 37> 0b! 08? 08t 18 15* 2a 16> 06 17',
-   '25^ 39 25 39- 28 16> 06! 25 33> 24> 05 16 25? 39 2a! 16 1at 27 17 08',
-   '0b! 04 26 27> 16! 17* 05 28- 35- 47- 37- 25- 39 27 14> 06^ 07 17 27 19',
-   '05 17t 25 34> 17 05? 17 28! 18 2a 39^ 35 4c> 27! 05 15 27> 05* 17 25',
-   '37 23> 1c 07! 16^ 16- 28- 15- 25- 36 3b? 27! 2b> 08 14 36> 16 19t 06',
+   '27 48> 3a 5c 75 97 b6> a7> 98! b7 c8 cc* ba ac 97 87',
+   '7a- 6c- 87- 85 a7> 9b a5! bat aa 85 96? 98> 6ct 3c^ 06 07',
+   '05t 15 29 15> wire:66 06 06^ 07 26 49 59',
+   '77! 96 b6 d4> ca c7 c5 d7- e5 f7> db! d8? d8t e8 c5* da a6> 76 77',
+   '75^ 89 95 b9- b8 b6> a6! c5 d3> c4> a5 b6 b5? c9 aa! 76 7at 47 27 08',
+   '0b! 04 26 27> 16! 17* 05 28- 45- 67- 67- 75- 99 a7 a4> 96^ 97 97 97 89',
+   '85 a7t b5 d4> c7 c5? d7 e8! e8 ga h9^ g5 hc> e7! c5 d5 e7> b5* c7 a5',
+   'b7 93> 8c 67! 76^ 86- 98- 65- 75- 86 8b? 57! 3b> 08 14 36> 16 19t 06',
    '07t 07 18 2a> 08! hush:58 06 17 25 38> 09',
-   'split:48 07? 0c 05^ 1c 13> 0b 0a! 05 29 16> 05',
-   '1a- 29 36 45> 3b! 27 19 05t 17 28> 0c 06! 1c* 15 27 37 27',
-   '19 29! 25 36t 3a> 17 crossing:61 07 16 17^ 06',
-   '09 16 36 34> 28> 15! 28 37* 27 18^ 19 08 15t 2a 26> 08! 17 17 25',
-   '36- 4a 3a 27- 17 05? 15 24> 06 terraces:64 0a',
-   '15 27 15 27 37! 27 1a 06t 06 25 3a> 27! 18* 16 13> 09 15 25- 37- 28',
-   '36 49> 26! 27^ 17 05 16 2a? 27- 15 27> 08 05! 15 2a 37 23> 18 06t 06',
-   '05^ 15 26 37 24> 0b* 07! 14 37 2a 18 08? 05t 15 29- 35- 43> 39 27! 18',
-   '17! 07 26 27 15> 07 mirrors:57 05 15* 28 3a 29',
-   '13> 04 25 38> 27 25- 3c 27 17? 1a 29> 06! 08 15t 29 14> 08 05^ 1b',
-   '17 2a 38 26- 29- 17! 06 17* 27 34> 19 06 19^ 29 24> 08 07! 15 25',
-   '39t 35> 27! 17 04 27 15> 08? peaks:55 05! 16 28- 37',
-   '25 39 26! 27> 05 15 27* 19 27 39> 17! 08t 17 26 25- 37- 27 15> 05 17',
-   '2b^ 27 18> 07! 15 25 37? 29- 19 05 14 37> 28! 25 36t 37> 17 05 15 27',
+   'split:48 07? 0c 05^ 1c 13> 0b 0a! 05 29 46> 35',
+   '5a- 79 96 b5> ab! b7 a9 95t a7 c8> bc d6! fc* e5 f7 d7 b7',
+   '99 79! 45 56t 5a> 27 crossing:61 07 16 17^ 06',
+   '09 26 46 64> 58> 45! 68 87* a7 a8^ b9 b8 c5t ea e6> c8! c7 a7 95',
+   'a6- aa 7at 47- 27 05? 15 24> 06 terraces:64 0a',
+   '25 47 45 67 87! 97 aa a6t a6 b5 ca> a7! 98* a6 b3> a9 c5 d5- f7- e8',
+   'f6 f9> c6! c7^ a7 85 96 aa? a7- 85 97> 68 65! 75 8a 57 33> 28 06t 06',
+   '05^ 15 36 57 74> 6b* 87! a4 c7 da d8 d8? d5t e5 f9- c5- d3> c9 a7! 88',
+   '87! 67 46 47 25> 07 mirrors:57 05 15* 38 5a 79',
+   '93> 84 a5 c8> b7 c5- dc b7 a7? ba d9> c6! d8 e5t g9 g4> f8 e5^ fb',
+   'e7 ea d8 a6- a9- 87! 66 77* 97 b4> a9 a6 b9^ b9 a4> 88 87! 65 75',
+   '89t 55> 47! 27 04 27 15> 08? peaks:55 05! 16 38- 57',
+   '65 89 96! b7> a5 c5 e7* e9 g7 i9> g7! f8t f7 e6 e5- f7- d7 b5> 85 97',
+   'ab^ b7 c8> b7! d5 e5 f7? d9t a9t 75 84 a7> 78! 45 56t 57> 27 05 15 27',
    '36 46> 26> 07! finish:71 05 15 25 37> 19 06',
    '08 16 27 37 27> 17! 0c 0ct 09',
   ];
@@ -355,7 +356,7 @@ function build(n){
     const [name,span]=token.split(':');return {name,span:+span,y:0,bar};
    }
    return {
-   y:+token[0],span:parseInt(token[1],16),kind:token[2],bar};
+   y:parseInt(token[0],36),span:parseInt(token[1],36),kind:token[2],bar};
   }));
   notes.push({y:0});
   x=4+Math.round(S*1.6);
@@ -472,7 +473,7 @@ function build(n){
    if(notes[i].name){passages[notes[i].name]();x+=span;continue}
    const fall=kind==='>',edge=next.kind==='>'?0:1;
    // Some landings continue as a raised road, others break into islands.
-   const suspended=kind==='-'||[2,5,11,15,20,23,25,31,33].includes(bar);
+   const suspended=(next.y>=6&&bar%3!==0)||kind==='-'||[2,5,11,15,20,23,25,31,33].includes(bar);
    const landing=fall?0:dy===2?3:dy===1?4:dy===0?4:5;
    if(next.y){
     const depth=suspended&&next.y>1?1:next.y;
@@ -529,6 +530,8 @@ function build(n){
    const runway=span-(dy<0?6:dy===2?4:5);
    if(runway>=2&&next.kind!=='!'&&next.kind!=='>'){
     const w=Math.min(3,runway-1);
+    // On a steep descent, prevent a shortcut along the top of the low exit.
+    if(dy<=-2&&y>=6&&(i%4===1||i%4===2))teeth(span-w-1,w,next.y+(i%4===1?3:4));
     if(i%4===0){
      spike(span-2,next.y).fake=1;
      tooth(span-2,next.y+3).hid=1;
@@ -781,6 +784,8 @@ function reset(){
  resetInputClock();
  const point=practice && checkpoints.at(-1);
  P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',mini:false,rot:0,tilt:0};
+ // Practice points copy the complete camera state along with the cube.
+ if(lv===BONUS&&!point)P.view=P.focusY=P.panY=0;
  if(!point&&L.startMode){
   enterMode(L.startMode,!!L.startMini);
   P.y=.15*sizeOf(P);
@@ -789,7 +794,7 @@ function reset(){
  L.pt.forEach(p=>p.d=Number(p.x<=P.x));
  dead=0;tr=P.m==='w'?[[P.x,P.y]]:[];pts=[];buf=0;fade=point||L.startMode?0:1;syncMusic();
 }
-function start(n){clearControls();GY=n===BONUS?396:480;lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
+function start(n){clearControls();GY=n===BONUS?BONUS_FLOOR:480;lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
 // Furthest percent reached on each level, from normal runs only (practice doesn't count).
 const BEST_KEY='cubedash_best';
 const loadBest=()=>{try{return JSON.parse(localStorage.getItem(mine(BEST_KEY)))||{}}catch(e){return{}}};
@@ -920,10 +925,24 @@ function flyStep(dt=DT){
  tr.push([ship?shipRear():P.x,P.y]);
  if(tr.length>(ship?78:170))tr.shift();
 }
+// Only move the focus when the cube leaves a vertical band wider than
+// a full jump. A second easing stage rounds off the start and end of a pan.
+// Fixed-tick updates keep the same framing on slow displays and after retries.
+function followHeight(){
+ const low=Math.max(0,P.y-4.6),high=Math.max(0,P.y-1.8);
+ P.focusY=clamp(P.focusY,low,high);
+ const rate=P.focusY<P.view?19:14;
+ const blend=1-Math.exp(-rate*DT);
+ P.panY+=(P.focusY-P.panY)*blend;
+ P.view+=(P.panY-P.view)*blend;
+ // Keep even a missed landing in view during a long free fall.
+ P.view=clamp(P.view,Math.max(0,P.y-6.2),P.y+1);
+}
 function step(dt=DT){
  if(buf>0)buf-=DT;
  if(P.m==='c')cubeStep();else flyStep(dt);
  if(dead)return;
+ if(lv===BONUS)followHeight();
  for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;crossPortal(p)}
  if(P.x>=L.end){
   if(practice)return pauseRun(true);
@@ -1264,18 +1283,23 @@ function zipper(x,y,paint){
 }
 // Impossible level: blue panel backdrop.
 function gdBack(cam){
- const g=cx.createLinearGradient(0,0,0,GY);g.addColorStop(0,'#1b52a8');g.addColorStop(.7,'#287dff');
+ const g=cx.createLinearGradient(0,0,0,BONUS_FLOOR);g.addColorStop(0,'#1b52a8');g.addColorStop(.7,'#287dff');
  cx.fillStyle=g;cx.fillRect(0,0,W,H);
  const off=(cam*B*.3)%1100;
- for(let t=-off;t<W;t+=1100)for(const [x,y,w,h] of[[0,-20,450,390],[0,405,450,90],[492,-20,127,68],[492,76,127,126],[652,-20,478,215],[495,229,636,330],[1165,-20,-65,150]]){
+ // Scroll the panels more slowly than the route and repeat above the floor.
+ const drift=(P.view*B*.28)%580;
+ for(let row=drift-580;row<H+20;row+=580)
+  for(let t=-off;t<W;t+=1100)for(const [x,y,w,h] of[[0,-20,450,390],[0,405,450,90],[492,-20,127,68],[492,76,127,126],[652,-20,478,215],[495,229,636,330],[1165,-20,-65,150]]){
   if(w<0)continue;
-  cx.fillStyle='#1c4f9f';cx.fillRect(t+x,y,w,h);cx.fillStyle='rgba(40,125,255,.5)';cx.fillRect(t+x,y,w-6,h-6);
+  cx.fillStyle='#1c4f9f';cx.fillRect(t+x,row+y,w,h);cx.fillStyle='rgba(40,125,255,.5)';cx.fillRect(t+x,row+y,w-6,h-6);
  }
 }
 // The echo: what is really 10 tiles ahead of the spot above the cube. No fakes, nothing hidden.
 function drawEcho(){
- const s=B/2,base=GY-215,seen=new Set();
- cx.save();cx.globalAlpha=.3;cx.fillStyle='#001c5c';cx.fillRect(0,base,W,2);
+ const s=B/2,base=BONUS_FLOOR-215+P.view*s,seen=new Set();
+ // Keep the half-scale preview out of the play lane and the progress bar.
+ cx.save();cx.beginPath();cx.rect(0,40,W,178);cx.clip();
+ cx.globalAlpha=.3;cx.fillStyle='#001c5c';cx.fillRect(0,base,W,2);
  for(let c=Math.floor(P.x);c<P.x+45;c++)for(const o of L.bk[c]||[]){
   if(o.fake||o.t==='v'||seen.has(o))continue;seen.add(o);
   const x=216+(o.x-P.x-10)*s,y=base-o.y*s;
@@ -1422,6 +1446,7 @@ function obsidian(edge,X,Y,dir){
 
 function draw(dt){
  if(st=='menu')return menu();
+ if(lv===BONUS)GY=BONUS_FLOOR+P.view*B;
  const cam=P.x-216/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
  const hell=lv===19;
  const mono=lv===FINAL,beat=mono?beatPulse():0,col=(s,l,white)=>mono?white:`hsl(${hue},${s}%,${l}%)`;
@@ -1438,23 +1463,25 @@ function draw(dt){
   cx.fillStyle=`hsla(${hue},70%,60%,.08)`;
  }
  if(!gd&&!hell)for(let i=0;i<14;i++){const px=((i*130-cam*B*.4)%1820+1820)%1820-130;cx.fillRect(px,40+(i*97)%300,80,80)}
- cx.fillStyle=hell?'#0a0106':col(45,10,'#000');cx.fillRect(0,GY,W,H-GY);
- cx.fillStyle=hell?'#ff3823':col(90,70,'#fff');cx.fillRect(0,GY,W,3);
- if(gd){
-  const g=cx.createLinearGradient(0,GY,0,H);g.addColorStop(0,'#0066ff');g.addColorStop(1,'#003a94');
-  cx.fillStyle=g;cx.fillRect(0,GY,W,H-GY);
-  // Big square tiles, shadowed down the right side.
-  for(let x=-(cam*B%311);x<W;x+=311){
-   cx.fillStyle='rgba(0,0,40,.24)';cx.fillRect(x,GY+13,282,H);
-   cx.fillStyle=g;cx.fillRect(x,GY+13,276,H);
-   cx.fillStyle='rgba(0,0,40,.13)';cx.fillRect(x,GY+13,276,H);
+ if(GY<H){
+  cx.fillStyle=hell?'#0a0106':col(45,10,'#000');cx.fillRect(0,GY,W,H-GY);
+  cx.fillStyle=hell?'#ff3823':col(90,70,'#fff');cx.fillRect(0,GY,W,3);
+  if(gd){
+   const g=cx.createLinearGradient(0,GY,0,H);g.addColorStop(0,'#0066ff');g.addColorStop(1,'#003a94');
+   cx.fillStyle=g;cx.fillRect(0,GY,W,H-GY);
+   // Big square tiles, shadowed down the right side.
+   for(let x=-(cam*B%311);x<W;x+=311){
+    cx.fillStyle='rgba(0,0,40,.24)';cx.fillRect(x,GY+13,282,H);
+    cx.fillStyle=g;cx.fillRect(x,GY+13,276,H);
+    cx.fillStyle='rgba(0,0,40,.13)';cx.fillRect(x,GY+13,276,H);
+   }
+   // Darker sides, and a ground line that fades toward the edges.
+   const side=cx.createLinearGradient(0,0,W,0),line=cx.createLinearGradient(0,0,W,0);
+   for(const [at,a] of[[0,.55],[.22,0],[.82,0],[1,.3]])side.addColorStop(at,`rgba(0,0,30,${a})`);
+   cx.fillStyle=side;cx.fillRect(0,GY,W,H-GY);
+   for(const [at,a] of[[0,.1],[.38,1],[.8,1],[1,.6]])line.addColorStop(at,`rgba(204,255,255,${a})`);
+   cx.fillStyle=line;cx.fillRect(0,GY-1,W,4);
   }
-  // Darker sides, and a ground line that fades toward the edges.
-  const side=cx.createLinearGradient(0,0,W,0),line=cx.createLinearGradient(0,0,W,0);
-  for(const [at,a] of[[0,.55],[.22,0],[.82,0],[1,.3]])side.addColorStop(at,`rgba(0,0,30,${a})`);
-  cx.fillStyle=side;cx.fillRect(0,GY,W,H-GY);
-  for(const [at,a] of[[0,.1],[.38,1],[.8,1],[1,.6]])line.addColorStop(at,`rgba(204,255,255,${a})`);
-  cx.fillStyle=line;cx.fillRect(0,GY-1,W,4);
  }
  for(const w of L.ws){
   if(X(w.x1)<0||X(w.x0)>W)continue;
@@ -1469,6 +1496,7 @@ function draw(dt){
  for(let c=c0;c<c0+30;c++){
   for(const o of L.bk[c]||[]){
    if(Math.max(c0,o.x|0)!==c)continue;
+   if(gd&&(Y(o.y+o.h)>H+B||Y(o.y)<-B))continue;
    if(o.t==='v'){
     // Pits are a row of half-height spikes: you only die down at floor level.
     cx.globalAlpha=clamp((W-X(o.x))/B,0,1);
@@ -1516,7 +1544,7 @@ function draw(dt){
       ctx.clearRect(0,0,w,h);
       ctx.save();ctx.translate(-x,-y);skin(ctx);ctx.restore();
       tiles((tx,ty,i,j)=>{
-       if(tx<W&&tx+B>0)vzip(tx,ty,()=>cx.drawImage(tileLayer,i*B,j*B,B,B,tx,ty,B,B));
+       if(tx<W&&tx+B>0&&ty<H+B&&ty>-2*B)vzip(tx,ty,()=>cx.drawImage(tileLayer,i*B,j*B,B,B,tx,ty,B,B));
       });
      }
     }
