@@ -52,8 +52,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
 </div>
 <div id="practiceTools" hidden>
  <span id="checkpointCount" aria-live="polite"></span>
- <button id="placePoint" aria-label="Place checkpoint">Z Â· Place</button>
- <button id="removePoint" aria-label="Delete last checkpoint">X Â· Delete</button>
+ <button id="placePoint" aria-label="Place checkpoint">Z / Place</button>
+ <button id="removePoint" aria-label="Delete last checkpoint">X / Delete</button>
 </div>
 <div id="ic" role="dialog" aria-modal="true" aria-labelledby="icTitle"><div class="bx"><h3 id="icTitle">Icons</h3>
 <canvas id="icPreview" width="840" height="200"></canvas>
@@ -148,20 +148,6 @@ function build(n){
   underpass(){block(0,3,2,2);block(5,3,1);gap(8,4);block(12,2,1);block(17,3,2,2);return 20},
   doubleStep(){block(0,4,1);block(4,3,3);gap(7,4);block(11,1,3);gap(12,4);block(16,2,4);return 18},
   broken(){block(0,3,2);gap(3,21);block(6,2,1,1);block(12,1,1);block(17,2,2);block(23,2,2);return 25},
-  // High routes over a spiked post.
-  switchTrap(){block(0,3,2);block(3,3,1);block(7,3,2,2);block(13,1,2);spike(13,2);return 15},
-  lowTrap(){block(0,3,1);block(7,3,1,2);block(13,1,2);spike(13,2);return 15},
-  // A platform with spikes on its lid: stay under it, and don't jump until you're past.
-  lid(){block(0,4,1,2);for(let i=0;i<4;i++)spike(i,3);spike(6);return 9},
-  // Spike carpet with two stepping stones of different heights.
-  stones(){for(const i of[0,1,2,4,5,6,8,9])spike(i);block(3,1,1);block(7,1,2);return 11},
-  // Land back on the roof after the first spike, then clear the post from above.
-  fork(duck){
-   block(0,4,1);block(6,7,1,2);
-   const tip=spike(9,3);
-   if(duck){tip.fake=1;spike(9,5).hid=1}
-   block(15,1,2);spike(15,2);return 17
-  },
   spikes(){const k=n<5?1:n<12?2:3;for(let i=0;i<k;i++)spike(i);return k}
  };
  // A shuffled bag keeps the rhythm varied without changing a level on retry.
@@ -322,121 +308,234 @@ function build(n){
   L.ws.push({x0:x,x1:x+wl,F,C});L.pt.push({x:x+2,m:'w',mini});
   x+=wl;L.pt.push({x:x,m:'c'});x+=8};
  if(n===BONUS){
-  // Seven continuous one-minute passages, cube only.
-  const sections=[
-   'gate terrace split vault shelf steps spikes',
-   'tunnel skyline gate switchback crest split underpass',
-   'ledges shelf cadence skyline gate terrace landing',
-   'needles switchback crest gate vault spikes ridge underpass',
-   'summit skyline cadence ledges shelf gate doubleStep broken',
-   'switchback needles gate crest summit cadence landing ridge broken',
-   'cadence gate needles summit ledges switchback skyline doubleStep landing broken'
+  // Each row spans 12.8 seconds of music, except the closing line.
+  // Height, then horizontal distance in tiles (a/b/c = 10/11/12).
+  // > walk off, ! low exit, ^ spiked post, t triple, - suspended crossing,
+  // * false block, ? hidden teeth. Rows join directly, including at height.
+  const score=[
+   '0c 05t 17 26> runway:39 0b 29 17> 0a 06t 17 29 25',
+   '36 36> 17! 2c 19 doors:43 09! 08 18^ 27 39 29',
+   '19- 25- 36 39^ 2b 15> 05! 16? 17 08t bridge:48 07 17',
+   '2bt 26> 15> 08 05^ 15 25 37 49> 28! 28- 19 08? 06! 29 15 25 37 37',
+   '26 27- 3a- 47 37- 27> 06* stairs:47 06 07t 18? 17 08',
+   '05! 17 36> 1b! tunnel:53 05 13> 06^ 15 25 36t 34> 1b 16',
+   '24 43> 36> 16! 15^ 28- 1b 06! 09t 07? 19 13> viaduct:56',
+   '0bt 07 15 26t 25 39 27! 13> 05 16^ 27 15- 25 37> 05! 18 29 2a? 17 07',
+   '19 2a> 19! 06 08 16> 0a* 0a! 27 3a 24> 09 1ct 1b 0c',
+   '09 09^ 07? 15 2b 19 pulse:60 0c 06t 05',
+   '17 18> 0a 1c 25 37 46> 27> 18! 27 18 0c* 0a 1c 27 37',
+   '3a- 2c- 27- 15 27> 0b 05! 1at 1a 25 36? 38> 1c 1c^ 06 07',
+   '05t 15 29 15> wire:66 06 06^ 07 16 29 19',
+   '27! 26 36 34> 2a 17 05 17- 25 37> 0b! 08? 08t 18 15* 2a 16> 06 17',
+   '25^ 39 25 39- 28 16> 06! 25 33> 24> 05 16 25? 39 2a! 16 1at 27 17 08',
+   '0b! 04 26 27> 16! 17* 05 28- 35- 47- 37- 25- 39 27 14> 06^ 07 17 27 19',
+   '05 17t 25 34> 17 05? 17 28! 18 2a 39^ 35 4c> 27! 05 15 27> 05* 17 25',
+   '37 23> 1c 07! 16^ 16- 28- 15- 25- 36 3b? 27! 2b> 08 14 36> 16 19t 06',
+   '07t 07 18 2a> 08! hush:58 06 17 25 38> 09',
+   'split:48 07? 0c 05^ 1c 13> 0b 0a! 05 29 16> 05',
+   '1a- 29 36 45> 3b! 27 19 05t 17 28> 0c 06! 1c* 15 27 37 27',
+   '19 29! 25 36t 3a> 17 crossing:61 07 16 17^ 06',
+   '09 16 36 34> 28> 15! 28 37* 27 18^ 19 08 15t 2a 26> 08! 17 17 25',
+   '36- 4a 3a 27- 17 05? 15 24> 06 terraces:64 0a',
+   '15 27 15 27 37! 27 1a 06t 06 25 3a> 27! 18* 16 13> 09 15 25- 37- 28',
+   '36 49> 26! 27^ 17 05 16 2a? 27- 15 27> 08 05! 15 2a 37 23> 18 06t 06',
+   '05^ 15 26 37 24> 0b* 07! 14 37 2a 18 08? 05t 15 29- 35- 43> 39 27! 18',
+   '17! 07 26 27 15> 07 mirrors:57 05 15* 28 3a 29',
+   '13> 04 25 38> 27 25- 3c 27 17? 1a 29> 06! 08 15t 29 14> 08 05^ 1b',
+   '17 2a 38 26- 29- 17! 06 17* 27 34> 19 06 19^ 29 24> 08 07! 15 25',
+   '39t 35> 27! 17 04 27 15> 08? peaks:55 05! 16 28- 37',
+   '25 39 26! 27> 05 15 27* 19 27 39> 17! 08t 17 26 25- 37- 27 15> 05 17',
+   '2b^ 27 18> 07! 15 25 37? 29- 19 05 14 37> 28! 25 36t 37> 17 05 15 27',
+   '36 46> 26> 07! finish:71 05 15 25 37> 19 06',
+   '08 16 27 37 27> 17! 0c 0ct 09',
   ];
-  // Seven minutes of passages, then 27 seconds of nothing but triple spikes.
-  const finale=4+Math.round(S*420);
   L.end=4+Math.round(S*447);
-  // Takeoff tests: a low block just before the spikes makes the press late and precise.
-  // The landing is open. Blocks sit on whole tiles; each setup returns its width.
-  const low=at=>()=>{block(0,2,1,2);for(const q of at)spike(q);return 5};
-  // Spiked ledges: the spikes are packed to the right, leaving a full tile to land on and jump from.
-  const ledge=(at,h)=>{block(at,4,h);for(const q of[1,2,3])spike(at+q,h)};
-  const roofs=[
-   // Fake-outs: a high block that looks like a platform (jump early and you hit it), and a low
-   // one that looks safe to walk under, but the spike leaves no room to jump out. Go over it.
-   ()=>{block(0,5,1,2);spike(7);return 9},
-   ()=>{block(0,4,1,1);spike(4);return 8},
-   ()=>{ledge(3,1);return 7},
-   ()=>{ledge(3,1);ledge(8,1);return 12},
-   ()=>{ledge(3,1);ledge(7,2);return 12},
-   // One block to hop, with another hanging right over the takeoff.
-   ()=>{block(0,1,1,2);block(1,1,1);return 2},
-   low([2.15]),
-   // Spikes, a one-block stepping stone, more spikes, then up onto a three-high stack.
-   ()=>{for(let i=0;i<3;i++)spike(i);block(3,1,1);for(let i=4;i<8;i++)spike(i);block(8,1,3);return 11},
-   low([2.15,3.15]),
-   // A spike directly after a hanging block.
-   ()=>{block(0,1,1,2);spike(1);return 2},
-   low([2.15,2.9,3.65])
-  ];
-  // Difficulty by minute: one obstacle in this many is a hard timing test.
-  const every=[8,6,5,4,3,3,2];
-  let count=0,tests=0,plain=0,beat=0;
-  // Draw without replacement within each family. The seed resets on every build.
-  const highRoute=sequence('normal trap normal trap trap');
-  const extra=sequence('lid stones fork');
-  const roofRoute=sequence('over under over');
-  const disguise=sequence('bridge field triple wall single roof');
-  const crossing=()=>sequence('step runway double hollow');
-  const short=()=>sequence('duck jump chase');
-  const choose={bridge:crossing(),field:crossing(),triple:short(),wall:short(),single:short(),roof:short()};
-  // Describe both views as tiles. Shared tiles stay put. Only the differences
-  // fade across, and the echo and collision code always use the real route.
-  const row=(type,start,count,y=0,spacing=1)=>Array.from({length:count},(_,i)=>[type,start+i*spacing,y]);
-  const triple=row('s',0,3,0,.8);
-  function reveal(front,real){
-   const key=tile=>tile.join(',');
-   const visible=new Set(front.map(key)),solid=new Set(real.map(key));
-   for(const tile of front)if(!solid.has(key(tile)))add(tile[0],x+tile[1],tile[2]).fake=1;
-   for(const tile of real){
-    const o=add(tile[0],x+tile[1],tile[2]);
-    if(!visible.has(key(tile)))o.hid=1;
+  const notes=score.flatMap((line,bar)=>line.split(' ').map(token=>{
+   if(token.includes(':')){
+    const [name,span]=token.split(':');return {name,span:+span,y:0,bar};
    }
-  }
-  function memory(){
-   const face=disguise(),route=choose[face]();
-   if(face==='bridge'||face==='field'){
-    const lead=row('s',0,3),tail=row('s',4,4);
-    const front=[...lead,...(face==='bridge'?row('b',4,4):tail)];
-    // Bounce immediately, ride to the far end, climb twice, or pass underneath.
-    const paths={
-     step:[...lead,['b',3,0],...tail],
-     runway:[...lead,...row('b',4,4),['s',5.5,3],...row('s',8,2)],
-     double:[...lead,['b',3,0],...row('s',4,3),['b',7,0],['b',7,1],['s',8,0]],
-     hollow:[['s',1,2],['s',3,2],...row('s',6,2)]
-    };
-    reveal(front,paths[route]);return 10;
-   }
-   if(face==='roof'){
-    const roof=row('b',0,4,2);
-    const front=[...roof,['s',6,0]];
-    reveal(front,route==='duck'?[...roof,['s',6,2]]:route==='jump'?front:
-     [...row('b',0,4,1),['s',4,0],['s',5,0]]);
-    return 8;
-   }
-   const front=face==='wall'?[['b',0,0],['b',0,1],['b',0,2]]:face==='single'?[['s',0,0]]:triple;
-   reveal(front,route==='duck'?[['s',.8,2]]:route==='jump'?triple:[['s',0,0],['s',5.5,0]]);
-   return 7;
-  }
-  const often=[6,5,5,4,4,3,3];
-  for(let i=0;i<sections.length;i++){
-   const pick=sequence(sections[i]),limit=4+Math.round(S*60*(i+1));
-   const rest=i<2?8:i<4?7:6;
-   while(x<limit&&x<finale-30){
-    if(++beat%often[i]===0){x+=memory()+rest;continue}
-    if(every[i]&&++count%every[i]===0){
-     const w=roofs[tests%roofs.length]();
-     // From the fourth minute, every other test only appears just before you reach it.
-     if(i>=3&&tests%2)for(let c=x|0;c<x+w;c++)for(const o of L.bk[c]||[])o.late=1;
-     tests++;x+=w+rest;
-     continue;
+   return {
+   y:+token[0],span:parseInt(token[1],16),kind:token[2],bar};
+  }));
+  notes.push({y:0});
+  x=4+Math.round(S*1.6);
+  // Suspended teeth use the same narrow core as a floor spike, mirrored vertically.
+  const tooth=(at,base)=>{const o=spike(at,base-1);o.down=true;return o};
+  const cap=(at,w,base,depth=1)=>{
+   block(at,w,depth,base);
+   const first=tooth(at,base);
+   for(let i=1;i<w;i++)tooth(at+i,base);
+   return first;
+  };
+  // One-off passages with their own timing. Each starts and ends on the floor.
+  const teeth=(at,n,h=0)=>{for(let k=0;k<n;k++)spike(at+k,h)};
+  const island=(at,w,h)=>block(at,w,1,h-1);
+  const passages={
+   // Start with a continuous runway. Only the second step is a real jump.
+   runway(){
+    block(2,8,1);spike(6,1);block(10,6,2);block(16,6,1);
+    cap(17,3,4);teeth(23,2);block(28,4,1,2);
+   },
+   // The two doorways look alike. The second opens onto the upper road.
+   doors(){
+    cap(1,4,3);teeth(7,2);block(11,4,1);island(17,5,3);
+    block(23,2,2);teeth(23,2,2);block(27,4,2);spike(32);
+   },
+   // Broken bridge, then a false extension that hides a second hop.
+   bridge(){
+    teeth(1,3);block(4,2,1);teeth(6,3);island(9,3,2);teeth(12,3);
+    island(15,2,3);island(17,3,3).fake=1;teeth(17,3);island(20,4,2);
+    cap(25,3,4);spike(31);spike(37);teeth(42,2);
+   },
+   // Ascending posts give way to a long, descending staircase.
+   stairs(){
+    teeth(1,2);block(3,2,1);teeth(5,3);block(8,1,2);teeth(9,4);
+    block(13,2,3);block(18,4,4);block(22,4,3);block(26,3,2);
+    block(29,4,1);cap(24,2,6);cap(30,2,4);teeth(35,2);spike(41);
+   },
+   // A long corridor with spikes on both faces and uneven exits.
+   tunnel(){
+    cap(0,5,3);teeth(6,2);cap(11,3,3);spike(16);
+    cap(21,5,3);teeth(27,3);cap(33,2,3);teeth(37,2);spike(43);
+   },
+   // High jump, low pass, high jump. No post-edge landing required.
+   viaduct(){
+    block(1,4,1);island(7,7,3);spike(10,3);block(16,1,2);spike(16,2);
+    cap(21,4,3);teeth(27,2);block(31,4,1);island(37,5,3);
+    teeth(43,3);block(47,2,2);spike(51);
+   },
+   // Pulse of singles interrupted by a fake wall and a late double.
+   pulse(){
+    for(const at of [2,8,15,27,34,40])spike(at);
+    block(21,1,3).fake=1;tooth(21,3).hid=1;
+    spike(41).hid=1;cap(46,3,3);teeth(50,2);
+   },
+   // Cross a pit on thin platforms. The missing middle tile appears in the echo.
+   wire(){
+    block(2,3,1);teeth(5,33);
+    for(const [at,h] of [[8,2],[13,3],[18,3],[23,4],[28,3],[33,2]]){
+     const o=island(at,at===18?1:2,h);if(at===18)o.hid=1;
     }
-    let name=pick();
-    // A seeded mix of lookalikes is swapped for its dead-end version.
-    if(/^(switchback|underpass|gate)$/.test(name)&&highRoute()==='trap'){name=name==='switchback'?'switchTrap':'lowTrap'}
-    // From the second minute, every seventh ordinary obstacle is one of the newer tricks.
-    if(i>0&&++plain%7===0)name=extra();
-    if(name==='fork')x+=patterns.fork(roofRoute()==='under')+rest;
-    else x+=patterns[name]()+rest;
+    block(38,3,1);teeth(42,2);spike(49);
+   },
+   // A quieter stretch with real and false triples on the same ground.
+   hush(){
+    teeth(2,3);teeth(13,2);spike(20);
+    for(let j=0;j<3;j++)spike(29+j).fake=1;
+    tooth(30,3).hid=1;teeth(37,3);block(45,6,1);spike(49,1);
+   },
+   // Narrow high road over a blocked lower route, then duck below its twin.
+   split(){
+    block(2,4,2);island(8,6,3);block(14,2,2);teeth(14,2,2);
+    island(18,5,3);spike(21,3);block(24,4,2);block(28,4,1);
+    island(34,6,3);teeth(34,6,3);spike(42);
+   },
+   // The safe side of the spike bed changes twice.
+   crossing(){
+    teeth(1,3);block(4,5,1);spike(8,1);block(9,4,1);
+    block(13,6,2);teeth(16,3,2);island(20,3,3);
+    block(23,5,2);cap(25,3,5);teeth(29,3);
+    block(33,2,1);teeth(35,3);block(38,1,2);teeth(39,4);
+    block(43,4,1);spike(48);
+   },
+   // Shifting a single takeoff on each terrace breaks the hold rhythm.
+   terraces(){
+    block(2,9,1);spike(6,1);block(11,7,2);teeth(15,2,2);
+    block(18,9,3);spike(24,3);block(27,8,2);teeth(32,2,2);
+    block(35,7,1);spike(39,1);teeth(46,2);
+   },
+   // Three ways through an apparent row of spikes and blocks.
+   mirrors(){
+    teeth(1,3);block(5,4,1);teeth(10,2);
+    teeth(17,3);block(20,1,1).hid=1;block(21,4,1).fake=1;
+    for(let k=21;k<25;k++)spike(k).hid=1;
+    for(let k=32;k<35;k++)spike(k).fake=1;
+    cap(32,3,3);block(36,4,1);spike(41);
+   },
+   // The highest route has no flat reset between its two crests.
+   peaks(){
+    block(2,2,2);teeth(4,30);island(7,2,3);
+    island(12,4,4);spike(15,4);island(18,3,3);island(24,2,2);
+    island(29,2,3);block(34,4,4);
+    cap(39,2,6);block(38,4,2);block(42,3,1);teeth(47,3);
+   },
+   // Last run: knock out the middle of the runway, then a low exit.
+   finish(){
+    teeth(1,2);block(3,5,1);block(8,4,2);spike(11,2);
+    island(14,3,3);teeth(17,4);island(21,1,3);
+    block(26,5,2);block(31,4,1);cap(32,3,4);
+    spike(38);teeth(44,2);block(49,3,1,2);teeth(54,3);spike(62);
    }
-  }
-  // Nerve test: evenly spaced, slightly squeezed triples so the takeoff window is forgiving.
-  let g=0;
-  for(x=finale+6;x<L.end-10;x+=14){
-   // Keep the pulse, breaking it with a low pass or a second jump.
-   if([4,9,11,17].includes(g))reveal(triple,[['s',.8,2]]);
-   else if([6,14,18].includes(g))reveal(triple,[...triple,['s',5.5,0]]);
-   else for(const [,at] of triple)spike(at);
-   g++;
+  };
+  for(let i=0;i<notes.length-1;i++){
+   const {y,span,kind,bar}=notes[i],next=notes[i+1],dy=next.y-y;
+   if(notes[i].name){passages[notes[i].name]();x+=span;continue}
+   const fall=kind==='>',edge=next.kind==='>'?0:1;
+   // Some landings continue as a raised road, others break into islands.
+   const suspended=kind==='-'||[2,5,11,15,20,23,25,31,33].includes(bar);
+   const landing=fall?0:dy===2?3:dy===1?4:dy===0?4:5;
+   if(next.y){
+    const depth=suspended&&next.y>1?1:next.y;
+    const platform=block(landing,span+edge-landing,depth,next.y-depth);
+    if(suspended&&next.y>=2){
+     // Deny the route along the floor under a hanging platform.
+     teeth(landing,span+edge-landing);
+     if(kind==='-'&&bar>=10&&i%4===0){
+      platform.hid=1;
+      island(landing,span+edge-landing,next.y+1).fake=1;
+     }
+    }
+   }
+   if(fall){
+    // A jump at the lip goes into the ceiling. Walk straight off instead.
+    const length=Math.min(3,span-2);
+    const first=cap(1,length,y+2);
+    if(span>=6&&next.kind!=='!'){
+     // A false lip conceals the drop. The first tooth replaces a safe-looking gap.
+     block(0,2,1,y-1).fake=1;
+     first.hid=1;
+    }
+    x+=span;continue;
+   }
+   if(kind==='!'){
+    const prev=notes[i-1];
+    const w=prev?.kind==='>'&&prev.span<=5?1:2;
+    cap(-w,w,y+3,y>=3?1:bar%2+1);
+   }
+   const room=landing-1;
+   if(kind==='-'||(!kind&&y&&suspended)){
+    // A real spike bed under the floating route, including the space
+    // beneath raised shelves so there is no safe floor shortcut.
+    for(let j=1;j<landing;j++)spike(j);
+    if(y>=2&&next.y>=2&&i%3===0){block(2,1,y-1,1);spike(2,y)}
+   }else if(kind==='^'){
+    block(2,1,y+1);spike(2,y+1);
+    if(dy<1)spike(3);
+   }else{
+    const count=kind==='t'?3:kind==='*'?2:kind==='?'?2:1+(i+bar)%3;
+    const width=Math.min(room,3,count);
+    const at=width===1?2:1;
+    const raised=y>0&&(kind==='t'||kind==='*'||i%3!==0);
+    if(raised)block(at,width,y);
+    for(let j=0;j<width;j++){
+     const o=spike(at+j,raised?y:0);
+     if(kind==='*'||kind==='?')o.hid=1;
+     if(kind==='*')block(at+j,1,1,raised?y:0).fake=1;
+    }
+    if(!raised&&y>=2&&width===1)block(1,1,1,y-1);
+   }
+   // A low roof on the run-out makes holding through the landing unsafe.
+   // Other long landings get a false spike or a short tunnel instead.
+   const runway=span-(dy<0?6:dy===2?4:5);
+   if(runway>=2&&next.kind!=='!'&&next.kind!=='>'){
+    const w=Math.min(3,runway-1);
+    if(i%4===0){
+     spike(span-2,next.y).fake=1;
+     tooth(span-2,next.y+3).hid=1;
+    }else if(i%4===1)block(span-w-1,w,1,next.y+2);
+    else if(i%4===2)cap(span-w-1,w,next.y+3);
+   }
+   x+=span;
   }
   return L;
  }
@@ -745,7 +844,8 @@ function cubeStep(){
    if(P.x>o.x+(PIT_LIP*size)&&P.x<o.x+o.w-(PIT_LIP*size)&&P.y<=0)return die();
   }else if(o.t==='s'){
    // The spike's dangerous core is narrower than its base.
-   if(Math.abs(P.x-o.x-.5)<SPIKE_REACH*size&&P.y<o.y+SPIKE_TOP*size&&P.y+size>o.y) return die();
+   const bottom=o.down?o.y+1-SPIKE_TOP*size:o.y;
+   if(Math.abs(P.x-o.x-.5)<SPIKE_REACH*size&&P.y<bottom+SPIKE_TOP*size&&P.y+size>bottom)return die();
   }else if(P.x+half>o.x&&P.x-half<o.x+o.w&&P.y<o.y+o.h&&P.y+size>o.y){
    const top=o.y+o.h,mid=P.y+half;
    if(P.x+core>o.x&&P.x-core<o.x+o.w&&mid-core<top&&mid+core>o.y)return die();
@@ -835,7 +935,7 @@ function step(dt=DT){
 const $=id=>document.getElementById(id);
 const pausePanel=$('pausePanel'),practiceTools=$('practiceTools');
 function updateCount(){
- $('checkpointCount').textContent='Practice Â· '+checkpoints.length;
+ $('checkpointCount').textContent='Practice / '+checkpoints.length;
 }
 function checkpoint(remove){
  if(!practice||st!=='play')return;
@@ -856,10 +956,10 @@ function pauseRun(finished=false){
  clearControls();tt=0;
  $('pauseLevel').textContent=stageName(lv).toUpperCase()+(practice?'   /   PRACTICE':'');
  $('pauseTitle').textContent=finished?'Practice complete':'Paused';
- $('practiceToggle').querySelector('span').textContent=practice?'Normal mode Â· Restart':'Practice';
+ $('practiceToggle').querySelector('span').textContent=practice?'Normal mode / Restart':'Practice';
  $('resumeRun').querySelector('span').textContent=finished?'Retry practice':'Resume';
  $('practiceHelp').textContent=finished?'No progress awarded. Finish a normal run to clear the level.':
-  'Z places a checkpoint. X deletes the last one. Practice runs donâ€™t unlock levels.';
+  'Z places a checkpoint. X deletes the last one. Practice runs don\'t unlock levels.';
  pausePanel.hidden=false;practiceTools.inert=true;
  $('resumeRun').focus({preventScroll:true});
 }
@@ -1062,7 +1162,7 @@ function centred(text,x,y,maxWidth=Infinity,maxHeight=Infinity){
 function buttonRows(text,width){
  const measure=t=>cx.measureText(t).width;
  if(measure(text)<=width)return [text];
- const sep=text.includes(' Â· ')?' Â· ':text.includes(' ')?' ':'';
+ const sep=text.includes(' / ')?' / ':text.includes(' ')?' ':'';
  const parts=sep?text.split(sep):Array.from(text);
  let best=[text],score=Infinity;
  for(let i=1;i<parts.length;i++){
@@ -1076,7 +1176,7 @@ function menu(){
  cx.fillStyle='#10131c';cx.fillRect(0,0,W,H);
  cx.fillStyle='#fff';cx.font='900 46px GD,"Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('JUMPING GEOMETRY',W/2,62);
  cx.font='12px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#9aa4bd';
- cx.fillText('Space / Up / tap    â€¢    Cube: jump',W/2,90);cx.fillText('Ship: hold for thrust    â€¢    Wave: hold to rise, release to dive',W/2,110);
+ cx.fillText('Space / Up / tap    /    Cube: jump',W/2,90);cx.fillText('Ship: hold for thrust    /    Wave: hold to rise, release to dive',W/2,110);
  for(let i=1;i<=FINAL;i++){const [x,y,w,h]=cell(i),ok=i<=prog,hh=(i*47+200)%360;
   cx.fillStyle=ok?`hsl(${hh},55%,32%)`:'#1b2030';cx.fillRect(x,y,w,h);
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
@@ -1106,7 +1206,7 @@ function menu(){
  cx.fillStyle='#fff';
  const name=buttonRows(account?account.name:'Log in',AB[2]-14);
  name.forEach((line,i)=>centred(line,AB[0]+AB[2]/2,AB[1]+(name.length===1?15:9+i*12),AB[2]-14,name.length===1?18:10));
- cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(account?(syncFailed?'âš  Account not reached, saved on this device':synced?'ðŸ’¾ Saved to your account':'Saving to your accountâ€¦'):storageOK?'ðŸ’¾ Saved on this device':'âš  Not saving',16,H-16);
+ cx.textAlign='left';cx.fillStyle=storageOK?'#7f7':'#ffb347';cx.fillText(account?(syncFailed?'Account not reached, saved on this device':synced?'Saved to your account':'Saving to your account...'):storageOK?'Saved on this device':'Not saving',16,H-16);
  if(!storageOK){cx.textAlign='center';cx.fillStyle='#ffb347';cx.fillText('Saving is blocked in this window - open this in its own tab.',W/2,H-24)}}
 // The four playable spikes form the lower teeth of the opening monster.
 // How far shut the mouth is (0 to 1), 't' seconds after it starts: it speeds up
@@ -1180,7 +1280,7 @@ function drawEcho(){
   if(o.fake||o.t==='v'||seen.has(o))continue;seen.add(o);
   const x=216+(o.x-P.x-10)*s,y=base-o.y*s;
   if(o.t==='b')cx.fillRect(x,y-o.h*s,o.w*s,o.h*s);
-  else{cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+s/2,y-s);cx.lineTo(x+s,y);cx.fill()}
+  else{const baseY=o.down?y-s:y;cx.beginPath();cx.moveTo(x,baseY);cx.lineTo(x+s/2,o.down?y:y-s);cx.lineTo(x+s,baseY);cx.fill()}
  }
  cx.restore();
 }
@@ -1215,7 +1315,7 @@ function drawHitboxes(cam,X,Y){
   if(o.fake||seen.has(o))continue;seen.add(o);
   if(o.t==='b')box(o.x,o.y,o.w,o.h,'#3da5ff');
   // Against the cube's current box, this small box gives the same hits as SPIKE_REACH.
-  else if(o.t==='s')box(o.x+.5-(SPIKE_REACH-HALF)*scale,o.y,2*(SPIKE_REACH-HALF)*scale,SPIKE_TOP*scale,'#ff3b4f');
+  else if(o.t==='s')box(o.x+.5-(SPIKE_REACH-HALF)*scale,o.down?o.y+1-SPIKE_TOP*scale:o.y,2*(SPIKE_REACH-HALF)*scale,SPIKE_TOP*scale,'#ff3b4f');
   // Pits are tested against the middle of the cube's bottom edge (the dot).
   else line(o.x+PIT_LIP*scale,0,o.x+o.w-PIT_LIP*scale,0,'#ff3b4f');
  }
@@ -1377,8 +1477,8 @@ function draw(dt){
    }
    // Blocks and spikes fade in over the first four tiles after they come on screen.
    // It follows the camera, so it stays in step through pauses and retries.
-   const shown=gd?clamp(4.5-(o.x-P.x),0,1):0;
-   cx.globalAlpha=o.hid?shown:o.fake?Math.min(1-shown,clamp((W-X(o.x))/B,0,1)):o.late?clamp((9-(o.x-P.x))/2,0,1):clamp((W-X(o.x))/((gd?1:4)*B),0,1);
+   const shown=gd?clamp(6-(o.x-P.x),0,1):0;
+   cx.globalAlpha=o.hid?shown:o.fake?Math.min(1-shown,clamp((W-X(o.x))/B,0,1)):clamp((W-X(o.x))/((gd?1:4)*B),0,1);
    if(o.t=='b'){
     const tiles=one=>{for(let i=0;i<o.w;i++)for(let j=0;j<o.h;j++)one(X(o.x+i),Y(o.y+o.h-j),i,j)};
     const paint=(x,y)=>{cx.fillStyle=col(55,22,'#000');cx.fillRect(x,y,B,B);
@@ -1405,7 +1505,7 @@ function draw(dt){
       }
       if(cap)for(let i=0;i<o.w;i++){const tx=x+i*B;ctx.fillStyle=shade(y,y+B,ctx);ctx.fillRect(tx,y,B,B);edge(tx,y,B,B)}
      };
-     if(o.late||o.hid||x+w<=W-3*B)skin();
+     if(o.hid||x+w<=W-3*B)skin();
      else {
       // Draw the pattern once, then move each tile independently.
       if(tileLayer.width<w||tileLayer.height<h){
@@ -1423,7 +1523,9 @@ function draw(dt){
     else if(mono)tiles((x,y)=>{if(x<W&&x+B>0)zipper(x,y,()=>paint(x,y))});
     else tiles(paint);
    }
-   else spikeArt(X(o.x),Y(o.y),B);}}
+   else if(o.down){
+    cx.save();cx.translate(X(o.x),Y(o.y+1));cx.scale(1,-1);spikeArt(0,0,B);cx.restore();
+   }else spikeArt(X(o.x),Y(o.y),B);}}
  cx.globalAlpha=1;
  for(const p of L.pt){
   const x=X(p.x);if(x< -50||x>W+50)continue;
@@ -1504,14 +1606,14 @@ function draw(dt){
  // HUD
  if(hell){
   cx.save();cx.font='bold 13px Trebuchet MS, sans-serif';cx.textAlign='left';cx.fillStyle='#ffb296';
-  cx.fillText('KzX  /  STALEMATE'+(P.x>=L.drop.x?'    â€¢    4x':''),20,27);cx.restore();
+  cx.fillText('KzX  /  STALEMATE'+(P.x>=L.drop.x?'    /    4x':''),20,27);cx.restore();
  }
  const pc=Math.max(0,Math.min(1,(P.x-4)/(L.end-4)));
  cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(280,16,400,10);cx.fillStyle='#fff';cx.fillRect(280,16,400*pc,10);
  cx.font='bold 13px GD,"Trebuchet MS",Verdana,sans-serif';cx.textAlign='left';cx.fillStyle='#fff';
  cx.fillText(stageName(lv)+'   /   Attempt '+att,20,H-14,260);
  cx.textAlign='center';cx.fillStyle=mono?'#fff':modes[P.m][1];
- const hint={c:'Tap to jump  â€¢  Hold to repeat',s:'Hold for thrust  â€¢  Release to descend',w:'Hold to rise  â€¢  Release to dive'};
+ const hint={c:'Tap to jump  /  Hold to repeat',s:'Hold for thrust  /  Release to descend',w:'Hold to rise  /  Release to dive'};
  cx.fillText((P.mini?'MINI ':'')+modes[P.m][0]+'   /   '+hint[P.m],W/2,H-14,340);
  if(lv===BONUS){
   const seconds=Math.min(447,Math.floor(pc*447));
@@ -1520,9 +1622,9 @@ function draw(dt){
   for(let i=1;i<=7;i++)cx.fillRect(280+400*i*60/447,16,2,10);
  }
  const next=L.pt.find(p=>!p.d);
- if(next){cx.fillStyle=mono?'#fff':modes[next.m][1];cx.textAlign='right';cx.fillText('Next   â€º   '+portalName(next),W-24,H-14)}
+ if(next){cx.fillStyle=mono?'#fff':modes[next.m][1];cx.textAlign='right';cx.fillText('Next   >   '+portalName(next),W-24,H-14)}
  cx.fillStyle='#fff';cx.textAlign='center';cx.fillText((pc*100|0)+'%',711,27);
- cx.textAlign='right';cx.fillText('â…¡  Pause (Esc)',W-20,30);
+ cx.textAlign='right';cx.fillText('Pause (Esc)',W-20,30);
  // "New best" pops in while the death pause runs (dt0 counts down from 1.2 s).
  if(dead&&newBest){
   const t=clamp((1.2-dt0)/.25,0,1),size=1+2.7*(t-1)**3+1.7*(t-1)**2; // overshoots, then settles
