@@ -58,14 +58,19 @@ input[type=text]:focus{border-color:var(--ac)}
 #app:has(#s-match:not(.hidden)){height:100dvh;max-width:1440px;gap:6px}
 #invBox:empty{display:none}
 #s-match,.match-info{display:flex;flex-direction:column;align-items:center;gap:6px;justify-content:center}
-#s-match{flex:1;min-height:0}
+#s-match{flex:1;min-height:0;animation:none}
+/* Keep transient status messages out of the board's sizing calculations. */
+#app:has(#s-match:not(.hidden)) #flash{
+ position:absolute;z-index:40;top:56px;left:0;right:0;margin:auto;width:fit-content;
+ max-width:90%;pointer-events:none;background:var(--bg);box-shadow:0 4px 18px #0006
+}
+#s-match #sfFeed{height:calc(3lh + 18px);overflow:auto;flex:none}
 .match-info{--bs:100%;width:min(100%,620px);text-align:center}
 .pbar span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board-space{container-type:size;flex:1;width:100%;max-height:calc(100vw - 16px);min-height:180px;display:grid;place-items:center}
 #bw{--bs:100cqmin;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #board{touch-action:none}
 #board.moving .sq{cursor:grabbing}
-.sq.mark-ready{outline:3px solid #ffb348;outline-offset:-3px}
 .pcw.held{transition:none;transform:var(--held-position)!important;z-index:10}
 #pl .pcw.held .pc{animation:none;transform:scale(1.1);filter:drop-shadow(0 7px 5px #0007)}
 #app:has(#s-match:not(.hidden)){overflow-x:clip}
@@ -745,11 +750,12 @@ function newMatch(o) {
   stopSearch();
   closeMatch(true);
   G = Object.assign({ moves: [], sel: null, lm: null, res: null, s: initS(), shown: 0, key: ++gk }, o);
+  feed.style.display = 'none';
+  if (G.ai === 3 || cheatEnabled) feedSet('<b>Stockfish 19</b>');
   const unrated = !!G.on && !G.rated;
   $('unrated').textContent = unrated ? 'Unrated game. Ratings and W/L/D won’t change. Both players need separate signed-in accounts.' : '';
   show('unrated', unrated);
   refresh(); go('match'); sfx.start();
-  if (!REDUCE) $('bw').animate([{ transform: 'perspective(900px) rotateX(40deg) scale(.88)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1)' });
   if (G.ai) aiTurn();
   if (cheatEnabled) runCheat();
 }
@@ -903,9 +909,6 @@ function ripple(i) {
   d.className = 'rip'; d.style.left = (x - 6.25) + '%'; d.style.top = (y - 6.25) + '%'; $('pl').appendChild(d);
   d.animate([{ transform: 'scale(.3)', opacity: .9 }, { transform: 'scale(1.9)', opacity: 0 }], { duration: 650, delay: 260, easing: 'ease-out', fill: 'backwards' }).onfinish = () => d.remove();
 }
-function shake(a) {
-  $('bw').animate([{ transform: 'none' }, { transform: 'translate(' + -a + 'px,' + a / 2 + 'px)' }, { transform: 'translate(' + a + 'px,' + -a / 2 + 'px)' }, { transform: 'translate(' + -a / 2 + 'px,0)' }, { transform: 'none' }], { duration: 340, delay: 250 });
-}
 function checkFx(kp, mate) {
   const el = PE[kp];
   if (el) el.querySelector('.pc').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-14deg) scale(1.2)' }, { transform: 'rotate(14deg) scale(1.2)' }, { transform: 'rotate(-8deg)' }, { transform: 'none' }], { duration: 550, delay: 300 });
@@ -945,7 +948,7 @@ function syncPieces(an) {
       pc0.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + hop + ') translateY(-10%)', offset: .45 }, { transform: 'scale(1)' }], { duration: 340, easing: 'ease-in-out' });
       pc0.animate([{ transform: 'scale(1.18,.8)' }, { transform: 'scale(.94,1.08)', offset: .55 }, { transform: 'none' }], { duration: 300, delay: 320 });
       ripple(an.t);
-      if (cap) { burst(an.t); if (!REDUCE) shake(5); }
+      if (cap) burst(an.t);
     }
     if (an.pr) {
       const np = s.b[an.t]; el.dataset.ch = np;
@@ -971,7 +974,6 @@ function syncPieces(an) {
   if (an && G.chk && !REDUCE) {
     const kp = s.b.indexOf(s.t === 'w' ? 'K' : 'k');
     checkFx(kp, G.res && G.res.why === 'Checkmate');
-    if (G.res && G.res.why === 'Checkmate') shake(9);
   }
 }
 function showEnd() {
@@ -1030,14 +1032,12 @@ function paintMarks() {
   marks.innerHTML = svg;
 }
 board.addEventListener('contextmenu', e => e.preventDefault());
-// A short tap selects, immediate motion drags, and a stationary hold annotates.
+// Tap to select or drag to move. Only a secondary click starts an annotation.
 const gameSquare = cell => G.my === 'b' ? 63 - cell : cell;
 function endGesture() {
   const g = gesture;
   if (!g) return;
   gesture = null;
-  clearTimeout(g.timer);
-  g.origin.classList.remove('mark-ready');
   if (g.piece) {
     g.piece.classList.remove('held');
     g.piece.style.removeProperty('--held-position');
@@ -1056,7 +1056,6 @@ function trackPiece(e) {
   if (!g.moved) {
     if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < (g.touch ? 9 : 4)) return;
     g.moved = true;
-    clearTimeout(g.timer);
     const i = gameSquare(g.from), p = G.s.b[i];
     if (G.res || G.my !== G.s.t || !p || isW(p) !== (G.my === 'w')) return;
     notes.clear(); marks.replaceChildren();
@@ -1073,23 +1072,17 @@ function trackPiece(e) {
 }
 board.addEventListener('pointerdown', e => {
   if (gesture || !G || (e.button !== 0 && e.button !== 2)) return;
+  if (e.pointerType === 'touch' && e.button !== 0) return;
   const from = cellAt(e);
   if (from == null) return;
   e.preventDefault();
   board.setPointerCapture(e.pointerId);
   const g = {
-    id: e.pointerId, from, origin: board.children[from], x: e.clientX, y: e.clientY,
+    id: e.pointerId, from, x: e.clientX, y: e.clientY,
     touch: e.pointerType === 'touch' || e.pointerType === 'pen', mark: e.button === 2,
     color: e.shiftKey ? '#35d573' : e.ctrlKey ? '#329aff' : e.altKey ? '#ef3838' : ''
   };
   gesture = g;
-  if (g.touch && !g.mark) {
-    g.timer = setTimeout(() => {
-      if (gesture !== g || g.moved) return;
-      g.mark = true;
-      g.origin.classList.add('mark-ready');
-    }, 400);
-  }
 });
 board.addEventListener('pointermove', e => {
   if (gesture && gesture.id === e.pointerId) trackPiece(e);
@@ -1199,14 +1192,13 @@ function sfLoad() {
   });
   return sfP;
 }
-let sfCur = null, feedKey = -1;
+let sfCur = null;
 const unU = u => ({ f: (8 - +u[1]) * 8 + 'abcdefgh'.indexOf(u[0]), t: (8 - +u[3]) * 8 + 'abcdefgh'.indexOf(u[2]), pr: u[4] || undefined });
 const feed = document.createElement('div'); feed.id = 'sfFeed';
 const fst = document.createElement('style');
 fst.textContent = '#sfFeed{width:var(--bs);font:13px/1.45 ui-monospace,Consolas,monospace;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:none}#sfFeed b{color:var(--ac)}#sfFeed .sfl{color:var(--mu);word-break:break-word}';
 document.head.appendChild(fst); $('gst').after(feed);
-setInterval(() => { feed.style.display = (G && mode === 'match' && feedKey === G.key) ? 'block' : 'none'; }, 250);
-function feedSet(h, pv) { if (G) feedKey = G.key; feed.innerHTML = h + (pv ? '<div class="sfl">' + esc(pv) + '</div>' : ''); }
+function feedSet(h, pv) { if (G) feed.style.display = 'block'; feed.innerHTML = h + (pv ? '<div class="sfl">' + esc(pv) + '</div>' : ''); }
 function san(s, m) {
   const l = s.b[m.f].toLowerCase();
   if (l === 'k' && Math.abs(m.t - m.f) === 2) return m.t > m.f ? 'O-O' : 'O-O-O';
