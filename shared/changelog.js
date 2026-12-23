@@ -47,8 +47,9 @@
   var UPDATES = [
     {
       version: '1.5.0',
-      date: '2026-12-21',
+      date: '2026-12-23',
       added: [
+        'Chess: time limits for online, invite and computer games, from 1 minute to 15 minutes. The Medium bot plays worse when it is short on time.',
         'Jumping Geometry: Icons button in the menu to pick your cube, ship, wave and colors.',
         'Jumping Geometry: Level 20 is now black and white, pulsing to the beat.',
         'Jumping Geometry: death and level-complete sounds, and the level 20 song fades in and out.',

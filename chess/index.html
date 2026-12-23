@@ -135,6 +135,10 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 .l .co{color:var(--dk)}.d .co{color:var(--lt)}
 #gst{font-size:14px;color:var(--mu);min-height:20px;font-weight:700}
 .crow{display:flex;gap:8px}
+#tcSeg{display:grid;grid-template-columns:repeat(3,1fr)}
+.clk{margin-left:auto;flex:none;padding:2px 10px;border-radius:8px;background:rgba(0,0,0,.35);font:700 18px ui-monospace,Consolas,monospace}
+.pbar.act .clk{background:var(--ac);color:#150a26}
+.pbar .clk.low{background:#d93636;color:#fff}
 /* modals */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:50;animation:fade .25s;padding:12px}
 @keyframes fade{from{opacity:0}}
@@ -185,6 +189,8 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
       <h2 id="hello"></h2>
       <p class="muted small" id="acctLine"></p>
       <p class="muted">Matches and invites count toward your rating and record when both players are signed in.</p>
+      <div class="lab">Time per player</div>
+      <div class="seg" id="tcSeg"><button data-v="">No limit</button><button data-v="60+0">1 min</button><button data-v="180+2">3 min +2s</button><button data-v="300+0">5 min</button><button data-v="600+0">10 min</button><button data-v="900+10">15 min +10s</button></div>
       <button id="findBtn" class="btn p big">Find a match</button>
       <div class="lab">Difficulty</div>
       <div class="seg" id="aiDiff"><button data-v="1">Easy</button><button data-v="2" class="on">Medium</button><button data-v="3" class="imp">IMPOSSIBLE</button></div>
@@ -450,21 +456,26 @@ function nm(s, d, a, b, pl) {
   for (const m of ms) { const v = -nm(ap(s, m), d - 1, -b, -a, pl + 1); if (v > a) { a = v; if (a >= b) break; } }
   return a;
 }
-// Medium: plays like a casual player. A quarter of its moves are random; the rest only look at the
+// Medium: plays like a casual player. Some of its moves are random; the rest only look at the
 // next capture or two, with sloppy judgement, so it misses forks, pins and plans.
-function casual(s) {
+// With a clock, `t` is the seconds it can afford for this move: the less it has, the more random moves it
+// makes, the sloppier it judges, and the more often it forgets to check whether a piece can be taken back.
+function casual(s, t) {
   const all = legal(s);
-  if (Math.random() < .25) return all[Math.floor(Math.random() * all.length)];
+  const [wild, noise, look] = t >= 30 ? [.18, 100, 1] : t >= 15 ? [.25, 150, 1] : t >= 8 ? [.3, 180, 1]
+    : t >= 4 ? [.36, 230, 1] : t >= 1.5 ? [.45, 300, .6] : [.6, 400, .25];
+  if (Math.random() < wild) return all[Math.floor(Math.random() * all.length)];
+  const depth = Math.random() < look ? 1 : 0;
   let best = -1e9, bm = all[0];
   for (const m of all) {
-    const v = -qs(ap(s, m), -1e9, 1e9, 1) + Math.random() * 150;
+    const v = -qs(ap(s, m), -1e9, 1e9, depth) + Math.random() * noise;
     if (v > best) { best = v; bm = m; }
   }
   return bm;
 }
-function pick(s, lvl) {
+function pick(s, lvl, t) {
   if (lvl === 1) { const all = legal(s); return all[Math.floor(Math.random() * all.length)]; }   // Easy: completely random moves
-  if (lvl === 2) return casual(s);
+  if (lvl === 2) return casual(s, t === undefined ? 20 : t);
   const ms = legal(s).sort((x, y) => cv(s, y) - cv(s, x)), hard = lvl === 3;
   let best = -1e9, bm = ms[0];
   for (const m of ms) {
@@ -620,14 +631,15 @@ async function findMatch() {
   if (out) stopOut();
   const myR = rec ? rec.r : 1000, uid = account ? account.uid : '';
   searching(true);
-  mm = JXAccount.matchmake(DB, 'chess', {
+  const tc = tcPick;   // only players who picked the same time are paired
+  mm = JXAccount.matchmake(DB, tc ? 'chess-' + tc.replace('+', '-') : 'chess', {
     id: me.id, name: me.name, r: myR,
     // the match carries each player's account and rating; it only counts for rating when both have one
     create: async opp => {
       const mid = R('matches').push().key, white = Math.random() < .5 ? me.id : opp.id, black = white === me.id ? opp.id : me.id;
       const names = {}; names[me.id] = me.name; names[opp.id] = opp.name;
       const rated = {}; rated[me.id] = { u: uid, r: myR }; rated[opp.id] = { u: opp.u || '', r: opp.r || 1000 };
-      await R('matches/' + mid).set({ white: white, black: black, names: names, mm: rated, t: TS });
+      await newRecord(mid, { white: white, black: black, names: names, mm: rated, t: TS }, tc);
       return { mid: mid };
     },
     drop: x => { if (x && x.mid) R('matches/' + x.mid).remove().catch(() => {}); },
@@ -636,6 +648,12 @@ async function findMatch() {
     failed: e => { mm = null; searching(false); flash(friendlyError(e)); },
     u: uid
   });
+}
+// if the database won't take the time control, the game still starts, without a clock
+function newRecord(mid, data, tc) {
+  const r = R('matches/' + mid);
+  if (!tc) return r.set(data);
+  return r.set({ ...data, tc: tc }).catch(() => r.set(data).then(() => flash("The clock couldn't be set up, so this game has no time limit.")));
 }
 /* rated matches: while one is on, it is noted on your record, so closing the page doesn't dodge the loss */
 let pendT = null;
@@ -692,7 +710,8 @@ async function sendInvite(id) {
     const ref = R('challenges/' + id + '/' + me.id);
     await withTimeout(ref.onDisconnect().remove(), 12000);
     await savingRank;
-    await withTimeout(ref.set({ name: me.name, t: TS, ...playerRecord() }), 12000);
+    const invite = { name: me.name, t: TS, ...playerRecord() }, tc = tcPick;
+    await withTimeout(tc ? ref.set({ ...invite, tc: tc }).catch(() => ref.set(invite)) : ref.set(invite), 12000);
     const o = { ref: ref, name: u.name, timer: null };
     out = o;
     o.fn = s => {
@@ -714,7 +733,7 @@ function stopOut() {
 }
 function onChallenges(s) {
   const v = s.val() || {};
-  invList = Object.keys(v).filter(k => v[k] && v[k].name && !v[k].match && !v[k].declined).map(k => ({ id: k, name: v[k].name, u: v[k].u || '', r: v[k].r || 1000, t: v[k].t || 0 })).sort((a, b) => a.t - b.t);
+  invList = Object.keys(v).filter(k => v[k] && v[k].name && !v[k].match && !v[k].declined).map(k => ({ id: k, name: v[k].name, u: v[k].u || '', r: v[k].r || 1000, tc: okTc(v[k].tc), t: v[k].t || 0 })).sort((a, b) => a.t - b.t);
   if (invList.some(i => !seenInv[i.id])) sfx.inv();
   seenInv = {}; invList.forEach(i => { seenInv[i.id] = 1; });
   renderInv();
@@ -722,7 +741,7 @@ function onChallenges(s) {
 function canInv() { return mode === 'lobby' || (mode === 'match' && G && (G.ai || G.res)); }
 function renderInv() {
   const html = canInv() ? invList.map(i =>
-    '<div class="inv"><div><b>' + esc(i.name) + playerTag(i.id, i.name) + '</b> invited you to play chess</div><div>' +
+    '<div class="inv"><div><b>' + esc(i.name) + playerTag(i.id, i.name) + '</b> invited you to play chess (' + (TCN[i.tc] || 'no time limit') + ')</div><div>' +
     '<button class="btn p sm" data-acc="' + esc(i.id) + '">Accept</button><button class="btn sm" data-dec="' + esc(i.id) + '">Decline</button></div></div>').join('') : '';
   if (html === lastInv) return; lastInv = html; $('invBox').innerHTML = html;
 }
@@ -738,7 +757,7 @@ async function acceptInv(id) {
     const names = {}; names[me.id] = me.name; names[id] = inv.name;
     await savingRank;
     const players = { [me.id]: playerRecord(), [id]: { u: inv.u, r: inv.r } };
-    await R('matches/' + mid).set({ white, black, names, mm: players, t: TS });
+    await newRecord(mid, { white, black, names, mm: players, t: TS }, inv.tc);
     const res = await R('challenges/' + me.id + '/' + id).transaction(c => (c && !c.match && !c.declined) ? Object.assign({}, c, { match: mid }) : undefined, undefined, false);
     if (!res.committed) { R('matches/' + mid).remove().catch(() => {}); flash(inv.name + "'s invite is no longer available.".replace("'", '\u2019')); return; }
     if (out) stopOut();
@@ -747,11 +766,67 @@ async function acceptInv(id) {
   finally { accepting = false; }
 }
 
+/* ---------- clocks ----------
+   A time control is "seconds+increment" ('' = no limit). Clocks aren't counted down and stored: they are worked out
+   from the time each move landed (server time online), so both players always agree. As on most chess sites they
+   start once each side has made its first move. */
+const TCN = { '60+0': '1 min', '180+2': '3 min +2s', '300+0': '5 min', '600+0': '10 min', '900+10': '15 min +10s' };
+const okTc = t => TCN[t] ? t : '';
+let tcPick = store('l', 'duelchess_tc');
+tcPick = tcPick === '' ? '' : okTc(tcPick) || '600+0';
+const parseTc = t => { if (!okTc(t)) return null; const [base, inc] = t.split('+').map(Number); return { base: base * 1000, inc: inc * 1000 }; };
+const nowFor = g => Date.now() + (g.on ? serverOffset : 0);
+function clocks(g) {
+  const rem = { w: g.clk.base, b: g.clk.base }, n = g.moves.length;
+  let flag = null;
+  for (let i = 2; i < n; i++) {
+    const c = i % 2 ? 'b' : 'w', spent = g.times[i] && g.times[i - 1] ? Math.max(0, g.times[i] - g.times[i - 1]) : 0;
+    if (spent > rem[c] + 1000 && !flag) flag = c;          // a second of grace for lag
+    rem[c] = Math.max(0, rem[c] - spent) + g.clk.inc;
+  }
+  let run = null;
+  if (n >= 2 && g.times[n - 1]) {             // a finished game keeps showing the time it ended on
+    const c = n % 2 ? 'b' : 'w'; rem[c] = Math.max(0, rem[c] - Math.max(0, (g.res ? g.endAt : nowFor(g)) - g.times[n - 1]));
+    if (!g.res) run = c;
+  }
+  if (g.flag || flag) rem[g.flag || flag] = 0;
+  return { rem: rem, run: run, flag: flag };
+}
+function fmtClock(ms) {
+  ms = Math.max(0, ms);
+  if (ms < 20000) return '0:' + (ms / 1000).toFixed(1).padStart(4, '0');
+  const t = Math.ceil(ms / 1000);
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+}
+const clockHtml = (c, ms) => '<b class="clk' + (ms < Math.min(20000, G.clk.base / 6) ? ' low' : '') + '" data-c="' + c + '">' + fmtClock(ms) + '</b>';
+// running out of time is only a draw if the other side has nothing that could ever checkmate
+const canMate = (b, white) => { const l = b.filter(p => p && isW(p) === white && p.toLowerCase() !== 'k').map(p => p.toLowerCase()); return l.length > 1 || (l.length === 1 && 'pqr'.includes(l[0])); };
+function flagFall(c) {
+  if (!G || G.res || G.flag) return;
+  G.flag = c;
+  if (G.on) R('matches/' + G.mid + '/flag').set(c).catch(() => {});
+  refresh(); draw();
+}
+setInterval(() => {
+  if (!G || !G.clk || G.res || mode !== 'match') return;
+  const k = clocks(G);
+  document.querySelectorAll('.clk').forEach(e => {
+    const ms = k.rem[e.dataset.c];
+    e.textContent = fmtClock(ms); e.classList.toggle('low', ms < Math.min(20000, G.clk.base / 6));
+  });
+  // your own flag falls at once; the opponent gets a second in case their move is still on its way
+  if (k.run && k.rem[k.run] <= (G.on && k.run !== G.my ? -1000 : 0)) flagFall(k.run);
+}, 100);
+// how many seconds the bot can afford for this move (undefined with no clock)
+function botBudget(g) {
+  return g.clk ? Math.max(0, clocks(g).rem[g.s.t]) / 30000 + g.clk.inc * .7 / 1000 : undefined;
+}
+
 /* ---------- matches ---------- */
 function newMatch(o) {
   stopSearch();
   closeMatch(true);
-  G = Object.assign({ moves: [], sel: null, premove: null, lm: null, res: null, s: initS(), shown: 0, key: ++gk }, o);
+  G = Object.assign({ moves: [], times: [], flag: null, clk: parseTc(o.tc), sel: null, premove: null, lm: null, res: null, s: initS(), shown: 0, key: ++gk }, o);
   feed.style.display = 'none';
   if (G.ai === 3 || cheatEnabled) feedSet('<b>Stockfish 19</b>');
   const unrated = !!G.on && !G.rated;
@@ -761,10 +836,10 @@ function newMatch(o) {
   if (G.ai) aiTurn();
   if (cheatEnabled) runCheat();
 }
-function startAI(my, lvl) {
+function startAI(my, lvl, tc) {
   const c = my === 'r' ? (Math.random() < .5 ? 'w' : 'b') : my;
   const bot = AIN[lvl], names = { w: c === 'w' ? me.name : bot, b: c === 'b' ? me.name : bot };
-  newMatch({ on: false, my: c, ai: lvl, names: names, opt: [my, lvl] });
+  newMatch({ on: false, my: c, ai: lvl, names: names, tc: tc, opt: [my, lvl, tc] });
 }
 async function enterMatch(mid) {
   try {
@@ -774,7 +849,7 @@ async function enterMatch(mid) {
     const oid = my === 'w' ? d.black : d.white;
     const theirs = d.mm && d.mm[oid], mine = d.mm && d.mm[me.id];
     const rated = account && mine && mine.u === account.uid && theirs && theirs.u && theirs.u !== account.uid ? theirs : null;
-    newMatch({ ownerUid: account && account.uid, rated: rated, on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
+    newMatch({ tc: d.tc, ownerUid: account && account.uid, rated: rated, on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
     G.fn = s => onMatch(s, mid);
     R('matches/' + mid).on('value', G.fn);
     regPresence();
@@ -783,11 +858,14 @@ async function enterMatch(mid) {
   } catch (e) { flash(friendlyError(e)); }
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
+const toTimes = x => { const t = []; if (x) Object.keys(x).forEach(k => { t[k] = x[k]; }); return t; };
 function onMatch(s, mid) {
   if (!G || G.mid !== mid) return;
   const d = s.val();
   if (!d) { G.left = true; refresh(); draw(); return; }
   G.rs = d.resign || null;
+  G.flag = d.flag || G.flag;
+  G.times = toTimes(d.times);
   const opp = G.ids[G.my === 'w' ? 'b' : 'w'], here = !!(d.presence && d.presence[opp]);
   if (here) G.seen = true;
   G.left = !here && G.seen;
@@ -810,11 +888,14 @@ function closeMatch(keepScreen) {
 function refresh() {
   const s = G.s; G.ls = legal(s); G.chk = inChk(s);
   let r = null;
+  const late = G.flag || (G.clk && clocks(G).flag);
   if (!G.ls.length) r = G.chk ? { w: s.t === 'w' ? 'b' : 'w', why: 'Checkmate' } : { w: null, why: 'Stalemate' };
   else if (G.rs) { const lc = G.on ? (G.rs === G.ids.w ? 'w' : 'b') : G.rs; r = { w: lc === 'w' ? 'b' : 'w', why: 'Resignation' }; }
+  else if (late) { const o = late === 'w' ? 'b' : 'w'; r = canMate(s.b, o === 'w') ? { w: o, why: 'Time' } : { w: null, why: 'Time out against too few pieces to checkmate' }; }
   else if (G.left) r = { w: G.my, why: 'Opponent left the match' };
   G.res = r;
-  if (r) G.premove = null;
+  if (r && !G.endAt) G.endAt = nowFor(G);
+  if (r) { G.premove = null; G.think = false; show('promoM', false); }
   if (r && G.rated) settle(G, r.w === null ? .5 : r.w === G.my ? 1 : 0);
 }
 function setMoves(mv) {
@@ -850,9 +931,15 @@ function setMoves(mv) {
 }
 function doMove(m) {
   G.sel = null;
-  if (G.on) { R('matches/' + G.mid + '/moves/' + G.moves.length).set(enc(m)).catch(e => flash(friendlyError(e))); }
-  else setMoves(G.moves.concat(enc(m)));
+  if (G.clk) { const k = clocks(G); if (k.run === G.my && k.rem[G.my] <= 0) return flagFall(G.my); }
+  if (!G.on) return localMove(G, m);
+  const n = G.moves.length, ref = R('matches/' + G.mid);
+  const plain = () => ref.child('moves/' + n).set(enc(m)).catch(e => flash(friendlyError(e)));
+  // the move and its time land together; if the database won't take the time, the move still goes through
+  if (G.clk) ref.update({ ['moves/' + n]: enc(m), ['times/' + n]: TS }).catch(plain);
+  else plain();
 }
+function localMove(g, m) { g.times[g.moves.length] = Date.now(); setMoves(g.moves.concat(enc(m))); }
 // Show possible destinations before the opponent moves. Only the next
 // position's legal move list can authorize a queued move.
 function targets(from) {
@@ -934,16 +1021,17 @@ function draw(an) {
   }
   const bd = $('board'); bd.innerHTML = h;
   syncPieces(an);
-  const oc = G.my === 'w' ? 'b' : 'w';
+  const oc = G.my === 'w' ? 'b' : 'w', k = G.clk && clocks(G);
   const bar = (id, c) => {
     const e = $(id); e.classList.toggle('act', s.t === c && !G.res);
     e.innerHTML = '<span class="pdot" style="background:' + (c === 'w' ? 'var(--wp)' : 'var(--bp)') + '"></span><span>' + esc(G.names[c]) + (c === G.my ? jxRole(account && account.uid) : G.on ? playerTag(G.ids[c], G.names[c]) : '') + (c === G.my ? ' (you)' : '') + '</span>' +
-      (G.think && c !== G.my ? '<span class="muted small">thinking&hellip;</span>' : '');
+      (G.think && c !== G.my ? '<span class="muted small">thinking&hellip;</span>' : '') + (G.clk ? clockHtml(c, k.rem[c]) : '');
   };
   bar('pTop', oc); bar('pBot', G.my);
   let t = '';
-  if (G.res) t = G.res.w === null ? 'Draw by stalemate' : (G.res.w === G.my ? 'You won by ' : 'You lost by ') + G.res.why.toLowerCase().replace('opponent left the match', 'opponent leaving');
+  if (G.res) t = G.res.w === null ? (G.res.why === 'Stalemate' ? 'Draw by stalemate' : 'Draw: ' + G.res.why.toLowerCase()) : (G.res.w === G.my ? 'You won by ' : 'You lost by ') + G.res.why.toLowerCase().replace('opponent left the match', 'opponent leaving');
   else t = (G.chk ? 'Check! ' : '') + (s.t === G.my ? 'Your turn' : esc(G.names[s.t]) + '\u2019s turn');
+  if (G.clk && !G.res && G.moves.length < 2) t += ' \u00b7 clocks start after both first moves';
   if (G.premove) t = 'Premove ' + sqU(G.premove.f) + ' → ' + sqU(G.premove.t) + (G.premove.pr ? '=Q' : '');
   $('gst').textContent = t;
   show('resBtn', !G.res);
@@ -1193,11 +1281,17 @@ $('promo').addEventListener('click', e => {
 });
 $('findBtn').addEventListener('click', findMatch);
 $('renameBtn').addEventListener('click', () => { JXAccount.open(account ? '' : 'up'); });
+$('tcSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === tcPick));
+$('tcSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.v === tcPick) return;
+  tcPick = b.dataset.v; store('l', 'duelchess_tc', tcPick); stopSearch();
+  $('tcSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); sfx.sel();
+});
 ['aiDiff', 'aiCol'].forEach(id => $(id).addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); sfx.sel();
 }));
-$('aiGo').addEventListener('click', () => startAI($('aiCol').querySelector('.on').dataset.v, +$('aiDiff').querySelector('.on').dataset.v));
+$('aiGo').addEventListener('click', () => startAI($('aiCol').querySelector('.on').dataset.v, +$('aiDiff').querySelector('.on').dataset.v, tcPick));
 $('search').addEventListener('input', renderUsers);
 // owner's Kick button: two taps, so nobody gets kicked by a slip
 $('ulist').addEventListener('click', e => {
@@ -1223,7 +1317,7 @@ $('resBtn').addEventListener('click', () => {
 $('lobBtn').addEventListener('click', () => closeMatch());
 $('endLobby').addEventListener('click', () => closeMatch());
 $('endView').addEventListener('click', () => show('endM', false));
-$('endAgain').addEventListener('click', () => { const o = G && G.opt; if (o) startAI(o[0], o[1]); });
+$('endAgain').addEventListener('click', () => { const o = G && G.opt; if (o) startAI(o[0], o[1], o[2]); });
 $('sfxB').addEventListener('click', () => { muted = !muted; if (muted) Object.values(moveClips).forEach(c => c.pause()); store('l', 'duelchess_mute', muted ? '1' : '0'); $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on'); sfx.sel(); });
 $('thB').addEventListener('click', () => { syncPickers(); show('themeM', true); });
 $('thDone').addEventListener('click', () => show('themeM', false));
@@ -1329,9 +1423,12 @@ function sfPick(moves, ms, valid, rank) {
 function aiTurn() {
   if (!G || !G.ai || G.res || G.s.t === G.my) return;
   const g = G, t0 = Date.now(); g.think = true; draw();
-  const play = m => { if (G !== g || g.res) return; g.think = false; setMoves(g.moves.concat(enc(m || pick(g.s, 3)))); };
-  if (g.ai === 3) sfPick(g.moves, SF_MS, () => G === g && !g.res).then(m => setTimeout(() => play(m), Math.max(0, 400 - (Date.now() - t0))));
-  else setTimeout(() => { if (G === g && !g.res) play(pick(g.s, g.ai)); }, 400);
+  const t = botBudget(g);
+  // with a clock it takes a believable pause, shorter in fast games, in the opening and when it is running low
+  const wait = t === undefined ? 400 : Math.max(150, Math.min(Math.min(t * 450, 5000) * (.5 + Math.random()) * (g.moves.length < 6 ? .4 : 1), clocks(g).rem[g.s.t] * .1));
+  const play = m => { if (G !== g || g.res) return; g.think = false; localMove(g, m || pick(g.s, 3)); };
+  if (g.ai === 3) sfPick(g.moves, t === undefined ? SF_MS : Math.round(Math.max(50, Math.min(SF_MS, t * 200))), () => G === g && !g.res).then(m => setTimeout(() => play(m), Math.max(0, wait - (Date.now() - t0))));
+  else setTimeout(() => { if (G === g && !g.res) play(pick(g.s, g.ai, t)); }, wait);
 }
 function runCheat() {
   if (!cheatEnabled || !G || G.res || G.think || G.s.t !== G.my) return;
