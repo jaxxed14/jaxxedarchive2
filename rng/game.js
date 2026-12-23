@@ -315,7 +315,7 @@
       const recent=mode==='recent';
       const previous=recentSnapshot;
       if(recent){
-        text('boardLimit','LAST 100');
+        text('boardLimit','LAST 25');
         const signature=JSON.stringify([player?.uid,data.champion,data.rows]);
         if(previous?.signature===signature)return;
         recentSnapshot={signature,keys:new Set(data.rows.map(rollKey))};
@@ -365,7 +365,7 @@
     recentSnapshot=null;
     startPolling();
     document.querySelectorAll('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
-    text('boardLimit',mode==='recent'?'LAST 100':'TOP 100');
+    text('boardLimit',mode==='recent'?'LAST 25':'TOP 100');
     $('board').setAttribute('aria-label',mode==='recent'?'Recent rolls, newest first':'Rankings');
     text('metric',mode==='rolls'?'Rolls':'Number');
     empty('Loading…');$('board').scrollTop=0;loadBoard();
