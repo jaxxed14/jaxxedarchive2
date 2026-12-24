@@ -6,10 +6,15 @@
   const URL_='https://jaxxedarchive-default-rtdb.firebaseio.com/shift/public.json';
   const KEY='hold.shift';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const remarks=['You sound different today.','I did not move anything.','You were here yesterday.','Nobody else came in.',
+  const remarks=['Don\u2019t look behind you.','I did not move anything.','You were here yesterday.','Nobody else came in.',
     'It is behind the number.','Do not turn around.','The line was never connected.','I counted your fingers.',
     'It is still ringing.','Who taught you that number?','You already know this one.','Please do not hang up.'];
-  const Late=window.Late={on:false,remarks};
+  const whispers=['dont look behind you','dont turn around','it can hear you dialing','why did you come back',
+    'someone else is on this line','that was not your number','stop looking at the screen','is your door closed?',
+    'you are not the one dialing','it is closer now','keep your eyes on the keys','hang up. hang up. hang up.',
+    'who is that next to you','do not answer the next one','i can see you','the last caller is still here'];
+  const fails=['Don\u2019t look behind you.','Why did you do that?','It heard you.','You let it in.','Too late.','Do not turn around.'];
+  const Late=window.Late={on:false,remarks,fails,scare};
 
   const texts=[
     ['.badge','EMPLOYEE<br>OF<br><b>EVERY MONTH</b>'],
@@ -30,26 +35,41 @@
     for(const t of texts)t.el.innerHTML=on?t.late:t.normal;
   }
 
-  // Never changes in the middle of a shift: only while the front page is showing.
-  let wanted=false;
-  const home=document.getElementById('home');
-  const apply=()=>{if(!home.hidden)set(wanted)};
-  try{wanted=localStorage.getItem(KEY)==='late'}catch{}
-  set(wanted);
-  new MutationObserver(apply).observe(home,{attributes:true,attributeFilter:['hidden']});
-  async function check(){
-    if(document.hidden)return;
-    try{
-      const r=await fetch(URL_+'?t='+Date.now(),{cache:'no-store'});
-      if(!r.ok)return;
-      const v=await r.json();
-      wanted=v?.text==='late';
-      try{localStorage.setItem(KEY,wanted?'late':'')}catch{}
-      apply();
-    }catch{}
+  const icon=document.querySelector('link[rel="icon"]');
+  function swapPictures(){
+    if(icon)icon.href=Late.on?'late.svg':'boss.svg';
+    for(const img of document.querySelectorAll(Late.on?'img[src="boss.svg"]':'img[src="late.svg"]'))
+      img.src=Late.on?'late.svg':'boss.svg';
   }
+  // The switch is checked every second, so a flip in the admin panel lands straight away.
+  let busy=false;
+  function flip(on){
+    if(on===Late.on)return;
+    set(on);
+    swapPictures();
+    if(!on){
+      document.querySelectorAll('.late-scare,.late-whisper').forEach(e=>e.remove());
+      document.documentElement.classList.remove('late-scared','late-nofont');
+    }
+    dispatchEvent(new Event('latechange'));
+  }
+  async function check(){
+    if(busy||document.hidden)return;
+    busy=true;
+    try{
+      const r=await fetch(URL_+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(6000)});
+      if(r.ok){
+        const v=await r.json();
+        const on=v?.text==='late';
+        try{localStorage.setItem(KEY,on?'late':'')}catch{}
+        flip(on);
+      }
+    }catch{}
+    busy=false;
+  }
+  try{if(localStorage.getItem(KEY)==='late'){set(true);swapPictures()}}catch{}
   check();
-  setInterval(check,30000);
+  setInterval(check,1000);
   document.addEventListener('visibilitychange',check);
 
   // The pop-up photos lose their heads too.
@@ -100,44 +120,135 @@
     },between(14000,35000));
   })();
 
-  // The game breaks up for a moment: it tears, jumps and garbles its own words. Never the number or
-  // the keys, so a call can still be won. No flashing, and nothing moves with reduced motion.
-  const junk='#%&@$?!/\\|<>=+*';
-  function garble(el,ms){
-    if(!el||el.dataset.garbled)return;
-    const was=el.textContent;
-    const now=was.replace(/\S/g,c=>Math.random()<.4?junk[Math.floor(Math.random()*junk.length)]:c);
-    el.dataset.garbled='1';el.textContent=now;
-    // Put it back, unless the game has written something new in the meantime.
-    setTimeout(()=>{delete el.dataset.garbled;if(el.textContent===now)el.textContent=was},ms);
-  }
-  function tear(){
-    const bar=document.createElement('div');
-    bar.className='late-tear';bar.setAttribute('aria-hidden','true');
-    bar.style.top=between(0,95)+'%';bar.style.height=between(4,46)+'px';
-    bar.style.backgroundPositionX=between(-200,200)+'px';
-    document.body.append(bar);
-    setTimeout(()=>bar.remove(),between(90,320));
-  }
-  function glitch(){
-    for(let i=0,n=3+Math.floor(Math.random()*6);i<n;i++)setTimeout(tear,between(0,450));
-    const seen=[...document.querySelectorAll('.box,.keys button,header button')].filter(e=>e.getClientRects().length);
-    for(let i=0;i<4&&seen.length;i++){
-      const el=seen.splice(Math.floor(Math.random()*seen.length),1)[0];
-      const x=between(-28,28),top=between(10,60);
-      el.animate([
-        {translate:x+'px 0',clipPath:'inset('+top+'% 0 '+(80-top)+'% 0)'},
-        {translate:-x+'px 3px',clipPath:'none'},
-        {translate:x/2+'px -2px'}
-      ],{duration:between(160,380),easing:'steps(3,end)'});
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const shown=sel=>[...document.querySelectorAll(sel)].filter(e=>e.getClientRects().length);
+
+  // A line that shows up somewhere on the screen and goes again.
+  function whisper(){
+    const el=document.createElement('div');
+    el.className='late-whisper';el.textContent=pick(whispers);
+    document.body.append(el);
+    // Somewhere that does not hide the number, the instructions or the keys.
+    const keep=shown('.keys,.lcd,#hint,#brief,#panel,.intro,header button');
+    const clear=()=>{
+      const a=el.getBoundingClientRect();
+      return keep.every(k=>{const b=k.getBoundingClientRect();return a.right<b.left||a.left>b.right||a.bottom<b.top||a.top>b.bottom});
+    };
+    let found=false;
+    for(let i=0;i<30&&!found;i++){
+      el.style.left=between(2,60)+'%';el.style.top=between(1,94)+'%';
+      found=clear();
     }
-    const words=[...document.querySelectorAll('h1,#rule,#desc,#remark,#call,.intro p,#record,.brand')].filter(e=>e.getClientRects().length);
-    for(const el of words)if(Math.random()<.45&&!el.children.length)garble(el,between(180,500));
+    if(!found)return el.remove();
+    setTimeout(()=>el.remove(),between(1600,3200));
   }
+  (function whisperLater(){
+    setTimeout(()=>{
+      if(Late.on&&!document.hidden&&!document.querySelector('.late-scare'))whisper();
+      whisperLater();
+    },between(5000,13000));
+  })();
+
+  // Messing up: the screen dies, a long quiet, then it is right in your face. One cut, no flashing.
+  function scare(sound){
+    document.querySelectorAll('.late-scare').forEach(e=>e.remove());
+    const box=document.createElement('div');
+    box.className='late-scare';box.setAttribute('aria-hidden','true');
+    document.body.append(box);
+    document.documentElement.classList.add('late-scared');
+    setTimeout(()=>{
+      if(!box.isConnected||document.hidden)return;
+      const face=new Image();face.src='late.svg';face.alt='';
+      const words=document.createElement('p');words.textContent=pick(['BEHIND YOU','IT HEARD YOU','DONT LOOK','WHY DID YOU HANG UP']);
+      box.append(face,words);box.classList.add('now');
+      if(sound)screech();
+      if(!reduced.matches){
+        face.animate([{transform:'scale(.15)'},{transform:'scale(1.05)',offset:.12},{transform:'scale(1.3)'}],{duration:1700,fill:'forwards'});
+        box.animate([0,-22,18,-14,20,-10,12,0].map(x=>({translate:x+'px '+(-x/2)+'px'})),{duration:420,iterations:3});
+      }
+    },1300);
+    setTimeout(()=>{
+      box.remove();
+      if(!document.querySelector('.late-scare'))document.documentElement.classList.remove('late-scared');
+    },3100);
+  }
+  // Static and a falling shriek, through the same limiter as the coos.
+  function screech(){
+    if(!audio||audio.state!=='running')return;
+    const t=audio.currentTime,len=1.5;
+    const buffer=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate);
+    const data=buffer.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(i%900<600?.5:.15);
+    const noise=audio.createBufferSource();noise.buffer=buffer;
+    const level=audio.createGain();
+    level.gain.setValueAtTime(.45,t);level.gain.exponentialRampToValueAtTime(.01,t+len);
+    noise.connect(level).connect(out);noise.start(t);
+    for(const hz of [233,247,932]){
+      const tone=audio.createOscillator();tone.type='sawtooth';
+      tone.frequency.setValueAtTime(hz*2,t);tone.frequency.exponentialRampToValueAtTime(hz*.5,t+len);
+      tone.connect(level);tone.start(t);tone.stop(t+len);
+    }
+    if(coo){
+      const bird=audio.createBufferSource();bird.buffer=coo;bird.playbackRate.value=.4;
+      bird.connect(out);bird.start(t);
+    }
+  }
+
+  // Glitches that look like a badly made website having a bad day: things load wrong, read
+  // "undefined", lose their styling or land in the wrong place, then recover. The number and the
+  // keys are left alone, so a call can still be won.
+  function swapText(el,text,ms){
+    if(el.dataset.broken||el.children.length)return;
+    const was=el.textContent;
+    el.dataset.broken='1';el.textContent=text;
+    // Put it back, unless the game has written something new in the meantime.
+    setTimeout(()=>{delete el.dataset.broken;if(el.textContent===text)el.textContent=was},ms);
+  }
+  function briefly(el,cls,ms){
+    el.classList.add(cls);
+    setTimeout(()=>el.classList.remove(cls),ms);
+  }
+  const faults=[
+    // a value that never loaded
+    ()=>{
+      const [el,text]=pick([['#call','CALL NaN / 12'],['#best','Best undefined/12'],['#misses','Errors [object Object]'],
+        ['#rule','undefined'],['#desc','null'],['#remark','{{remark}}'],['#record','Best: NaN/12 calls'],['.brand','COOP TELECOM\uFFFD\uFFFD']]);
+      const target=shown(el)[0];
+      if(target)swapText(target,text,between(900,2600));else return true;
+    },
+    // a picture that fails to load
+    ()=>{
+      const frame=pick(shown('.bird'));
+      if(!frame||frame.querySelector('.late-missing'))return true;
+      const img=document.createElement('img');
+      img.className='late-missing';img.alt=frame.classList.contains('avatar')?'':'boss.svg';img.src='data:,';
+      frame.append(img);frame.classList.add('late-noart');
+      setTimeout(()=>{img.remove();frame.classList.remove('late-noart')},between(900,2200));
+    },
+    // one box loses its stylesheet
+    ()=>{const el=pick(shown('.box,header button,#hint'));if(el)briefly(el,'late-unstyled',between(500,1500))},
+    // the fonts drop out
+    ()=>briefly(document.documentElement,'late-nofont',between(700,1800)),
+    // something lands in the wrong place and stays there a while
+    ()=>{
+      const el=pick(shown('.order,.boss,#speech,.lcd,header button,h1,.intro .action,.badge,#track'));
+      if(el)briefly(el,'late-shifted',between(1200,3000));
+    },
+    // the page hangs for a moment
+    ()=>{
+      const running=document.getAnimations().filter(a=>a.playState==='running');
+      running.forEach(a=>a.pause());
+      setTimeout(()=>running.forEach(a=>a.play()),between(500,1100));
+    }
+  ];
   (function glitchLater(){
     setTimeout(()=>{
-      if(Late.on&&!reduced.matches&&!document.hidden)glitch();
+      if(Late.on&&!document.hidden&&!document.querySelector('.late-scare')){
+        const i=Math.floor(Math.random()*faults.length);
+        // if there was nothing on screen for that one, break a box instead
+        if(faults[i]())faults[2]();
+      }
       glitchLater();
-    },between(2500,9000));
+    },between(1800,6000));
   })();
 })();

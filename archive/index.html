@@ -1788,6 +1788,40 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 })();
 </script>
 
+<!-- Please Hold!'s card picture follows its admin switch (shift/public), checked every couple of seconds. -->
+<script>
+(() => {
+  'use strict';
+  const URL_ = 'https://jaxxedarchive-default-rtdb.firebaseio.com/shift/public.json';
+  const img = document.querySelector('.catalog a.card[href^="../please-hold/"] .card-media img');
+  if (!img) return;
+  let on = false, busy = false;
+  function show(next) {
+    on = next;
+    img.src = on ? '../please-hold/late.svg' : '../please-hold/boss.svg';
+    img.style.filter = on ? 'grayscale(1) brightness(.45) contrast(1.2)' : '';
+  }
+  async function check() {
+    if (document.hidden || busy) return;
+    busy = true;
+    try {
+      const r = await fetch(URL_ + '?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+      if (r.ok) {
+        const v = await r.json();
+        const next = !!v && v.text === 'late';
+        try { localStorage.setItem('hold.shift', next ? 'late' : ''); } catch (e) {}
+        if (next !== on) show(next);
+      }
+    } catch (e) {}
+    busy = false;
+  }
+  try { if (localStorage.getItem('hold.shift') === 'late') show(true); } catch (e) {}
+  check();
+  setInterval(check, 2000);
+  document.addEventListener('visibilitychange', check);
+})();
+</script>
+
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
 <script src="../shared/changelog.js?v=pleasehold9"></script>

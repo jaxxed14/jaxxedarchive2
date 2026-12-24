@@ -51,6 +51,11 @@ function fx(k){
   clip.currentTime=0;clip.play().catch(()=>{});
 }
 Late.allowed=()=>sound&&!paused&&!locked&&!document.hidden;
+// The admin switch can flip at any moment, mid-call included.
+addEventListener('latechange',()=>{
+  updateMusic();
+  if(stage)$('remark').textContent=(Late.on?Late.remarks:comments)[stage-1];
+});
 // One player keeps the music continuous across calls and retries.
 const tracks=[
   ['rag','Desecration Rag'],
@@ -309,7 +314,8 @@ function panel(stamp,title,detail,action,fn,end=false){
 function fail(reason){
   const target=Math.max(1,stage-(stage>=6?2:1));
   phase='failed';errors++;stats();fx('fail');
-  panel('MISSED CALL '+stage+'  /  ERROR '+errors,pick(['You had one job.','Line dead.','Terrible.','Unacceptable.']),
+  if(Late.on&&!locked)Late.scare(sound);
+  panel('MISSED CALL '+stage+'  /  ERROR '+errors,pick(Late.on?Late.fails:['You had one job.','Line dead.','Terrible.','Unacceptable.']),
     reason+' The answer was '+answer+'. '+(stage===1?'Try that again.':'Back to call '+target+'.'),
     'Retry call '+target+' ↻',()=>{stage=target;round()});
 }
