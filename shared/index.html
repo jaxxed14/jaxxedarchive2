@@ -1165,6 +1165,14 @@
           <div class="hint">The game you pick is highlighted at the top of the menu, above all the others.</div>
         </div>
 
+        <div class="block hidden" id="lateSection">
+          <h2 id="lateTitle">Please Hold!: after hours <span id="lateState"></span></h2>
+          <div class="row">
+            <button id="lateBtn" class="btn primary" type="button" aria-pressed="false" disabled>Turn on</button>
+          </div>
+          <div class="hint">Swaps the game for an eerie version for everyone. Nothing in the game or the update log says so. Only you see this switch.</div>
+        </div>
+
         <div class="block hidden" id="specialSection">
           <h2 id="specialTitle">Update log special <span id="specialCount"></span></h2>
           <textarea id="specialText" aria-labelledby="specialTitle" rows="4" maxlength="2000" disabled
@@ -2364,6 +2372,7 @@
       $("buildTag").textContent = BUILD;
       $("loadingSection").classList.toggle("hidden", !isAdmin);
       $("pickSection").classList.toggle("hidden", !isAdmin);
+      $("lateSection").classList.toggle("hidden", !owner);
       $("specialSection").classList.toggle("hidden", !isAdmin);   // moderators can't post to the update log
       $("clearTraffic").classList.toggle("hidden", !isAdmin);   // moderators can't clear traffic
       $("roleBadge").classList.toggle("hidden", role !== "mod");
@@ -2429,6 +2438,7 @@
       stopLoadingWatch();
       stopSpecialWatch();
       stopPickWatch();
+      stopLateWatch();
       stopBoostWatch();
       stopPollWatch();
       $("trafficList").textContent = "";
@@ -2531,7 +2541,7 @@
         readRecent();
         renderRecent();
         setStatus("");
-        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startPickWatch(); startBoostWatch(); loadAccounts(); startWho(); fxStart(); }
+        if (role === "admin") { loadSounds(); loadFlashes(); loadUploadKey(); startLoadingWatch(); startSpecialWatch(); startPickWatch(); if (owner) startLateWatch(); startBoostWatch(); loadAccounts(); startWho(); fxStart(); }
         startTraffic();
         startVisits();
         startMsgWatch();
@@ -3609,6 +3619,44 @@
     $("pickRemoveBtn").addEventListener("click", async () => {
       if (role !== "admin" || !savedPick) return;
       await publish("pick", { id: Date.now(), text: "" }, "Pick removed.", PICK_DENIED);
+    });
+
+    // ----- Please Hold! after hours: shift/public = {id, text}, text is "late" or "". please-hold/late.js
+    // reads it. Owner only. -----
+    let stopLate = null, savedLate = null;
+
+    function updateLateUi() {
+      const on = savedLate === "late";
+      $("lateBtn").disabled = savedLate === null;
+      $("lateBtn").textContent = on ? "Turn off" : "Turn on";
+      $("lateBtn").setAttribute("aria-pressed", String(on));
+      $("lateState").textContent = savedLate === null ? "" : on ? "· on" : "· off";
+    }
+
+    function startLateWatch() {
+      stopLateWatch();
+      stopLate = onValue(
+        ref(db, "shift/public"),
+        (snap) => {
+          savedLate = snap.val()?.text === "late" ? "late" : "";
+          updateLateUi();
+        },
+        () => { $("lateState").textContent = "· can't read it. Add the \"shift\" database rules."; }
+      );
+    }
+
+    function stopLateWatch() {
+      if (stopLate) { stopLate(); stopLate = null; }
+      savedLate = null;
+      updateLateUi();
+    }
+
+    $("lateBtn").addEventListener("click", async () => {
+      if (!owner || savedLate === null) return;
+      const on = savedLate !== "late";
+      await publish("shift", { id: Date.now(), text: on ? "late" : "" },
+        on ? "After hours is on. The game changes within a minute." : "After hours is off.",
+        "Rejected. Add the \"shift\" rules to your Firebase database rules and publish them.");
     });
 
     // ----- update log special: changelog/public = {id, text}, one line per item.

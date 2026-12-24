@@ -39,15 +39,16 @@ const clips=Object.fromEntries(['ring','key','fail','pass',...takes.coo,...takes
 function fx(k){
   const id=takes[k]?pick(takes[k].filter(n=>n!==lastTake[k])):k;
   const rate=k==='coo'?.93+Math.random()*.14:k==='bonk'||k==='key'?.9+Math.random()*.2:1;
+  const low=Late.on?.55:1;
   if(k==='coo'){
     if(lastTake[k])clips[lastTake[k]].pause();
-    Pigeon.talk(id,rate);
+    Pigeon.talk(id,rate*low);
   }
   lastTake[k]=id;
   if(!sound)return;
   const clip=clips[id];
   clip.volume=({key:.32,ring:.14,coo:.68,coo2:.85,coo3:.83,bonk:.85,bonk2:.54,bonk3:.58})[id]??.45;
-  clip.preservesPitch=false;clip.playbackRate=rate;
+  clip.preservesPitch=false;clip.playbackRate=rate*low;
   clip.currentTime=0;clip.play().catch(()=>{});
 }
 // One player keeps the music continuous across calls and retries.
@@ -79,6 +80,7 @@ function updateMusic(){
     player.src='music/'+tracks[current][0]+'.mp3';
     musicLabel();
   }
+  player.preservesPitch=!Late.on;player.playbackRate=Late.on?.6:1;
   if(player.paused)player.play().catch(()=>{}); // Browser gesture restrictions leave the game playable.
 }
 player.addEventListener('ended',updateMusic);
@@ -142,7 +144,7 @@ function punch(bird){
   Pigeon.strike(bird,count,(x,y,side)=>{
     if(locked)return;
     fx('bonk');
-    burst(x,y,side,count);
+    if(!Late.on)burst(x,y,side,count);
   });
 }
 function burst(x,y,side,count){
@@ -200,7 +202,7 @@ function round(intro=false){
   if([5,10,12].includes(stage))answer=[...answer].reverse().join('');
   $('call').textContent='CALL '+String(stage).padStart(2,'0')+' / 12';
   $('track').innerHTML=calls.map((_,i)=>'<b class="'+(i<stage-1?'ok':i===stage-1?'here':'')+'"></b>').join('');
-  $('rule').textContent=title;$('desc').textContent=desc;$('remark').textContent=comments[stage-1];
+  $('rule').textContent=title;$('desc').textContent=desc;$('remark').textContent=(Late.on?Late.remarks:comments)[stage-1];
   layout=[...defaults];if(stage===9)shuffle(layout);
   adTimes=({4:[250],8:[1600],11:[400,3950],12:[1250,4450]})[stage]||[];
   stats();
