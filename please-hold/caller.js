@@ -18,6 +18,49 @@
       recoil:get('recoil'),phone:get('receiver'),brows:get('brows'),pupils:get('pupils')};
   });
 
+  // Aim each visible portrait from its own eye position, even in a scaled or tilted frame.
+  let cursor=null, gazeFrame=0;
+  function aim(){
+    gazeFrame=0;
+    if(!cursor)return;
+    const targets=[];
+    for(const {svg} of actors){
+      if(!svg.getClientRects().length)continue;
+      const matrix=svg.getScreenCTM();
+      if(!matrix)continue;
+      const point=cursor.matrixTransform(matrix.inverse());
+      const dx=point.x-333,dy=point.y-208;
+      const length=Math.max(150,Math.hypot(dx,dy));
+      if(Number.isFinite(length))targets.push([svg,dx/length,dy/length]);
+    }
+    for(const [svg,x,y] of targets){
+      svg.style.setProperty('--gaze-x',x);
+      svg.style.setProperty('--gaze-y',y);
+      svg.classList.add('tracking');
+    }
+  }
+  function scheduleAim(){
+    if(cursor&&!gazeFrame)gazeFrame=requestAnimationFrame(aim);
+  }
+  function idle(){
+    cursor=null;
+    for(const {svg} of actors)svg.classList.remove('tracking');
+  }
+  function follow(e){
+    if(e.pointerType!=='mouse'&&e.pointerType!=='pen')return idle();
+    cursor=new DOMPoint(e.clientX,e.clientY);
+    scheduleAim();
+  }
+  document.addEventListener('pointermove',follow,{passive:true});
+  document.addEventListener('pointerdown',follow,{passive:true});
+  document.documentElement.addEventListener('pointerleave',idle);
+  window.addEventListener('blur',idle);
+  window.addEventListener('resize',scheduleAim);
+  window.addEventListener('scroll',scheduleAim,{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)idle()});
+  const portraits=new ResizeObserver(scheduleAim);
+  for(const {bird} of actors)portraits.observe(bird);
+
   // Relative loudness sampled at 40 ms intervals from the three coos.
   const mouths={
     coo:[0,26,24,12,16,18,32,57,82,97,100,96,93,90,83,67,48,27,22,16,0],

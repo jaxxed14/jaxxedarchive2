@@ -204,3 +204,27 @@ header{padding-left:max(0px,calc(110px - (100vw - min(94vw,1150px))/2))}
 @keyframes level{from{transform:scaleY(.4)}to{transform:scaleY(1)}}
 
 .glove{mask-image:linear-gradient(to bottom,#000 0%,#000 74%,transparent 100%)}
+
+.caller.tracking .pupils{
+ animation:none;
+ transform:translate(calc(24px * var(--gaze-x)),calc(17px * var(--gaze-y)));
+}
+@media(prefers-reduced-motion:no-preference){
+ .caller.tracking .pupils{transition:transform 75ms ease-out}
+ .caller.tracking .face{
+   animation:none;
+   transform:translate(calc(19px * var(--gaze-x)),calc(9px * var(--gaze-y)));
+   transition:transform 150ms ease-out;
+ }
+ .caller.tracking .head{
+   rotate:calc(5deg * var(--gaze-x));
+   transition:rotate 180ms ease-out;
+ }
+ .caller.tracking:not(.struck) .head{animation:none}
+ .talking .caller.tracking:not(.struck) .head{animation:nod .43s infinite ease-in-out}
+}
+
+#music[aria-pressed=false]{background:#e2dac4;color:#605755;text-decoration:line-through}
+#music span:first-child{font-size:16px;line-height:1}
+@media(max-width:760px){.music-label{display:none}#music{min-width:34px}}
+@media(max-width:380px){header{gap:5px;padding-left:91px}header button{font-size:12px;padding:7px 5px}}

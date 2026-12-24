@@ -50,13 +50,56 @@ function fx(k){
   clip.preservesPitch=false;clip.playbackRate=rate;
   clip.currentTime=0;clip.play().catch(()=>{});
 }
+// One player keeps the music continuous across calls and retries.
+const tracks=[
+  ['rag','Desecration Rag'],
+  ['opera','An Operatic Nightmare'],
+  ['castles','The Castles in Europe']
+];
+const player=new Audio();
+player.preload='none';
+player.volume=.24;
+let music=get('music')!=='off',current=-1,bag=[],inShift=false;
+const unavailable=new Set();
+function musicLabel(){
+  $('music').setAttribute('aria-pressed',String(music));
+  $('music').title='Hold music '+(music?'on':'off')+(current<0?'':' • '+tracks[current][1]);
+}
+function updateMusic(){
+  if(!inShift||!sound||!music||locked||paused||document.hidden){
+    player.pause();return;
+  }
+  if(current<0||player.ended){
+    if(!bag.length){
+      bag=shuffle(tracks.map((_,i)=>i).filter(i=>!unavailable.has(i)));
+      if(!bag.length)return;
+      if(bag.length>1&&bag.at(-1)===current)bag.unshift(bag.pop());
+    }
+    current=bag.pop();
+    player.src='music/'+tracks[current][0]+'.mp3';
+    musicLabel();
+  }
+  if(player.paused)player.play().catch(()=>{}); // Browser gesture restrictions leave the game playable.
+}
+player.addEventListener('ended',updateMusic);
+player.addEventListener('error',()=>{
+  if(current<0)return;
+  unavailable.add(current);current=-1;
+  updateMusic();
+});
+$('music').onclick=()=>{
+  music=!music;save('music',music?'on':'off');
+  if(music)unavailable.clear();
+  musicLabel();updateMusic();
+};
+musicLabel();
 function audioLabel(){
   $('sound').textContent='Sound: '+(sound?'on':'off');
   $('sound').setAttribute('aria-pressed',String(sound));
 }
 $('sound').onclick=()=>{
   sound=!sound;save('sound',sound?'on':'off');
-  Object.values(clips).forEach(c=>c.pause());audioLabel();fx('key');
+  Object.values(clips).forEach(c=>c.pause());audioLabel();updateMusic();fx('key');
 };
 audioLabel();
 const calls=[
@@ -124,6 +167,7 @@ document.querySelectorAll('.bird').forEach(b=>b.onclick=()=>punch(b));
 const defaults='123456789*0#';
 let stage,phase,source,answer,typed,receipt,errors,layout,remaining,duration,spent,last,paused,cut,ads,adAge,wrongAd,played,adTimes,mask,continueFn;
 function home(){
+  inShift=false;updateMusic();
   phase='home';rise($('home'));$('play').hidden=true;$('home').hidden=false;$('pause').hidden=true;
   $('record').textContent='Best: '+best+'/12 calls  ·  Sound optional';
 }
@@ -134,7 +178,7 @@ function stats(){
 }
 function begin(){
   $('home').hidden=true;$('play').hidden=false;$('pause').hidden=false;
-  stage=1;spent=errors=punches=0;receipt='';round(true);
+  stage=1;spent=errors=punches=0;receipt='';round(true);inShift=true;updateMusic();
 }
 function period(name,ms){
   const previous=phase;
@@ -284,15 +328,15 @@ function success(){
 }
 function pause(){
   if(!['read','hold','dial'].includes(phase)||paused)return;
-  paused=true;Object.values(clips).forEach(c=>c.pause());
-  panel('LINE SUSPENDED','On hold','The clock is stopped. Management is furious.','Resume ↗',()=>{last=performance.now();paused=false});
+  paused=true;updateMusic();Object.values(clips).forEach(c=>c.pause());
+  panel('LINE SUSPENDED','On hold','The clock is stopped. Management is furious.','Resume ↗',()=>{last=performance.now();paused=false;updateMusic()});
 }
 function resume(){if($('shade').hidden)return;$('shade').hidden=true;$('switchboard').inert=false;continueFn()}
 $('next').onclick=resume;
 
 $('quit').onclick=()=>{$('shade').hidden=true;$('switchboard').inert=false;paused=false;home()};
 $('start').onclick=begin;$('pause').onclick=pause;
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();updateMusic()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!locked){if(paused)resume();else if($('shade').hidden)pause()}});
 function tick(now){
   requestAnimationFrame(tick);
@@ -324,6 +368,7 @@ new MutationObserver(()=>{
   if(locked===on)return;
   locked=on;
   if(on)pause();
+  updateMusic();
   for(const id of ['jx-home','jx-fs','shade'])$(id).inert=on;
   $('switchboard').inert=on||!$('shade').hidden;
 }).observe(document.documentElement,{childList:true});

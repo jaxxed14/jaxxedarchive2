@@ -49,7 +49,7 @@
       version: '1.5.0',
       date: '2026-12-24',
       added: [
-        "Please Hold! Survive 12 calls, a moving keypad and a pigeon who really wants you fired. The pigeon blinks, talks and takes a boxing glove to the beak. New coos and punch sounds, too.",
+        "Please Hold! Survive 12 calls, a moving keypad and a pigeon who really wants you fired. The pigeon follows your cursor, blinks, talks and takes a boxing glove to the beak. Three vintage hold tunes play in shuffle order. Use ♫ to mute the music.",
         'Checkers: play online, invite someone or take on the computer (Easy, Medium or Hard).',
         "jaxxed's pick: a highlighted game pinned to the top of the menu.",
         'Chess: time limits for online, invite and computer games, from 1 minute to 15 minutes. The Medium bot plays worse when it is short on time.',
