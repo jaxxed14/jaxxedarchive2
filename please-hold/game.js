@@ -33,10 +33,10 @@ const shuffle=a=>{for(let j=a.length-1;j>0;j--){const k=rand(j+1);[a[j],a[k]]=[a
 const get=k=>{try{return localStorage.getItem('hold.'+k)}catch{return null}};
 function save(k,v){try{localStorage.setItem('hold.'+k,v)}catch{}}
 let sound=get('sound')!=='off',best=Number(get('best'))||0;
-const clips=Object.fromEntries(['ring','key','fail','pass'].map(k=>[k,new Audio(k+'.mp3')]));
+const clips=Object.fromEntries(['ring','key','fail','pass','coo','bonk'].map(k=>[k,new Audio(k+'.mp3')]));
 function fx(k){
   if(!sound)return;
-  const clip=clips[k];clip.volume=k==='key'?.32:.45;
+  const clip=clips[k];clip.volume=({key:.32,ring:.14,coo:.78,bonk:.6})[k]??.45;
   clip.currentTime=0;clip.play().catch(()=>{});
 }
 function audioLabel(){
@@ -63,21 +63,56 @@ const calls=[
  ['Exit interview','Ignore the new number. Dial call 11 BACKWARDS. Good luck.',5,1800,9700]
 ];
 const comments=['You have one job.','I fixed the layout.','We saved $0.03.','This is mandatory.','Think backwards.','We value flexibility.','Patience is unpaid.','Zeros cost extra.','Ink is expensive.','Embrace change.','Write nothing down.','I never said you could leave.'];
-// The briefing is untimed. Keep each rule in the player's sightline during input.
-const guides=[
- ['Dial in order','Memorize the number before it disappears.','When you see DIAL, tap those digits on the keypad in the same order.','427 → 427','Tap in order'],
- ['Find the keys','Memorize the four digits.','The keys will shuffle. Find each digit and tap in the original order.','Read the labels, not the positions.','Shuffled keys • tap in order'],
- ['Lights out','Memorize the number before the screen goes dark.','Wait for the lights to return, then dial in order.','The timer keeps running in the dark.','Wait out the blackout'],
- ['Close the pop-up','Remember the number. A pop-up will cover the keys.','Tap × Close, then finish dialing in order.','Green buttons steal time.','Tap × Close • dial in order'],
- ['Dial backwards','Memorize the number. The keys will shuffle.','Start with the last digit and work back to the first.','4832 → 2384','Last digit first'],
- ['Moving keys','Remember the number in order.','After every tap, find the next digit again. All the keys move.','The number stays the same.','Keys move after each tap'],
- ['Hands off','Memorize the number. Watch for HOLD before and during dialing.','Only tap when you see DIAL. Stop immediately on HOLD.','HOLD = do not touch','Stop on HOLD'],
- ['Skip the zeros','Memorize only the digits that aren’t zero.','Wait out the blackout, close the pop-up and dial in order.','507028 → 5728','Skip every 0'],
- ['Learn the layout','Memorize the number AND where its keys are.','The labels turn into question marks. Tap the same positions in order.','The keys stay put.','Tap the positions from memory'],
- ['Reverse shuffle','Memorize the number and dial it backwards.','The keys move after every tap. Find each digit again.','25914 → 41952','Backwards • keys move'],
- ['Remember it twice','Memorize the number and dial it in order.','Keep it in your head after you finish. You’ll need it again on call 12.','Do not forget this number.','Save this number for call 12'],
- ['One last trick','Ignore the number you’re about to see. It’s a decoy.','Dial the number from call 11 backwards. Close any pop-ups.','Use the PREVIOUS number.','Call 11 • backwards']
+const instructions=[
+  'Tap the digits in order.',
+  'Shuffled keys! Dial in order.',
+  'Wait out the blackout.',
+  'Tap × Close, then dial.',
+  'Dial backwards!',
+  'Keys move after every tap.',
+  'Only tap on DIAL!',
+  'Skip every zero!',
+  'Remember the key positions!',
+  'Backwards! Keys move too.',
+  'Dial it. Save it for call 12!',
+  'Call 11’s number, backwards!'
 ];
+function speak(text){
+  $('hint').textContent=text;
+  fx('coo');
+  for(const img of document.querySelectorAll('.bird img')){
+    if(img.getClientRects().length)motion(img,[0,-7,0,-4,0].map(y=>({translate:'0 '+y+'px'})),520);
+  }
+}
+let punches=0;
+function punch(bird){
+  if(locked)return;
+  punches++;
+  fx('bonk');
+  const img=bird.querySelector('img');
+  img.getAnimations().forEach(a=>a.cancel());
+  motion(img,[{scale:'1'},{scale:'1.16 .77',rotate:'-12deg',translate:'6% 10%',offset:.18},
+    {scale:'.93 1.09',rotate:'9deg',offset:.42},{rotate:'-5deg',offset:.65},{rotate:'2deg',offset:.83},{scale:'1',rotate:'0deg'}],460);
+  const rect=bird.getBoundingClientRect();
+  const x=Math.max(56,Math.min(innerWidth-56,rect.left+rect.width*.44));
+  const y=rect.top+rect.height*.4;
+  function effect(text,cls,dx,dy){
+    const el=document.createElement('span');
+    el.className='hit '+cls;el.textContent=text;
+    el.style.left=x+'px';el.style.top=y+'px';
+    el.setAttribute('aria-hidden','true');document.body.append(el);
+    motion(el,[{opacity:0,scale:'.4'},{opacity:1,scale:'1.15',offset:.15},
+      {opacity:1,scale:'1',translate:dx*.7+'px '+dy*.7+'px',offset:.68},
+      {opacity:0,translate:dx+'px '+dy+'px',rotate:cls?'12deg':'140deg'}],560);
+    setTimeout(()=>el.remove(),570);
+  }
+  effect(punches%5===0?'×'+punches+'!':pick(['BONK!','POW!','WHAP!']),'word',0,y<90?45:-42);
+  if(!reduced.matches)for(let i=0;i<7;i++){
+    const angle=i*2*Math.PI/7;
+    effect(i%2?'★':'🪶','',Math.cos(angle)*(55+rand(50)),Math.sin(angle)*72);
+  }
+}
+document.querySelectorAll('.bird').forEach(b=>b.onclick=()=>punch(b));
 const defaults='123456789*0#';
 let stage,phase,source,answer,typed,receipt,errors,layout,remaining,duration,spent,last,paused,cut,ads,adAge,wrongAd,played,adTimes,mask,continueFn;
 function home(){
@@ -91,10 +126,18 @@ function stats(){
 }
 function begin(){
   $('home').hidden=true;$('play').hidden=false;$('pause').hidden=false;
-  stage=1;spent=errors=0;receipt='';round();
+  stage=1;spent=errors=punches=0;receipt='';round(true);
 }
-function period(name,ms){phase=name; $('hint').textContent=name==='hold'?'Do not tap yet':guides[stage-1][4];$('hint').classList.toggle('stop',name==='hold');duration=remaining=ms;last=performance.now();display()}
-function round(){
+function period(name,ms){
+  const previous=phase;
+  phase=name;
+  if(name==='read')speak(instructions[stage-1]);
+  else if(name==='hold')speak('Hands off! Wait for DIAL.');
+  else if(previous==='hold')speak('Dial now!');
+  $('hint').classList.toggle('stop',name==='hold');
+  duration=remaining=ms;last=performance.now();display();
+}
+function round(intro=false){
   paused=false;cut=ads=adAge=wrongAd=played=0;typed='';mask=false;
   $('night').hidden=$('ad').hidden=true;
   const [title,desc,len]=calls[stage-1];
@@ -108,16 +151,11 @@ function round(){
   $('rule').textContent=title;$('desc').textContent=desc;$('remark').textContent=comments[stage-1];
   layout=[...defaults];if(stage===9)shuffle(layout);
   adTimes=({4:[250],8:[1600],11:[400,3950],12:[1250,4450]})[stage]||[];
-  phase='brief';stats();
-  $('console').hidden=true;$('brief').hidden=false;$('pause').hidden=true;
-  const [goal,watch,act,example,hint]=guides[stage-1];
-  $('introTag').textContent=stage===1?'HOW TO PLAY':'CALL '+stage+' • NEW RULE';
-  $('goal').textContent=goal;
-  $('watch').textContent=watch;$('do').textContent=act;
-  $('exampleLabel').textContent=example.includes('→')?'EXAMPLE':'REMEMBER';
-  $('example').textContent=example;
-  $('hint').textContent=hint;
-  $('ready').textContent='Start call '+stage+' →';
+  stats();
+  $('console').hidden=intro;$('brief').hidden=!intro;$('pause').hidden=intro;
+  if(!intro){startCall();return}
+  phase='brief';
+  speak('Follow my instructions!');
   rise($('brief'));
   [...$('brief').children].forEach((el,i)=>rise(el,35+i*42));
   bounce(document.querySelector('#track .here'));
@@ -127,6 +165,9 @@ function round(){
 $('leave').onclick=home;
 $('ready').onclick=()=>{
   if(phase!=='brief'||locked)return;
+  startCall();
+};
+function startCall(){
   $('brief').hidden=true;$('console').hidden=false;$('pause').hidden=false;
   period('read',calls[stage-1][3]);
   reveal=reduced.matches?0:340;
@@ -134,7 +175,7 @@ $('ready').onclick=()=>{
   rise(document.querySelector('.lcd'));rise($('hint'),55);
   motion($('digits'),[{opacity:0,scale:'.76',translate:'0 12px'},{opacity:1,scale:'1.05',translate:'0 0',offset:.72},{scale:'1'}],280,40);
   [...$('keys').children].forEach((el,i)=>rise(el,12*i));
-  motion(document.querySelector('.boss img'),[-3,3,-2,2,0].map(x=>({rotate:x+'deg'})),390);
+  bounce(document.querySelector('#track .here'));
 
 }
 let reveal=0;
@@ -210,7 +251,7 @@ function panel(stamp,title,detail,action,fn,end=false){
   continueFn=fn;$('switchboard').inert=true;$('shade').hidden=false;
   motion($('shade'),[{opacity:0},{opacity:1}],150);
   motion($('panel'),[{translate:'0 60px',scale:'.88',rotate:'4deg'},{translate:'0 -5px',scale:'1.01',rotate:'-1deg',offset:.74},{translate:'0 0',scale:'1',rotate:'0deg'}],300);
-  if(phase==='failed')shake(document.querySelector('.machine'));
+  if(phase==='failed'){shake(document.querySelector('.machine'));fx('coo')}
   rise($('next'),95);$('next').focus();
 }
 function fail(reason){
@@ -229,12 +270,9 @@ function success(){
     panel('12 / 12  •  SHIFT COMPLETE','You’re free.',
       'All calls connected in '+$('elapsed').textContent+' with '+errors+' errors. Your boss has been promoted for your hard work.',
       'Clock out ↗',home,true);
-  }else if(stage===11){
-    panel('11 / 12  •  PLEASE HOLD','Shift over*',
-      '*One last thing. Management needs an exit interview. Hope you kept that number.',
-      'Pick up ↗',()=>{stage++;round()});
   }else{
-    $('hint').textContent=stage===11?'Remember that number!':'Call complete';$('mode').textContent='CONNECTED';$('digits').textContent='✓';remaining=720;last=performance.now();
+    if(stage===11)speak('Remember that number!');
+    $('mode').textContent='CONNECTED';$('digits').textContent='✓';remaining=stage===11?1150:720;last=performance.now();
   }
 }
 function pause(){
@@ -255,7 +293,7 @@ function tick(now){
   const dt=Math.max(0,now-last);last=now;
   if(phase==='read'&&reveal>0){reveal=Math.max(0,reveal-dt);return}
   remaining-=dt;spent+=dt;stats();
-  if(phase==='passed'){if(remaining<=0){stage++;round()}return}
+  if(phase==='passed'){if(remaining<=0&&!document.hidden&&!locked){stage++;round()}return}
   if(remaining<=0){
     if(phase==='read'){
       if(stage===7){period('hold',1000+rand(1200));keys()}else dial();

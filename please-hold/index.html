@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffda32">
 <title>Please Hold! · Jaxxed Archive</title>
 <link rel="icon" href="boss.svg">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div id="switchboard"><header><span class="brand"><i></i> COOP TELECOM</span><button id="pause" hidden>Ⅱ Pause</button><button id="sound" aria-pressed="true">Sound: on</button></header>
 <main>
 <section id="home" class="box">
-<div class="poster"><img src="boss.svg" alt="An angry pigeon yelling into a red telephone"><span class="badge">EMPLOYEE<br>OF THE<br><b>MONTH</b></span></div>
+<button type="button" class="poster bird" title="Punch the pigeon" aria-label="Punch the pigeon"><img src="boss.svg" alt="An angry pigeon yelling into a red telephone"><span class="badge">EMPLOYEE<br>OF THE<br><b>MONTH</b></span></button>
 <div class="intro">
 <div class="eyebrow"><i></i> INCOMING NIGHTMARE</div>
 <h1>PLEASE<br><em>HOLD!</em></h1>
@@ -26,23 +26,23 @@
 <div class="line"><strong>PLEASE HOLD!</strong><span id="call"></span></div>
 <div id="track"></div>
 <section id="brief" hidden aria-labelledby="goal">
-  <div class="eyebrow" id="introTag"></div>
-  <h2 id="goal"></h2>
-  <div class="step"><b>1</b><span id="watch"></span></div>
-  <div class="step"><b>2</b><span id="do"></span></div>
-  <div class="example"><span id="exampleLabel"></span><strong id="example"></strong></div>
-  <button id="ready" class="action"></button>
+  <div class="feedback"><button type="button" class="bird avatar" aria-label="Punch the pigeon" title="Punch the pigeon"><img src="boss.svg" alt=""></button><div class="eyebrow" id="introTag">HOW TO PLAY</div></div>
+  <h2 id="goal">Two things.</h2>
+  <div class="step"><b>1</b><span id="watch">Memorize the number before it disappears.</span></div>
+  <div class="step"><b>2</b><span id="do">Follow the pigeon instructor’s directions above the keypad. Tap the digits when you see DIAL.</span></div>
+  <div class="example"><span>FRUSTRATED?</span><strong>Tap the pigeon to punch it.</strong></div>
+  <button id="ready" class="action">Start call 1 →</button>
   <button id="leave">End shift</button>
 </section>
 <div id="console"><div class="lcd"><div id="mode"></div><div id="digits"></div><div id="time"><div></div></div></div>
-<div id="hint"></div><div class="keys" id="keys"></div></div>
+<div id="speech"><button type="button" class="bird avatar" aria-label="Punch the pigeon" title="Punch the pigeon"><img src="boss.svg" alt=""></button><div id="hint" aria-live="polite"></div></div><div class="keys" id="keys"></div></div>
 <div class="line base"><span>MODEL PH–12</span><span class="vents"></span><span id="misses"></span></div>
 <div id="night" hidden>POWER CUT<span>Still on the clock.</span></div>
 <div id="ad" hidden></div>
 </div>
 <aside>
 <div class="order box"><span class="tag">CALL INSTRUCTIONS</span><h2 id="rule"></h2><p id="desc"></p></div>
-<div class="boss box"><img src="boss.svg" alt=""><span id="remark"></span></div>
+<div class="boss box"><button class="bird portrait" type="button" title="Punch the pigeon" aria-label="Punch the pigeon"><img src="boss.svg" alt=""></button><span id="remark"></span></div>
 <div class="line stats"><span id="best"></span><span id="elapsed"></span></div>
 </aside>
 </section>
@@ -51,7 +51,7 @@
 </div>
 <div id="shade" hidden><div id="panel" role="dialog" aria-modal="true" class="box" aria-labelledby="headline">
 <div class="stripes"></div>
-<div class="content"><div class="eyebrow" id="stamp"></div><h2 id="headline"></h2><p id="detail"></p><button class="action" id="next"></button><button id="quit">End shift</button></div>
+<div class="content"><div class="feedback"><button type="button" class="bird avatar" aria-label="Punch the pigeon" title="Punch the pigeon"><img src="boss.svg" alt=""></button><div class="eyebrow" id="stamp"></div></div><h2 id="headline"></h2><p id="detail"></p><button class="action" id="next"></button><button id="quit">End shift</button></div>
 </div></div>
 <a id="jx-home" class="jx-btn" href="../archive/" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
 <button id="jx-fs" class="jx-btn" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -69,6 +69,6 @@ b.addEventListener('click',function(){
 })();
 </script>
 
-<script src="game.js?v=4"></script>
+<script src="game.js?v=5"></script>
 <script src="../shared/lock.js" data-name="Please Hold!"></script>
 </body></html>
