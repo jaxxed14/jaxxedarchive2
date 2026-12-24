@@ -54,25 +54,27 @@
   ink.fillRect(0, 0, 32, 32);
 
   function streak(f, vx, alpha) {
-    const r = f.r * 1.65;
-    const exposure = Math.min(.009, r * .72 / Math.hypot(vx, f.vy));
-    for (let i = 4; i >= 0; i--) {
+    const r = f.r * (f.source ? 1.3 : .95);
+    const exposure = Math.min(.005, r * .6 / Math.hypot(vx, f.vy));
+    for (let i = 3; i >= 0; i--) {
       const t = i * exposure;
-      ctx.globalAlpha = alpha * (.56 - i * .11);
+      ctx.globalAlpha = alpha * (.72 - i * .2);
       ctx.drawImage(sprite, f.x - vx * t - r, f.y - f.vy * t - r, 2 * r, 2 * r);
     }
   }
 
   function spawn(f, anywhere) {
-    f.r = .85 + Math.random() ** 2 * 1.9;
+    // Distant flakes are smaller, dimmer and slower than those in front.
+    const near = Math.random() ** 1.6;
+    f.r = 1 + near * 1.45;
     f.x = rand(-35, width + 35);
     f.y = anywhere ? rand(0, height) : rand(-60, -8);
-    f.vy = 42 + f.r * 29 + rand(0, 16);
-    f.drift = rand(-9, 9);
-    f.sway = rand(9, 26);
-    f.freq = rand(.5, 1.4);
+    f.vy = 62 + near * 66 + rand(0, 18);
+    f.drift = rand(-20, 20);
+    f.sway = rand(12, 32);
+    f.freq = rand(.6, 1.5);
     f.phase = rand(0, Math.PI * 2);
-    f.alpha = .27 + f.r * .19;
+    f.alpha = .42 + near * .43;
   }
 
   function resize() {
@@ -90,7 +92,7 @@
       ball.x = 8 + (ball.x - 8) * width / oldWidth;
       park(ball);
     }
-    const count = Math.max(22, Math.min(120, Math.round(width * height / 14500)));
+    const count = Math.max(24, Math.min(140, Math.round(width * height / 10300)));
     while (flakes.length < count) {
       const f = {};
       spawn(f, true);
@@ -102,13 +104,13 @@
 
   // A height profile, sampled about every three pixels. Neighbouring deposits
   // overlap and form a continuous ridge instead of a row of separate flakes.
-  function deposit(s, x, radius, amount) {
+  function deposit(s, x, radius, amount, natural = false) {
     const start = Math.max(1, Math.floor((x - radius) / s.step));
     for (let i = start; i < s.depth.length - 1 && i * s.step < x + radius; i++) {
       const u = (i * s.step - x) / radius;
       if (Math.abs(u) >= 1) continue;
       const rise = (1 - u * u) ** 2 * amount * rand(.83, 1.17);
-      const limit = s === bank ? bank.limits[i] : (s.snowLimit ?? s.max);
+      const limit = s === bank || natural ? s.limits[i] : (s.snowLimit ?? s.max);
       if (s.depth[i] >= limit) continue;
       const next = s.depth[i] + rise * (1 - s.depth[i] / limit);
       s.depth[i] = limit - next < .05 ? limit : next;
@@ -134,29 +136,32 @@
     s.w = w;
     const n = Math.max(4, Math.round(w / (s === bank ? 4 : 3)));
     s.step = w / n;
+    // Thin, gently undulating frost from snowfall. Snow moved by hand can pile higher.
+    const phase = s.phase ??= rand(0, 2 * Math.PI);
+    s.limits = Float32Array.from({length: n + 1}, (_, i) => {
+      const x = i * s.step;
+      if (s === bank) {
+        return BANK_HEIGHT - 4 + 2 * Math.sin(x / 43) + 1.3 * Math.sin(x / 17) + .6 * Math.sin(x / 6);
+      }
+      return (s.rollable ? 4.4 : 3) + .38 * Math.sin(x / 30 + phase) + .19 * Math.sin(x / 9 + phase);
+    });
     if (!s.depth) {
       s.depth = new Float32Array(n + 1);
       if (s === bank) {
         for (let i = 1; i < n; i++) s.depth[i] = rand(4, 7);
-      } else if (s.rollable) {
-        for (let i = 1; i < n; i++) s.depth[i] = s === bar ? rand(4, 7) : rand(2, 4);
-      }
-      const patches = s === bank ? 0 : Math.max(1, Math.round(w / rand(55, 150)));
-      for (let i = 0; i < patches; i++) {
-        const x = rand(.1, .9) * w;
-        deposit(s, x, rand(13, 36), rand(1.5, 4));
-        deposit(s, x + rand(-18, 18), rand(6, 17), rand(.8, 2.6));
+      } else {
+        for (let i = 1; i < n; i++) {
+          const cover = s.rollable ? .44 : .24 + .15 * Math.sin(i * s.step / 22 + phase);
+          s.depth[i] = s.limits[i] * cover + rand(-.14, .14);
+        }
+        const patches = Math.max(1, Math.round(w / 125));
+        for (let i = 0; i < patches; i++) {
+          deposit(s, rand(.1, .9) * w, rand(22, 48), rand(.4, 1.1), true);
+        }
       }
     } else if (s.depth.length !== n + 1) {
       const old = s.depth;
       s.depth = Float32Array.from({length: n + 1}, (_, i) => old[Math.round(i / n * (old.length - 1))]);
-    }
-    if (s === bank) {
-      // Vary the ceiling so a full bank still has soft, uneven ridges.
-      bank.limits = Float32Array.from(s.depth, (_, i) => {
-        const x = i * s.step;
-        return BANK_HEIGHT - 4 + 2 * Math.sin(x / 43) + 1.3 * Math.sin(x / 17) + .6 * Math.sin(x / 6);
-      });
     }
     paint(s);
   }
@@ -195,7 +200,7 @@
         start = -1;
       }
     }
-    const shade = g.createLinearGradient(0, base - (s === bank ? 10 : 4), 0, base + 2);
+    const shade = g.createLinearGradient(0, base - (s === bank ? 10 : 2), 0, base + 1);
     shade.addColorStop(0, '#fafafa');
     shade.addColorStop(.62, '#ededed');
     shade.addColorStop(1, '#bcbcbc');
@@ -891,7 +896,7 @@
         deposit(s, x, spread, f.amount / spread);
       } else {
         if (Math.random() > (s === bar ? .82 : .42)) continue;
-        deposit(s, x, 7 + f.r * 5, 1.1 + f.r * .95);
+        deposit(s, x, 12 + f.r * 6, .34 + f.r * .32, true);
       }
       return true;
     }
@@ -930,9 +935,11 @@
       return b.width && b.top < height + s.base && b.top + s.radius >= 0;
     });
     ctx.clearRect(0, 0, width, height);
+    // A shared breeze bends the trails together without synchronizing the flakes.
+    const wind = 19 * Math.sin(now * .55) + 10 * Math.sin(now * 1.1 + 1);
     for (const f of flakes) {
       const py = f.y;
-      const vx = f.drift + Math.cos(now * f.freq + f.phase) * f.sway;
+      const vx = wind + f.drift + Math.cos(now * f.freq + f.phase) * f.sway;
       f.x += vx * dt;
       f.y += f.vy * dt;
       if (f.y > height + 12 || f.x < -50 || f.x > width + 50 || land(f, py)) spawn(f, false);
@@ -958,7 +965,7 @@
         if (s.melt >= .25) {
           for (let i = 1; i < s.depth.length - 1; i++) {
             if (s.depth[i] <= 0) continue;
-            s.depth[i] = Math.max(0, s.depth[i] - s.melt * .085);
+            s.depth[i] = Math.max(0, s.depth[i] - s.melt * .025);
             s.dirty = true;
           }
           s.melt = 0;
