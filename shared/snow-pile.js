@@ -324,7 +324,7 @@
   // The bottom strip is the only surface that captures a pointer. Parked
   // balls share its cached canvas, including the theme filter and snow switch.
   const parked = [];
-  let grip = null, shovel = false, shovelButton, previousX = null;
+  let grip = null, shovel = false, previousX = null;
   const strip = bank.canvas;
   strip.style.pointerEvents = 'auto';
   strip.style.touchAction = 'none';
@@ -485,26 +485,84 @@
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) strip.addEventListener(type, release);
   window.addEventListener('blur', () => release());
 
-  function setShovel(active) {
-    release();
-    shovel = active;
-    shovelButton.setAttribute('aria-pressed', String(active));
-    shovelButton.closest('.jx-dock').classList.toggle('shoveling', active);
-    strip.title = active ? 'Sweep to shovel snow · Esc to put away' : 'Drag along the snow to roll, then lift and flick to throw';
-    strip.style.cursor = active ? 'url("data:image/svg+xml,' + encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><g transform="rotate(38 18 18)" stroke="#182c39" stroke-width="1.4"><path fill="#daae76" d="M16 8h4v17h-4z"/><path fill="#e95649" d="M11 1h14v4q-7 11-14 0z"/><path fill="#add6e9" d="M7 21h22v10q-11 7-22 0z"/><path stroke="#6792ab" d="M12 23v7m6-7v9m6-9v7"/></g></svg>') + '") 8 29, crosshair' : 'grab';
-  }
-
   function initShovel() {
-    shovelButton = document.querySelector('.jx-shovel');
-    if (!shovelButton) return;
-    shovelButton.hidden = false;
-    setShovel(false);
-    shovelButton.addEventListener('click', () => setShovel(!shovel));
-    window.addEventListener('keydown', e => {
-      if (e.key === 'Escape') setShovel(false);
+    const panel = document.querySelector('dialog.jx-panel');
+    const row = panel?.querySelector('input[data-name="snow"]')?.closest('label');
+    const dock = document.querySelector('.jx-dock');
+    if (!row || !dock) return;
+
+    // Keep the collectible outside the switch label so picking it up never toggles snow.
+    const shelf = document.createElement('div');
+    shelf.className = 'jx-snow-row';
+    row.before(shelf);
+    const tool = document.createElement('button');
+    tool.className = 'jx-shovel';
+    tool.type = 'button';
+    tool.title = 'Pick up the snow shovel';
+    tool.setAttribute('aria-label', tool.title);
+    const art = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><g transform="rotate(38 18 18)" stroke="#182c39" stroke-width="1.4"><path fill="#daae76" d="M16 8h4v17h-4z"/><path fill="#e95649" d="M11 1h14v4q-7 11-14 0z"/><path fill="#add6e9" d="M7 21h22v10q-11 7-22 0z"/><path stroke="#6792ab" d="M12 23v7m6-7v9m6-9v7"/></g></svg>';
+    tool.innerHTML = art;
+    shelf.append(row, tool);
+
+    const putAway = document.createElement('button');
+    putAway.type = 'button';
+    putAway.className = 'jx-return-shovel';
+    putAway.textContent = 'Put shovel away ×';
+    dock.appendChild(putAway);
+    const image = 'data:image/svg+xml,' + encodeURIComponent(art);
+    document.body.style.setProperty('--shovel-cursor', 'url("' + image + '") 8 29, crosshair');
+
+    // Touchscreens have no cursor. Keep the handle visible above the finger
+    // while dragging from Settings or sweeping the bank.
+    const preview = new Image(42, 42);
+    preview.alt = '';
+    preview.src = image;
+    preview.hidden = true;
+    preview.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:2147483001';
+    document.body.appendChild(preview);
+    function showTouchTool(e) {
+      if (!shovel || e.pointerType !== 'touch' || grip?.id !== e.pointerId) return;
+      preview.style.transform = 'translate(' + (e.clientX - 10) + 'px,' + (e.clientY - 39) + 'px)';
+      preview.hidden = false;
+    }
+    strip.addEventListener('pointerdown', showTouchTool);
+    strip.addEventListener('pointermove', showTouchTool);
+    const hidePreview = () => { preview.hidden = true; };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) strip.addEventListener(type, hidePreview);
+    window.addEventListener('blur', hidePreview);
+
+    function equip(active) {
+      preview.hidden = true;
+      release();
+      shovel = active;
+      previousX = null;
+      document.body.classList.toggle('jx-shoveling', active);
+      strip.title = active ? 'Sweep to shovel snow · Esc to put away' : 'Drag along the snow to roll, then lift and flick to throw';
+    }
+
+    // Capture on the bank after the dialog closes, so one continuous drag
+    // can reach the snow without activating links underneath.
+    tool.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || off()) return;
+      e.preventDefault();
+      panel.close();
+      equip(true);
+      strip.setPointerCapture(e.pointerId);
+      grip = {id: e.pointerId, ball: null, x: e.clientX + 8, y: e.clientY};
+      showTouchTool(e);
     });
-    window.addEventListener('jx-settings', () => { if (off()) setShovel(false); });
+    tool.addEventListener('click', () => {
+      if (panel.open && !off()) {
+        panel.close();
+        equip(true);
+      }
+    });
+    putAway.addEventListener('click', () => equip(false));
+    window.addEventListener('keydown', e => {
+      if (shovel && e.key === 'Escape') equip(false);
+    });
+    window.addEventListener('jx-settings', () => { if (off()) equip(false); });
+    equip(false);
   }
 
   // Only a sideways sweep against the trailing face can move a ball. No
@@ -686,19 +744,21 @@
     const dx = before ? e.clientX - before.x : 0;
     const dy = before ? e.clientY - before.y : 0;
     before = {x: e.clientX, y: e.clientY};
-    if (off() || grip || e.target === strip || (!dx && !dy) || e.target.closest('dialog,[role="dialog"],.aiinfo-panel,.jx-panel')) return;
+    if (off() || grip?.ball || (!dx && !dy)) return;
+    if (e.target === strip && (!shovel || e.clientY >= height - 40)) return;
+    if (e.target.closest('dialog,[role="dialog"],.aiinfo-panel,.jx-panel')) return;
     const dock = e.target.closest('.jx-dock');
     for (let i = visible.length - 1; i >= 0; i--) {
       const s = visible[i], b = s.box;
       if (dock && !dock.contains(s.el)) continue;
       const x = (e.clientX - b.left) * s.w / b.width;
       const oldY = e.clientY - dy - b.top;
-      if (s.rollable && Math.abs(dx) > Math.abs(dy) && oldY >= -s.base && oldY <= 6 &&
+      if (!shovel && s.rollable && Math.abs(dx) > Math.abs(dy) && oldY >= -s.base && oldY <= 6 &&
           push(s, x, e.clientY - b.top, dx)) break;
       if (x <= 2 || x >= s.w - 2 || e.clientY < b.top - s.max - 6 || e.clientY > b.top + s.radius + 5) continue;
       const edge = b.top + rim(s, x), h = depth(s, x);
       if (h < .5 || e.clientY < edge - h - 6 || e.clientY > edge + 5) continue;
-      loosen(s, b, x, 10, Math.max(-170, Math.min(170, dx * 6)));
+      loosen(s, b, x, shovel ? 26 : 10, Math.max(-170, Math.min(170, dx * 6)));
       break;
     }
   }, {passive: true});
