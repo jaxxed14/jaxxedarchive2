@@ -39,18 +39,18 @@ const clips=Object.fromEntries(['ring','key','fail','pass',...takes.coo,...takes
 function fx(k){
   const id=takes[k]?pick(takes[k].filter(n=>n!==lastTake[k])):k;
   const rate=k==='coo'?.93+Math.random()*.14:k==='bonk'||k==='key'?.9+Math.random()*.2:1;
-  const low=Late.on?.55:1;
   if(k==='coo'){
     if(lastTake[k])clips[lastTake[k]].pause();
-    Pigeon.talk(id,rate*low);
+    Pigeon.talk(id,rate);
   }
   lastTake[k]=id;
   if(!sound)return;
   const clip=clips[id];
   clip.volume=({key:.32,ring:.14,coo:.68,coo2:.85,coo3:.83,bonk:.85,bonk2:.54,bonk3:.58})[id]??.45;
-  clip.preservesPitch=false;clip.playbackRate=rate*low;
+  clip.preservesPitch=false;clip.playbackRate=rate;
   clip.currentTime=0;clip.play().catch(()=>{});
 }
+Late.allowed=()=>sound&&!paused&&!locked&&!document.hidden;
 // One player keeps the music continuous across calls and retries.
 const tracks=[
   ['rag','Desecration Rag'],
@@ -67,7 +67,7 @@ function musicLabel(){
   $('music').title='Hold music '+(music?'on':'off')+(current<0?'':' • '+tracks[current][1]);
 }
 function updateMusic(){
-  if(!inShift||!sound||!music||locked||paused||document.hidden){
+  if(Late.on||!inShift||!sound||!music||locked||paused||document.hidden){
     player.pause();return;
   }
   if(current<0||player.ended){
@@ -80,7 +80,6 @@ function updateMusic(){
     player.src='music/'+tracks[current][0]+'.mp3';
     musicLabel();
   }
-  player.preservesPitch=!Late.on;player.playbackRate=Late.on?.6:1;
   if(player.paused)player.play().catch(()=>{}); // Browser gesture restrictions leave the game playable.
 }
 player.addEventListener('ended',updateMusic);
@@ -144,7 +143,7 @@ function punch(bird){
   Pigeon.strike(bird,count,(x,y,side)=>{
     if(locked)return;
     fx('bonk');
-    if(!Late.on)burst(x,y,side,count);
+    burst(x,y,side,count);
   });
 }
 function burst(x,y,side,count){

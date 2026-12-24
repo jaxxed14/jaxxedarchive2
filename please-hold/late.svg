@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+<defs>
+<pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><circle cx="3" cy="3" r="2.4" fill="#291d24" opacity=".22"/></pattern>
+<path id="phone" d="M-65-212Q-97-213-102-181L-122-83Q-129-49-95-43L-63-38Q-45 10-61 69L-100 75Q-126 80-120 111L-104 193Q-98 221-63 219L-7 214Q35 210 55 153Q111 2 58-152Q37-209-8-211Z"/>
+</defs>
+<path fill="#ffda32" d="M0 0H800V600H0Z"/>
+<path fill="#ffac26" d="M406 358L0 54V0H88ZM406 358L236 0H324ZM406 358L461 0H542ZM406 358L744 0H800V86ZM406 358L800 215V305ZM406 358L800 438V565ZM406 358L0 330V218ZM406 358L0 600V475Z"/>
+<path fill="url(#dots)" d="M0 0H800V600H0Z"/>
+<g stroke="#201c22" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+<path fill="none" d="M650 466Q704 502 682 540C645 590 606 522 660 523S698 613 737 601"/>
+<path fill="#fff9df" d="M136 617Q145 470 271 433L462 427Q612 442 680 617Z"/>
+<path fill="#fc464d" d="M331 502L365 565L344 615H478L430 556L442 483Z"/>
+<path fill="#fff9df" d="M274 416L209 476L325 565L371 495L469 553L515 444L451 394Z"/>
+<path d="M459 229L479 214M457 257L477 244M174 94L123 31L104 81L47 85L136 138M704 183L762 143L752 213L718 246" fill="#fff9df"/>
+<g transform="translate(577 275) rotate(-17)">
+<use href="#phone" fill="#c32139"/>
+<use href="#phone" transform="translate(-24 -8)" fill="#ff474d"/>
+<path fill="none" d="M-121-65L-70-56M-119 94L-65 85M-78-150L-69-189L-24-191" stroke="#ffaaa1" stroke-width="12"/>
+</g>
+<path fill="#99a5ff" d="M519 439Q451 402 502 295Q512 272 533 284L570 312Q650 256 657 301Q657 317 628 338Q698 312 687 361L655 389Q697 382 688 414Q634 489 519 439Z"/>
+<path d="M574 371L628 338M615 409L655 389" fill="none"/>
+<path fill="#99a5ff" d="M71 616Q55 556 105 518L206 470Q252 446 256 490L242 514Q281 481 294 519L274 554Q318 533 319 581L293 616"/>
+<path fill="none" d="M195 540L242 514M234 580L274 554"/>
+<path d="M53 365L85 390L128 358L105 409L136 442L88 428L50 471L64 414L29 399L62 396Z" fill="#fff9df" stroke-width="7"/>
+</g></svg>

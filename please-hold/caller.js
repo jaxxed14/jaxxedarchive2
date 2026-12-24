@@ -112,8 +112,6 @@
       if(!bird.getClientRects().length||bird.closest('[inert]'))return;
       impactUntil=performance.now()+260;
       onImpact(x,y,side);
-      // After hours it takes the punch without moving.
-      if(window.Late?.on)return;
       for(const a of actors){
         if(!a.bird.getClientRects().length)continue;
         a.svg.classList.add('struck');

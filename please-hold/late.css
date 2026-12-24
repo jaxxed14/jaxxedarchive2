@@ -1,34 +1,5 @@
-.late-only{display:none}
-.late .late-only{display:inline}
-
-.late #switchboard{--paper:#c9c5b4;--red:#7d2730;--mint:#7f9c8b;--sun:#565241;--purple:#6b6880}
-.late #shade{--paper:#c9c5b4;--red:#7d2730;--mint:#7f9c8b;--sun:#565241}
-.late body{background:#565241}
-.late .bird .caller{filter:saturate(.22) brightness(.64) contrast(1.25)}
-.late #switchboard:after{content:"";position:fixed;inset:0;z-index:15;pointer-events:none;
-  background:radial-gradient(ellipse at 50% 45%,transparent 35%,#000000b0 100%)}
-
-.late .caller .brows,.late .caller .squint{display:none}
-.late .caller .eyes,.late .caller.struck .eyes{visibility:visible;animation:none}
-.late .caller .pupils circle{fill:#f4f1e6;r:4.5px}
-.late .caller .gape,.late .caller .jaw{transform-box:view-box;transform-origin:385px 277px}
-.late .caller .gape{visibility:hidden}
-.late .caller .jaw{transform:rotate(-16deg)}
-.late .caller .wing,.late .caller .receiver{animation:none}
-.late .caller .head,.late .caller .face,.late .caller.tracking .head,.late .talking .caller .head{animation:none}
-/* It looks where you were, not where you are. */
-.late .caller.tracking .pupils{transition:transform 1.1s ease-in 0.35s}
-
-.late-other{opacity:0}
-.late #ad img,.late .ad-copy img{filter:grayscale(1) brightness(.55) contrast(1.7)!important}
-.late :is(#night,.night-copy):before{content:"• •";position:absolute;top:16%;right:18%;font:20px monospace;
-  color:#e8e4d8;opacity:.55;letter-spacing:.1em}
-
-@media(prefers-reduced-motion:no-preference){
- .late .caller .recoil{animation:late-breathe 5.5s ease-in-out infinite}
- .late .late-other{animation:late-other 23s steps(1,end) infinite}
- .late .bird .caller{transition:transform 1s ease-out}
- .late.late-still .bird .caller{transform:scale(1.45);transform-origin:42% 36%;transition:transform 28s linear}
-}
-@keyframes late-breathe{50%{transform:translateY(5px) scale(1.012)}}
-@keyframes late-other{0%,71%,84%,100%{opacity:0}72%,83%{opacity:.85}}
+/* After hours (see late.js). Black and white, and the pigeon has no head. Everything else is as usual. */
+html.late{filter:grayscale(1) contrast(1.15);background:#777}
+.late .caller .head{display:none}
+.late-tear{position:fixed;left:0;right:0;z-index:70;pointer-events:none;mix-blend-mode:difference;
+  background:repeating-linear-gradient(90deg,#fff 0 7px,#000 7px 11px,#888 11px 29px,#000 29px 34px);opacity:.55}
