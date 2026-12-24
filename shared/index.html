@@ -1281,6 +1281,11 @@
   // anything else (or no mode)  -> the banner that other pages and the menu embed
   const mode = params.get("mode") === "admin" ? "admin" : params.get("mode") === "count" ? "count" : "banner";
   if (mode === "admin") document.documentElement.classList.add("adminMode"); // full-page purple admin page
+  const mini = mode === "admin" && params.get("mini") === "1";
+  if (mini) {
+    document.documentElement.classList.add("miniAdmin");
+    $("panelRefresh").title = "Refresh admin tools";
+  }
   // &style=site on the embed address -> the purple site look (banner mode only; pages never use it)
   if (mode === "banner" && params.get("style") === "site") document.documentElement.classList.add("siteStyle");
 
@@ -2455,7 +2460,7 @@
 
     // Reopen the admin URL after the site shell reloads, just like the menu.
     $("panelRefresh").addEventListener("click", () => {
-      if (window.top === window) return location.reload();
+      if (mini || window.top === window) return location.reload();
       try {
         window.top.sessionStorage.setItem("jxResume", JSON.stringify({ t: Date.now(), url: location.href }));
         window.top.location.reload();
@@ -5221,6 +5226,22 @@
 .jx-btn svg{width:20px;height:20px;stroke:#e5e5e5;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* admin page only: keep the sticky status text clear of the two corner buttons */
 #panel.signedIn #status{padding-left:96px;padding-right:96px}
+/* The floating shell supplies its own title bar and close button. */
+.miniAdmin #panel { padding:0 12px; }
+.miniAdmin #topBar { padding:6px 0; gap:5px; min-height:38px; }
+.miniAdmin #topBar .btn { font-size:12px; padding:3px 7px; min-height:28px; }
+.miniAdmin #signOutBtn { display:none; }
+.miniAdmin #panel.signedIn #status { padding:5px 0; }
+.miniAdmin #status:empty { display:none; }
+.miniAdmin .tab { min-height:33px; padding:4px 1px; font-size:12px; }
+.miniAdmin .tabPane { padding:12px 0; }
+.miniAdmin .block, .miniAdmin #roleBadge { margin-bottom:10px; }
+.miniAdmin #msg { height:68px; }
+.miniAdmin #roleBadge { font-size:12px; padding:6px 8px; }
+.miniAdmin #modBang { padding:6px 9px; min-height:40px; }
+.miniAdmin #nowCard { padding:5px 6px 5px 10px; }
+.miniAdmin #pane-message .btn { min-height:34px; padding:4px 12px; font-size:14px; }
+@media (max-height:280px) { .miniAdmin #panel.signedIn #stickyTop { position:static; } }
 </style>
 <a id="jx-home" class="jx-btn" popover="manual" href="../archive/" target="_parent" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
 <button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -5228,7 +5249,8 @@
 (function(){
 var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
 // this file is also the small notice banner that pages embed: only the admin page gets the buttons
-if(new URLSearchParams(location.search).get('mode')!=='admin'){home.remove();b.remove();return}
+var params=new URLSearchParams(location.search);
+if(params.get('mode')!=='admin'||params.get('mini')==='1'){home.remove();b.remove();return}
 // keep both buttons in the browser's top layer, above anything lock.js adds
 function bump(){
   [home,b].forEach(function(el){

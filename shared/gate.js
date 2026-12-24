@@ -13,7 +13,13 @@
   var me = document.currentScript, only = me && me.getAttribute('data-only-mode');
   // data-only-mode="admin": only guard the page when its address has ?mode=admin (the notice page is also an embed)
   if (only) { try { if (new URLSearchParams(location.search).get('mode') !== only) return; } catch (e) {} }
-  try { if (window.top !== window && window.top.__jxShell === true) return; } catch (e) {}
+  try {
+    if (window.top !== window && window.top.__jxShell === true) {
+      // Register before a game can consume keyboard events during loading.
+      if (window.top.__jxBindShortcuts) window.top.__jxBindShortcuts(document);
+      return;
+    }
+  } catch (e) {}
   document.documentElement.style.display = 'none';
   location.replace('/');
 })();
