@@ -313,9 +313,15 @@ function panel(stamp,title,detail,action,fn,end=false){
 }
 function fail(reason){
   const target=Math.max(1,stage-(stage>=6?2:1));
+  // After hours there is no retry: the scare, then out to the games page.
+  if(Late.on&&!locked){
+    phase='home';errors++;stats();inShift=false;updateMusic();
+    Object.values(clips).forEach(c=>c.pause());
+    Late.scare(sound,out=>out?location.replace('../archive/'):home());
+    return;
+  }
   phase='failed';errors++;stats();fx('fail');
-  if(Late.on&&!locked)Late.scare(sound);
-  panel('MISSED CALL '+stage+'  /  ERROR '+errors,pick(Late.on?Late.fails:['You had one job.','Line dead.','Terrible.','Unacceptable.']),
+  panel('MISSED CALL '+stage+'  /  ERROR '+errors,pick(['You had one job.','Line dead.','Terrible.','Unacceptable.']),
     reason+' The answer was '+answer+'. '+(stage===1?'Try that again.':'Back to call '+target+'.'),
     'Retry call '+target+' ↻',()=>{stage=target;round()});
 }

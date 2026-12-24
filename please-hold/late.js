@@ -13,8 +13,7 @@
     'someone else is on this line','that was not your number','stop looking at the screen','is your door closed?',
     'you are not the one dialing','it is closer now','keep your eyes on the keys','hang up. hang up. hang up.',
     'who is that next to you','do not answer the next one','i can see you','the last caller is still here'];
-  const fails=['Don\u2019t look behind you.','Why did you do that?','It heard you.','You let it in.','Too late.','Do not turn around.'];
-  const Late=window.Late={on:false,remarks,fails,scare};
+  const Late=window.Late={on:false,remarks,scare};
 
   const texts=[
     ['.badge','EMPLOYEE<br>OF<br><b>EVERY MONTH</b>'],
@@ -149,48 +148,94 @@
     },between(5000,13000));
   })();
 
-  // Messing up: the screen dies, a long quiet, then it is right in your face. One cut, no flashing.
-  function scare(sound){
-    document.querySelectorAll('.late-scare').forEach(e=>e.remove());
+  // Messing up: the screen dies, a heartbeat in the quiet, then it is in your face, then you are put
+  // out of the game. One cut, no flashing. done(false) if the switch was turned off part way.
+  function scare(sound,done){
     const box=document.createElement('div');
     box.className='late-scare';box.setAttribute('aria-hidden','true');
     document.body.append(box);
     document.documentElement.classList.add('late-scared');
+    playing.forEach(s=>s.stop());playing=[];
+    if(sound)dread();
     setTimeout(()=>{
-      if(!box.isConnected||document.hidden)return;
+      if(!box.isConnected)return;
       const face=new Image();face.src='late.svg';face.alt='';
       const words=document.createElement('p');words.textContent=pick(['BEHIND YOU','IT HEARD YOU','DONT LOOK','WHY DID YOU HANG UP']);
       box.append(face,words);box.classList.add('now');
-      if(sound)screech();
       if(!reduced.matches){
-        face.animate([{transform:'scale(.15)'},{transform:'scale(1.05)',offset:.12},{transform:'scale(1.3)'}],{duration:1700,fill:'forwards'});
+        face.animate([{transform:'scale(.15)'},{transform:'scale(1.05)',offset:.08},{transform:'scale(1.4)'}],{duration:2600,fill:'forwards'});
         box.animate([0,-22,18,-14,20,-10,12,0].map(x=>({translate:x+'px '+(-x/2)+'px'})),{duration:420,iterations:3});
       }
-    },1300);
+    },HIT*1000);
     setTimeout(()=>{
-      box.remove();
-      if(!document.querySelector('.late-scare'))document.documentElement.classList.remove('late-scared');
-    },3100);
+      const out=box.isConnected;
+      // Leave the black up while the games page loads.
+      if(out){box.replaceChildren();setTimeout(()=>{box.remove();document.documentElement.classList.remove('late-scared')},1500)}
+      done(out);
+    },HIT*1000+2600);
   }
-  // Static and a falling shriek, through the same limiter as the coos.
-  function screech(){
+  // Seconds of quiet before it appears.
+  const HIT=1.6;
+  // The sound of it, all made here: a heartbeat, a drop, strings scraping against each other, something
+  // breathing, and the coo played backwards and far too slow, in a long empty room.
+  function dread(){
     if(!audio||audio.state!=='running')return;
-    const t=audio.currentTime,len=1.5;
-    const buffer=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate);
-    const data=buffer.getChannelData(0);
-    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(i%900<600?.5:.15);
-    const noise=audio.createBufferSource();noise.buffer=buffer;
-    const level=audio.createGain();
-    level.gain.setValueAtTime(.45,t);level.gain.exponentialRampToValueAtTime(.01,t+len);
-    noise.connect(level).connect(out);noise.start(t);
-    for(const hz of [233,247,932]){
-      const tone=audio.createOscillator();tone.type='sawtooth';
-      tone.frequency.setValueAtTime(hz*2,t);tone.frequency.exponentialRampToValueAtTime(hz*.5,t+len);
-      tone.connect(level);tone.start(t);tone.stop(t+len);
+    const t=audio.currentTime,hit=t+HIT,end=hit+2.7;
+    const master=audio.createGain();master.gain.value=.8;
+    const limit=audio.createDynamicsCompressor();limit.threshold.value=-10;limit.ratio.value=20;limit.attack.value=.003;
+    master.connect(limit).connect(audio.destination);
+    // the room
+    const room=audio.createConvolver(),tail=audio.createBuffer(2,audio.sampleRate*3,audio.sampleRate);
+    for(let c=0;c<2;c++){
+      const d=tail.getChannelData(c);
+      for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.5);
     }
+    room.buffer=tail;
+    const wet=audio.createGain();wet.gain.value=.45;room.connect(wet).connect(master);
+    // a volume envelope: [time, level] points
+    function env(points,echo=true){
+      const g=audio.createGain();g.gain.setValueAtTime(0,t);
+      g.gain.setValueAtTime(0,points[0][0]);
+      for(const [at,v] of points.slice(1))g.gain.linearRampToValueAtTime(v,at);
+      g.connect(master);if(echo)g.connect(room);
+      return g;
+    }
+    function tone(type,from,to,start,stop,into){
+      const o=audio.createOscillator();o.type=type;
+      o.frequency.setValueAtTime(from,start);o.frequency.exponentialRampToValueAtTime(to,stop);
+      o.connect(into);o.start(start);o.stop(stop);
+      return o;
+    }
+    // heartbeat, the second pair closer
+    for(const at of [.15,.37,.95,1.13])
+      tone('sine',85,38,t+at,t+at+.18,env([[t+at,0],[t+at+.015,.8],[t+at+.18,0]],false));
+    // the floor drops
+    tone('sine',95,24,hit,end,env([[hit,0],[hit+.02,.9],[end,0]],false));
+    // strings a hair apart, shaking and sliding up
+    const strings=env([[hit,0],[hit+.04,.11],[hit+.5,.07],[end-.4,.13],[end,0]]);
+    for(const hz of [622,659,698,1245,1319]){
+      const o=tone('sawtooth',hz,hz*1.09,hit,end,strings);
+      const wobble=audio.createOscillator(),depth=audio.createGain();
+      wobble.frequency.value=between(6,11);depth.gain.value=hz*.018;
+      wobble.connect(depth).connect(o.frequency);wobble.start(hit);wobble.stop(end);
+    }
+    // breathing right by your ear
+    const air=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),a=air.getChannelData(0);
+    for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+    const breath=audio.createBufferSource();breath.buffer=air;
+    const mouth=audio.createBiquadFilter();mouth.type='bandpass';mouth.Q.value=5;
+    mouth.frequency.setValueAtTime(500,hit);
+    mouth.frequency.linearRampToValueAtTime(1800,hit+1.1);mouth.frequency.linearRampToValueAtTime(350,end);
+    breath.connect(mouth).connect(env([[hit+.2,0],[hit+.9,.6],[hit+1.3,.05],[hit+1.9,.5],[end,0]]));
+    breath.start(hit);breath.stop(end);
+    // the bird, backwards
     if(coo){
-      const bird=audio.createBufferSource();bird.buffer=coo;bird.playbackRate.value=.4;
-      bird.connect(out);bird.start(t);
+      const back=audio.createBuffer(coo.numberOfChannels,coo.length,coo.sampleRate);
+      for(let c=0;c<coo.numberOfChannels;c++)back.getChannelData(c).set(Float32Array.from(coo.getChannelData(c)).reverse());
+      for(const [rate,delay] of [[.42,0],[.31,.55]]){
+        const s=audio.createBufferSource();s.buffer=back;s.playbackRate.value=rate;
+        s.connect(env([[hit+delay,0],[hit+delay+.03,.9],[end,.5]]));s.start(hit+delay);s.stop(end);
+      }
     }
   }
 
