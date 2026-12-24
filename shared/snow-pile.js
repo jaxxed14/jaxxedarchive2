@@ -167,12 +167,52 @@
     for (const entry of entries) fit(surfaces.find(s => s.el === entry.target));
   });
 
+  // The hover lift dislodges a small patch, favouring deeper snow near the pointer.
+  function shake(s, e) {
+    const now = performance.now();
+    if (off() || !s.depth || now < s.nextShake || bits.length >= 120) return;
+    const b = s.el.getBoundingClientRect();
+    if (!b.width) return;
+    const at = (e.clientX - b.left) * s.w / b.width;
+    let center = 0, best = 0;
+    for (let i = 1; i < s.depth.length - 1; i++) {
+      const x = i * s.step, h = depth(s, x);
+      if (h < .6) continue;
+      const score = h / (1 + Math.abs(x - at) / 45);
+      if (score > best) { best = score; center = x; }
+    }
+    if (!best) return;
+    // A tap can trigger both pointerenter and pointerdown.
+    s.nextShake = now + 350;
+    const radius = Math.min(24, s.w * .36);
+    const direction = center < s.w / 2 ? -1 : 1;
+    for (let i = 1; i < s.depth.length - 1; i++) {
+      const x = i * s.step, d = (x - center) / radius;
+      if (Math.abs(d) >= 1) continue;
+      const h = depth(s, x), fraction = .55 * (1 - d * d) ** 2;
+      s.depth[i] *= 1 - fraction;
+      if (h * fraction < .32 || bits.length >= 120) continue;
+      bits.push({
+        x: b.left + x * b.width / s.w, y: b.top + rim(s, x) - h,
+        vx: direction * rand(25, 90) + d * 55, vy: rand(-95, 12),
+        r: rand(1.1, 2.3), life: rand(.45, .85)
+      });
+    }
+    s.dirty = true;
+  }
+
   function attach(el) {
     const host = el.closest('.card, .search') || el;
     const canvas = layer(host, 'position:absolute;z-index:2');
     canvas.className = 'jx-drift';
     const s = {el, canvas, max: el === search ? 22 : 8, melt: 0};
     if (el === search) bar = s;
+    else {
+      s.nextShake = 0;
+      const dislodge = e => shake(s, e);
+      host.addEventListener('pointerenter', dislodge);
+      host.addEventListener('pointerdown', dislodge, {passive: true});
+    }
     surfaces.push(s);
     observer.observe(el);
   }
