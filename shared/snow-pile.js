@@ -1,150 +1,269 @@
-// Snow collects on the games page's search bar and brushes off as the cursor moves through it.
+// One snowfall feeds every surface. Only airborne particles use the fixed canvas.
+// Each drift belongs to its element so scrolling, hover transforms and reveals move it too.
 (() => {
   'use strict';
   if (/[?&]snow=(off|0|no|false)(&|#|$)/i.test(location.search)) return;
-  const bar = document.getElementById('site-search');
-  if (!bar) return;
-
-  const CELL = 4;          // width of one column of snow
-  const DEEPEST = 22;      // how high the snow can pile
-  const GRAVITY = 1400;
-
-  const canvas = document.createElement('canvas');
-  canvas.id = 'jx-pile';
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:40';
-  document.body.appendChild(canvas);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas.remove();
-
-  let W = 0, H = 0, box = bar.getBoundingClientRect(), depth = [], bits = [], flakes = [];
-  let last = 0;
   const off = () => document.documentElement.classList.contains('jx-no-snow');
   const rand = (a, b) => a + Math.random() * (b - a);
+  const flakes = [], bits = [], surfaces = [];
+  const search = document.getElementById('site-search');
+  let bar, width, height, dpr, last = 0;
+
+  function layer(parent, style) {
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText = 'pointer-events:none;' + style;
+    parent.appendChild(canvas);
+    return canvas;
+  }
+  const sky = layer(document.body, 'position:fixed;left:0;top:0;z-index:2147483000');
+  sky.id = 'jx-snow';
+  const ctx = sky.getContext('2d');
+  if (!ctx) return sky.remove();
+
+  function size(c, w, h) {
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    c.style.width = w + 'px';
+    c.style.height = h + 'px';
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // Stamp a soft flake along its velocity over a short, frame-rate independent exposure.
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 32;
+  const ink = sprite.getContext('2d');
+  const glow = ink.createRadialGradient(16, 16, 0, 16, 16, 16);
+  glow.addColorStop(0, '#f5f5f5');
+  glow.addColorStop(.4, 'rgba(245,245,245,.85)');
+  glow.addColorStop(1, 'rgba(245,245,245,0)');
+  ink.fillStyle = glow;
+  ink.fillRect(0, 0, 32, 32);
+
+  function streak(f, vx, alpha) {
+    const r = f.r * 1.65;
+    const exposure = Math.min(.009, r * .72 / Math.hypot(vx, f.vy));
+    for (let i = 4; i >= 0; i--) {
+      const t = i * exposure;
+      ctx.globalAlpha = alpha * (.56 - i * .11);
+      ctx.drawImage(sprite, f.x - vx * t - r, f.y - f.vy * t - r, 2 * r, 2 * r);
+    }
+  }
+
+  function spawn(f, anywhere) {
+    f.r = .85 + Math.random() ** 2 * 1.9;
+    f.x = rand(-35, width + 35);
+    f.y = anywhere ? rand(0, height) : rand(-60, -8);
+    f.vy = 42 + f.r * 29 + rand(0, 16);
+    f.drift = rand(-9, 9);
+    f.sway = rand(9, 26);
+    f.freq = rand(.5, 1.4);
+    f.phase = rand(0, Math.PI * 2);
+    f.alpha = .27 + f.r * .19;
+  }
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = document.documentElement.clientWidth; H = window.innerHeight;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  // Positions are kept as x from the bar's left end and y from its top (up is negative), so
-  // everything stays put on the bar while the page scrolls.
-  const columns = () => {
-    const n = Math.max(1, Math.round(box.width / CELL));
-    if (depth.length !== n) depth = Array.from({ length: n }, (_, i) => depth[i] || rand(5, 9));
-  };
-  // the bar's rounded ends
-  function edge(x) {
-    const r = box.height / 2, d = Math.min(x, box.width - x);
-    return d >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - d) * (r - d)));
-  }
-  const col = (x) => Math.floor(x / box.width * depth.length);
-  const surface = (x) => edge(x) - (depth[col(x)] || 0);
-
-  function add(x, amount) {
-    const i = col(x);
-    for (let k = -2; k <= 2; k++) {
-      const j = i + k;
-      if (j < 1 || j >= depth.length - 1) continue;
-      depth[j] = Math.min(DEEPEST, depth[j] + amount * (1 - Math.abs(k) / 3));
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    width = document.documentElement.clientWidth;
+    height = innerHeight;
+    size(sky, width, height);
+    const count = Math.max(22, Math.min(120, Math.round(width * height / 14500)));
+    while (flakes.length < count) {
+      const f = {};
+      spawn(f, true);
+      flakes.push(f);
     }
-  }
-  // takes snow away around x and says how much came off
-  function dig(x, radius, keep) {
-    let got = 0;
-    for (let i = col(x - radius); i <= col(x + radius); i++) {
-      if (depth[i] === undefined) continue;
-      const take = depth[i] * (1 - keep);
-      depth[i] -= take; got += take;
-    }
-    return got;
-  }
-  function spray(x, y, n, vx, vy) {
-    for (let i = 0; i < n && bits.length < 160; i++) {
-      bits.push({ x, y, vx: vx + rand(-90, 90), vy: vy + rand(-160, 20), r: rand(1, 2.6), life: rand(.5, 1.1) });
-    }
+    flakes.length = count;
+    for (const s of surfaces) fit(s);
   }
 
-  function circle(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); }
+  // A height profile, sampled about every three pixels. Neighbouring deposits
+  // overlap and form a continuous ridge instead of a row of separate flakes.
+  function deposit(s, x, radius, amount) {
+    const start = Math.max(1, Math.floor((x - radius) / s.step));
+    for (let i = start; i < s.depth.length - 1 && i * s.step < x + radius; i++) {
+      const u = (i * s.step - x) / radius;
+      if (Math.abs(u) >= 1) continue;
+      const rise = (1 - u * u) ** 2 * amount * rand(.83, 1.17);
+      s.depth[i] = Math.min(s.max, s.depth[i] + rise * (1 - s.depth[i] / s.max));
+    }
+    s.dirty = true;
+  }
 
-  let snowing = 0;
+  function fit(s) {
+    const el = s.el, w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    const radius = getComputedStyle(el).borderTopLeftRadius;
+    s.radius = Math.min(w / 2, h / 2, radius.endsWith('%') ? Math.min(w, h) * parseFloat(radius) / 100 : parseFloat(radius));
+    const inset = el !== s.canvas.parentNode;
+    s.canvas.style.left = (inset ? el.offsetLeft : 0) + 'px';
+    s.canvas.style.top = ((inset ? el.offsetTop : 0) - s.max - 2) + 'px';
+    size(s.canvas, w, s.max + s.radius + 6);
+    s.w = w;
+    const n = Math.max(4, Math.round(w / 3));
+    s.step = w / n;
+    if (!s.depth) {
+      s.depth = new Float32Array(n + 1);
+      if (s === bar) {
+        for (let i = 1; i < n; i++) s.depth[i] = rand(4, 7);
+      }
+      const patches = Math.max(1, Math.round(w / rand(55, 150)));
+      for (let i = 0; i < patches; i++) {
+        const x = rand(.1, .9) * w;
+        deposit(s, x, rand(13, 36), rand(1.5, 4));
+        deposit(s, x + rand(-18, 18), rand(6, 17), rand(.8, 2.6));
+      }
+    } else if (s.depth.length !== n + 1) {
+      const old = s.depth;
+      s.depth = Float32Array.from({length: n + 1}, (_, i) => old[Math.round(i / n * (old.length - 1))]);
+    }
+    paint(s);
+  }
+
+  // Follow the rounded rim, thinning the snow where the sides get steep.
+  function rim(s, x) {
+    const d = Math.max(0, s.radius - Math.min(x, s.w - x));
+    return s.radius - Math.sqrt(Math.max(0, s.radius ** 2 - d ** 2));
+  }
+  function depth(s, x) {
+    const taper = Math.min(1, Math.min(x, s.w - x) / Math.max(4, s.radius * .7));
+    return s.depth[Math.round(x / s.step)] * taper;
+  }
+
+  function paint(s) {
+    const g = s.canvas.getContext('2d'), base = s.max + 2;
+    g.clearRect(0, 0, s.w, base + s.radius + 4);
+    g.beginPath();
+    let start = -1;
+    for (let i = 1; i < s.depth.length; i++) {
+      if (s.depth[i] > .15) {
+        if (start < 0) {
+          start = i - 1;
+          g.moveTo(start * s.step, base + rim(s, start * s.step));
+        }
+        const x = i * s.step, next = x + s.step;
+        const y = base + rim(s, x) - depth(s, x);
+        g.quadraticCurveTo(x, y, (x + next) / 2, (y + base + rim(s, next) - depth(s, next)) / 2);
+      } else if (start >= 0) {
+        g.lineTo(i * s.step, base + rim(s, i * s.step));
+        for (let j = i - 1; j > start; j--) {
+          const x = j * s.step;
+          g.lineTo(x, base + rim(s, x) + Math.min(1.6, depth(s, x) * .26));
+        }
+        g.closePath();
+        start = -1;
+      }
+    }
+    const shade = g.createLinearGradient(0, base - 4, 0, base + 2);
+    shade.addColorStop(0, '#fafafa');
+    shade.addColorStop(.62, '#ededed');
+    shade.addColorStop(1, '#bcbcbc');
+    g.fillStyle = shade;
+    g.fill();
+    s.dirty = false;
+  }
+
+  const observer = new ResizeObserver(entries => {
+    for (const entry of entries) fit(surfaces.find(s => s.el === entry.target));
+  });
+
+  function attach(el) {
+    const host = el.closest('.card, .search') || el;
+    const canvas = layer(host, 'position:absolute;z-index:2');
+    canvas.className = 'jx-drift';
+    const s = {el, canvas, max: el === search ? 22 : 8, melt: 0};
+    if (el === search) bar = s;
+    surfaces.push(s);
+    observer.observe(el);
+  }
+
+  function land(f, previousY, visible) {
+    for (const s of visible) {
+      const b = s.box;
+      if (f.x < b.left + 2 || f.x > b.right - 2 || f.y < b.top - s.max || previousY > b.top + s.radius) continue;
+      const x = (f.x - b.left) * s.w / b.width;
+      const y = b.top + rim(s, x) - depth(s, x);
+      if (previousY >= y || f.y < y) continue;
+      if (Math.random() > (s === bar ? .82 : .42)) continue;
+      deposit(s, x, 7 + f.r * 5, 1.1 + f.r * .95);
+      return true;
+    }
+    return false;
+  }
+
   function frame(ms) {
     requestAnimationFrame(frame);
-    const now = ms / 1000, dt = last ? Math.min(.033, now - last) : .016;
+    const now = ms / 1000, dt = Math.min(.05, now - last);
     last = now;
-    ctx.clearRect(0, 0, W, H);
     if (off()) return;
-    box = bar.getBoundingClientRect();
-    if (!box.width) return;
-    columns();
-
-    // snowfall onto the bar
-    snowing += dt * box.width / 30;
-    while (snowing >= 1) { snowing--; flakes.push({ x: rand(3, box.width - 3), y: rand(-90, -45), v: rand(22, 46), r: rand(1, 2.2) }); }
-    for (let i = flakes.length - 1; i >= 0; i--) {
-      const f = flakes[i];
-      f.y += f.v * dt;
-      if (f.y >= surface(f.x)) { add(f.x, f.r * .55); flakes.splice(i, 1); continue; }
-      ctx.globalAlpha = Math.min(.8, (f.y + 90) / 40);
-      circle(box.left + f.x, box.top + f.y, f.r, '#f2f4f8');
+    const visible = surfaces.filter(s => {
+      if (!s.depth) return false;
+      const b = s.box = s.el.getBoundingClientRect();
+      return b.width && b.top < height + s.max && b.top + s.radius >= 0;
+    });
+    ctx.clearRect(0, 0, width, height);
+    for (const f of flakes) {
+      const py = f.y;
+      const vx = f.drift + Math.cos(now * f.freq + f.phase) * f.sway;
+      f.x += vx * dt;
+      f.y += f.vy * dt;
+      if (f.y > height + 12 || f.x < -50 || f.x > width + 50 || land(f, py, visible)) spawn(f, false);
+      else streak(f, vx, f.alpha);
     }
-    ctx.globalAlpha = 1;
-    // steep bits slide down to their neighbours
-    for (let i = 1; i < depth.length; i++) {
-      const d = depth[i] - depth[i - 1];
-      if (Math.abs(d) > 2.5) { depth[i] -= d * .15; depth[i - 1] += d * .15; }
+    for (const s of visible) {
+      if (s !== bar) {
+        s.melt += dt;
+        if (s.melt >= .25) {
+          for (let i = 1; i < s.depth.length - 1; i++) {
+            if (s.depth[i] <= 0) continue;
+            s.depth[i] = Math.max(0, s.depth[i] - s.melt * .085);
+            s.dirty = true;
+          }
+          s.melt = 0;
+        }
+      }
+      if (s.dirty) paint(s);
     }
-
-    // the pile
-    ctx.fillStyle = '#eef1f6';
-    ctx.beginPath();
-    const n = depth.length, at = (i) => (i + .5) / n * box.width;
-    ctx.moveTo(box.left + 3, box.top + edge(3) + 1);
-    for (let i = 1; i < n - 1; i++) ctx.lineTo(box.left + at(i), box.top + edge(at(i)) - depth[i]);
-    ctx.lineTo(box.left + box.width - 3, box.top + edge(box.width - 3) + 1);
-    for (let i = n - 2; i > 0; i--) ctx.lineTo(box.left + at(i), box.top + edge(at(i)) + 1.5);
-    ctx.fill();
-
     for (let i = bits.length - 1; i >= 0; i--) {
       const p = bits[i];
       p.life -= dt;
       if (p.life <= 0) { bits.splice(i, 1); continue; }
-      p.vy += GRAVITY * .5 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-      ctx.globalAlpha = Math.min(1, p.life * 2);
-      circle(box.left + p.x, box.top + p.y, p.r, '#f2f4f8');
+      p.vy += 700 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      streak(p, p.vx, Math.min(1, p.life * 2));
     }
-    ctx.globalAlpha = 1;
   }
 
-  const local = (e) => ({ x: e.clientX - box.left, y: e.clientY - box.top });
-  const inSnow = (p) => p.x > 2 && p.x < box.width - 2 && depth[col(p.x)] > 1.5 &&
-    p.y > surface(p.x) - 8 && p.y < edge(p.x) + 5;
-  // Not while the pointer is on a button, a link or a window that is over the page.
-  function free(el) {
-    if (off() || !el || !el.closest || el.closest('a,button,select,textarea,dialog,[role="dialog"]')) return false;
-    for (let n = el; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).position === 'fixed') return false;
-    return true;
-  }
-
+  // Brush the search bar without capturing clicks, selections or touch scrolling.
   let before = null;
-  window.addEventListener('pointermove', (e) => {
-    if (off()) return;
-    const p = local(e);
-    if (before && free(e.target)) {
-      // brushing the cursor through the snow knocks it off
-      const dx = p.x - before.x;
-      if (Math.abs(dx) > 1 && inSnow(p)) {
-        const got = dig(p.x, 8, .55);
-        if (got > 3) spray(p.x, surface(p.x), Math.min(7, 1 + got / 8), dx * 6, -30);
-      }
+  window.addEventListener('pointermove', e => {
+    const dx = before === null ? 0 : e.clientX - before;
+    before = e.clientX;
+    if (!bar?.depth || off() || Math.abs(dx) <= 1) return;
+    const b = search.getBoundingClientRect(), x = e.clientX - b.left;
+    if (!b.width || x <= 2 || x >= bar.w - 2) return;
+    const edge = b.top + rim(bar, x), h = depth(bar, x);
+    if (h < 1.5 || e.clientY < edge - h - 8 || e.clientY > edge + 5) return;
+    if (e.target.closest('a,button,select,textarea,dialog,[role="dialog"]')) return;
+    for (let n = e.target; n && n !== document.body; n = n.parentElement) {
+      if (getComputedStyle(n).position === 'fixed') return;
     }
-    before = p;
-  }, { passive: true });
+    for (let i = 1; i < bar.depth.length - 1; i++) {
+      const d = Math.abs(i * bar.step - x);
+      if (d < 10) bar.depth[i] *= .45 + .055 * d;
+    }
+    bar.dirty = true;
+    const vx = Math.max(-220, Math.min(220, dx * 6));
+    for (let i = 0; i < Math.min(7, h * .7) && bits.length < 120; i++) {
+      bits.push({x: e.clientX, y: edge - h, vx: vx + rand(-90, 90), vy: rand(-185, -20), r: rand(1, 2.4), life: rand(.45, .85)});
+    }
+  }, {passive: true});
 
-  window.addEventListener('resize', resize);
-  resize();
-  requestAnimationFrame(frame);
+  document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => {
+    resize();
+    document.querySelectorAll('#site-search, .card-media, .brand, .jx-dock-btn, .suggest').forEach(attach);
+    window.addEventListener('resize', resize);
+    requestAnimationFrame(frame);
+  }));
 })();

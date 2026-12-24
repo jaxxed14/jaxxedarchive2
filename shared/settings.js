@@ -308,14 +308,14 @@
     T + '.pl-embed { --pl-v1: var(--accent); --pl-v2: var(--accent); --pl-v5: var(--text); }',
     T + '.pl-time, ' + T + '.pl-wd { color: var(--text); }',
     T + '.pl-mer, ' + T + '.pl-date { color: var(--muted); }',
-    T + '#jx-snow { filter: brightness(.65) sepia(1) saturate(5) hue-rotate(var(--jx-snow-turn, 0deg)); }',
+    T + '#jx-snow, ' + T + '.jx-drift { filter: brightness(.65) sepia(1) saturate(5) hue-rotate(var(--jx-snow-turn, 0deg)); }',
     /* rainbow: every letter of the greeting gets its own colour, and the logo turns with it */
     'html[data-jx-theme="rainbow"] .welcome .ch { color: hsl(calc(var(--jx-hue, 0) + var(--i) * 40), 90%, 68%); }',
     'html[data-jx-theme="rainbow"] .brand img { filter: hue-rotate(calc((var(--jx-hue, 276) - 276) * 1deg)); }',
     'html.jx-font body, html.jx-font .welcome, html.jx-font .pl-embed, html.jx-font .aiinfo-root { font-family: var(--jx-font); }',
 
     /* switches */
-    'html.jx-no-snow #jx-snow, html.jx-no-snow #jx-pile, html.jx-no-count .online, html.jx-no-clock .clock { display: none; }',
+    'html.jx-no-snow #jx-snow, html.jx-no-snow .jx-drift, html.jx-no-count .online, html.jx-no-clock .clock { display: none; }',
     'html.jx-no-count .clock { margin-top: 5px; }',
     'html.jx-no-seconds .pl-colon-s, html.jx-no-seconds .pl-sec { display: none; }',
     'html.jx-still *, html.jx-still *::before, html.jx-still *::after { animation: none !important; transition: none !important; }',
