@@ -53,6 +53,10 @@
     display: flex; align-items: center; gap: 10px;
     font-size: 19px; font-weight: 500; color: var(--text); text-decoration: none;
   }
+  .holiday-lights { position: absolute; top: 0; left: 0; pointer-events: none; mask-image: linear-gradient(90deg, transparent 148px, #000 205px); }
+  .holiday-tree { display: block; pointer-events: none; margin: 14px auto 0; }
+  body .suggest-wrap { padding-bottom: 28px; }
+  @media (max-width: 560px) { .holiday-tree { width: 146px; height: auto; } }
   .brand img { width: 28px; height: 28px; display: block; }
 
   /* ───────────────────────── hero ───────────────────────── */
@@ -369,10 +373,35 @@
 <script src="../shared/cursors.js?v=purple-rank-1"></script>
 <script src="../shared/account.js?v=purple-rank-1"></script>
 
-<a class="brand" href="./"><img src="../favicon.gif" alt=""><span>jaxxed</span></a>
+<a class="brand" href="./"><img src="../favicon.gif" alt=""><span>jaxxed</span><svg aria-hidden="true" viewBox="0 0 30 23" width="25" height="20">
+  <path fill="#4f9771" d="M14 16Q8 8 0 9q4 3 2 7 6-1 8 4zM16 15Q13 6 22 0q0 5 7 5-5 3-4 8-5-2-9 2"/>
+  <g fill="#ec625f"><circle cx="13" cy="13" r="3.3"/><circle cx="19" cy="14" r="3.3"/><circle cx="15" cy="18.5" r="3.3"/></g>
+</svg></a>
 
 <header class="hero">
   <div class="hero-bg" aria-hidden="true"></div>
+  <svg class="holiday-lights" width="100%" height="42" aria-hidden="true">
+    <defs>
+      <radialGradient id="bulb-halo"><stop stop-color="currentColor" stop-opacity=".35"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+      <g id="bulb">
+        <path d="M-2 0h4v5h-4z" fill="#466057"/>
+        <ellipse cy="8" rx="3.1" ry="5.2" fill="currentColor"/>
+        <ellipse cy="7" cx="-.8" rx="1" ry="2.6" fill="#fff" opacity=".74"/>
+      </g>
+      <pattern id="holiday-strand" width="288" height="42" patternUnits="userSpaceOnUse">
+        <path d="M0 0Q144 40 288 0" stroke="#38554d" stroke-width="1.6" fill="none"/>
+        <g color="#f78377" transform="translate(18 5) rotate(-13)"><circle cy="8" r="15" fill="url(#bulb-halo)"/><use href="#bulb"/></g>
+        <g color="#ffd382" transform="translate(54 12) rotate(-9)"><circle cy="8" r="15" fill="url(#bulb-halo)"/><use href="#bulb"/></g>
+        <g color="#65c8ae" transform="translate(90 17) rotate(-5)"><circle cy="8" r="15" fill="url(#bulb-halo)"/><use href="#bulb"/></g>
+        <g color="#ffc774" transform="translate(126 20) rotate(-2)"><circle cy="8" r="15" fill="url(#bulb-halo)"/><use href="#bulb"/></g>
+        <g color="#92bcff" transform="translate(162 20) rotate(2)"><circle cy="8" r="15" fill="url(#bulb-halo)"/><use href="#bulb"/></g>
+        <g color="#f78d85" transform="translate(198 17) rotate(5)"><circle cy="8" r="15" fill="url(#bulb-halo)"/><use href="#bulb"/></g>
+        <g color="#ffcf80" transform="translate(234 12) rotate(9)"><circle cy="8" r="15" fill="url(#bulb-halo)"/><use href="#bulb"/></g>
+        <g color="#69c3a4" transform="translate(270 5) rotate(13)"><circle cy="8" r="15" fill="url(#bulb-halo)"/><use href="#bulb"/></g>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#holiday-strand)"/>
+  </svg>
   <div class="hero-inner">
 
     <h1 class="welcome" aria-label="Welcome!">
@@ -1282,6 +1311,36 @@
     </span>
     <span class="suggest-btn">Submit <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></span>
   </a>
+  <svg class="holiday-tree" viewBox="0 0 206 134" width="180" height="117" aria-hidden="true">
+    <defs>
+      <linearGradient id="fir" x2=".8" y2="1">
+        <stop stop-color="#529a82"/><stop offset="1" stop-color="#14463f"/>
+      </linearGradient>
+      <g id="fir-tier">
+        <path d="M0 0Q-15 28-44 47q8 4 15 2l-5 6q13 2 22-2l-3 5q15 3 30 0l-3-5q9 4 22 2l-5-6q7 2 15-2Q15 28 0 0" fill="url(#fir)"/>
+        <path d="M-44 47q12-8 20-17l-2 6q6 0 13-7-8 13-20 13l2 3q-7 4-13 2M44 47q-11-7-19-16l2 6-8-2q6 7 13 8l-2 2q6 4 14 2" fill="#c6e4df"/>
+      </g>
+      <g id="parcel">
+        <rect x="-13" width="26" height="20" rx="2" fill="currentColor"/>
+        <path d="M-13 5h26v3h-26z" fill="#321c25" opacity=".23"/>
+        <rect x="-15" y="-1" width="30" height="6" rx="1.5" fill="currentColor"/>
+        <path d="M-2-1h4v21h-4z" fill="#ffe2a6"/>
+        <path d="M0-1Q-4-10-8-6T0-1Q4-10 8-6T0-1" fill="none" stroke="#ffe2a6" stroke-width="2"/>
+      </g>
+    </defs>
+    <ellipse cx="103" cy="121" rx="85" ry="6" fill="#e8fafb" opacity=".18"/>
+    <path d="M97 96h12v25H97z" fill="#965c41"/>
+    <use href="#fir-tier" transform="translate(103 50) scale(1.18 1)"/>
+    <use href="#fir-tier" transform="translate(103 32) scale(.91 .88)"/>
+    <use href="#fir-tier" transform="translate(103 12) scale(.64 .76)"/>
+    <path d="M85 43q14 12 36 9M78 66q20 14 51 6M68 91q29 14 68-1" fill="none" stroke="#f9cf83" stroke-width="1.5"/>
+    <path d="M103 2l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ffe295"/>
+    <g fill="#ff7168"><circle cx="104" cy="36" r="3"/><circle cx="88" cy="60" r="3.5"/><circle cx="118" cy="84" r="4"/><circle cx="85" cy="96" r="3"/></g>
+    <g fill="#ffe3a1"><circle cx="112" cy="58" r="3"/><circle cx="97" cy="85" r="3"/><circle cx="131" cy="98" r="2.5"/></g>
+    <use href="#parcel" x="62" y="101" color="#cf494e"/>
+    <use href="#parcel" transform="translate(81 110) scale(.7)" color="#ce903b"/>
+    <use href="#parcel" transform="translate(141 104) scale(.88)" color="#477799"/>
+  </svg>
 </div>
 
 <script>
@@ -1579,7 +1638,7 @@
 <!-- ===== End AI Info Button Embed ===== -->
 
 <!-- Falling and settled snow share the same theme filter. -->
-<script src="../shared/snow-pile.js?v=6"></script>
+<script src="../shared/snow-pile.js?v=7"></script>
 
 <script>
 /* Always open the newest copy of a page: a new address each visit skips the browser's saved (old) one. */
@@ -1675,22 +1734,33 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
   .jx-dock-items { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 4px; visibility: hidden; opacity: 0; transform: translateY(16px);
     transition: opacity .2s ease, transform .3s ease, visibility 0s linear .3s; }
   .jx-dock.open .jx-dock-items { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition: opacity .25s ease .08s, transform .35s cubic-bezier(.34, 1.56, .64, 1); }
-  .jx-dock .jx-gear, .jx-dock .jx-cl-btn, .jx-dock .jx-acct, .jx-dock .jx-admin, .jx-dock .jx-refresh { position: relative; inset: auto; width: 44px; height: 44px; }
+  .jx-dock .jx-shovel, .jx-dock .jx-gear, .jx-dock .jx-cl-btn, .jx-dock .jx-acct, .jx-dock .jx-admin, .jx-dock .jx-refresh { position: relative; inset: auto; width: 44px; height: 44px; }
   .jx-dock .aiinfo-root { position: relative; left: auto; bottom: auto; width: 44px; height: 44px; }
   .jx-dock .aiinfo-btn::before { animation: none; }
-  .jx-dock-btn, .jx-acct, .jx-admin, .jx-refresh { display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 50%; background: #272727; box-shadow: 0 0 0 1px #3d3d3d; color: var(--text, #f1f1f1); cursor: pointer;
+  .jx-dock-btn, .jx-acct, .jx-admin, .jx-shovel, .jx-refresh { display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 50%; background: #272727; box-shadow: 0 0 0 1px #3d3d3d; color: var(--text, #f1f1f1); cursor: pointer;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  html.jx-no-snow .jx-shovel, .jx-shovel[hidden] { display: none; }
+  html[data-jx-theme] .jx-shovel { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+  html .jx-dock .jx-shovel[aria-pressed="true"] { box-shadow: 0 0 0 2px #98dcff; color: #98dcff; }
+  .jx-dock.shoveling:not(.open) .jx-dock-btn::after {
+    content: "Shovel on"; position: absolute; left: 54px; white-space: nowrap;
+    padding: 5px 9px; font-size: 12px; background: var(--surface); border-radius: 12px; pointer-events: none;
+  }
+  @media (max-height: 500px) {
+    .jx-dock.open .jx-dock-items { max-height: calc(100dvh - 102px); overflow-y: auto; overflow-x: hidden; padding: 6px 4px; scrollbar-width: none; }
+    .jx-dock .aiinfo-root { flex: none; }
+  }
   .jx-dock-btn { position: relative; width: 44px; height: 44px; margin: 4px 0; pointer-events: auto; }
   .jx-dock-btn svg { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
   .jx-dock.open .jx-dock-btn svg { transform: rotate(45deg); }
   /* every button in here moves the same way: same hover, press, focus ring and click spin */
-  html .jx-dock :is(button.jx-dock-btn, button.jx-acct, button.jx-admin, button.jx-gear, button.jx-cl-btn, button.jx-refresh, button.aiinfo-btn) {
+  html .jx-dock :is(button.jx-dock-btn, button.jx-acct, button.jx-admin, button.jx-shovel, button.jx-gear, button.jx-cl-btn, button.jx-refresh, button.aiinfo-btn) {
     transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), filter .2s ease; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   @media (hover: hover) {
-    html .jx-dock :is(button.jx-dock-btn, button.jx-acct, button.jx-admin, button.jx-gear, button.jx-cl-btn, button.jx-refresh, button.aiinfo-btn):hover { filter: brightness(1.3); transform: scale(1.08) rotate(-8deg); }
+    html .jx-dock :is(button.jx-dock-btn, button.jx-acct, button.jx-admin, button.jx-shovel, button.jx-gear, button.jx-cl-btn, button.jx-refresh, button.aiinfo-btn):hover { filter: brightness(1.3); transform: scale(1.08) rotate(-8deg); }
   }
-  html .jx-dock :is(button.jx-dock-btn, button.jx-acct, button.jx-admin, button.jx-gear, button.jx-cl-btn, button.jx-refresh, button.aiinfo-btn):active { transform: scale(.9); }
-  html .jx-dock :is(button.jx-dock-btn, button.jx-acct, button.jx-admin, button.jx-gear, button.jx-cl-btn, button.jx-refresh, button.aiinfo-btn):focus-visible { outline: 2px solid var(--text, #f1f1f1); outline-offset: 2px; }
+  html .jx-dock :is(button.jx-dock-btn, button.jx-acct, button.jx-admin, button.jx-shovel, button.jx-gear, button.jx-cl-btn, button.jx-refresh, button.aiinfo-btn):active { transform: scale(.9); }
+  html .jx-dock :is(button.jx-dock-btn, button.jx-acct, button.jx-admin, button.jx-shovel, button.jx-gear, button.jx-cl-btn, button.jx-refresh, button.aiinfo-btn):focus-visible { outline: 2px solid var(--text, #f1f1f1); outline-offset: 2px; }
   .jx-dock .jx-spin svg { animation: aiinfo-spin .5s cubic-bezier(.34, 1.56, .64, 1); }
   html[data-jx-theme] .jx-dock-btn, html[data-jx-theme] .jx-acct, html[data-jx-theme] .jx-admin, html[data-jx-theme] .jx-refresh { background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--text); }
   .jx-admin[hidden] { display: none; }
@@ -1732,7 +1802,9 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
         } catch (e) { location.reload(); }
       }, 400);
     });
-    [admin, acct, document.querySelector('.jx-cl-btn'), document.querySelector('.jx-gear'), refresh, document.getElementById('aiinfo-root')]
+    var shovel = button('jx-shovel', 'Snow shovel', '<path d="M5 2h7v2a3.5 3.5 0 0 1-7 0zM8.5 8v7M2 15h13v5q-6.5 3-13 0z" transform="rotate(35 12 12) translate(3 0)"/>');
+    shovel.hidden = true; // enabled once the interactive snowbank is ready
+    [admin, acct, document.querySelector('.jx-cl-btn'), document.querySelector('.jx-gear'), shovel, refresh, document.getElementById('aiinfo-root')]
       .forEach(function (el) { if (el) items.appendChild(el); });
     dock.appendChild(bg); dock.appendChild(items); dock.appendChild(main);
     document.body.appendChild(dock);
@@ -1778,7 +1850,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
       set(!dock.classList.contains('open'));
     });
     acct.addEventListener('click', function () { set(false); if (window.JXAccount) JXAccount.open(); });
-    items.addEventListener('click', function (e) { if (e.target.closest('.jx-gear, .jx-cl-btn')) set(false); });
+    items.addEventListener('click', function (e) { if (e.target.closest('.jx-gear, .jx-cl-btn, .jx-shovel')) set(false); });
     document.addEventListener('click', function (e) { if (dock.classList.contains('open') && !dock.contains(e.target) && e.target.closest && !e.target.closest('.aiinfo-pop')) set(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dock.classList.contains('open')) set(false); });
   }

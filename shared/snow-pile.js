@@ -6,7 +6,7 @@
   const off = () => document.documentElement.classList.contains('jx-no-snow');
   const rand = (a, b) => a + Math.random() * (b - a);
   const flakes = [], bits = [], falling = [], surfaces = [];
-  const MAX_RADIUS = 15;
+  const MAX_RADIUS = 15, GRAVITY = 700;
   const search = document.getElementById('site-search');
   let visible = [];
   let bar, width, height, dpr, last = 0;
@@ -26,8 +26,8 @@
   // Keep a shallow, fixed strip below the menu. Its height samples are reused
   // regardless of how many flakes have landed or how long the page stays open.
   const bank = {
-    canvas: layer(document.body, 'position:fixed;bottom:-4px;left:-8px;z-index:2147483000'),
-    max: 16, base: 18, radius: 0, nextPaint: 0
+    canvas: layer(document.body, 'position:fixed;bottom:-4px;left:-8px;z-index:99998'),
+    max: 16, base: 54, radius: 0, nextPaint: 0
   };
   bank.canvas.className = 'jx-drift';
 
@@ -78,7 +78,14 @@
     height = innerHeight;
     size(sky, width, height);
     // Pad the ends so the bank meets both sides of the viewport.
+    release();
+    const oldWidth = bank.w ? bank.w - 16 : width;
+    const resting = parked.splice(0);
     profile(bank, width + 16);
+    for (const ball of resting) {
+      ball.x = 8 + (ball.x - 8) * width / oldWidth;
+      park(ball);
+    }
     const count = Math.max(22, Math.min(120, Math.round(width * height / 14500)));
     while (flakes.length < count) {
       const f = {};
@@ -126,7 +133,7 @@
     if (!s.depth) {
       s.depth = new Float32Array(n + 1);
       if (s === bank) {
-        for (let i = 1; i < n; i++) s.depth[i] = rand(1, 2);
+        for (let i = 1; i < n; i++) s.depth[i] = rand(4, 7);
       } else if (s.rollable) {
         for (let i = 1; i < n; i++) s.depth[i] = s === bar ? rand(4, 7) : rand(2, 4);
       }
@@ -191,6 +198,7 @@
     shade.addColorStop(1, '#bcbcbc');
     g.fillStyle = shade;
     g.fill();
+    if (s === bank) paintBankBalls(g);
     if (s.ball) drawBall(g, s.ball, base + ballY(s));
     s.dirty = false;
   }
@@ -300,6 +308,205 @@
     g.restore();
   }
 
+  function gather(s, ball, start, end, padding) {
+    const from = Math.max(1, Math.floor((Math.min(start, end) - padding) / s.step));
+    const to = Math.min(s.depth.length - 2, Math.ceil((Math.max(start, end) + padding) / s.step));
+    let volume = ball.r ** 3;
+    for (let i = from; i <= to; i++) {
+      const take = depth(s, i * s.step) * .72;
+      s.depth[i] -= take;
+      volume += take * s.step * 1.6;
+    }
+    ball.r = Math.min(MAX_RADIUS, Math.cbrt(volume));
+    s.dirty = true;
+  }
+
+  // The bottom strip is the only surface that captures a pointer. Parked
+  // balls share its cached canvas, including the theme filter and snow switch.
+  const parked = [];
+  let grip = null, shovel = false, shovelButton, previousX = null;
+  const strip = bank.canvas;
+  strip.style.pointerEvents = 'auto';
+  strip.style.touchAction = 'none';
+  strip.style.userSelect = 'none';
+  strip.style.cursor = 'grab';
+
+  function paintBankBalls(g) {
+    // Keep the transparent part of the canvas click-through above the bank.
+    const top = bank.base - bank.max;
+    const edge = ['0px ' + top + 'px'];
+    parked.sort((a, b) => a.x - b.x);
+    for (const ball of parked) {
+      const y = bank.base - depth(bank, ball.x) - ball.r + 1;
+      const left = ball.x - ball.r - 2, right = ball.x + ball.r + 2;
+      const high = Math.min(top, y - ball.r - 3);
+      edge.push(left + 'px ' + top + 'px', left + 'px ' + high + 'px',
+        right + 'px ' + high + 'px', right + 'px ' + top + 'px');
+      drawBall(g, ball, y);
+    }
+    strip.style.clipPath = 'polygon(' + edge.join(',') + ',100% ' + top + 'px,100% 100%,0 100%)';
+  }
+
+  function onBank(x) {
+    return parked.find(ball => Math.abs(ball.x - x) <= ball.r + 4);
+  }
+
+  function pack(x) {
+    const ball = {x, r: 0, angle: 0, outline: packedSnow()};
+    gather(bank, ball, x, x, 18);
+    return ball.r >= 2 ? ball : null;
+  }
+
+  function park(ball) {
+    ball.x = Math.max(8 + ball.r, Math.min(bank.w - 8 - ball.r, ball.x));
+    for (let i = parked.length - 1; i >= 0; i--) {
+      const other = parked[i];
+      if (Math.abs(ball.x - other.x) > other.r + ball.r + 5) continue;
+      ball.r = Math.min(MAX_RADIUS, Math.cbrt(ball.r ** 3 + other.r ** 3));
+      parked.splice(i, 1);
+    }
+    if (parked.length >= 6) {
+      const old = parked.shift();
+      deposit(bank, old.x, old.r * 2, old.r);
+    }
+    parked.push(ball);
+    bank.dirty = true;
+    bank.nextPaint = 0;
+  }
+
+  function roll(ball, x) {
+    const start = ball.x;
+    x = Math.max(8, Math.min(bank.w - 8, x));
+    gather(bank, ball, start, x, 6);
+    ball.x = x;
+    ball.angle += (x - start) / ball.r;
+    bank.nextPaint = 0;
+  }
+
+  function scoop(x, dx) {
+    const ball = onBank(x);
+    if (ball) {
+      parked.splice(parked.indexOf(ball), 1);
+      burst({...ball, x: ball.x - 8, y: height - ball.r, source: bank, vx: dx * 6});
+    }
+    const kick = Math.max(-230, Math.min(230, dx * 9));
+    const first = Math.max(1, Math.floor((x - 25) / bank.step));
+    for (let i = first; i < bank.depth.length - 1 && i * bank.step < x + 25; i++) {
+      const d = (i * bank.step - x) / 25;
+      if (Math.abs(d) >= 1) continue;
+      const cut = bank.depth[i] * (1 - d * d);
+      bank.depth[i] -= cut;
+      if (cut < .35 || bits.length >= 180) continue;
+      bits.push({source: bank, x: i * bank.step - 8, y: height - cut,
+        vx: kick + d * 100 + rand(-50, 50), vy: rand(-330, -160),
+        r: rand(1, 2.8), amount: cut * bank.step});
+    }
+    bank.dirty = true;
+    bank.nextPaint = 0;
+  }
+
+  function moveGrip(e) {
+    const x = e.clientX + 8, ball = grip.ball;
+    if (!ball) {
+      if (e.clientY >= height - 40) scoop(x, x - grip.x);
+    } else {
+      if (e.clientY >= height - 18) roll(ball, x);
+      else ball.x = x;
+      const t = e.timeStamp;
+      grip.trail.push({x, y: e.clientY, t});
+      while (grip.trail.length > 2 && t - grip.trail[0].t > 100) grip.trail.shift();
+    }
+    grip.x = x;
+    grip.y = e.clientY;
+  }
+
+  function release(e) {
+    if (!grip || (e && grip.id !== e.pointerId)) return;
+    const {id, ball, trail} = grip;
+    grip = null;
+    previousX = null;
+    if (strip.hasPointerCapture(id)) strip.releasePointerCapture(id);
+    if (!ball) return;
+    strip.style.cursor = 'grab';
+    if (!e || e.type !== 'pointerup' || e.clientY >= height - 18) {
+      park(ball);
+      return;
+    }
+    const first = trail[0], last = trail[trail.length - 1];
+    const dt = Math.max(16, e.timeStamp - first.t);
+    const speed = e.timeStamp - last.t > 90 ? 0 : 1000 / dt;
+    // Limit the speed of a quick flick without changing its direction.
+    const vx = (e.clientX + 8 - first.x) * speed, vy = (e.clientY - first.y) * speed;
+    const limit = Math.min(850, Math.sqrt(2 * GRAVITY * Math.max(60, e.clientY - 2 * ball.r)) * .92);
+    const scale = limit / Math.max(limit, Math.hypot(vx, vy));
+    falling.push({...ball, source: bank, x: e.clientX, y: e.clientY - ball.r,
+      vx: vx * scale, vy: vy * scale});
+  }
+
+  strip.addEventListener('pointerdown', e => {
+    if (off() || grip || !e.isPrimary || e.button !== 0) return;
+    const x = e.clientX + 8;
+    const ball = shovel ? null : onBank(x) || pack(x);
+    if (!ball && !shovel) return;
+    e.preventDefault();
+    strip.setPointerCapture(e.pointerId);
+    if (ball) {
+      if (parked.includes(ball)) parked.splice(parked.indexOf(ball), 1);
+      strip.style.cursor = 'grabbing';
+      bank.dirty = true;
+      bank.nextPaint = 0;
+    }
+    grip = {id: e.pointerId, ball, x, y: e.clientY, trail: []};
+    moveGrip(e);
+  });
+  strip.addEventListener('pointermove', e => {
+    if (off() || !e.isPrimary) return;
+    if (grip) {
+      if (grip.id === e.pointerId) moveGrip(e);
+      return;
+    }
+    const x = e.clientX + 8, dx = previousX === null ? 0 : x - previousX;
+    previousX = x;
+    if (!dx || e.buttons || e.pointerType === 'touch') return;
+    if (shovel) return scoop(x, dx);
+    if (e.clientY < height - 12 || Math.abs(dx) > 75) return;
+    const ball = onBank(x) || onBank(x - dx);
+    if (ball) {
+      if ((ball.x - x + dx) * dx < 0) return;
+      parked.splice(parked.indexOf(ball), 1);
+      roll(ball, x + Math.sign(dx) * (ball.r + 1));
+      park(ball);
+    } else if (e.clientY >= height - depth(bank, x) - 3) {
+      const fresh = pack(x);
+      if (fresh) park(fresh);
+    }
+  });
+  strip.addEventListener('pointerleave', () => { previousX = null; });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) strip.addEventListener(type, release);
+  window.addEventListener('blur', () => release());
+
+  function setShovel(active) {
+    release();
+    shovel = active;
+    shovelButton.setAttribute('aria-pressed', String(active));
+    shovelButton.closest('.jx-dock').classList.toggle('shoveling', active);
+    strip.title = active ? 'Sweep to shovel snow · Esc to put away' : 'Drag along the snow to roll, then lift and flick to throw';
+    strip.style.cursor = active ? 'url("data:image/svg+xml,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><g transform="rotate(38 18 18)" stroke="#182c39" stroke-width="1.4"><path fill="#daae76" d="M16 8h4v17h-4z"/><path fill="#e95649" d="M11 1h14v4q-7 11-14 0z"/><path fill="#add6e9" d="M7 21h22v10q-11 7-22 0z"/><path stroke="#6792ab" d="M12 23v7m6-7v9m6-9v7"/></g></svg>') + '") 8 29, crosshair' : 'grab';
+  }
+
+  function initShovel() {
+    shovelButton = document.querySelector('.jx-shovel');
+    if (!shovelButton) return;
+    shovelButton.hidden = false;
+    setShovel(false);
+    shovelButton.addEventListener('click', () => setShovel(!shovel));
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') setShovel(false);
+    });
+    window.addEventListener('jx-settings', () => { if (off()) setShovel(false); });
+  }
+
   // Only a sideways sweep against the trailing face can move a ball. No
   // capture or held state: leaving it alone or moving away leaves it in place.
   function push(s, x, y, dx) {
@@ -320,15 +527,7 @@
     // Sweep through all crossed columns, even when pointer events are far apart.
     const start = ball.x;
     const end = Math.max(0, Math.min(s.w, x + dir * (ball.r + 4)));
-    const from = Math.max(1, Math.floor((Math.min(start, end) - 4) / s.step));
-    const to = Math.min(s.depth.length - 2, Math.ceil((Math.max(start, end) + 4) / s.step));
-    let volume = ball.r ** 3;
-    for (let i = from; i <= to; i++) {
-      const take = depth(s, i * s.step) * .72;
-      s.depth[i] -= take;
-      volume += take * s.step * 1.6;
-    }
-    ball.r = Math.min(MAX_RADIUS, Math.cbrt(volume));
+    gather(s, ball, start, end, 4);
     ball.x = Math.max(ball.r, Math.min(s.w - ball.r, x + dir * (ball.r + 3)));
     ball.angle += (ball.x - start) / Math.max(1, ball.r);
     s.dirty = true;
@@ -419,6 +618,11 @@
       else streak(f, vx, f.alpha);
     }
     fall(dt);
+    if (grip?.ball) {
+      const ball = grip.ball;
+      const y = grip.y >= height - 18 ? height - depth(bank, ball.x) : grip.y;
+      drawBall(ctx, {...ball, x: ball.x - 8}, y - ball.r);
+    }
     // Batch bursts into a single redraw. Idle or full banks need no painting.
     if (bank.dirty && now >= bank.nextPaint) {
       paint(bank);
@@ -445,12 +649,13 @@
   function fall(dt) {
     for (let i = falling.length - 1; i >= 0; i--) {
       const ball = falling[i], py = ball.y;
-      ball.vy += 700 * dt;
+      ball.vy += GRAVITY * dt;
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
       ball.angle += ball.vx * dt / ball.r;
       if (!land(ball, py, ball.r)) {
-        if (ball.x - ball.r <= 0 || ball.x + ball.r >= width || ball.y + ball.r >= height) {
+        if (ball.x - ball.r <= 0 || ball.x + ball.r >= width || ball.y + ball.r >= height ||
+            (ball.source === bank && ball.y <= ball.r)) {
           // Break at the boundary while the inward spray is still visible.
           burst(ball);
         } else {
@@ -463,7 +668,7 @@
 
     for (let i = bits.length - 1; i >= 0; i--) {
       const p = bits[i], py = p.y;
-      p.vy += 700 * dt;
+      p.vy += GRAVITY * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.x < -12 || p.x > width + 12 || (p.vy > 0 && land(p, py)) || p.y > height + 12) {
@@ -481,7 +686,7 @@
     const dx = before ? e.clientX - before.x : 0;
     const dy = before ? e.clientY - before.y : 0;
     before = {x: e.clientX, y: e.clientY};
-    if (off() || (!dx && !dy) || e.target.closest('dialog,[role="dialog"],.aiinfo-panel,.jx-panel')) return;
+    if (off() || grip || e.target === strip || (!dx && !dy) || e.target.closest('dialog,[role="dialog"],.aiinfo-panel,.jx-panel')) return;
     const dock = e.target.closest('.jx-dock');
     for (let i = visible.length - 1; i >= 0; i--) {
       const s = visible[i], b = s.box;
@@ -500,6 +705,7 @@
 
   document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => {
     resize();
+    initShovel();
     const targets = '#site-search, .card-media, .suggest, .jx-dock-btn, .jx-dock-items > button, .jx-dock .aiinfo-btn';
     document.querySelectorAll(targets).forEach(attach);
     window.addEventListener('resize', resize);
