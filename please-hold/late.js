@@ -129,13 +129,19 @@
     playing.forEach(s=>s.stop());playing=[];
     setTimeout(()=>{
       if(!box.isConnected)return;
+      // No lunge: it is just there, sitting still, and the whole picture will not stop shaking.
       const face=new Image();face.src='late.svg';face.alt='';
-      const words=document.createElement('p');words.textContent=pick(['BEHIND YOU','IT HEARD YOU','DONT LOOK','WHY DID YOU HANG UP']);
-      box.append(face,words);box.classList.add('now');
+      const ghost=face.cloneNode();ghost.className='ghost';
+      const grain=document.createElement('div');grain.className='grain';
+      const words=document.createElement('p');words.textContent=pick(['you weren\u2019t supposed to get that wrong.',
+        'he was on the line the whole time.','it remembers your number now.','there was never anyone to call.']);
+      box.append(face,ghost,grain,words);box.classList.add('now');
       if(sound)yell();
       if(!reduced.matches){
-        face.animate([{transform:'scale(.15)'},{transform:'scale(1.05)',offset:.08},{transform:'scale(1.4)'}],{duration:2600,fill:'forwards'});
-        box.animate([0,-22,18,-14,20,-10,12,0].map(x=>({translate:x+'px '+(-x/2)+'px'})),{duration:420,iterations:3});
+        shake(face,18,55,4);
+        shake(ghost,40,110,7);
+        grain.animate(Array.from({length:30},()=>({translate:between(-60,60)+'px '+between(-60,60)+'px'})),
+          {duration:2600,easing:'steps(1,end)',fill:'forwards'});
       }
     },HIT*1000);
     setTimeout(()=>{
@@ -144,6 +150,15 @@
       if(out){box.replaceChildren();setTimeout(()=>{box.remove();document.documentElement.classList.remove('late-scared')},1500)}
       done(out);
     },HIT*1000+2600);
+  }
+  // A hard tremble that gets worse: a new position about every 30ms, from `from` to `to` pixels out.
+  function shake(el,from,to,turn){
+    const n=85;
+    el.animate(Array.from({length:n},(_,i)=>{
+      const far=from+(to-from)*i/n;
+      return {translate:between(-far,far)+'px '+between(-far,far)+'px',rotate:between(-turn,turn)+'deg',
+        scale:String(.92+i/n*.14)};
+    }),{duration:2600,easing:'steps(1,end)',fill:'forwards'});
   }
   // Seconds of quiet before it appears.
   const HIT=1.6;
