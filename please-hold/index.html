@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffda32">
 <title>Please Hold! · Jaxxed Archive</title>
 <link rel="icon" href="boss.svg">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="switchboard"><header><span class="brand"><i></i> COOP TELECOM</span><button id="pause" hidden>Ⅱ Pause</button><button id="sound" aria-pressed="true">Sound: on</button></header>
@@ -25,8 +25,17 @@
 <div class="box machine">
 <div class="line"><strong>PLEASE HOLD!</strong><span id="call"></span></div>
 <div id="track"></div>
-<div class="lcd"><div id="mode"></div><div id="digits"></div><div id="time"><div></div></div></div>
-<div class="keys" id="keys"></div>
+<section id="brief" hidden aria-labelledby="goal">
+  <div class="eyebrow" id="introTag"></div>
+  <h2 id="goal"></h2>
+  <div class="step"><b>1</b><span id="watch"></span></div>
+  <div class="step"><b>2</b><span id="do"></span></div>
+  <div class="example"><span id="exampleLabel"></span><strong id="example"></strong></div>
+  <button id="ready" class="action"></button>
+  <button id="leave">End shift</button>
+</section>
+<div id="console"><div class="lcd"><div id="mode"></div><div id="digits"></div><div id="time"><div></div></div></div>
+<div id="hint"></div><div class="keys" id="keys"></div></div>
 <div class="line base"><span>MODEL PH–12</span><span class="vents"></span><span id="misses"></span></div>
 <div id="night" hidden>POWER CUT<span>Still on the clock.</span></div>
 <div id="ad" hidden></div>
@@ -60,6 +69,6 @@ b.addEventListener('click',function(){
 })();
 </script>
 
-<script src="game.js?v=2"></script>
+<script src="game.js?v=4"></script>
 <script src="../shared/lock.js" data-name="Please Hold!"></script>
 </body></html>
