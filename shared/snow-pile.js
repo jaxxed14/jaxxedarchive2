@@ -23,6 +23,14 @@
   const ctx = sky.getContext('2d');
   if (!ctx) return sky.remove();
 
+  // Keep a shallow, fixed strip below the menu. Its height samples are reused
+  // regardless of how many flakes have landed or how long the page stays open.
+  const bank = {
+    canvas: layer(document.body, 'position:fixed;bottom:-4px;left:-8px;z-index:2147483000'),
+    max: 16, base: 18, radius: 0, nextPaint: 0
+  };
+  bank.canvas.className = 'jx-drift';
+
   function size(c, w, h) {
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
@@ -69,6 +77,8 @@
     width = document.documentElement.clientWidth;
     height = innerHeight;
     size(sky, width, height);
+    // Pad the ends so the bank meets both sides of the viewport.
+    profile(bank, width + 16);
     const count = Math.max(22, Math.min(120, Math.round(width * height / 14500)));
     while (flakes.length < count) {
       const f = {};
@@ -87,9 +97,12 @@
       const u = (i * s.step - x) / radius;
       if (Math.abs(u) >= 1) continue;
       const rise = (1 - u * u) ** 2 * amount * rand(.83, 1.17);
-      s.depth[i] = Math.min(s.max, s.depth[i] + rise * (1 - s.depth[i] / s.max));
+      const limit = s === bank ? bank.limits[i] : s.max;
+      if (s.depth[i] >= limit) continue;
+      const next = s.depth[i] + rise * (1 - s.depth[i] / limit);
+      s.depth[i] = limit - next < .05 ? limit : next;
+      s.dirty = true;
     }
-    s.dirty = true;
   }
 
   function fit(s) {
@@ -101,17 +114,23 @@
     s.canvas.style.left = (inset ? el.offsetLeft : 0) + 'px';
     s.base = s.max + 2 + (s.rollable ? MAX_RADIUS * 2 : 0);
     s.canvas.style.top = ((inset ? el.offsetTop : 0) - s.base) + 'px';
+    profile(s, w);
+  }
+
+  function profile(s, w) {
     size(s.canvas, w, s.base + s.radius + 4);
     if (s.ball) s.ball.x = Math.max(s.ball.r, Math.min(w - s.ball.r, s.ball.x * w / s.w));
     s.w = w;
-    const n = Math.max(4, Math.round(w / 3));
+    const n = Math.max(4, Math.round(w / (s === bank ? 4 : 3)));
     s.step = w / n;
     if (!s.depth) {
       s.depth = new Float32Array(n + 1);
-      if (s.rollable) {
+      if (s === bank) {
+        for (let i = 1; i < n; i++) s.depth[i] = rand(1, 2);
+      } else if (s.rollable) {
         for (let i = 1; i < n; i++) s.depth[i] = s === bar ? rand(4, 7) : rand(2, 4);
       }
-      const patches = Math.max(1, Math.round(w / rand(55, 150)));
+      const patches = s === bank ? 0 : Math.max(1, Math.round(w / rand(55, 150)));
       for (let i = 0; i < patches; i++) {
         const x = rand(.1, .9) * w;
         deposit(s, x, rand(13, 36), rand(1.5, 4));
@@ -120,6 +139,14 @@
     } else if (s.depth.length !== n + 1) {
       const old = s.depth;
       s.depth = Float32Array.from({length: n + 1}, (_, i) => old[Math.round(i / n * (old.length - 1))]);
+    }
+    if (s === bank) {
+      // Vary the ceiling so a full bank still has soft, uneven ridges.
+      bank.limits = Float32Array.from(s.depth, (_, i) => {
+        const x = i * s.step;
+        return bank.max - 4 + 2 * Math.sin(x / 43) + 1.3 * Math.sin(x / 17) + .6 * Math.sin(x / 6);
+      });
+      for (let i = 0; i <= n; i++) s.depth[i] = Math.min(s.depth[i], bank.limits[i]);
     }
     paint(s);
   }
@@ -158,7 +185,7 @@
         start = -1;
       }
     }
-    const shade = g.createLinearGradient(0, base - 4, 0, base + 2);
+    const shade = g.createLinearGradient(0, base - (s === bank ? 10 : 4), 0, base + 2);
     shade.addColorStop(0, '#fafafa');
     shade.addColorStop(.62, '#ededed');
     shade.addColorStop(1, '#bcbcbc');
@@ -236,28 +263,40 @@
     return rim(s, x) - depth(s, x) - r + .6;
   }
 
+  // Form a slightly lumpy outline once per ball. The same outline rotates
+  // and grows with it, avoiding frame-to-frame noise.
+  function packedSnow() {
+    const path = new Path2D();
+    const points = Array.from({length: 18}, (_, i) => {
+      const a = i * Math.PI / 9;
+      const r = 1 + .065 * Math.sin(3 * a) + rand(-.115, .115);
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    });
+    for (let i = 0; i <= points.length; i++) {
+      const [x, y] = points[i % points.length];
+      const [nx, ny] = points[(i + 1) % points.length];
+      const mx = (x + nx) / 2, my = (y + ny) / 2;
+      if (i === 0) path.moveTo(mx, my);
+      else path.quadraticCurveTo(x, y, mx, my);
+    }
+    path.closePath();
+    return path;
+  }
+
   function drawBall(g, ball, y) {
     const {x, r, angle} = ball;
     g.save();
     g.globalAlpha = 1;
     g.translate(x, y);
-    const shade = g.createRadialGradient(-r * .35, -r * .45, 0, 0, 0, r);
+    g.scale(r, r);
+    g.rotate(angle);
+    const light = -2.2 - angle;
+    const shade = g.createRadialGradient(.5 * Math.cos(light), .5 * Math.sin(light), 0, 0, 0, 1.1);
     shade.addColorStop(0, '#fff');
     shade.addColorStop(.65, '#f3f3f3');
     shade.addColorStop(1, '#bababa');
     g.fillStyle = shade;
-    g.beginPath();
-    g.arc(0, 0, r, 0, Math.PI * 2);
-    g.fill();
-    // Rotate a few ice grains while the light stays fixed.
-    g.rotate(angle);
-    for (let i = 0; i < 9; i++) {
-      g.rotate(2.4);
-      g.fillStyle = i % 2 ? '#ffffffbc' : '#93939360';
-      g.beginPath();
-      g.arc(r * (.25 + .06 * i), 0, r * .08, 0, Math.PI * 2);
-      g.fill();
-    }
+    g.fill(ball.outline);
     g.restore();
   }
 
@@ -275,7 +314,7 @@
       const runway = dir > 0 ? s.w - x : x;
       if (runway < MAX_RADIUS * 2 + 4 || x < 3 || x > s.w - 3 || depth(s, x) < .75 ||
           y < rim(s, x) - depth(s, x) - 5 || y > rim(s, x) + 4) return false;
-      ball = s.ball = {x, r: 0, angle: 0};
+      ball = s.ball = {x, r: 0, angle: 0, outline: packedSnow()};
     }
 
     // Sweep through all crossed columns, even when pointer events are far apart.
@@ -342,7 +381,22 @@
       }
       return true;
     }
-    return false;
+    // Catch flakes and loose pieces even if a fast frame crossed the whole
+    // bank. A ball bursts here, and its fragments can settle back on the bank.
+    if (f.x < 0 || f.x > width || f.y + radius < height - bank.max) return false;
+    const x = f.x + 8;
+    const surface = height - depth(bank, x);
+    if (f.y + radius < surface) return false;
+    if (radius) {
+      f.y = surface - radius;
+      burst(f, bank, x);
+    } else if (f.source) {
+      const spread = 5 + f.r * 2;
+      deposit(bank, x, spread, f.amount / spread);
+    } else {
+      deposit(bank, x, 10 + f.r * 5, 1.2 + f.r);
+    }
+    return true;
   }
 
   function frame(ms) {
@@ -365,6 +419,11 @@
       else streak(f, vx, f.alpha);
     }
     fall(dt);
+    // Batch bursts into a single redraw. Idle or full banks need no painting.
+    if (bank.dirty && now >= bank.nextPaint) {
+      paint(bank);
+      bank.nextPaint = now + .1;
+    }
     for (const s of visible) {
       if (s !== bar) {
         s.melt += dt;
@@ -407,7 +466,7 @@
       p.vy += 700 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      if (p.y > height + 12 || p.x < -12 || p.x > width + 12 || (p.vy > 0 && land(p, py))) {
+      if (p.x < -12 || p.x > width + 12 || (p.vy > 0 && land(p, py)) || p.y > height + 12) {
         bits.splice(i, 1);
       } else {
         streak(p, p.vx, .9);
