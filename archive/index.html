@@ -54,9 +54,21 @@
     font-size: 19px; font-weight: 500; color: var(--text); text-decoration: none;
   }
   .holiday-lights { position: absolute; top: 0; left: 0; pointer-events: none; mask-image: linear-gradient(90deg, transparent 148px, #000 205px); }
-  .holiday-tree { display: block; pointer-events: none; margin: 14px auto 0; }
-  body .suggest-wrap { padding-bottom: 28px; }
-  @media (max-width: 560px) { .holiday-tree { width: 146px; height: auto; } }
+  /* The bottom of the trunk sits behind the viewport snowbank. */
+  .holiday-tree {
+    --tree-height: clamp(106px, min(15vw, 27vh), 246px);
+    position: fixed; right: clamp(0px, 10vw - 150px, 64px); bottom: 0; z-index: 99997;
+    height: var(--tree-height); width: calc(var(--tree-height) * .76);
+    display: block; padding: 0; border: 0; background: transparent; touch-action: manipulation;
+    clip-path: polygon(50% 0, 61% 5%, 59% 16%, 75% 40%, 69% 41%, 84% 61%, 77% 62%,
+      95% 80%, 93% 100%, 6% 100%, 5% 80%, 23% 62%, 16% 61%, 31% 41%, 25% 40%, 41% 16%, 39% 5%);
+  }
+  .holiday-tree > svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+  .holiday-tree:disabled, html.jx-no-snow .holiday-tree { pointer-events: none; }
+  .holiday-tree:enabled { cursor: pointer; }
+  .holiday-tree:focus-visible > svg { filter: drop-shadow(0 0 3px #ffe695); }
+  .holiday-tree .boughs { transform-origin: 50% 100%; }
+  @media (max-width: 840px) { body .suggest-wrap { padding-bottom: 130px; } }
   .brand img { width: 28px; height: 28px; display: block; }
 
   /* ───────────────────────── hero ───────────────────────── */
@@ -1311,14 +1323,16 @@
     </span>
     <span class="suggest-btn">Submit <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></span>
   </a>
-  <svg class="holiday-tree" viewBox="0 0 206 134" width="180" height="117" aria-hidden="true">
+</div>
+
+<button type="button" class="holiday-tree" aria-label="Shake snow off the Christmas tree" disabled>
+  <svg viewBox="37 0 132 122" preserveAspectRatio="none" aria-hidden="true">
     <defs>
       <linearGradient id="fir" x2=".8" y2="1">
         <stop stop-color="#529a82"/><stop offset="1" stop-color="#14463f"/>
       </linearGradient>
       <g id="fir-tier">
         <path d="M0 0Q-15 28-44 47q8 4 15 2l-5 6q13 2 22-2l-3 5q15 3 30 0l-3-5q9 4 22 2l-5-6q7 2 15-2Q15 28 0 0" fill="url(#fir)"/>
-        <path d="M-44 47q12-8 20-17l-2 6q6 0 13-7-8 13-20 13l2 3q-7 4-13 2M44 47q-11-7-19-16l2 6-8-2q6 7 13 8l-2 2q6 4 14 2" fill="#c6e4df"/>
       </g>
       <g id="parcel">
         <rect x="-13" width="26" height="20" rx="2" fill="currentColor"/>
@@ -1328,20 +1342,22 @@
         <path d="M0-1Q-4-10-8-6T0-1Q4-10 8-6T0-1" fill="none" stroke="#ffe2a6" stroke-width="2"/>
       </g>
     </defs>
-    <ellipse cx="103" cy="121" rx="85" ry="6" fill="#e8fafb" opacity=".18"/>
-    <path d="M97 96h12v25H97z" fill="#965c41"/>
-    <use href="#fir-tier" transform="translate(103 50) scale(1.18 1)"/>
-    <use href="#fir-tier" transform="translate(103 32) scale(.91 .88)"/>
-    <use href="#fir-tier" transform="translate(103 12) scale(.64 .76)"/>
-    <path d="M85 43q14 12 36 9M78 66q20 14 51 6M68 91q29 14 68-1" fill="none" stroke="#f9cf83" stroke-width="1.5"/>
-    <path d="M103 2l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ffe295"/>
-    <g fill="#ff7168"><circle cx="104" cy="36" r="3"/><circle cx="88" cy="60" r="3.5"/><circle cx="118" cy="84" r="4"/><circle cx="85" cy="96" r="3"/></g>
-    <g fill="#ffe3a1"><circle cx="112" cy="58" r="3"/><circle cx="97" cy="85" r="3"/><circle cx="131" cy="98" r="2.5"/></g>
+    <g class="boughs">
+      <path d="M97 96h12v30H97z" fill="#965c41"/>
+      <use href="#fir-tier" transform="translate(103 50) scale(1.18 1)"/>
+      <use href="#fir-tier" transform="translate(103 32) scale(.91 .88)"/>
+      <use href="#fir-tier" transform="translate(103 12) scale(.64 .76)"/>
+      <path d="M85 43q14 12 36 9M78 66q20 14 51 6M68 91q29 14 68-1" fill="none" stroke="#f9cf83" stroke-width="1.5"/>
+      <path d="M103 2l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ffe295"/>
+      <g fill="#ff7168"><circle cx="104" cy="36" r="3"/><circle cx="88" cy="60" r="3.5"/><circle cx="118" cy="84" r="4"/><circle cx="85" cy="96" r="3"/></g>
+      <g fill="#ffe3a1"><circle cx="112" cy="58" r="3"/><circle cx="97" cy="85" r="3"/><circle cx="131" cy="98" r="2.5"/></g>
+      <g class="tree-snow" fill="#f6f6f6"/>
+    </g>
     <use href="#parcel" x="62" y="101" color="#cf494e"/>
     <use href="#parcel" transform="translate(81 110) scale(.7)" color="#ce903b"/>
     <use href="#parcel" transform="translate(141 104) scale(.88)" color="#477799"/>
   </svg>
-</div>
+</button>
 
 <script>
 (() => {
@@ -1638,7 +1654,7 @@
 <!-- ===== End AI Info Button Embed ===== -->
 
 <!-- Falling and settled snow share the same theme filter. -->
-<script src="../shared/snow-pile.js?v=8"></script>
+<script src="../shared/snow-pile.js?v=10"></script>
 
 <script>
 /* Always open the newest copy of a page: a new address each visit skips the browser's saved (old) one. */
@@ -1740,22 +1756,23 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
   .jx-dock-btn, .jx-acct, .jx-admin, .jx-refresh { display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 50%; background: #272727; box-shadow: 0 0 0 1px #3d3d3d; color: var(--text, #f1f1f1); cursor: pointer;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   .jx-snow-row { position: relative; }
+  .jx-shovel {
+    display: block; background: none; border: 0; padding: 0; cursor: grab; touch-action: none;
+    user-select: none; -webkit-touch-callout: none; border-radius: 6px;
+  }
   .jx-snow-row .jx-shovel {
-    position: absolute; left: 47px; top: 50%; transform: translateY(-50%); width: 34px; height: 36px;
-    background: none; border: 0; padding: 4px; cursor: grab; touch-action: none; border-radius: 6px;
+    position: absolute; left: 47px; top: 50%; transform: translateY(-50%); width: 34px; height: 36px; padding: 4px;
   }
-  .jx-shovel svg { display: block; width: 100%; height: 100%; transition: transform .18s ease; }
-  .jx-shovel:is(:hover,:focus-visible) svg { transform: translateY(-2px) rotate(-12deg) scale(1.12); }
-  html.jx-no-snow .jx-shovel, .jx-shoveling .jx-shovel { display: none; }
-  body.jx-shoveling, .jx-shoveling :is(.card, .card *, .suggest, .suggest *, .search input, .jx-drift) {
-    cursor: var(--shovel-cursor) !important;
+  .jx-shovel svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+  .jx-snow-row .jx-shovel svg { transform: rotate(38deg); transition: transform .18s ease; }
+  .jx-snow-row .jx-shovel:hover svg { transform: translateY(-2px) rotate(26deg) scale(1.12); }
+  html.jx-no-snow .jx-shovel { display: none; }
+  body > .jx-shovel {
+    position: fixed; left: 0; top: 0; z-index: 2147483001;
+    clip-path: polygon(25% 0, 75% 0, 75% 29%, 63% 35%, 63% 54%, 86% 54%, 86% 100%, 14% 100%, 14% 54%, 37% 54%, 37% 35%, 25% 29%);
+    filter: drop-shadow(0 2px 3px #0006);
   }
-  .jx-return-shovel {
-    position: absolute; left: 60px; bottom: 8px; pointer-events: auto; cursor: pointer;
-    white-space: nowrap; padding: 8px 12px; background: var(--surface); color: var(--text);
-    border: 1px solid var(--line); border-radius: 20px; font: inherit; font-size: 13px;
-  }
-  body:not(.jx-shoveling) .jx-return-shovel { display: none; }
+  body > .jx-shovel:active { cursor: grabbing; }
   @media (max-height: 500px) {
     .jx-dock.open .jx-dock-items { max-height: calc(100dvh - 102px); overflow-y: auto; overflow-x: hidden; padding: 6px 4px; scrollbar-width: none; }
     .jx-dock .aiinfo-root { flex: none; }
