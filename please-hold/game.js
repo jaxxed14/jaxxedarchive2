@@ -33,10 +33,21 @@ const shuffle=a=>{for(let j=a.length-1;j>0;j--){const k=rand(j+1);[a[j],a[k]]=[a
 const get=k=>{try{return localStorage.getItem('hold.'+k)}catch{return null}};
 function save(k,v){try{localStorage.setItem('hold.'+k,v)}catch{}}
 let sound=get('sound')!=='off',best=Number(get('best'))||0;
-const clips=Object.fromEntries(['ring','key','fail','pass','coo','bonk'].map(k=>[k,new Audio(k+'.mp3')]));
+const takes={coo:['coo','coo2','coo3'],bonk:['bonk','bonk2','bonk3']};
+const lastTake={};
+const clips=Object.fromEntries(['ring','key','fail','pass',...takes.coo,...takes.bonk].map(k=>[k,new Audio(k+'.mp3')]));
 function fx(k){
+  const id=takes[k]?pick(takes[k].filter(n=>n!==lastTake[k])):k;
+  const rate=k==='coo'?.93+Math.random()*.14:k==='bonk'||k==='key'?.9+Math.random()*.2:1;
+  if(k==='coo'){
+    if(lastTake[k])clips[lastTake[k]].pause();
+    Pigeon.talk(id,rate);
+  }
+  lastTake[k]=id;
   if(!sound)return;
-  const clip=clips[k];clip.volume=({key:.32,ring:.14,coo:.78,bonk:.6})[k]??.45;
+  const clip=clips[id];
+  clip.volume=({key:.32,ring:.14,coo:.68,coo2:.85,coo3:.83,bonk:.85,bonk2:.54,bonk3:.58})[id]??.45;
+  clip.preservesPitch=false;clip.playbackRate=rate;
   clip.currentTime=0;clip.play().catch(()=>{});
 }
 function audioLabel(){
@@ -80,22 +91,19 @@ const instructions=[
 function speak(text){
   $('hint').textContent=text;
   fx('coo');
-  for(const img of document.querySelectorAll('.bird img')){
-    if(img.getClientRects().length)motion(img,[0,-7,0,-4,0].map(y=>({translate:'0 '+y+'px'})),520);
-  }
 }
 let punches=0;
 function punch(bird){
   if(locked)return;
-  punches++;
-  fx('bonk');
-  const img=bird.querySelector('img');
-  img.getAnimations().forEach(a=>a.cancel());
-  motion(img,[{scale:'1'},{scale:'1.16 .77',rotate:'-12deg',translate:'6% 10%',offset:.18},
-    {scale:'.93 1.09',rotate:'9deg',offset:.42},{rotate:'-5deg',offset:.65},{rotate:'2deg',offset:.83},{scale:'1',rotate:'0deg'}],460);
-  const rect=bird.getBoundingClientRect();
-  const x=Math.max(56,Math.min(innerWidth-56,rect.left+rect.width*.44));
-  const y=rect.top+rect.height*.4;
+  const count=++punches;
+  Pigeon.strike(bird,count,(x,y,side)=>{
+    if(locked)return;
+    fx('bonk');
+    burst(x,y,side,count);
+  });
+}
+function burst(x,y,side,count){
+  x=Math.max(55,Math.min(innerWidth-55,x-side*44));
   function effect(text,cls,dx,dy){
     const el=document.createElement('span');
     el.className='hit '+cls;el.textContent=text;
@@ -106,7 +114,7 @@ function punch(bird){
       {opacity:0,translate:dx+'px '+dy+'px',rotate:cls?'12deg':'140deg'}],560);
     setTimeout(()=>el.remove(),570);
   }
-  effect(punches%5===0?'×'+punches+'!':pick(['BONK!','POW!','WHAP!']),'word',0,y<90?45:-42);
+  effect(count%5===0?'×'+count+'!':pick(['BONK!','POW!','WHAP!']),'word',0,y<90?68:-70);
   if(!reduced.matches)for(let i=0;i<7;i++){
     const angle=i*2*Math.PI/7;
     effect(i%2?'★':'🪶','',Math.cos(angle)*(55+rand(50)),Math.sin(angle)*72);
@@ -159,7 +167,6 @@ function round(intro=false){
   rise($('brief'));
   [...$('brief').children].forEach((el,i)=>rise(el,35+i*42));
   bounce(document.querySelector('#track .here'));
-  motion(document.querySelector('.boss img'),[{scale:'1.16',rotate:'-4deg'},{scale:'1',rotate:'0deg'}],400);
   $('ready').focus({preventScroll:true});
 }
 $('leave').onclick=home;

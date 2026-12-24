@@ -18,7 +18,7 @@ main{flex:1;display:grid;place-items:center;width:100%;padding:16px 20px}
 .box{border:4px solid var(--ink);border-radius:19px;box-shadow:7px 8px var(--ink);overflow:hidden;background:var(--paper);color:var(--ink)}
 #home{width:min(960px,100%);display:grid;grid-template-columns:1fr 1.08fr;transform:rotate(-1deg)}
 .poster{position:relative;grid-area:1/2;border-left:4px solid;overflow:hidden}
-.poster img,.boss img{width:100%;height:100%;object-fit:cover;display:block;position:absolute}
+.poster .caller,.boss .caller{width:100%;height:100%;object-fit:cover;display:block;position:absolute}
 .badge{position:absolute;bottom:6%;right:6%;transform:rotate(12deg);background:var(--mint);border:3px solid;padding:24px 13px;border-radius:50%;text-align:center;box-shadow:4px 4px;line-height:1.1}
 .badge b{font-size:20px}
 .intro{padding:clamp(26px,4vw,52px)}
@@ -52,7 +52,7 @@ aside{display:grid;gap:20px}
 h2{font-size:37px;line-height:1.05;margin:10px 0 5px}
 .order p{font-size:16px;margin:6px 0 0}
 .boss{background:var(--purple);transform:rotate(-2deg)}
-.boss img{position:relative;aspect-ratio:1.6;border-bottom:3px solid}
+.boss .caller{position:relative;aspect-ratio:1.6;border-bottom:3px solid}
 .boss span{display:block;padding:13px;font-weight:900;font-size:16px}
 .stats{font-size:12px}
 :is(#night,.night-copy),:is(#ad,.ad-copy){position:absolute;z-index:3}
@@ -76,7 +76,7 @@ h2{font-size:37px;line-height:1.05;margin:10px 0 5px}
  main{padding:8px 15px 20px}
  #home{display:flex;flex-direction:column;max-width:420px;transform:none}
  .poster{height:clamp(150px,31svh,280px);border:0;border-bottom:4px solid}
- .poster img{object-position:50% 34%}
+ .poster .caller{object-position:50% 34%}
  .badge{font-size:11px;right:4%;bottom:10%;padding:16px 10px}.badge b{font-size:15px}
  .intro{padding:21px 22px}h1{font-size:clamp(54px,15vw,72px);margin:13px 0}h1 br{display:none}h1 em{display:block}
  p{font-size:16px;margin:15px 0}.action{font-size:24px}small{margin-top:17px;font-size:11px}
@@ -130,7 +130,7 @@ header{padding-left:max(0px,calc(110px - (100vw - min(94vw,1150px))/2))}
 
 .leaving{pointer-events:none!important}
 @media(prefers-reduced-motion:no-preference){
- #home .poster img{animation:boss-in .55s cubic-bezier(.2,.78,.26,1)}
+ #home .poster .caller{animation:boss-in .55s cubic-bezier(.2,.78,.26,1)}
  .badge{animation:stamp .36s .24s backwards}
  .eyebrow i{animation:signal 1.8s ease-in-out infinite}
  #track b,.keys button,.action,#hint{transition:background-color .16s,color .16s,box-shadow .1s}
@@ -154,12 +154,12 @@ header{padding-left:max(0px,calc(110px - (100vw - min(94vw,1150px))/2))}
 }
 
 .bird,.bird:active{display:block;padding:0;box-shadow:none;overflow:hidden;cursor:pointer;transform:none;background:var(--sun);border:none;border-radius:0}
-.bird img{pointer-events:none}
+.bird .caller{pointer-events:none}
 .bird.poster{border-left:4px solid}
-.poster img{inset:0}
+.poster .caller{inset:0}
 .portrait{width:100%}
 .bird.avatar{border:2px solid;border-radius:50%;width:46px;height:46px;flex:none}
-.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar .caller{width:100%;height:100%;object-fit:cover;display:block}
 #speech,.feedback{display:flex;gap:9px;align-items:center}
 #speech{margin-top:9px}
 #hint{position:relative;flex:1;margin:0}
@@ -168,3 +168,39 @@ header{padding-left:max(0px,calc(110px - (100vw - min(94vw,1150px))/2))}
 .hit.word{z-index:63;font:900 26px Impact,'Arial Black',sans-serif;background:var(--red);color:var(--paper);border:3px solid var(--ink);border-radius:50%;padding:6px 13px;box-shadow:3px 3px var(--ink);rotate:-10deg}
 @media(max-width:760px){.bird.poster{border:0;border-bottom:4px solid}.keys button{height:clamp(42px,calc((100svh - 421px)/4),80px)}}
 @media(max-width:360px){#speech{gap:7px}#hint{font-size:15px}.bird.avatar{width:42px;height:42px}}
+
+.caller{pointer-events:none;display:block;overflow:hidden}
+.caller .head,.caller .recoil{transform-origin:372px 423px}
+.caller .receiver{transform-origin:565px 445px}
+.caller .eyes{transform-origin:332px 207px}
+.caller .face{transform-origin:350px 222px}
+.caller .wing{transform-origin:180px 590px}
+.caller .squint,.caller.struck .eyes{visibility:hidden}
+.caller.struck .squint{visibility:visible}
+.glove{position:fixed;z-index:60;pointer-events:none;overflow:visible;translate:-50% -32.558%;transform-origin:50% 32.558%;filter:drop-shadow(3px 6px 0 #201c2233)}
+.boss .callbar{display:flex;justify-content:space-between;align-items:center;background:var(--ink);color:var(--paper);font:900 14px monospace;text-transform:uppercase;padding:7px 10px}
+.callbar b{color:#ff797b}
+.boss .callbar span{font:inherit;padding:0}
+.callbar .meter{color:var(--mint);opacity:.4}
+.talking .meter{opacity:1}
+.talking #speech .bird{outline:3px solid #18a87b}
+@media(prefers-reduced-motion:no-preference){
+ .caller .head{animation:look 6.2s infinite ease-in-out}
+ .caller .face{animation:turn 6.2s infinite ease-in-out}
+ .caller .pupils{animation:glance 6.2s infinite}
+ .caller .eyes{animation:blink 4.6s infinite}
+ .caller .receiver{animation:listen 3.1s infinite ease-in-out}
+ .caller .wing{animation:fidget 4.8s ease-in-out infinite}
+ .talking .caller .head{animation:nod .43s infinite ease-in-out}
+ .talking .meter{animation:level .23s alternate infinite;transform-origin:center bottom}
+}
+@keyframes look{0%,100%{transform:rotate(0)}18%,41%{transform:translate(9px,4px) rotate(3deg)}48%,74%{transform:translate(-5px,-8px) rotate(-3deg)}79%{transform:translate(-10px,6px) rotate(-2deg)}}
+@keyframes turn{0%,100%{transform:none}18%,41%{transform:translateX(22px) scaleX(.96)}48%,74%{transform:translateX(-14px) scaleX(.94)}}
+@keyframes glance{0%,100%{transform:none}12%,37%{transform:translate(11px,5px)}40%,77%{transform:translate(-13px,-6px)}80%{transform:translate(-7px,9px)}}
+@keyframes blink{0%,29%,33%,77%,81%,85%,89%,100%{transform:scaleY(1)}31%,79%,87%{transform:scaleY(.04)}}
+@keyframes listen{50%{transform:translate(-4px,-7px) rotate(-2deg)}}
+@keyframes fidget{45%,58%{transform:rotate(-6deg) translateY(-15px)}}
+@keyframes nod{45%{transform:translate(-7px,11px) rotate(-2deg)}}
+@keyframes level{from{transform:scaleY(.4)}to{transform:scaleY(1)}}
+
+.glove{mask-image:linear-gradient(to bottom,#000 0%,#000 74%,transparent 100%)}

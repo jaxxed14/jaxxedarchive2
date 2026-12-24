@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffda32">
 <title>Please Hold! · Jaxxed Archive</title>
 <link rel="icon" href="boss.svg">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="switchboard"><header><span class="brand"><i></i> COOP TELECOM</span><button id="pause" hidden>Ⅱ Pause</button><button id="sound" aria-pressed="true">Sound: on</button></header>
@@ -42,7 +42,7 @@
 </div>
 <aside>
 <div class="order box"><span class="tag">CALL INSTRUCTIONS</span><h2 id="rule"></h2><p id="desc"></p></div>
-<div class="boss box"><button class="bird portrait" type="button" title="Punch the pigeon" aria-label="Punch the pigeon"><img src="boss.svg" alt=""></button><span id="remark"></span></div>
+<div class="boss box"><div class="callbar"><b>● LIVE</b><span>Instructor</span><span class="meter" aria-hidden="true">▂▅▇▃</span></div><button class="bird portrait" type="button" title="Punch the pigeon" aria-label="Punch the pigeon"><img src="boss.svg" alt=""></button><span id="remark"></span></div>
 <div class="line stats"><span id="best"></span><span id="elapsed"></span></div>
 </aside>
 </section>
@@ -69,6 +69,71 @@ b.addEventListener('click',function(){
 })();
 </script>
 
-<script src="game.js?v=5"></script>
+<template id="caller-art">
+<svg class="caller" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><circle cx="3" cy="3" r="2.4" fill="#291d24" opacity=".22"/></pattern>
+<path id="phone" d="M-65-212Q-97-213-102-181L-122-83Q-129-49-95-43L-63-38Q-45 10-61 69L-100 75Q-126 80-120 111L-104 193Q-98 221-63 219L-7 214Q35 210 55 153Q111 2 58-152Q37-209-8-211Z"/>
+</defs>
+<path fill="#ffda32" d="M0 0H800V600H0Z"/>
+<path fill="#ffac26" d="M406 358L0 54V0H88ZM406 358L236 0H324ZM406 358L461 0H542ZM406 358L744 0H800V86ZM406 358L800 215V305ZM406 358L800 438V565ZM406 358L0 330V218ZM406 358L0 600V475Z"/>
+<path fill="url(#dots)" d="M0 0H800V600H0Z"/>
+<g stroke="#201c22" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+<path fill="none" d="M650 466Q704 502 682 540C645 590 606 522 660 523S698 613 737 601"/>
+<path fill="#fff9df" d="M136 617Q145 470 271 433L462 427Q612 442 680 617Z"/>
+<path fill="#fc464d" d="M331 502L365 565L344 615H478L430 556L442 483Z"/>
+<path fill="#fff9df" d="M274 416L209 476L325 565L371 495L469 553L515 444L451 394Z"/>
+<g class="recoil"><g class="head">
+<path fill="#99a5ff" d="M241 407Q280 297 250 232Q206 125 302 73Q348 48 416 63L398 20Q451 29 461 83Q522 117 510 209L490 319L506 414Q403 554 241 407Z"/>
+<path fill="#53d6ae" d="M246 392L260 333Q377 413 490 321L502 402Q398 520 246 392Z"/>
+<path fill="url(#dots)" stroke="none" d="M430 100Q528 132 489 285L483 388Q417 467 310 430Q443 401 430 100Z"/>
+<g class="face">
+<g class="eyes">
+<path fill="#fff" d="M233 177Q275 132 335 186Q336 259 267 252Q217 241 233 177ZM338 174Q400 125 445 179Q460 256 387 257Q330 249 338 174Z"/>
+<g class="pupils"><g fill="#201c22" stroke="none"><circle cx="285" cy="211" r="15"/><circle cx="381" cy="209" r="11"/></g></g>
+</g>
+<g class="brows"><path d="M219 144L306 176M354 162L439 121" fill="none" stroke-width="18"/></g>
+<path class="squint" fill="none" d="M246 184L303 208L248 232M412 180L358 207L414 228"/>
+<path class="gape" fill="#592034" d="M202 282L387 277L285 288Z"/>
+<g class="jaw"><path fill="#fe8935" d="M207 282L385 274Q354 342 292 325Z"/></g>
+<path fill="#ffae37" d="M199 282L330 229L388 277Z"/>
+<path fill="none" d="M301 262l14-3" stroke-width="7"/>
+</g>
+</g></g>
+<path d="M459 229L479 214M457 257L477 244M174 94L123 31L104 81L47 85L136 138M704 183L762 143L752 213L718 246" fill="#fff9df"/>
+<g class="receiver">
+<g transform="translate(577 275) rotate(-17)">
+<use href="#phone" fill="#c32139"/>
+<use href="#phone" transform="translate(-24 -8)" fill="#ff474d"/>
+<path fill="none" d="M-121-65L-70-56M-119 94L-65 85M-78-150L-69-189L-24-191" stroke="#ffaaa1" stroke-width="12"/>
+</g>
+<path fill="#99a5ff" d="M519 439Q451 402 502 295Q512 272 533 284L570 312Q650 256 657 301Q657 317 628 338Q698 312 687 361L655 389Q697 382 688 414Q634 489 519 439Z"/>
+<path d="M574 371L628 338M615 409L655 389" fill="none"/>
+</g>
+<g class="wing"><path fill="#99a5ff" d="M71 616Q55 556 105 518L206 470Q252 446 256 490L242 514Q281 481 294 519L274 554Q318 533 319 581L293 616"/>
+<path fill="none" d="M195 540L242 514M234 580L274 554"/></g>
+<path d="M53 365L85 390L128 358L105 409L136 442L88 428L50 471L64 414L29 399L62 396Z" fill="#fff9df" stroke-width="7"/>
+</g></svg>
+</template>
+<template id="glove-art">
+<svg class="glove" viewBox="-150 -140 300 430" aria-hidden="true">
+<g stroke="#201c22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<g class="sleeve">
+<path fill="#8174dc" d="M-44 123L52 123Q136 405 210 990H-188Q-95 365-44 123Z"/>
+<path fill="#aeaaff" stroke="none" d="M-31 149L-5 150L-41 399Z"/>
+<path fill="none" d="M-99 195L-113 278M95 170L129 319M-121 242L-132 293" stroke-width="6"/>
+</g>
+<path fill="#b02b42" d="M-72 115L-89 40Q-125-4-100-78Q-83-116-6-116Q82-120 97-62L104 19Q99 68 65 118Z"/>
+<path fill="#fc404c" d="M-86 47Q-117 0-99-67Q-79-115-11-114Q78-117 91-65Q99-23 85 14Q62 43 12 39Q-47 35-60 65Z"/>
+<path fill="#f03d49" d="M-57 69Q-104 55-115 16Q-133-31-107-43Q-78-57-56-4L-20 20Q-2 44-25 59"/>
+<path fill="none" stroke="#ff9a8e" stroke-width="13" d="M-68-65Q-46-91 9-87M37-83L49-78"/>
+<path fill="none" stroke="#961d38" stroke-width="7" d="M12 7L10 32M49 0L47 26"/>
+<rect x="-80" y="82" width="155" height="70" rx="14" fill="#ff414b"/>
+<rect x="-49" y="94" width="97" height="45" rx="7" fill="#fff6db" stroke-width="5"/>
+<path fill="#201c22" stroke="none" d="M-9 98L16 98L3 113H22L-12 136L-4 120H-23Z"/>
+</g></svg>
+</template>
+<script src="caller.js?v=6"></script>
+<script src="game.js?v=6"></script>
 <script src="../shared/lock.js" data-name="Please Hold!"></script>
 </body></html>
