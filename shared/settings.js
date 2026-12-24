@@ -315,7 +315,7 @@
     'html.jx-font body, html.jx-font .welcome, html.jx-font .pl-embed, html.jx-font .aiinfo-root { font-family: var(--jx-font); }',
 
     /* switches */
-    'html.jx-no-snow #jx-snow, html.jx-no-count .online, html.jx-no-clock .clock { display: none; }',
+    'html.jx-no-snow #jx-snow, html.jx-no-snow #jx-pile, html.jx-no-count .online, html.jx-no-clock .clock { display: none; }',
     'html.jx-no-count .clock { margin-top: 5px; }',
     'html.jx-no-seconds .pl-colon-s, html.jx-no-seconds .pl-sec { display: none; }',
     'html.jx-still *, html.jx-still *::before, html.jx-still *::after { animation: none !important; transition: none !important; }',
