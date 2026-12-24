@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#ffda32">
 <title>Please Hold! · Jaxxed Archive</title>
 <link rel="icon" href="boss.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-<header><a id="jx-home" href="../archive/">← Archive</a><span class="brand"><i></i> COOP TELECOM</span><button id="pause" hidden>Ⅱ Pause</button><button id="sound" aria-pressed="true">Sound: on</button></header>
+<div id="switchboard"><header><span class="brand"><i></i> COOP TELECOM</span><button id="pause" hidden>Ⅱ Pause</button><button id="sound" aria-pressed="true">Sound: on</button></header>
 <main>
 <section id="home" class="box">
 <div class="poster"><img src="boss.svg" alt="An angry pigeon yelling into a red telephone"><span class="badge">EMPLOYEE<br>OF THE<br><b>MONTH</b></span></div>
@@ -39,10 +39,27 @@
 </section>
 </main>
 <footer><span>DEPT. OF MISSED CONNECTIONS</span><span>JAXXED ARCHIVE</span></footer>
-<dialog id="panel" class="box" aria-labelledby="headline">
+</div>
+<div id="shade" hidden><div id="panel" role="dialog" aria-modal="true" class="box" aria-labelledby="headline">
 <div class="stripes"></div>
 <div class="content"><div class="eyebrow" id="stamp"></div><h2 id="headline"></h2><p id="detail"></p><button class="action" id="next"></button><button id="quit">End shift</button></div>
-</dialog>
-<script src="game.js"></script>
+</div></div>
+<a id="jx-home" class="jx-btn" href="../archive/" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
+<button id="jx-fs" class="jx-btn" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<script>
+(function(){
+var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs');
+if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
+b.addEventListener('mousedown',function(e){e.preventDefault()});
+b.addEventListener('click',function(){
+  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
+  b.blur();
+});
+})();
+</script>
+
+<script src="game.js?v=2"></script>
 <script src="../shared/lock.js" data-name="Please Hold!"></script>
 </body></html>

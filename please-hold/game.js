@@ -125,7 +125,7 @@ function press(d){
 function panel(stamp,title,detail,action,fn,end=false){
   $('stamp').textContent=stamp;$('headline').textContent=title;$('detail').textContent=detail;
   $('next').textContent=action;$('quit').hidden=end;
-  continueFn=fn;$('panel').showModal();$('next').focus();
+  continueFn=fn;$('switchboard').inert=true;$('shade').hidden=false;$('next').focus();
 }
 function fail(reason){
   const target=Math.max(1,stage-(stage>=6?2:1));
@@ -154,16 +154,16 @@ function pause(){
   paused=true;Object.values(clips).forEach(c=>c.pause());
   panel('LINE SUSPENDED','On hold','The clock is stopped. Management is furious.','Resume ↗',()=>{last=performance.now();paused=false});
 }
-function resume(){if(!$('panel').open)return;$('panel').close();continueFn()}
+function resume(){if($('shade').hidden)return;$('shade').hidden=true;$('switchboard').inert=false;continueFn()}
 $('next').onclick=resume;
-$('panel').oncancel=e=>{e.preventDefault();if(paused)resume()};
-$('quit').onclick=()=>{$('panel').close();paused=false;home()};
+
+$('quit').onclick=()=>{$('shade').hidden=true;$('switchboard').inert=false;paused=false;home()};
 $('start').onclick=begin;$('pause').onclick=pause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('panel').open)pause()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!locked){if(paused)resume();else if($('shade').hidden)pause()}});
 function tick(now){
   requestAnimationFrame(tick);
-  if(paused||$('panel').open||phase==='home')return;
+  if(paused||!$('shade').hidden||phase==='home')return;
   const dt=Math.max(0,now-last);last=now;remaining-=dt;spent+=dt;stats();
   if(phase==='passed'){if(remaining<=0){stage++;round()}return}
   if(remaining<=0){
@@ -182,5 +182,15 @@ function tick(now){
   }
   display();
 }
+// The shared lock is mounted outside the game. Keep input and the clock suspended underneath it.
+let locked=false;
+new MutationObserver(()=>{
+  const on=!!document.querySelector('html > [role="alert"]');
+  if(locked===on)return;
+  locked=on;
+  if(on)pause();
+  for(const id of ['jx-home','jx-fs','shade'])$(id).inert=on;
+  $('switchboard').inert=on||!$('shade').hidden;
+}).observe(document.documentElement,{childList:true});
 home();requestAnimationFrame(tick);
 })();
