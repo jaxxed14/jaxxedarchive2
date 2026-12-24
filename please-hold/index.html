@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffda32">
+<title>Please Hold! · Jaxxed Archive</title>
+<link rel="icon" href="boss.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a id="jx-home" href="../archive/">← Archive</a><span class="brand"><i></i> COOP TELECOM</span><button id="pause" hidden>Ⅱ Pause</button><button id="sound" aria-pressed="true">Sound: on</button></header>
+<main>
+<section id="home" class="box">
+<div class="poster"><img src="boss.svg" alt="An angry pigeon yelling into a red telephone"><span class="badge">EMPLOYEE<br>OF THE<br><b>MONTH</b></span></div>
+<div class="intro">
+<div class="eyebrow"><i></i> INCOMING NIGHTMARE</div>
+<h1>PLEASE<br><em>HOLD!</em></h1>
+<p>Memorize the number. Dial it back.<br>Survive <b>12 calls</b> with this guy as your boss.</p>
+<button class="action" id="start">Start shift <span>↗</span></button>
+<small id="record"></small>
+</div>
+</section>
+<section id="play" hidden>
+<div class="box machine">
+<div class="line"><strong>PLEASE HOLD!</strong><span id="call"></span></div>
+<div id="track"></div>
+<div class="lcd"><div id="mode"></div><div id="digits"></div><div id="time"><div></div></div></div>
+<div class="keys" id="keys"></div>
+<div class="line base"><span>MODEL PH–12</span><span class="vents"></span><span id="misses"></span></div>
+<div id="night" hidden>POWER CUT<span>Still on the clock.</span></div>
+<div id="ad" hidden></div>
+</div>
+<aside>
+<div class="order box"><span class="tag">CALL INSTRUCTIONS</span><h2 id="rule"></h2><p id="desc"></p></div>
+<div class="boss box"><img src="boss.svg" alt=""><span id="remark"></span></div>
+<div class="line stats"><span id="best"></span><span id="elapsed"></span></div>
+</aside>
+</section>
+</main>
+<footer><span>DEPT. OF MISSED CONNECTIONS</span><span>JAXXED ARCHIVE</span></footer>
+<dialog id="panel" class="box" aria-labelledby="headline">
+<div class="stripes"></div>
+<div class="content"><div class="eyebrow" id="stamp"></div><h2 id="headline"></h2><p id="detail"></p><button class="action" id="next"></button><button id="quit">End shift</button></div>
+</dialog>
+<script src="game.js"></script>
+<script src="../shared/lock.js" data-name="Please Hold!"></script>
+</body></html>
