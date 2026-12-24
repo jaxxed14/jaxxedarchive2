@@ -1,5 +1,5 @@
 /* After hours (see late.js). Black and white, and the pigeon has no head. Everything else is as usual. */
-html.late{filter:grayscale(1) contrast(1.15);background:#777}
+html.late{filter:grayscale(1) contrast(1.2) brightness(.45);background:#777}
 .late .caller .head{display:none}
 .late-tear{position:fixed;left:0;right:0;z-index:70;pointer-events:none;mix-blend-mode:difference;
   background:repeating-linear-gradient(90deg,#fff 0 7px,#000 7px 11px,#888 11px 29px,#000 29px 34px);opacity:.55}
