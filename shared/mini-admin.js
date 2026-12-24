@@ -1,5 +1,5 @@
 /* One floating panel in the site shell, even when a game has keyboard focus.
-   The embedded admin page still performs its own role and device checks. */
+   The embedded admin page still performs its own role and password checks. */
 (() => {
   'use strict';
   const account = window.JXAccount;
@@ -20,6 +20,9 @@
     stopWatching?.();
     stopWatching = null;
     setRole(null);
+    if (!user || (uid && uid !== user.uid)) {
+      try { sessionStorage.removeItem('jxAdminSession'); } catch (_) {}
+    }
     uid = user?.uid;
     if (!uid) return;
     if (account.isOwner()) return setRole('owner');

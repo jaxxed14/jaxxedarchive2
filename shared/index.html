@@ -155,7 +155,7 @@
   .acct .more input { width:90px; max-width:100%; }
 
   /* ---------- Admin page (?mode=admin) ----------
-     No button. The page opens on the code box; once your account is accepted, the panels
+     No button. The page opens on the account check. Once accepted, the panels
      fill the whole page. */
   html.adminMode, html.adminMode body { background: #0f0f0f; }
   html.adminMode body {
@@ -175,6 +175,14 @@
     padding: 24px 32px;
     color: #fff;
   }
+  #lockView { padding: 20px; border: 1px solid #35353d; border-radius: 16px; background: #18181c; }
+  #lockText { margin: 0 0 16px; font-size: 18px; font-weight: 600; }
+  #adminUnlock p { color: #b6b6bf; line-height: 1.45; margin: 8px 0 16px; font-size: 13px; }
+  #adminName { color: #f4f4f5; }
+  #adminUnlock #adminError { color: #fda4af; }
+  #adminError:empty { display: none; }
+  #adminUnlock button { width: 100%; }
+  #adminUnlock button:disabled { opacity: .65; cursor: wait; }
   /* Before you're in, the log in box sits in the middle of the page */
   #panel:not(.signedIn) { justify-content: center; }
   /* Once signed in, the top (who is signed in, the tabs, the status line) stays in view while the page scrolls */
@@ -870,10 +878,15 @@
     </div>
 
     <div id="lockView">
-      <p id="lockText">Checking your account...</p>
-      <div class="row">
-        <button id="unlockBtn" class="btn primary" type="button">Log in</button>
-      </div>
+      <p id="lockText" role="status">Checking your account…</p>
+      <form id="adminUnlock" hidden>
+        <label for="adminPassword">Account password for <span id="adminName"></span></label>
+        <input id="adminPassword" type="password" autocomplete="current-password" required aria-describedby="adminHint adminError">
+        <p id="adminHint">Unlocks both admin panels in this tab until you sign out or close the tab.</p>
+        <p id="adminError" role="alert"></p>
+        <button id="adminSubmit" class="btn primary" type="submit">Unlock</button>
+      </form>
+      <button id="unlockBtn" class="btn primary hidden" type="button">Log in</button>
     </div>
 
     <div id="menuView" class="hidden">
@@ -2249,9 +2262,7 @@
   const soundFile = (name) => (SOUND_FOLDER ? SOUND_FOLDER + "/" : "") + name;
 
   // ------------------------------------------------------------
-  // Admin page: code box, then the full-page panels (message, poll, lock, traffic, sounds)
-  // The code is NOT in this file. It's checked by the database
-  // rules on Firebase's servers.
+  // The regular and mini panels share account verification and Firebase permissions.
   // ------------------------------------------------------------
   function startAdmin(db) {
     $("admin").classList.remove("hidden");
@@ -2386,6 +2397,7 @@
     }
 
     function signOut() {
+      forgetSession();
       stopAccessWatch();
       authApi.signOut(auth).catch(() => {});
       key = null;
@@ -2470,73 +2482,103 @@
       }
     });
 
-    // ----- device lock: Face ID, fingerprint or Windows Hello before the panel opens on this device -----
-    // This only protects a device that is already signed in (the database can't see it). If the device has none of
-    // those set up, or the browser can't do it, the panel opens as before.
-    const DEVICE_KEY = "adminDeviceKey";
-    let deviceOk = false;   // passed once since the page loaded
-    async function deviceCheck() {
-      const P = window.PublicKeyCredential;
-      if (deviceOk || !P || !P.isUserVerifyingPlatformAuthenticatorAvailable) return;
-      if (!(await P.isUserVerifyingPlatformAuthenticatorAvailable())) return;
-      const random = (n) => crypto.getRandomValues(new Uint8Array(n));
-      let saved = null;
-      try { saved = localStorage.getItem(DEVICE_KEY); } catch (e) { return; }   // can't remember a key: skip
-      try {
-        if (saved) {
-          await navigator.credentials.get({ publicKey: { challenge: random(32), timeout: 60000, userVerification: "required",
-            allowCredentials: [{ type: "public-key", id: Uint8Array.from(atob(saved), (c) => c.charCodeAt(0)), transports: ["internal"] }] } });
-        } else {
-          const made = await navigator.credentials.create({ publicKey: {
-            challenge: random(32), timeout: 60000, rp: { name: "jaxxed admin" },
-            user: { id: random(16), name: "admin", displayName: "jaxxed admin" },
-            pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
-            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" } } });
-          localStorage.setItem(DEVICE_KEY, btoa(String.fromCharCode(...new Uint8Array(made.rawId))));
-        }
-      } catch (e) {
-        if (e && (e.name === "NotSupportedError" || e.name === "SecurityError")) return;
-        throw e;   // cancelled, failed or timed out: stay locked
-      }
-      deviceOk = true;
+    // Both admin views run in same-origin frames in the same tab. Only remember
+    // which Firebase sign-in was confirmed. Never persist the password or token.
+    const SESSION_KEY = "jxAdminSession";
+    const form = $("adminUnlock");
+    const password = $("adminPassword");
+    const submit = $("adminSubmit");
+    let unlocking = false;
+
+    function forgetSession() {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+    }
+
+    async function rememberSession(user) {
+      const { authTime } = await user.getIdTokenResult();
+      if (!authTime) return;
+      try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ uid: user.uid, authTime })); } catch (_) {}
+    }
+
+    async function confirmed(user) {
+      let saved;
+      try { saved = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (_) {}
+      if (!saved?.authTime || saved.uid !== user.uid) return false;
+      const { authTime } = await user.getIdTokenResult();
+      return authTime === saved.authTime;
     }
 
     function showLocked(text, canPress) {
+      form.hidden = true;
+      password.value = "";
       $("lockText").textContent = text;
       $("unlockBtn").classList.toggle("hidden", !canPress);
-      $("unlockBtn").textContent = auth.currentUser ? "Unlock" : "Log in";
+      $("unlockBtn").textContent = auth.currentUser ? "Try again" : "Log in";
     }
 
-    // Who gets in: the owner's account, accounts on the admin list (everything but changing accounts) and accounts on the mod list. The database checks the same thing.
-    let unlocking = false;
-    async function unlock() {
-      if (unlocking) return;
+    function askPassword(user, error = "") {
+      showLocked("Unlock admin panel", false);
+      $("adminName").textContent = user.displayName || user.email.split("@")[0];
+      $("adminError").textContent = error;
+      form.hidden = false;
+      password.focus({ preventScroll: true });
+    }
+
+    async function verify(user) {
+      const credential = authApi.EmailAuthProvider.credential(user.email, password.value);
+      password.value = "";
+      try {
+        await withTimeout(authApi.reauthenticateWithCredential(user, credential), 15000);
+      } catch (e) {
+        if (auth.currentUser !== user) return false;
+        const message = e.code === "auth/too-many-requests" ? "Too many attempts. Try again later."
+          : /wrong-password|invalid-credential|invalid-login-credentials/.test(e.code)
+            ? "Incorrect password. Try again." : "Couldn’t verify your password. Try again.";
+        askPassword(user, message);
+        return false;
+      }
+      if (auth.currentUser !== user) return false;
+      await rememberSession(user);
+      return true;
+    }
+
+    // A remembered password check never replaces the live staff lock or role check.
+    async function unlock(submitted = false) {
+      if (unlocking || role) return;
       unlocking = true;
+      submit.disabled = true;
+      password.readOnly = true;
+      submit.textContent = "Checking…";
+      $("adminError").textContent = "";
       try {
         await auth.authStateReady();
         const user = auth.currentUser;
-        if (!user) { showLocked("Log in with an account that has access.", true); return; }
+        if (!user) {
+          forgetSession();
+          showLocked("Log in with an account that has access.", true);
+          return;
+        }
+        if (submitted && !(await verify(user))) return;
         goOnline(db);
-        if (user.uid !== OWNER_UID && (await withTimeout(get(accessRef), 8000)).val() === true) {
+        const isOwner = user.uid === OWNER_UID;
+        if (!isOwner && (await withTimeout(get(accessRef), 8000)).val() === true) {
           showLocked("The owner has locked the admin panel for admins and mods. Try again after it’s unlocked.", true);
           return;
         }
-        try { await deviceCheck(); }
-        catch (e) { showLocked("Locked. Verify with Face ID, your fingerprint or your passkey.", true); return; }
-        setStatus("Checking...");
-        goOnline(db);
-        owner = user.uid === OWNER_UID;
-        if (owner) role = "admin";
-        else {
-          // admins/<id> = true is set from the owner's Accounts tab. If the rules for it aren't published yet the read is refused: not an admin.
-          const a = await withTimeout(get(ref(db, "admins/" + user.uid)).then((x) => x.val() === true, () => false), 8000);
-          if (a) role = "admin";
-          else {
-            const s = await withTimeout(get(ref(db, "staff/" + user.uid)), 8000);
-            if (s.val() !== true) { showLocked("This account doesn't have access to the panel.", false); setStatus(""); return; }
-            role = "mod";
-          }
+        const isAdmin = isOwner || await withTimeout(get(ref(db, "admins/" + user.uid))
+          .then(snap => snap.val() === true, () => false), 8000);
+        if (!isAdmin && (await withTimeout(get(ref(db, "staff/" + user.uid)), 8000)).val() !== true) {
+          showLocked("This account doesn't have access to the panel.", false);
+          return;
         }
+        if (auth.currentUser !== user) return;
+        if (!submitted && !(await confirmed(user))) {
+          askPassword(user);
+          return;
+        }
+        if (auth.currentUser !== user) return;
+        owner = isOwner;
+        role = isAdmin ? "admin" : "mod";
         key = "account";   // the database checks who is logged in; this only fills the old "key" field
         applyRole();
         watchAccess();
@@ -2555,10 +2597,37 @@
       } catch (e) {
         showLocked(isDenied(e) ? "The database refused. Publish the new database rules, then try again." : "Couldn't reach the server. Try again.", true);
         setStatus("");
-      } finally { unlocking = false; }
+      } finally {
+        unlocking = false;
+        submit.disabled = false;
+        password.readOnly = false;
+        submit.textContent = "Unlock";
+      }
     }
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      if (!form.hidden && password.value) unlock(true);
+    });
+    // Another admin view in this tab can finish the same password prompt.
+    window.addEventListener("storage", e => {
+      if (e.key !== SESSION_KEY || e.storageArea !== sessionStorage) return;
+      if (e.newValue && !form.hidden) unlock();
+      if (!e.newValue && role) {
+        menuView.classList.add("hidden");
+        location.reload();
+      }
+    });
+
     function logIn() {
-      const go = () => window.JXAccount.open().then((ok) => { if (ok) location.reload(); });
+      const go = async () => {
+        await window.JXAccount.ready;
+        const guest = !window.JXAccount.user();
+        if (!(await window.JXAccount.open())) return;
+        // A password login started here already verified the account.
+        const signedIn = window.firebase.app("inkriot").auth().currentUser;
+        if (guest && signedIn) await rememberSession(signedIn).catch(() => {});
+        location.reload();
+      };
       if (window.JXAccount) return go();
       const s = document.createElement("script");
       s.src = "account.js?v=2026-12-17b";
@@ -5211,8 +5280,19 @@
     $("discoBtn").onclick=()=>toggleEffect("disco","Disco");
     $("blurBtn").onclick=()=>toggleEffect("blur","Blur");
 
-    // go straight in when this browser is already logged in to an account with access
-    unlock();
+    // Discard an open panel if another game or tab changes the active account.
+    let initialUid;
+    authApi.onAuthStateChanged(auth, user => {
+      const uid = user?.uid || null;
+      if (initialUid === undefined) {
+        initialUid = uid;
+        unlock();
+      } else if (initialUid && initialUid !== uid) {
+        forgetSession();
+        menuView.classList.add("hidden");
+        location.reload();
+      }
+    });
   }
 
   main();
