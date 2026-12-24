@@ -238,6 +238,8 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../shared/realtime.js"></script>
+<script src="../shared/duel.js?v=1"></script>
 <script src="../shared/account.js?v=2026-12-17b"></script>
 <script src="../shared/role-tags.js"></script>
 <script>
@@ -803,6 +805,7 @@ const clockHtml = (c, ms) => '<b class="clk' + (ms < Math.min(20000, G.clk.base 
 const canMate = (b, white) => { const l = b.filter(p => p && isW(p) === white && p.toLowerCase() !== 'k').map(p => p.toLowerCase()); return l.length > 1 || (l.length === 1 && 'pqr'.includes(l[0])); };
 function flagFall(c) {
   if (!G || G.res || G.flag) return;
+  if (G.on && G.duel?.send({t:'flag'})) return;
   G.flag = c;
   if (G.on) R('matches/' + G.mid + '/flag').set(c).catch(() => {});
   refresh(); draw();
@@ -852,7 +855,7 @@ async function enterMatch(mid) {
     const rated = account && mine && mine.u === account.uid && theirs && theirs.u && theirs.u !== account.uid ? theirs : null;
     newMatch({ tc: d.tc, ownerUid: account && account.uid, rated: rated, on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
     G.fn = s => onMatch(s, mid);
-    R('matches/' + mid).on('value', G.fn);
+    G.duel = JXDuel.watch('chess', mid, me, R('matches/' + mid), G.fn, flash);
     regPresence();
     R('users/' + me.name.toLowerCase() + '/g').set(true).catch(() => {});
     if (rated) startRated(G);
@@ -877,7 +880,7 @@ function closeMatch(keepScreen) {
   const g = G; G = null;
   if (g && g.rated) settle(g, 0);        // walking out of a rated game is a loss
   if (g && g.on) {
-    R('matches/' + g.mid).off('value', g.fn);
+    g.duel?.stop();
     R('users/' + me.name.toLowerCase() + '/g').remove().catch(() => {});
     R('matches/' + g.mid + '/presence/' + me.id).remove()
       .then(() => R('matches/' + g.mid + '/presence').once('value'))
@@ -934,6 +937,7 @@ function doMove(m) {
   G.sel = null;
   if (G.clk) { const k = clocks(G); if (k.run === G.my && k.rem[G.my] <= 0) return flagFall(G.my); }
   if (!G.on) return localMove(G, m);
+  if (G.duel?.send({t:'move', n:G.moves.length, move:enc(m)})) return;
   const n = G.moves.length, ref = R('matches/' + G.mid);
   const plain = () => ref.child('moves/' + n).set(enc(m)).catch(e => flash(friendlyError(e)));
   // the move and its time land together; if the database won't take the time, the move still goes through
@@ -1313,6 +1317,7 @@ $('invBox').addEventListener('click', e => {
 });
 $('resBtn').addEventListener('click', () => {
   if (!G || G.res) return;
+  if (G.on && G.duel?.send({t:'resign'})) return;
   if (G.on) R('matches/' + G.mid + '/resign').set(me.id).catch(() => {});
   else { G.rs = G.my; refresh(); draw(); }
 });
@@ -1468,7 +1473,7 @@ function runCheat() {
 }
 $('aiDiff').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.v === '3') sfLoad().catch(() => {}); });
 /* ======== END PATCH ======== */
-boot();
+JXDuel.identify(me,'chess').then(boot);
 })();
 </script>
 <script src="../shared/lock.js" data-name="Chess"></script>

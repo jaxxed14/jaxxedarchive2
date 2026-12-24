@@ -1773,9 +1773,9 @@ async function enterMatch(mid) {
       if (v[oid]) { g.seen = true; if (g.phase === 'wait' && !g.starts[1]) openPick(g, 1, true); }
       else if (g.seen && !g.done && !decided(g)) finish(true, g.banHit ? g.foe.name + ' was banned with the Ban Hammer' : 'Opponent left the match');
     });
-    listen('start', 'value', s => { g.starts = s.val() || {}; maybeStart(); });
-    listen('rounds', 'value', s => { g.results = s.val() || {}; onResults(); });
-    listen('loadout', 'value', s => { g.loads = s.val() || {}; foeLoadout(g); checkPick(g); });
+    listen('start', 'value', s => { if(s.exists()){g.legacy=true;g.cloud=false;g.commands?.clear()} if(!g.cloud){g.starts=s.val()||{};maybeStart()} });
+    listen('rounds', 'value', s => { if(g.cloud)return; g.results = s.val() || {}; onResults(); });
+    listen('loadout', 'value', s => { if(g.cloud)return; g.loads = s.val() || {}; foeLoadout(g); checkPick(g); });
     function receiveState(v,at) {
       if (!v || v.r !== g.round) return;
       const f = g.foe;
@@ -1823,29 +1823,66 @@ async function enterMatch(mid) {
       s.ref.remove().catch(()=>{});receiveHit(s.key,s.val());
     });
     if(window.JXRealtime){
+      g.acks=new Map();
+      g.commands=new Map();
+      g.command=p=>{
+        if(!g.cloud)return false;
+        g.commands.set(p.t+':'+p.n,p);
+        if(g.edge.ready)g.edge.send(p);
+        return true;
+      };
+      const sync=c=>{
+        if(!c||!g.cloud)return;
+        g.starts=c.start;g.results=c.rounds;g.loads=c.loadout;
+        for(const [key,p] of g.commands){
+          const value=c[p.t][p.n];
+          const pick=value?.[me.id];
+          if(p.t==='loadout' ? c.start[p.n] || (pick&&pick.w===p.w&&pick.ab===p.ab&&pick.ok===p.ok) : value)
+            g.commands.delete(key);
+        }
+        foeLoadout(g);checkPick(g);maybeStart();onResults();
+      };
       const route=ready=>{
         if(G!==g)return;
         g.edge.ready=ready;perf.pings=[];sendState(true);
       };
       g.edge=JXRealtime.connect('fight/'+mid,p=>{
         if(G!==g)return;
-        if(p.t==='ready'||p.t==='wait')route(p.t==='ready');
+        if(p.t==='ready'){
+          if(p.v2&&!g.legacy){
+            g.cloud=true;
+            sync(p.control);
+            if(g.phase==='pick'&&!g.starts[g.pickN])sendPick(g);
+          }
+          route(true);
+          for(const cmd of g.commands.values())g.edge.send(cmd);
+        }
+        if(p.t==='wait')route(false);
+        if(p.t==='control')sync(p.control);
+        if(p.t==='ack'){clearTimeout(g.acks.get(p.id));g.acks.delete(p.id)}
         if(p.t==='state'&&g.edge.ready)receiveState(p.v,p.at);
-        if(p.t==='hit')receiveHit(p.id,p.v);
+        if(p.t==='hit'){if(g.cloud)g.edge.send({t:'ack',id:p.id});receiveHit(p.id,p.v)}
         if(p.t==='pong'&&g.edge.pong)g.edge.pong();
       },async socket=>{
         try{
           const token=await AUTH.currentUser.getIdToken();
-          if(G===g&&socket.readyState===1)socket.send(JSON.stringify({t:'auth',token}));
+          if(G===g&&socket.readyState===1)socket.send(JSON.stringify({t:'auth',token,v2:!g.legacy}));
         }catch{socket.close()}
       },()=>route(false));
-      g.off.push(()=>{g.edge.stop();perf.pings=[]});
+      g.off.push(()=>{g.edge.stop();g.acks.forEach(clearTimeout);perf.pings=[]});
     }
   } catch (e) { flash(friendly(e)); }
 }
 function sendImpact(g,v){
   const ref=R('matches/'+g.mid+'/hits/'+g.oid).push();
-  if(g.edge?.ready)g.edge.send({t:'hit',id:ref.key,v});
+  if(g.edge?.ready&&g.edge.send({t:'hit',id:ref.key,v})&&g.cloud){
+    // Only write to the backup channel if the opponent didn't acknowledge delivery.
+    g.acks.set(ref.key,setTimeout(()=>{
+      g.acks.delete(ref.key);
+      if(G===g)ref.set(v).catch(()=>{});
+    },800));
+    return;
+  }
   ref.set(v).catch(()=>{});
 }
 function regPresence() { const r = R('matches/' + G.mid + '/presence/' + me.id); r.onDisconnect().remove(); r.set(true); }
@@ -1928,6 +1965,7 @@ function pickTick(g) {
 function sendPick(g) {
   if (g.pick.ok) { store('l', wpKey(), g.pick.w); if (!(g.pick.forced && g.pick.ab === 'none')) setAbility(g.pick.ab); }          // next match starts with this loadout
   if (!g.online) return;
+  if(g.command?.({t:'loadout',n:g.pickN,w:g.pick.w,ab:g.pick.ab,ok:g.pick.ok}))return;
   R('matches/' + g.mid + '/loadout/' + g.pickN + '/' + me.id).set({ w: g.pick.w, ab: g.pick.ab, ok: g.pick.ok }).catch(() => {});
 }
 // start the round once both are ready. When your own time runs out you are ready with whatever you have picked.
@@ -1978,9 +2016,14 @@ function sendState(force) {
   if(G.edge?.ready&&G.edge.send({t:'state',v,at:now()}))return;
   R('matches/' + G.mid + '/state/' + me.id).set(v).catch(() => {});
 }
-const startRound = (g, n) => R('matches/' + g.mid + '/start/' + n).transaction(c => c ? undefined : Math.round(now()), undefined, false).catch(() => {});
+function startRound(g,n){
+  if(g.command?.({t:'start',n}))return;
+  g.legacy=true;
+  return R('matches/' + g.mid + '/start/' + n).transaction(c => c ? undefined : Math.round(now()), undefined, false).catch(() => {});
+}
 // first write wins, so both players always agree on who took the round
 function roundResult(winner) {
+  if(G.online&&G.command?.({t:'rounds',n:G.round,winner}))return;
   if (G.online) R('matches/' + G.mid + '/rounds/' + G.round).transaction(c => c ? undefined : winner, undefined, false).catch(() => {});
   else { G.results = G.results || {}; if (G.results[G.round]) return; G.results[G.round] = winner; onResults(); }          // first result wins here too
 }

@@ -265,6 +265,8 @@ input:focus{border-color:var(--accent)}
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../shared/realtime.js"></script>
+<script src="../shared/duel.js?v=1"></script>
 <script src="../shared/account.js?v=2026-12-17b"></script>
 <script src="../shared/role-tags.js"></script>
 
@@ -837,7 +839,7 @@ function enterMatch(mid) {
   mode = 'match';
   cur = { id: mid, data: null, startedAt: Date.now(), oppSeen: false, left: false, gone: false, animated: 0 };
   typed = ''; selectedPick = null; showWord = false; clearTimeout(wordT);
-  R('matches/' + mid).on('value', onMatchSnap);
+  cur.duel = JXDuel.watch('wordle', mid, me, R('matches/' + mid), onMatchSnap, toast);
   registerPresence();
   markInMatch(true);
   clearInterval(leftTimer); leftTimer = setInterval(checkOppLeft, 1500);
@@ -869,7 +871,7 @@ function leaveMatch() {
   clearInterval(leftTimer);
   const m = cur; cur = null; typed = ''; showWord = false; clearTimeout(wordT);
   if (!m) return;
-  R('matches/' + m.id).off('value', onMatchSnap);
+  m.duel?.stop();
   markInMatch(false);
   R('matches/' + m.id + '/presence/' + me.id).remove()
     .then(() => R('matches/' + m.id + '/presence').once('value'))
@@ -1007,6 +1009,7 @@ function submitGuess() {
   if (typed.length < 5) { toast('Not enough letters'); shakeRow(); return; }
   const g = typed, idx = myGuesses(d).length, opp = oppId(d);
   typed = '';
+  if (cur.duel.send({t:'guess',n:idx,word:g})) return;
   R('matches/' + cur.id + '/guesses/' + me.id + '/' + idx).set(g);
   if (g === d.secrets[opp]) {
     R('matches/' + cur.id + '/winner').transaction(w => w ? undefined : me.id, undefined, false).catch(() => {});
@@ -1066,6 +1069,7 @@ $('pickOptions').addEventListener('click', e => {
 $('lockBtn').addEventListener('click', () => {
   if (!cur || !cur.data || !selectedPick) return;
   if (toArr(cur.data.offers && cur.data.offers[me.id]).indexOf(selectedPick) === -1) return;
+  if (cur.duel.send({t:'pick',word:selectedPick})) return;
   R('matches/' + cur.id + '/secrets/' + me.id).set(selectedPick);
 });
 function onAction(e) {
@@ -1076,7 +1080,7 @@ function onAction(e) {
 $('endBox').addEventListener('click', onAction);
 $('noteBox').addEventListener('click', onAction);
 
-boot();
+JXDuel.identify(me,'wordle').then(boot);
 })();
 </script>
 <script src="../shared/lock.js" data-name="Dual Wordle"></script>

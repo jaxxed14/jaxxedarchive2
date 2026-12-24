@@ -225,6 +225,8 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../shared/realtime.js"></script>
+<script src="../shared/duel.js?v=1"></script>
 <script src="../shared/account.js?v=2026-12-17b"></script>
 <script src="../shared/role-tags.js"></script>
 <script>
@@ -691,7 +693,7 @@ async function enterMatch(mid) {
     const my = d.white === me.id ? 'w' : 'b';
     newMatch({ on: true, mid: mid, my: my, ids: { w: d.white, b: d.black }, names: { w: d.names[d.white], b: d.names[d.black] }, seen: false, left: false, fn: null });
     G.fn = s => onMatch(s, mid);
-    R('matches/' + mid).on('value', G.fn);
+    G.duel = JXDuel.watch('checkers', mid, me, R('matches/' + mid), G.fn, flash);
     regPresence();
     R('users/' + me.name.toLowerCase() + '/g').set(true).catch(() => {});
   } catch (e) { flash(friendlyError(e)); }
@@ -711,7 +713,7 @@ function closeMatch(keepScreen) {
   clearMarks();
   const g = G; G = null;
   if (g && g.on) {
-    R('matches/' + g.mid).off('value', g.fn);
+    g.duel?.stop();
     R('users/' + me.name.toLowerCase() + '/g').remove().catch(() => {});
     R('matches/' + g.mid + '/presence/' + me.id).remove()
       .then(() => R('matches/' + g.mid + '/presence').once('value'))
@@ -764,6 +766,7 @@ const crowns = (s, m) => !isK(s.b[m.f]) && (m.t >> 3) === crownRow(s.b[m.f]);
 function doMove(m) {
   G.sel = null; G.path = [];
   if (!G.on) return setMoves(G.moves.concat(enc(m)));
+  if (G.duel?.send({t:'move', n:G.moves.length, move:enc(m)})) return;
   R('matches/' + G.mid + '/moves/' + G.moves.length).set(enc(m)).catch(e => flash(friendlyError(e)));
 }
 function aiTurn() {
@@ -1102,6 +1105,7 @@ $('invBox').addEventListener('click', e => {
 });
 $('resBtn').addEventListener('click', () => {
   if (!G || G.res) return;
+  if (G.on && G.duel?.send({t:'resign'})) return;
   if (G.on) R('matches/' + G.mid + '/resign').set(me.id).catch(() => {});
   else { G.rs = G.my; refresh(); draw(); }
 });
@@ -1119,7 +1123,7 @@ $('themeGrid').addEventListener('click', e => {
 });
 $('cols').addEventListener('input', e => { const k = e.target.dataset.c; if (k) { theme[k] = e.target.value; applyTheme(); saveTheme(); } });
 
-boot();
+JXDuel.identify(me,'checkers').then(boot);
 })();
 </script>
 <script src="../shared/lock.js" data-name="Checkers"></script>

@@ -1,4 +1,5 @@
 import {allowed,accountFor} from '../moderation/access.mjs';
+import {duel} from './duel.mjs';
 const db='https://jaxxedarchive-default-rtdb.firebaseio.com/';
 const rest=(path,token,options={})=>fetch(db+path+'.json?auth='+encodeURIComponent(token),
   {...options,redirect:'manual',signal:AbortSignal.timeout(4500)});
@@ -7,6 +8,8 @@ export default {
   async fetch(req,env) {
     const origin=req.headers.get('Origin'), path=new URL(req.url).pathname;
     if(!allowed.has(origin)) return reply(403);
+    if(path==='/live/duel' && req.method==='GET')
+      return new Response('duel-v1',{headers:{'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store'}});
     if(path==='/live/publish'){
       const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type',
         'Access-Control-Allow-Methods':'POST','Access-Control-Max-Age':'3600','Vary':'Origin'};
@@ -16,7 +19,7 @@ export default {
       const res=await env.ROOMS.get(env.ROOMS.idFromName('/live/site')).fetch(req);
       return new Response(null,{status:res.status,headers});
     }
-    if(!/^\/live\/(site|fight\/[\w-]{1,96})$/.test(path)||req.headers.get('Upgrade')!=='websocket') return reply(404);
+    if(!/^\/live\/(site|duel\/(?:chess|checkers|wordle)\/[\w-]{20}|fight\/[\w-]{1,96})$/.test(path)||req.headers.get('Upgrade')!=='websocket') return reply(404);
     return env.ROOMS.get(env.ROOMS.idFromName(path)).fetch(req);
   }
 };
@@ -50,6 +53,12 @@ export class Room {
     }
     const [client,server]=Object.values(new WebSocketPair());
     const path=new URL(req.url).pathname, site=path==='/live/site';
+    if(path.startsWith('/live/duel/')){
+      const [game,match]=path.split('/').slice(-2);
+      this.ctx.acceptWebSocket(server,['duel']);
+      server.serializeAttachment({game,match});
+      return new Response(null,{status:101,webSocket:client});
+    }
     this.ctx.acceptWebSocket(server,[site?'ready':'fight']);
     server.serializeAttachment(site?{site:true}:{mid:path.split('/').pop()});
     return new Response(null,{status:101,webSocket:client});
@@ -60,9 +69,14 @@ export class Room {
       if(typeof raw!=='string'||raw.length>(a.mid?6000:1024))throw Error();
       let rate=this.rates.get(ws);
       if(!rate||Date.now()-rate.start>=1000)this.rates.set(ws,rate={start:Date.now(),n:0});
-      if(++rate.n>(a.site?6:100))throw Error();
+      if(++rate.n>(a.site?6:a.game?16:100))throw Error();
       const p=JSON.parse(raw);
       if(p.t==='ping'){ws.send('{"t":"pong"}');return}
+      if(a.game)return await duel(this.ctx,ws,a,p,async path=>{
+        const r=await fetch(db+path+'.json',{redirect:'manual',signal:AbortSignal.timeout(4500)});
+        if(!r.ok)throw Error();
+        return r.json();
+      });
       if(a.site||a.busy)throw Error();
       if(a.mid){
         if(p.t!=='auth'||typeof p.token!=='string')throw Error();
@@ -74,16 +88,43 @@ export class Room {
         }));
         if(!x||!y||x===y||![x,y].includes(user.uid)||ban||ws.readyState!==1)throw Error();
         if(this.peers(ws).some(s=>s.deserializeAttachment().uid===user.uid))throw Error();
-        ws.serializeAttachment({uid:user.uid,other:user.uid===x?y:x,expires:Date.now()+900000});
+        ws.serializeAttachment({v2:p.v2===true,uid:user.uid,other:user.uid===x?y:x,expires:Date.now()+900000});
         for(const peer of this.peers(ws)){
           const b=peer.deserializeAttachment();
           if(b.uid===ws.deserializeAttachment().other&&b.other===user.uid){
-            peer.send('{"t":"ready"}');ws.send('{"t":"ready"}');
+            const v2=b.v2&&p.v2===true;
+            const ready=JSON.stringify({t:'ready',v2,control:v2?this.ctx.storage.kv.get('control'):null});
+            peer.send(ready);ws.send(ready);
           }
         }
         return;
       }
       if(!a.uid||Date.now()>a.expires)throw Error();
+      if(a.v2 && p.t==='ack' && /^[\w-]{20}$/.test(p.id)){
+        for(const peer of this.peers(ws))if(peer.deserializeAttachment().uid===a.other)
+          peer.send(JSON.stringify({t:'ack',id:p.id}));
+        return;
+      }
+      if(a.v2 && ['loadout','start','rounds'].includes(p.t)){
+        const kv=this.ctx.storage.kv;
+        const control=kv.get('control')||{loadout:{},start:{},rounds:{}};
+        const n=p.n;
+        if(!Number.isInteger(n)||n<1||n>5)throw Error();
+        if(p.t==='loadout'){
+          if(typeof p.w!=='string'||typeof p.ab!=='string'||!/^[\w-]{1,40}$/.test(p.w)||!/^[\w-]{1,40}$/.test(p.ab)||typeof p.ok!=='boolean')throw Error();
+          const row=control.loadout[n]||={};
+          if(!control.start[n])row[a.uid]={w:p.w,ab:p.ab,ok:p.ok};
+        }else if(p.t==='start'){
+          control.start[n]??=Date.now();
+        }else if([a.uid,a.other,'draw'].includes(p.winner)&&control.start[n]){
+          control.rounds[n]??=p.winner;
+        }
+        kv.put('control',control);
+        this.ctx.storage.setAlarm(Date.now()+3600000);
+        const message=JSON.stringify({t:'control',control});
+        for(const peer of [ws,...this.peers(ws)])if([a.uid,a.other].includes(peer.deserializeAttachment().uid))peer.send(message);
+        return;
+      }
       const v=p.v;
       if(!Number.isInteger(v.r))throw Error();
       if(p.t==='state'){
@@ -93,6 +134,10 @@ export class Room {
       }else throw Error();
       for(const peer of this.peers(ws))if(peer.deserializeAttachment().uid===a.other)peer.send(raw);
     }catch{ws.close(1008,'Invalid session')}
+  }
+  async alarm(){
+    for(const ws of this.ctx.getWebSockets('duel'))ws.close(1000,'Match expired');
+    await this.ctx.storage.deleteAll();
   }
   peers(ws){return this.ctx.getWebSockets('fight').filter(s=>s!==ws&&s.readyState===1&&s.deserializeAttachment()?.uid)}
   webSocketClose(ws){
