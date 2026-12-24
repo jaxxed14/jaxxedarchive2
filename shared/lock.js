@@ -24,6 +24,7 @@
  *     data-lock="off"     this page never gets locked, jumpscared, glitched, blinked, blurred, disco'd or flashed (every other
  *                         page does, the menu included)
  *     data-loading="off"  no loading screen on this page (the menu has one too, unless you turn it off like this)
+ *     data-loading-catalog  track all game thumbnails on the games menu, including decoding
  *     data-loading-seconds="1"  shortest time the loading screen stays up (default 1, up to 15). It stays
  *                         longer until the page, its fonts, the site's lock/notification status and the
  *                         menu's pictures have really loaded, so this is only the floor, not a wait
@@ -89,7 +90,7 @@
   var LOAD_MAX_S = 15;          // ...and never longer than this, even if the page is still loading
   var LOAD_READ_MS = 1500;      // shortest time a sentence is on screen, so it can be read
   var LOAD_WAIT_MS = 1500;      // how long to wait for the newest sentence list before using the saved copy
-  var LOAD_THUMBS_MAX = 30;     // most page pictures (the menu's game thumbnails) the loading screen downloads ahead of time
+  var LOAD_THUMBS_MAX = 30;     // cap speculative lazy-image downloads on non-catalog pages
 
   var Z = 2147483647;
   var FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
@@ -502,7 +503,25 @@
     // Pictures that wait to be scrolled to (loading="lazy") would only show up after the screen is gone,
     // so download them now. They land in the browser's cache and appear instantly afterwards.
     var picGot = 0, picTotal = 0, picScanned = false;
+    var catalog = flag("loading-catalog");
     onReady(function () {
+      if (catalog) {
+        // Use the actual card images so the browser can paint every row on the
+        // first scroll. A failed image leaves the card's existing fallback.
+        var thumbs = document.querySelectorAll("#catalog .card-media img");
+        picTotal = thumbs.length;
+        picScanned = true;
+        function finished() { picGot++; }
+        Array.prototype.forEach.call(thumbs, function (img) {
+          if (img.decode) img.decode().then(finished, finished);
+          else if (img.complete) finished();
+          else {
+            img.addEventListener("load", finished, { once: true });
+            img.addEventListener("error", finished, { once: true });
+          }
+        });
+        return;
+      }
       var urls = [];
       try {
         var imgs = document.querySelectorAll('img[loading="lazy"]');
@@ -526,7 +545,7 @@
       { id: "fonts",    label: "Loading fonts",                 w: 1, soft: 4,   done: function () { return fontsDone; } },
       { id: "status",   label: "Checking the site's status",    w: 2, soft: 4,   done: function () { return !!loadSig.status; } },
       { id: "live",     label: "Connecting",                    w: 1, soft: 2.5, done: function () { return !!loadSig.live; } },
-      { id: "pictures", label: "Getting the pictures ready",    w: 2, soft: 5,
+      { id: "pictures", label: "Getting the pictures ready",    w: 2, soft: catalog ? 0 : 5,
         done: function () { return picScanned && picGot >= picTotal; },
         part: function () { return picScanned && picTotal ? picGot / picTotal : 0; },
         note: function () { return picScanned && picTotal ? " (" + picGot + "/" + picTotal + ")" : ""; } }

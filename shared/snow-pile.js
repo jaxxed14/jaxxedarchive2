@@ -8,6 +8,8 @@
   const flakes = [], bits = [], falling = [], surfaces = [];
   const MAX_RADIUS = 15, GRAVITY = 700;
   const search = document.getElementById('site-search');
+  const ground = document.querySelector('.winter-ground');
+  let groundY; // Page bottom in the same viewport coordinates as airborne snow.
   let visible = [];
   let bar, width, height, dpr, last = 0;
 
@@ -23,10 +25,10 @@
   const ctx = sky.getContext('2d');
   if (!ctx) return sky.remove();
 
-  // Keep a shallow, fixed strip below the menu. Its height samples are reused
+  // Keep a shallow strip at the end of the document. Its height samples are reused
   // regardless of how many flakes have landed or how long the page stays open.
   const bank = {
-    canvas: layer(document.body, 'position:fixed;bottom:-4px;left:-8px;z-index:99998'),
+    canvas: layer(ground, 'position:absolute;bottom:-4px;left:-8px;z-index:99998'),
     max: 16, base: 54, radius: 0, nextPaint: 0
   };
   bank.canvas.className = 'jx-drift';
@@ -76,6 +78,7 @@
     dpr = Math.min(devicePixelRatio || 1, 2);
     width = document.documentElement.clientWidth;
     height = innerHeight;
+    groundY = ground.getBoundingClientRect().bottom;
     size(sky, width, height);
     // Pad the ends so the bank meets both sides of the viewport.
     release();
@@ -388,7 +391,7 @@
     const ball = onBank(x);
     if (ball) {
       parked.splice(parked.indexOf(ball), 1);
-      burst({...ball, x: ball.x - 8, y: height - ball.r, source: bank, vx: dx * 6});
+      burst({...ball, x: ball.x - 8, y: groundY - ball.r, source: bank, vx: dx * 6});
     }
     const kick = Math.max(-230, Math.min(230, dx * 9));
     const first = Math.max(1, Math.floor((x - 25) / bank.step));
@@ -398,7 +401,7 @@
       const cut = bank.depth[i] * (1 - d * d);
       bank.depth[i] -= cut;
       if (cut < .35 || bits.length >= 180) continue;
-      bits.push({source: bank, x: i * bank.step - 8, y: height - cut,
+      bits.push({source: bank, x: i * bank.step - 8, y: groundY - cut,
         vx: kick + d * 100 + rand(-50, 50), vy: rand(-330, -160),
         r: rand(1, 2.8), amount: cut * bank.step});
     }
@@ -408,7 +411,7 @@
 
   function moveGrip(e) {
     const x = e.clientX + 8, ball = grip.ball;
-    if (e.clientY >= height - 18) roll(ball, x);
+    if (e.clientY >= groundY - 18) roll(ball, x);
     else ball.x = x;
     const t = e.timeStamp;
     grip.trail.push({x, y: e.clientY, t});
@@ -423,7 +426,7 @@
     previousX = null;
     if (strip.hasPointerCapture(id)) strip.releasePointerCapture(id);
     strip.style.cursor = 'grab';
-    if (!e || e.type !== 'pointerup' || e.clientY >= height - 18) {
+    if (!e || e.type !== 'pointerup' || e.clientY >= groundY - 18) {
       park(ball);
       return;
     }
@@ -461,14 +464,14 @@
     const x = e.clientX + 8, dx = previousX === null ? 0 : x - previousX;
     previousX = x;
     if (!dx || e.buttons || e.pointerType === 'touch') return;
-    if (e.clientY < height - 12 || Math.abs(dx) > 75) return;
+    if (e.clientY < groundY - 12 || Math.abs(dx) > 75) return;
     const ball = onBank(x) || onBank(x - dx);
     if (ball) {
       if ((ball.x - x + dx) * dx < 0) return;
       parked.splice(parked.indexOf(ball), 1);
       roll(ball, x + Math.sign(dx) * (ball.r + 1));
       park(ball);
-    } else if (e.clientY >= height - depth(bank, x) - 3) {
+    } else if (e.clientY >= groundY - depth(bank, x) - 3) {
       const fresh = pack(x);
       if (fresh) park(fresh);
     }
@@ -518,11 +521,12 @@
         p.x = Math.max(p.r, Math.min(width - p.r, p.x));
         p.vx *= -.32;
       }
-      if (p.y < p.r) {
-        p.y = p.r;
+      const ceiling = p.r - ground.clientHeight;
+      if (p.y < ceiling) {
+        p.y = ceiling;
         p.vy = Math.abs(p.vy) * .25;
       }
-      const floor = height - depth(bank, p.x + 8) - p.r + 2;
+      const floor = -depth(bank, p.x + 8) - p.r + 2;
       if (p.y >= floor) {
         p.y = floor;
         if (p.vy > 0) p.vy = p.vy > 55 ? -p.vy * .23 : 0;
@@ -560,7 +564,7 @@
     };
 
     function sweep(x, y, dx) {
-      if (y >= height - 20) {
+      if (y >= groundY - 20) {
         scoop(x + 8, dx);
         return;
       }
@@ -580,7 +584,7 @@
       const oldX = blade.x || 0, oldY = blade.y || 0;
       const angle = .46 + Math.max(-.75, Math.min(.55, dx * 9 / dt));
       handle.x = e.clientX;
-      handle.y = Math.min(height - 40, e.clientY);
+      handle.y = Math.min(groundY - 40, e.clientY);
       blade.x = handle.x - length * Math.sin(angle);
       blade.y = handle.y + length * Math.cos(angle);
       for (const p of ends) {
@@ -607,8 +611,8 @@
     tool.addEventListener('pointermove', e => {
       if (drag?.id !== e.pointerId) return;
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
-      if (panel.contains(tool)) {
-        panel.close();
+      if (tool.parentNode !== document.body) {
+        if (panel.open) panel.close();
         document.body.appendChild(tool);
         tool.style.width = tool.style.height = '64px';
         tool.setPointerCapture(e.pointerId);
@@ -624,6 +628,12 @@
       if (!e || e.timeStamp - last.time > 80) {
         for (const p of ends) p.vx = p.vy = 0;
       }
+      // Held positions follow the pointer. On release switch to coordinates
+      // measured up from the page bottom, including while falling offscreen.
+      const bottom = ground.getBoundingClientRect().bottom;
+      for (const p of ends) p.y -= bottom;
+      ground.appendChild(tool);
+      draw();
       still = 0;
       moving = true;
     }
@@ -696,10 +706,7 @@
     const overlay = tree.querySelector('.tree-snow');
     overlay.classList.add('jx-drift');
     const boughs = tree.querySelector('.boughs');
-    const measure = () => { treeBox = tree.getBoundingClientRect(); };
-    measure();
-    new ResizeObserver(measure).observe(tree);
-    window.addEventListener('resize', measure);
+    treeBox = tree.getBoundingClientRect();
 
     // Follow the exposed part of each fir tier's quadratic edge
     // (M0 0 Q15 28 44 47), mirrored on the left.
@@ -729,6 +736,7 @@
     window.addEventListener('jx-settings', syncTree);
     tree.addEventListener('click', () => {
       if (off()) return;
+      treeBox = tree.getBoundingClientRect();
       if (!document.documentElement.classList.contains('jx-still') &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         boughs.getAnimations().forEach(anim => anim.cancel());
@@ -814,10 +822,14 @@
     }
     // Catch flakes and loose pieces even if a fast frame crossed the whole
     // bank. A ball bursts here, and its fragments can settle back on the bank.
-    if (f.x < 0 || f.x > width || f.y + radius < height - bank.max) return false;
+    if (f.x < 0 || f.x > width) return false;
+    // When the footer is out of view, credit exiting flakes to the bank
+    // without simulating or drawing their journey down the unseen page.
+    const belowView = !radius && groundY - bank.max > height && f.y >= height;
+    if (!belowView && f.y + radius < groundY - bank.max) return false;
     const x = f.x + 8;
-    const surface = height - depth(bank, x);
-    if (f.y + radius < surface) return false;
+    const surface = groundY - depth(bank, x);
+    if (!belowView && f.y + radius < surface) return false;
     if (radius) {
       f.y = surface - radius;
       burst(f, bank, x);
@@ -835,6 +847,8 @@
     const now = ms / 1000, dt = Math.min(.05, now - last);
     last = now;
     if (off()) return;
+    groundY = ground.getBoundingClientRect().bottom;
+    if (tree) treeBox = tree.getBoundingClientRect();
     visible = surfaces.filter(s => {
       if (!s.depth || (s.menu && !s.menu.closest('.jx-dock.open'))) return false;
       const b = s.box = s.el.getBoundingClientRect();
@@ -854,11 +868,11 @@
     for (const s of branches) if (s.dirty) paintBranch(s);
     if (grip?.ball) {
       const ball = grip.ball;
-      const y = grip.y >= height - 18 ? height - depth(bank, ball.x) : grip.y;
+      const y = grip.y >= groundY - 18 ? groundY - depth(bank, ball.x) : grip.y;
       drawBall(ctx, {...ball, x: ball.x - 8}, y - ball.r);
     }
     // Batch bursts into a single redraw. Idle or full banks need no painting.
-    if (bank.dirty && now >= bank.nextPaint) {
+    if (bank.dirty && groundY - bank.base <= height && now >= bank.nextPaint) {
       paint(bank);
       bank.nextPaint = now + .1;
     }
