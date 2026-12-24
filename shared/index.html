@@ -333,6 +333,8 @@
   .recentBtn:last-child { border-bottom: 0; }
   .recentBtn:hover { background: #272727; }
   /* Effects tab */
+  .fxGroup { margin: 12px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #a0a0a0; }
+  #lateBtn { width: 100%; margin-bottom: 8px; }
   #fxGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px; }
   .fx {
     display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px;
@@ -946,7 +948,8 @@
           <div id="fxFeedback" role="status"></div>
         </div>
         <div class="block">
-          <h2>Screen effects</h2>
+          <h2>Effects and modes</h2>
+          <h3 class="fxGroup">Screen effects</h3>
           <div id="lockMessageHead">
             <label for="lockMessage">Lock screen message</label>
             <button id="resetLockMessage" class="linkBtn" type="button">Use default</button>
@@ -968,6 +971,11 @@
             <button id="discoBtn" class="fx" type="button"><span class="fxIcon">&#128378;</span><span class="fxText"><b id="discoLabel">Disco</b><small id="discoSub">Strobing party colors until you stop it</small></span></button>
           </div>
           <div id="lockState"></div>
+          <div class="hidden" id="lateSection">
+            <h3 class="fxGroup">Game modes</h3>
+            <button id="lateBtn" class="fx" type="button" aria-pressed="false" disabled><span class="fxIcon" aria-hidden="true">&#128222;</span><span class="fxText"><b>Please Hold!: after hours</b><small id="lateState">Loading...</small></span></button>
+            <div class="hint">Changes the game for everyone, whatever audience is chosen. Nothing in the game or the update log says so. Only you see this.</div>
+          </div>
         </div>
 
         <div class="block" id="flashSection">
@@ -1163,14 +1171,6 @@
             <button id="pickRemoveBtn" class="btn danger hidden" type="button">Remove pick</button>
           </div>
           <div class="hint">The game you pick is highlighted at the top of the menu, above all the others.</div>
-        </div>
-
-        <div class="block hidden" id="lateSection">
-          <h2 id="lateTitle">Please Hold!: after hours <span id="lateState"></span></h2>
-          <div class="row">
-            <button id="lateBtn" class="btn primary" type="button" aria-pressed="false" disabled>Turn on</button>
-          </div>
-          <div class="hint">Swaps the game for an eerie version for everyone. Nothing in the game or the update log says so. Only you see this switch.</div>
         </div>
 
         <div class="block hidden" id="specialSection">
@@ -3628,9 +3628,9 @@
     function updateLateUi() {
       const on = savedLate === "late";
       $("lateBtn").disabled = savedLate === null;
-      $("lateBtn").textContent = on ? "Turn off" : "Turn on";
+      $("lateBtn").classList.toggle("on", on);
       $("lateBtn").setAttribute("aria-pressed", String(on));
-      $("lateState").textContent = savedLate === null ? "" : on ? "· on" : "· off";
+      $("lateState").textContent = savedLate === null ? "Loading..." : on ? "On. Tap to turn off" : "Off. Tap to turn on";
     }
 
     function startLateWatch() {
@@ -3641,7 +3641,7 @@
           savedLate = snap.val()?.text === "late" ? "late" : "";
           updateLateUi();
         },
-        () => { $("lateState").textContent = "· can't read it. Add the \"shift\" database rules."; }
+        () => { $("lateState").textContent = "Can't read it. Publish the \"shift\" database rules."; }
       );
     }
 
