@@ -6,7 +6,8 @@
   const off = () => document.documentElement.classList.contains('jx-no-snow');
   const rand = (a, b) => a + Math.random() * (b - a);
   const flakes = [], bits = [], falling = [], surfaces = [];
-  const MAX_RADIUS = 15, GRAVITY = 700;
+  const MAX_RADIUS = 26, GRAVITY = 700;
+  const BANK_HEIGHT = 16, PILE_HEIGHT = 32;
   const search = document.getElementById('site-search');
   const ground = document.querySelector('.winter-ground');
   let groundY; // Page bottom in the same viewport coordinates as airborne snow.
@@ -29,7 +30,7 @@
   // regardless of how many flakes have landed or how long the page stays open.
   const bank = {
     canvas: layer(ground, 'position:absolute;bottom:-4px;left:-8px;z-index:99998'),
-    max: 16, base: 54, radius: 0, nextPaint: 0
+    max: PILE_HEIGHT, base: PILE_HEIGHT + 2 * MAX_RADIUS + 6, radius: 0, nextPaint: 0
   };
   bank.canvas.className = 'jx-drift';
 
@@ -107,7 +108,7 @@
       const u = (i * s.step - x) / radius;
       if (Math.abs(u) >= 1) continue;
       const rise = (1 - u * u) ** 2 * amount * rand(.83, 1.17);
-      const limit = s === bank ? bank.limits[i] : s.max;
+      const limit = s === bank ? bank.limits[i] : (s.snowLimit ?? s.max);
       if (s.depth[i] >= limit) continue;
       const next = s.depth[i] + rise * (1 - s.depth[i] / limit);
       s.depth[i] = limit - next < .05 ? limit : next;
@@ -122,7 +123,7 @@
     s.radius = Math.min(w / 2, h / 2, radius.endsWith('%') ? Math.min(w, h) * parseFloat(radius) / 100 : parseFloat(radius));
     const inset = el !== s.canvas.parentNode;
     s.canvas.style.left = (inset ? el.offsetLeft : 0) + 'px';
-    s.base = s.max + 2 + (s.rollable ? MAX_RADIUS * 2 : 0);
+    s.base = s.max + 4 + (s.rollable ? MAX_RADIUS * 2 : 0);
     s.canvas.style.top = ((inset ? el.offsetTop : 0) - s.base) + 'px';
     profile(s, w);
   }
@@ -154,9 +155,8 @@
       // Vary the ceiling so a full bank still has soft, uneven ridges.
       bank.limits = Float32Array.from(s.depth, (_, i) => {
         const x = i * s.step;
-        return bank.max - 4 + 2 * Math.sin(x / 43) + 1.3 * Math.sin(x / 17) + .6 * Math.sin(x / 6);
+        return BANK_HEIGHT - 4 + 2 * Math.sin(x / 43) + 1.3 * Math.sin(x / 17) + .6 * Math.sin(x / 6);
       });
-      for (let i = 0; i <= n; i++) s.depth[i] = Math.min(s.depth[i], bank.limits[i]);
     }
     paint(s);
   }
@@ -255,7 +255,9 @@
     const host = el.closest('.card, .search') || el;
     const canvas = layer(host, 'position:absolute;z-index:2');
     canvas.className = 'jx-drift';
-    const s = {el, canvas, menu: el.closest('.jx-dock-items'), max: el === search ? 22 : 8, melt: 0};
+    // Leave room above the natural snow line for a ridge pushed by the shovel.
+    const snowLimit = el === search ? 22 : 8;
+    const s = {el, canvas, menu: el.closest('.jx-dock-items'), snowLimit, max: snowLimit + 10, melt: 0};
     s.rollable = el === search || el.matches('.suggest');
     if (el === search) bar = s;
     else {
@@ -280,7 +282,7 @@
     const path = new Path2D();
     const points = Array.from({length: 18}, (_, i) => {
       const a = i * Math.PI / 9;
-      const r = 1 + .065 * Math.sin(3 * a) + rand(-.115, .115);
+      const r = 1 + .032 * Math.sin(3 * a) + rand(-.05, .05);
       return [Math.cos(a) * r, Math.sin(a) * r];
     });
     for (let i = 0; i <= points.length; i++) {
@@ -314,11 +316,13 @@
   function gather(s, ball, start, end, padding) {
     const from = Math.max(1, Math.floor((Math.min(start, end) - padding) / s.step));
     const to = Math.min(s.depth.length - 2, Math.ceil((Math.max(start, end) + padding) / s.step));
+    const capacity = MAX_RADIUS ** 3;
     let volume = ball.r ** 3;
     for (let i = from; i <= to; i++) {
-      const take = depth(s, i * s.step) * .72;
+      if (volume >= capacity) break;
+      const take = Math.min(depth(s, i * s.step) * .72, (capacity - volume) / (s.step * 2.6));
       s.depth[i] -= take;
-      volume += take * s.step * 1.6;
+      volume += take * s.step * 2.6;
     }
     ball.r = Math.min(MAX_RADIUS, Math.cbrt(volume));
     s.dirty = true;
@@ -337,7 +341,7 @@
 
   function paintBankBalls(g) {
     // Keep the transparent part of the canvas click-through above the bank.
-    const top = bank.base - bank.max;
+    const top = bank.base - Math.max(BANK_HEIGHT, ...bank.depth);
     const edge = ['0px ' + top + 'px'];
     parked.sort((a, b) => a.x - b.x);
     for (const ball of parked) {
@@ -373,6 +377,7 @@
       const old = parked.shift();
       deposit(bank, old.x, old.r * 2, old.r);
     }
+    ball.x = Math.max(8 + ball.r, Math.min(bank.w - 8 - ball.r, ball.x));
     parked.push(ball);
     bank.dirty = true;
     bank.nextPaint = 0;
@@ -387,46 +392,80 @@
     bank.nextPaint = 0;
   }
 
-  function scoop(x, dx) {
-    const ball = onBank(x);
-    if (ball) {
-      parked.splice(parked.indexOf(ball), 1);
-      burst({...ball, x: ball.x - 8, y: groundY - ball.r, source: bank, vx: dx * 6});
+  // Push the snow under the blade into a tapered ridge ahead of it. Only
+  // remove what fits, so a full ridge or the end of a ledge stops the plow.
+  function plow(s, x, dx) {
+    const dir = Math.sign(dx);
+    if (!dir) return;
+    const edge = x + 13 * dir;
+    if (s === bank) {
+      const ball = onBank(edge) || onBank(x);
+      if (ball && (ball.x - x) * dir >= 0) {
+        parked.splice(parked.indexOf(ball), 1);
+        roll(ball, edge + dir * ball.r);
+        park(ball);
+      }
+    } else if (s.ball && (s.ball.x - x) * dir >= 0) {
+      push(s, edge, ballY(s), dx);
     }
-    const kick = Math.max(-230, Math.min(230, dx * 9));
-    const first = Math.max(1, Math.floor((x - 25) / bank.step));
-    for (let i = first; i < bank.depth.length - 1 && i * bank.step < x + 25; i++) {
-      const d = (i * bank.step - x) / 25;
-      if (Math.abs(d) >= 1) continue;
-      const cut = bank.depth[i] * (1 - d * d);
-      bank.depth[i] -= cut;
-      if (cut < .35 || bits.length >= 180) continue;
-      bits.push({source: bank, x: i * bank.step - 8, y: groundY - cut,
-        vx: kick + d * 100 + rand(-50, 50), vy: rand(-330, -160),
-        r: rand(1, 2.8), amount: cut * bank.step});
+
+    const last = s.depth.length - 2;
+    const front = dir > 0 ? Math.floor(edge / s.step) : Math.ceil(edge / s.step);
+    if (front < 1 || front > last) return;
+    const back = Math.min(last, Math.max(1, front - dir * Math.ceil(25 / s.step)));
+    let available = 0;
+    for (let i = front; i !== back; i -= dir) available += s.depth[i];
+    if (available < .01) return;
+
+    // Spread across nearby columns, then fill the next ones as the pile grows.
+    const span = Math.ceil(56 / s.step);
+    let moved = 0;
+    for (let k = 1; k <= span && moved < available; k++) {
+      const i = front + dir * k;
+      if (i < 1 || i > last) break;
+      const room = s.max - s.depth[i];
+      const share = (available - moved) * Math.min(1, 2 / Math.min(7, span - k + 1));
+      const amount = Math.min(room, share);
+      s.depth[i] += amount;
+      moved += amount;
     }
-    bank.dirty = true;
-    bank.nextPaint = 0;
+    if (!moved) return;
+    // Let steep faces slump forward, preserving the snow in adjacent samples.
+    for (let pass = 0; pass < 4; pass++) {
+      for (let k = 1; k <= span + 6; k++) {
+        const i = front + dir * k, next = i + dir;
+        if (next < 1 || next > last) break;
+        const excess = s.depth[i] - s.depth[next] - s.step * .65;
+        if (excess <= 0) continue;
+        s.depth[i] -= excess / 2;
+        s.depth[next] += excess / 2;
+      }
+    }
+    const keep = 1 - moved / available;
+    for (let i = front; i !== back; i -= dir) s.depth[i] *= keep;
+    s.dirty = true;
+    if (s === bank) bank.nextPaint = 0;
   }
 
   function moveGrip(e) {
     const x = e.clientX + 8, ball = grip.ball;
-    if (e.clientY >= groundY - 18) roll(ball, x);
+    const y = e.clientY + grip.offset;
+    if (y >= groundY - Math.max(18, depth(bank, x) + 3)) roll(ball, x);
     else ball.x = x;
     const t = e.timeStamp;
     grip.trail.push({x, y: e.clientY, t});
     while (grip.trail.length > 2 && t - grip.trail[0].t > 100) grip.trail.shift();
-    grip.y = e.clientY;
+    grip.y = y;
   }
 
   function release(e) {
     if (!grip || (e && grip.id !== e.pointerId)) return;
-    const {id, ball, trail} = grip;
+    const {id, ball, trail, offset} = grip;
     grip = null;
     previousX = null;
     if (strip.hasPointerCapture(id)) strip.releasePointerCapture(id);
     strip.style.cursor = 'grab';
-    if (!e || e.type !== 'pointerup' || e.clientY >= groundY - 18) {
+    if (!e || e.type !== 'pointerup' || e.clientY + offset >= groundY - Math.max(18, depth(bank, ball.x) + 3)) {
       park(ball);
       return;
     }
@@ -437,7 +476,7 @@
     const vx = (e.clientX + 8 - first.x) * speed, vy = (e.clientY - first.y) * speed;
     const limit = Math.min(850, Math.sqrt(2 * GRAVITY * Math.max(60, e.clientY - 2 * ball.r)) * .92);
     const scale = limit / Math.max(limit, Math.hypot(vx, vy));
-    falling.push({...ball, source: bank, x: e.clientX, y: e.clientY - ball.r,
+    falling.push({...ball, source: bank, x: e.clientX, y: e.clientY + offset - ball.r,
       vx: vx * scale, vy: vy * scale});
   }
 
@@ -452,7 +491,9 @@
     strip.style.cursor = 'grabbing';
     bank.dirty = true;
     bank.nextPaint = 0;
-    grip = {id: e.pointerId, ball, x, y: e.clientY, trail: []};
+    // Hold the ball where it was grabbed, even near the top of a large ball.
+    const offset = Math.max(0, Math.min(2 * ball.r, groundY - depth(bank, ball.x) - e.clientY));
+    grip = {id: e.pointerId, ball, offset, trail: []};
     moveGrip(e);
   });
   strip.addEventListener('pointermove', e => {
@@ -464,7 +505,7 @@
     const x = e.clientX + 8, dx = previousX === null ? 0 : x - previousX;
     previousX = x;
     if (!dx || e.buttons || e.pointerType === 'touch') return;
-    if (e.clientY < groundY - 12 || Math.abs(dx) > 75) return;
+    if (e.clientY < groundY - Math.max(12, depth(bank, x) + 3) || Math.abs(dx) > 75) return;
     const ball = onBank(x) || onBank(x - dx);
     if (ball) {
       if ((ball.x - x + dx) * dx < 0) return;
@@ -564,8 +605,8 @@
     };
 
     function sweep(x, y, dx) {
-      if (y >= groundY - 20) {
-        scoop(x + 8, dx);
+      if (y >= groundY - bank.max) {
+        plow(bank, x + 8, dx);
         return;
       }
       for (const s of visible) {
@@ -574,7 +615,7 @@
         const local = (x - b.left) * s.w / b.width;
         const edge = b.top + rim(s, local);
         if (y < edge - s.max - 5 || y > edge + 8) continue;
-        loosen(s, b, local, 26, Math.max(-210, Math.min(210, dx * 8)));
+        plow(s, local, dx);
       }
     }
 
@@ -593,11 +634,13 @@
       }
       draw();
       // Sample the swept blade on fast drags without digging from the last drop.
-      const x = blade.x, y = blade.y + 11;
-      const steps = drag.moved ? Math.min(40, Math.ceil(Math.hypot(x - oldX, blade.y - oldY) / 10)) : 1;
-      for (let i = 0; i < steps; i++) {
-        const u = i / steps;
-        sweep(x + (oldX - x) * u, y + (oldY - blade.y) * u, dx);
+      const x = blade.x;
+      if (drag.moved && dx) {
+        const steps = Math.max(1, Math.ceil(Math.hypot(x - oldX, blade.y - oldY) / 8));
+        for (let i = 1; i <= steps; i++) {
+          const u = i / steps;
+          sweep(oldX + (x - oldX) * u, oldY + 11 + (blade.y - oldY) * u, dx / steps);
+        }
       }
       drag = {id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, moved: true};
     }
@@ -868,7 +911,8 @@
     for (const s of branches) if (s.dirty) paintBranch(s);
     if (grip?.ball) {
       const ball = grip.ball;
-      const y = grip.y >= groundY - 18 ? groundY - depth(bank, ball.x) : grip.y;
+      const h = depth(bank, ball.x);
+      const y = grip.y >= groundY - Math.max(18, h + 3) ? groundY - h : grip.y;
       drawBall(ctx, {...ball, x: ball.x - 8}, y - ball.r);
     }
     // Batch bursts into a single redraw. Idle or full banks need no painting.
