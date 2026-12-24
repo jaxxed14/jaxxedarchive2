@@ -5,7 +5,8 @@
   if (/[?&]snow=(off|0|no|false)(&|#|$)/i.test(location.search)) return;
   const off = () => document.documentElement.classList.contains('jx-no-snow');
   const rand = (a, b) => a + Math.random() * (b - a);
-  const flakes = [], bits = [], surfaces = [];
+  const flakes = [], bits = [], falling = [], surfaces = [];
+  const MAX_RADIUS = 15;
   const search = document.getElementById('site-search');
   let visible = [];
   let bar, width, height, dpr, last = 0;
@@ -98,15 +99,17 @@
     s.radius = Math.min(w / 2, h / 2, radius.endsWith('%') ? Math.min(w, h) * parseFloat(radius) / 100 : parseFloat(radius));
     const inset = el !== s.canvas.parentNode;
     s.canvas.style.left = (inset ? el.offsetLeft : 0) + 'px';
-    s.canvas.style.top = ((inset ? el.offsetTop : 0) - s.max - 2) + 'px';
-    size(s.canvas, w, s.max + s.radius + 6);
+    s.base = s.max + 2 + (s.rollable ? MAX_RADIUS * 2 : 0);
+    s.canvas.style.top = ((inset ? el.offsetTop : 0) - s.base) + 'px';
+    size(s.canvas, w, s.base + s.radius + 4);
+    if (s.ball) s.ball.x = Math.max(s.ball.r, Math.min(w - s.ball.r, s.ball.x * w / s.w));
     s.w = w;
     const n = Math.max(4, Math.round(w / 3));
     s.step = w / n;
     if (!s.depth) {
       s.depth = new Float32Array(n + 1);
-      if (s === bar) {
-        for (let i = 1; i < n; i++) s.depth[i] = rand(4, 7);
+      if (s.rollable) {
+        for (let i = 1; i < n; i++) s.depth[i] = s === bar ? rand(4, 7) : rand(2, 4);
       }
       const patches = Math.max(1, Math.round(w / rand(55, 150)));
       for (let i = 0; i < patches; i++) {
@@ -132,7 +135,7 @@
   }
 
   function paint(s) {
-    const g = s.canvas.getContext('2d'), base = s.max + 2;
+    const g = s.canvas.getContext('2d'), base = s.base;
     g.clearRect(0, 0, s.w, base + s.radius + 4);
     g.beginPath();
     let start = -1;
@@ -161,6 +164,7 @@
     shade.addColorStop(1, '#bcbcbc');
     g.fillStyle = shade;
     g.fill();
+    if (s.ball) drawBall(g, s.ball, base + ballY(s));
     s.dirty = false;
   }
 
@@ -214,6 +218,7 @@
     const canvas = layer(host, 'position:absolute;z-index:2');
     canvas.className = 'jx-drift';
     const s = {el, canvas, menu: el.closest('.jx-dock-items'), max: el === search ? 22 : 8, melt: 0};
+    s.rollable = el === search || el.matches('.suggest');
     if (el === search) bar = s;
     else {
       s.nextShake = 0;
@@ -225,17 +230,112 @@
     observer.observe(el);
   }
 
-  function land(f, previousY) {
+  // A resting ball is painted on the element's own canvas, just like its drift.
+  function ballY(s) {
+    const {x, r} = s.ball;
+    return rim(s, x) - depth(s, x) - r + .6;
+  }
+
+  function drawBall(g, ball, y) {
+    const {x, r, angle} = ball;
+    g.save();
+    g.globalAlpha = 1;
+    g.translate(x, y);
+    const shade = g.createRadialGradient(-r * .35, -r * .45, 0, 0, 0, r);
+    shade.addColorStop(0, '#fff');
+    shade.addColorStop(.65, '#f3f3f3');
+    shade.addColorStop(1, '#bababa');
+    g.fillStyle = shade;
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.fill();
+    // Rotate a few ice grains while the light stays fixed.
+    g.rotate(angle);
+    for (let i = 0; i < 9; i++) {
+      g.rotate(2.4);
+      g.fillStyle = i % 2 ? '#ffffffbc' : '#93939360';
+      g.beginPath();
+      g.arc(r * (.25 + .06 * i), 0, r * .08, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  // Only a sideways sweep against the trailing face can move a ball. No
+  // capture or held state: leaving it alone or moving away leaves it in place.
+  function push(s, x, y, dx) {
+    const dir = Math.sign(dx);
+    let ball = s.ball;
+    if (ball) {
+      const gap = (ball.x - x) * dir;
+      if (gap > ball.r + 3 || gap + Math.abs(dx) < 0 ||
+          y < ballY(s) - ball.r - 7 || y > rim(s, ball.x) + 6) return false;
+    } else {
+      // Leave the last stretch clear so the end of one sweep cannot launch a second ball.
+      const runway = dir > 0 ? s.w - x : x;
+      if (runway < MAX_RADIUS * 2 + 4 || x < 3 || x > s.w - 3 || depth(s, x) < .75 ||
+          y < rim(s, x) - depth(s, x) - 5 || y > rim(s, x) + 4) return false;
+      ball = s.ball = {x, r: 0, angle: 0};
+    }
+
+    // Sweep through all crossed columns, even when pointer events are far apart.
+    const start = ball.x;
+    const end = Math.max(0, Math.min(s.w, x + dir * (ball.r + 4)));
+    const from = Math.max(1, Math.floor((Math.min(start, end) - 4) / s.step));
+    const to = Math.min(s.depth.length - 2, Math.ceil((Math.max(start, end) + 4) / s.step));
+    let volume = ball.r ** 3;
+    for (let i = from; i <= to; i++) {
+      const take = depth(s, i * s.step) * .72;
+      s.depth[i] -= take;
+      volume += take * s.step * 1.6;
+    }
+    ball.r = Math.min(MAX_RADIUS, Math.cbrt(volume));
+    ball.x = Math.max(ball.r, Math.min(s.w - ball.r, x + dir * (ball.r + 3)));
+    ball.angle += (ball.x - start) / Math.max(1, ball.r);
+    s.dirty = true;
+    if (ball.x <= ball.r || ball.x >= s.w - ball.r) {
+      const b = s.box;
+      falling.push({...ball, source: s, x: b.left + ball.x * b.width / s.w,
+        y: b.top + ballY(s), vx: dir * (100 + 5 * ball.r), vy: 0});
+      s.ball = null;
+    }
+    return true;
+  }
+
+  function burst(ball, target, x) {
+    const area = Math.PI * ball.r ** 2;
+    const count = Math.ceil(5 + ball.r * 1.6);
+    if (target) {
+      const spread = ball.r * 2.6;
+      deposit(target, x, spread, area * .4 / spread);
+    }
+    for (let i = 0; i < count && bits.length < 220; i++) {
+      bits.push({
+        source: ball.source, x: ball.x + rand(-.6, .6) * ball.r,
+        y: ball.y + rand(-.5, .5) * ball.r, vx: ball.vx * .2 + rand(-200, 200),
+        vy: rand(-205, -35), r: rand(1, 2.7), amount: area * (target ? .6 : 1) / count
+      });
+    }
+  }
+
+  function land(f, previousY, radius = 0) {
     for (const s of visible) {
       if (s === f.source) continue;
       const b = s.box;
-      if (f.x < b.left + 2 || f.x > b.right - 2 || f.y < b.top - s.max || previousY > b.top + s.radius) continue;
-      const x = (f.x - b.left) * s.w / b.width;
-      const y = b.top + rim(s, x) - depth(s, x);
+      if (f.x + radius < b.left + 2 || f.x - radius > b.right - 2 ||
+          f.y + radius < b.top - s.max || previousY + radius > b.top + s.radius) continue;
+      // The side of a large ball can clip a rounded corner even when its centre misses.
+      const contact = Math.max(b.left + 2, Math.min(b.right - 2, f.x));
+      const reach = radius ? Math.sqrt(Math.max(0, radius ** 2 - (contact - f.x) ** 2)) : 0;
+      const x = (contact - b.left) * s.w / b.width;
+      const y = b.top + rim(s, x) - depth(s, x) - reach;
       if (previousY >= y || f.y < y) continue;
-      if (f.source) {
-        const radius = 4 + f.r * 2;
-        deposit(s, x, radius, f.amount / radius);
+      if (radius) {
+        f.y = y;
+        burst(f, s, x);
+      } else if (f.source) {
+        const spread = 4 + f.r * 2;
+        deposit(s, x, spread, f.amount / spread);
       } else {
         if (Math.random() > (s === bar ? .82 : .42)) continue;
         deposit(s, x, 7 + f.r * 5, 1.1 + f.r * .95);
@@ -253,7 +353,7 @@
     visible = surfaces.filter(s => {
       if (!s.depth || (s.menu && !s.menu.closest('.jx-dock.open'))) return false;
       const b = s.box = s.el.getBoundingClientRect();
-      return b.width && b.top < height + s.max && b.top + s.radius >= 0;
+      return b.width && b.top < height + s.base && b.top + s.radius >= 0;
     });
     ctx.clearRect(0, 0, width, height);
     for (const f of flakes) {
@@ -284,6 +384,24 @@
   // Test only the downward path. A chip flying up through its own drift
   // should clear it, then fall until another rim catches it or it leaves view.
   function fall(dt) {
+    for (let i = falling.length - 1; i >= 0; i--) {
+      const ball = falling[i], py = ball.y;
+      ball.vy += 700 * dt;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.angle += ball.vx * dt / ball.r;
+      if (!land(ball, py, ball.r)) {
+        if (ball.x - ball.r <= 0 || ball.x + ball.r >= width || ball.y + ball.r >= height) {
+          // Break at the boundary while the inward spray is still visible.
+          burst(ball);
+        } else {
+          drawBall(ctx, ball, ball.y);
+          continue;
+        }
+      }
+      falling.splice(i, 1);
+    }
+
     for (let i = bits.length - 1; i >= 0; i--) {
       const p = bits[i], py = p.y;
       p.vy += 700 * dt;
@@ -308,10 +426,12 @@
     const dock = e.target.closest('.jx-dock');
     for (let i = visible.length - 1; i >= 0; i--) {
       const s = visible[i], b = s.box;
-      if (e.clientX <= b.left + 2 || e.clientX >= b.right - 2 ||
-          e.clientY < b.top - s.max - 6 || e.clientY > b.top + s.radius + 5) continue;
       if (dock && !dock.contains(s.el)) continue;
       const x = (e.clientX - b.left) * s.w / b.width;
+      const oldY = e.clientY - dy - b.top;
+      if (s.rollable && Math.abs(dx) > Math.abs(dy) && oldY >= -s.base && oldY <= 6 &&
+          push(s, x, e.clientY - b.top, dx)) break;
+      if (x <= 2 || x >= s.w - 2 || e.clientY < b.top - s.max - 6 || e.clientY > b.top + s.radius + 5) continue;
       const edge = b.top + rim(s, x), h = depth(s, x);
       if (h < .5 || e.clientY < edge - h - 6 || e.clientY > edge + 5) continue;
       loosen(s, b, x, 10, Math.max(-170, Math.min(170, dx * 6)));
