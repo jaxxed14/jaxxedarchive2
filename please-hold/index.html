@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#ffda32">
 <title>Please Hold! · Jaxxed Archive</title>
 <link rel="icon" href="boss.svg">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="preload" href="fonts/bangers.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div id="switchboard"><header><span class="brand"><i></i> COOP TELECOM</span><button id="pause" hidden>Ⅱ Pause</button><button id="music" type="button" title="Toggle hold music" aria-label="Hold music" aria-pressed="true"><span aria-hidden="true">♫</span><span class="music-label"> Music</span></button><button id="sound" aria-pressed="true">Sound: on</button></header>
@@ -16,7 +18,7 @@
 <div class="intro">
 <div class="eyebrow"><i></i> INCOMING NIGHTMARE</div>
 <h1>PLEASE<br><em>HOLD!</em></h1>
-<p>Memorize the number. Dial it back.<br>Survive <b>12 calls</b> with this guy as your boss.</p>
+<p>Memorize the number. Dial it back.<br>Survive <b>12 calls</b> with this boss.</p>
 <button class="action" id="start">Start shift <span>↗</span></button>
 <small id="record"></small>
 </div>
@@ -29,7 +31,7 @@
   <div class="feedback"><button type="button" class="bird avatar" aria-label="Punch the pigeon" title="Punch the pigeon"><img src="boss.svg" alt=""></button><div class="eyebrow" id="introTag">HOW TO PLAY</div></div>
   <h2 id="goal">Two things.</h2>
   <div class="step"><b>1</b><span id="watch">Memorize the number before it disappears.</span></div>
-  <div class="step"><b>2</b><span id="do">Follow the pigeon instructor’s directions above the keypad. Tap the digits when you see DIAL.</span></div>
+  <div class="step"><b>2</b><span id="do">Follow the pigeon’s instructions above the keys. Tap when you see DIAL.</span></div>
   <div class="example"><span>FRUSTRATED?</span><strong>Tap the pigeon to punch it.</strong></div>
   <button id="ready" class="action">Start call 1 →</button>
   <button id="leave">End shift</button>
