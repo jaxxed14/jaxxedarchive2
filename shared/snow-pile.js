@@ -397,48 +397,56 @@
   function plow(s, x, dx) {
     const dir = Math.sign(dx);
     if (!dir) return;
+    const distance = Math.abs(dx);
     const edge = x + 13 * dir;
     if (s === bank) {
       const ball = onBank(edge) || onBank(x);
       if (ball && (ball.x - x) * dir >= 0) {
-        parked.splice(parked.indexOf(ball), 1);
-        roll(ball, edge + dir * ball.r);
-        park(ball);
+        // A blade lowered onto a ball must not snap it out of the way.
+        const overlap = (edge - ball.x) * dir + ball.r;
+        if (overlap > 0) {
+          parked.splice(parked.indexOf(ball), 1);
+          roll(ball, ball.x + dir * Math.min(distance, overlap));
+          park(ball);
+        }
       }
     } else if (s.ball && (s.ball.x - x) * dir >= 0) {
-      push(s, edge, ballY(s), dx);
+      const contact = s.ball.x - dir * (s.ball.r + 3);
+      push(s, contact + dir * Math.min(distance, (edge - contact) * dir), ballY(s), dx);
     }
 
     const last = s.depth.length - 2;
-    const front = dir > 0 ? Math.floor(edge / s.step) : Math.ceil(edge / s.step);
+    const front = Math.round((x + 7 * dir) / s.step);
     if (front < 1 || front > last) return;
-    const back = Math.min(last, Math.max(1, front - dir * Math.ceil(25 / s.step)));
+    const back = Math.min(last, Math.max(1, front - dir * Math.ceil(14 / s.step)));
     let available = 0;
     for (let i = front; i !== back; i -= dir) available += s.depth[i];
     if (available < .01) return;
 
-    // Spread across nearby columns, then fill the next ones as the pile grows.
+    // Displace a fraction per pixel of travel, independent of pointer event rate.
+    const displaced = available * (1 - Math.exp(-distance / 4.5));
     const span = Math.ceil(56 / s.step);
     let moved = 0;
-    for (let k = 1; k <= span && moved < available; k++) {
+    for (let k = 1; k <= span && moved < displaced; k++) {
       const i = front + dir * k;
       if (i < 1 || i > last) break;
       const room = s.max - s.depth[i];
-      const share = (available - moved) * Math.min(1, 2 / Math.min(7, span - k + 1));
+      const share = (displaced - moved) * Math.min(1, 2 / Math.min(7, span - k + 1));
       const amount = Math.min(room, share);
       s.depth[i] += amount;
       moved += amount;
     }
     if (!moved) return;
     // Let steep faces slump forward, preserving the snow in adjacent samples.
-    for (let pass = 0; pass < 4; pass++) {
+    const settle = Math.min(.5, distance / 4);
+    for (let pass = 0; pass < 2; pass++) {
       for (let k = 1; k <= span + 6; k++) {
         const i = front + dir * k, next = i + dir;
         if (next < 1 || next > last) break;
         const excess = s.depth[i] - s.depth[next] - s.step * .65;
         if (excess <= 0) continue;
-        s.depth[i] -= excess / 2;
-        s.depth[next] += excess / 2;
+        s.depth[i] -= excess * settle;
+        s.depth[next] += excess * settle;
       }
     }
     const keep = 1 - moved / available;
@@ -604,28 +612,49 @@
       if (still > .2) moving = false;
     };
 
-    function sweep(x, y, dx) {
-      if (y >= groundY - bank.max) {
-        plow(bank, x + 8, dx);
+    // Start each contact at rest. A small amount of play filters hand jitter
+    // on placement and reversal while still accumulating slow, deliberate drags.
+    function contact(s, x) {
+      if (drag.surface !== s) {
+        drag.surface = s;
+        drag.anchor = drag.lastX = x;
+        drag.direction = 0;
         return;
       }
+      const dx = x - drag.lastX;
+      if (dx * drag.direction < 0) {
+        drag.anchor = drag.lastX;
+        drag.direction = 0;
+      }
+      drag.lastX = x;
+      if (drag.direction) return plow(s, x, dx);
+      const delta = x - drag.anchor;
+      if (Math.abs(delta) <= 3) return;
+      drag.direction = Math.sign(delta);
+      plow(s, x, delta - 3 * drag.direction);
+    }
+
+    function sweep(x, y) {
+      if (y >= groundY - bank.max) return contact(bank, x + 8);
       for (const s of visible) {
         const b = s.box;
         if (x < b.left || x > b.right) continue;
         const local = (x - b.left) * s.w / b.width;
         const edge = b.top + rim(s, local);
         if (y < edge - s.max - 5 || y > edge + 8) continue;
-        plow(s, local, dx);
+        return contact(s, local);
       }
+      drag.surface = null;
     }
 
     function hold(e) {
       const dt = Math.max(12, e.timeStamp - drag.time);
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       const oldX = blade.x || 0, oldY = blade.y || 0;
-      const angle = .46 + Math.max(-.75, Math.min(.55, dx * 9 / dt));
+      // A steady grip keeps the blade aligned with the pointer even at low speeds.
+      const angle = .46;
       handle.x = e.clientX;
-      handle.y = Math.min(groundY - 40, e.clientY);
+      handle.y = Math.min(groundY - length * Math.cos(angle) - blade.r, e.clientY);
       blade.x = handle.x - length * Math.sin(angle);
       blade.y = handle.y + length * Math.cos(angle);
       for (const p of ends) {
@@ -635,14 +664,17 @@
       draw();
       // Sample the swept blade on fast drags without digging from the last drop.
       const x = blade.x;
-      if (drag.moved && dx) {
-        const steps = Math.max(1, Math.ceil(Math.hypot(x - oldX, blade.y - oldY) / 8));
+      if (!drag.moved || Math.abs(dx) < Math.abs(dy) * .3) {
+        drag.surface = null;
+        sweep(x, blade.y + 11);
+      } else {
+        const steps = Math.max(1, Math.ceil(Math.hypot(x - oldX, blade.y - oldY) / 2));
         for (let i = 1; i <= steps; i++) {
           const u = i / steps;
-          sweep(oldX + (x - oldX) * u, oldY + 11 + (blade.y - oldY) * u, dx / steps);
+          sweep(oldX + (x - oldX) * u, oldY + 11 + (blade.y - oldY) * u);
         }
       }
-      drag = {id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, moved: true};
+      Object.assign(drag, {x: e.clientX, y: e.clientY, time: e.timeStamp, moved: true});
     }
 
     tool.addEventListener('pointerdown', e => {
