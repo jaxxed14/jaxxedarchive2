@@ -7,6 +7,7 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const flakes = [], bits = [], surfaces = [];
   const search = document.getElementById('site-search');
+  let visible = [];
   let bar, width, height, dpr, last = 0;
 
   function layer(parent, style) {
@@ -170,7 +171,7 @@
   // The hover lift dislodges a small patch, favouring deeper snow near the pointer.
   function shake(s, e) {
     const now = performance.now();
-    if (off() || !s.depth || now < s.nextShake || bits.length >= 120) return;
+    if (off() || !s.depth || now < s.nextShake) return;
     const b = s.el.getBoundingClientRect();
     if (!b.width) return;
     const at = (e.clientX - b.left) * s.w / b.width;
@@ -186,16 +187,23 @@
     s.nextShake = now + 350;
     const radius = Math.min(24, s.w * .36);
     const direction = center < s.w / 2 ? -1 : 1;
-    for (let i = 1; i < s.depth.length - 1; i++) {
+    loosen(s, b, center, radius, direction * 60);
+  }
+
+  // Give loose snow a source and an amount so it can settle elsewhere without
+  // turning every tiny chip into a full flake's worth of new snow.
+  function loosen(s, b, center, radius, kick) {
+    const start = Math.max(1, Math.floor((center - radius) / s.step));
+    for (let i = start; i < s.depth.length - 1 && i * s.step < center + radius; i++) {
       const x = i * s.step, d = (x - center) / radius;
       if (Math.abs(d) >= 1) continue;
       const h = depth(s, x), fraction = .55 * (1 - d * d) ** 2;
       s.depth[i] *= 1 - fraction;
-      if (h * fraction < .32 || bits.length >= 120) continue;
+      if (h * fraction < .3 || bits.length >= 180) continue;
       bits.push({
-        x: b.left + x * b.width / s.w, y: b.top + rim(s, x) - h,
-        vx: direction * rand(25, 90) + d * 55, vy: rand(-95, 12),
-        r: rand(1.1, 2.3), life: rand(.45, .85)
+        source: s, x: b.left + x * b.width / s.w, y: b.top + rim(s, x) - h,
+        vx: kick + rand(-40, 40) + d * 55, vy: rand(-115, 10), r: rand(1, 2.3),
+        amount: h * fraction * s.step
       });
     }
     s.dirty = true;
@@ -205,7 +213,7 @@
     const host = el.closest('.card, .search') || el;
     const canvas = layer(host, 'position:absolute;z-index:2');
     canvas.className = 'jx-drift';
-    const s = {el, canvas, max: el === search ? 22 : 8, melt: 0};
+    const s = {el, canvas, menu: el.closest('.jx-dock-items'), max: el === search ? 22 : 8, melt: 0};
     if (el === search) bar = s;
     else {
       s.nextShake = 0;
@@ -217,15 +225,21 @@
     observer.observe(el);
   }
 
-  function land(f, previousY, visible) {
+  function land(f, previousY) {
     for (const s of visible) {
+      if (s === f.source) continue;
       const b = s.box;
       if (f.x < b.left + 2 || f.x > b.right - 2 || f.y < b.top - s.max || previousY > b.top + s.radius) continue;
       const x = (f.x - b.left) * s.w / b.width;
       const y = b.top + rim(s, x) - depth(s, x);
       if (previousY >= y || f.y < y) continue;
-      if (Math.random() > (s === bar ? .82 : .42)) continue;
-      deposit(s, x, 7 + f.r * 5, 1.1 + f.r * .95);
+      if (f.source) {
+        const radius = 4 + f.r * 2;
+        deposit(s, x, radius, f.amount / radius);
+      } else {
+        if (Math.random() > (s === bar ? .82 : .42)) continue;
+        deposit(s, x, 7 + f.r * 5, 1.1 + f.r * .95);
+      }
       return true;
     }
     return false;
@@ -236,8 +250,8 @@
     const now = ms / 1000, dt = Math.min(.05, now - last);
     last = now;
     if (off()) return;
-    const visible = surfaces.filter(s => {
-      if (!s.depth) return false;
+    visible = surfaces.filter(s => {
+      if (!s.depth || (s.menu && !s.menu.closest('.jx-dock.open'))) return false;
       const b = s.box = s.el.getBoundingClientRect();
       return b.width && b.top < height + s.max && b.top + s.radius >= 0;
     });
@@ -247,9 +261,10 @@
       const vx = f.drift + Math.cos(now * f.freq + f.phase) * f.sway;
       f.x += vx * dt;
       f.y += f.vy * dt;
-      if (f.y > height + 12 || f.x < -50 || f.x > width + 50 || land(f, py, visible)) spawn(f, false);
+      if (f.y > height + 12 || f.x < -50 || f.x > width + 50 || land(f, py)) spawn(f, false);
       else streak(f, vx, f.alpha);
     }
+    fall(dt);
     for (const s of visible) {
       if (s !== bar) {
         s.melt += dt;
@@ -264,45 +279,50 @@
       }
       if (s.dirty) paint(s);
     }
+  }
+
+  // Test only the downward path. A chip flying up through its own drift
+  // should clear it, then fall until another rim catches it or it leaves view.
+  function fall(dt) {
     for (let i = bits.length - 1; i >= 0; i--) {
-      const p = bits[i];
-      p.life -= dt;
-      if (p.life <= 0) { bits.splice(i, 1); continue; }
+      const p = bits[i], py = p.y;
       p.vy += 700 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      streak(p, p.vx, Math.min(1, p.life * 2));
+      if (p.y > height + 12 || p.x < -12 || p.x > width + 12 || (p.vy > 0 && land(p, py))) {
+        bits.splice(i, 1);
+      } else {
+        streak(p, p.vx, .9);
+      }
     }
   }
 
-  // Brush the search bar without capturing clicks, selections or touch scrolling.
+  // The drift extends outside the button, so hit-test its rim in viewport
+  // coordinates. Leave the underlying links, clicks and scrolling alone.
   let before = null;
   window.addEventListener('pointermove', e => {
-    const dx = before === null ? 0 : e.clientX - before;
-    before = e.clientX;
-    if (!bar?.depth || off() || Math.abs(dx) <= 1) return;
-    const b = search.getBoundingClientRect(), x = e.clientX - b.left;
-    if (!b.width || x <= 2 || x >= bar.w - 2) return;
-    const edge = b.top + rim(bar, x), h = depth(bar, x);
-    if (h < 1.5 || e.clientY < edge - h - 8 || e.clientY > edge + 5) return;
-    if (e.target.closest('a,button,select,textarea,dialog,[role="dialog"]')) return;
-    for (let n = e.target; n && n !== document.body; n = n.parentElement) {
-      if (getComputedStyle(n).position === 'fixed') return;
-    }
-    for (let i = 1; i < bar.depth.length - 1; i++) {
-      const d = Math.abs(i * bar.step - x);
-      if (d < 10) bar.depth[i] *= .45 + .055 * d;
-    }
-    bar.dirty = true;
-    const vx = Math.max(-220, Math.min(220, dx * 6));
-    for (let i = 0; i < Math.min(7, h * .7) && bits.length < 120; i++) {
-      bits.push({x: e.clientX, y: edge - h, vx: vx + rand(-90, 90), vy: rand(-185, -20), r: rand(1, 2.4), life: rand(.45, .85)});
+    const dx = before ? e.clientX - before.x : 0;
+    const dy = before ? e.clientY - before.y : 0;
+    before = {x: e.clientX, y: e.clientY};
+    if (off() || (!dx && !dy) || e.target.closest('dialog,[role="dialog"],.aiinfo-panel,.jx-panel')) return;
+    const dock = e.target.closest('.jx-dock');
+    for (let i = visible.length - 1; i >= 0; i--) {
+      const s = visible[i], b = s.box;
+      if (e.clientX <= b.left + 2 || e.clientX >= b.right - 2 ||
+          e.clientY < b.top - s.max - 6 || e.clientY > b.top + s.radius + 5) continue;
+      if (dock && !dock.contains(s.el)) continue;
+      const x = (e.clientX - b.left) * s.w / b.width;
+      const edge = b.top + rim(s, x), h = depth(s, x);
+      if (h < .5 || e.clientY < edge - h - 6 || e.clientY > edge + 5) continue;
+      loosen(s, b, x, 10, Math.max(-170, Math.min(170, dx * 6)));
+      break;
     }
   }, {passive: true});
 
   document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => {
     resize();
-    document.querySelectorAll('#site-search, .card-media, .brand, .jx-dock-btn, .suggest').forEach(attach);
+    const targets = '#site-search, .card-media, .suggest, .jx-dock-btn, .jx-dock-items > button, .jx-dock .aiinfo-btn';
+    document.querySelectorAll(targets).forEach(attach);
     window.addEventListener('resize', resize);
     requestAnimationFrame(frame);
   }));
