@@ -183,6 +183,22 @@
   #adminError:empty { display: none; }
   #adminUnlock button { width: 100%; }
   #adminUnlock button:disabled { opacity: .65; cursor: wait; }
+  #miniIntro {
+    width: min(412px, 100% - 32px); padding: 24px; margin: auto;
+    color: #f6f6fa; background: #19191e; border: 1px solid #41414b;
+    border-radius: 18px; box-shadow: 0 18px 64px #0009;
+  }
+  #miniIntro::backdrop { background: #08080bc2; backdrop-filter: blur(4px); }
+  #miniIntro h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; }
+  #miniIntro svg { flex: none; color: #bca6ff; }
+  #miniIntro p { color: #ceced7; font-size: 15px; line-height: 1.55; margin: 14px 0; }
+  #miniIntro kbd {
+    display: inline-block; min-width: 24px; padding: 1px 6px; text-align: center;
+    background: #303039; color: white; border: 1px solid #54545e; border-bottom-width: 2px;
+    border-radius: 6px; font: 600 14px/1.4 monospace;
+  }
+  #miniIntro form { display: flex; justify-content: flex-end; margin-top: 22px; }
+  #miniIntro button { min-width: 90px; min-height: 38px; font-size: 14px; }
   /* Before you're in, the log in box sits in the middle of the page */
   #panel:not(.signedIn) { justify-content: center; }
   /* Once signed in, the top (who is signed in, the tabs, the status line) stays in view while the page scrolls */
@@ -888,6 +904,21 @@
       </form>
       <button id="unlockBtn" class="btn primary hidden" type="button">Log in</button>
     </div>
+
+    <dialog id="miniIntro" aria-labelledby="miniIntroTitle" aria-describedby="miniIntroOpen miniIntroMove miniIntroClose">
+      <h2 id="miniIntroTitle">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="18" rx="3"/>
+          <rect x="5" y="10" width="10" height="8" rx="1.5" fill="currentColor" fill-opacity=".2"/>
+          <path d="M5 13h10"/>
+        </svg>
+        Meet the mini admin panel
+      </h2>
+      <p id="miniIntroOpen">Press <kbd>/</kbd> on any page to open your admin tools, even in the middle of a game.</p>
+      <p id="miniIntroMove">The panel starts in the bottom left. Drag its title bar to move it. It’ll remember where you left it.</p>
+      <p id="miniIntroClose">Press <kbd>/</kbd> again or <kbd>Esc</kbd> to close it.</p>
+      <form method="dialog"><button class="btn primary" autofocus>Got it</button></form>
+    </dialog>
 
     <div id="menuView" class="hidden">
 
@@ -2542,6 +2573,16 @@
       return true;
     }
 
+    function showMiniIntro(uid) {
+      if (mini) return;
+      const seen = "jxMiniIntro:" + uid;
+      try { if (localStorage.getItem(seen)) return; } catch (_) {}
+      const intro = $("miniIntro");
+      if (!intro.showModal || intro.open || !document.defaultView) return;
+      intro.showModal();
+      try { localStorage.setItem(seen, "1"); } catch (_) {}
+    }
+
     // A remembered password check never replaces the live staff lock or role check.
     async function unlock(submitted = false) {
       if (unlocking || role) return;
@@ -2594,6 +2635,7 @@
         startMsgWatch();
         startPollWatch();
         if (owner) startChatInbox();
+        showMiniIntro(user.uid);
       } catch (e) {
         showLocked(isDenied(e) ? "The database refused. Publish the new database rules, then try again." : "Couldn't reach the server. Try again.", true);
         setStatus("");
