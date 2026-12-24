@@ -9,10 +9,6 @@
   const remarks=['Don\u2019t look behind you.','I did not move anything.','You were here yesterday.','Nobody else came in.',
     'It is behind the number.','Do not turn around.','The line was never connected.','I counted your fingers.',
     'It is still ringing.','Who taught you that number?','You already know this one.','Please do not hang up.'];
-  const whispers=['dont look behind you','dont turn around','it can hear you dialing','why did you come back',
-    'someone else is on this line','that was not your number','stop looking at the screen','is your door closed?',
-    'you are not the one dialing','it is closer now','keep your eyes on the keys','hang up. hang up. hang up.',
-    'who is that next to you','do not answer the next one','i can see you','the last caller is still here'];
   const Late=window.Late={on:false,remarks,scare};
 
   const texts=[
@@ -47,7 +43,7 @@
     set(on);
     swapPictures();
     if(!on){
-      document.querySelectorAll('.late-scare,.late-whisper').forEach(e=>e.remove());
+      document.querySelectorAll('.late-scare').forEach(e=>e.remove());
       document.documentElement.classList.remove('late-scared','late-nofont');
     }
     dispatchEvent(new Event('latechange'));
@@ -121,32 +117,6 @@
 
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   const shown=sel=>[...document.querySelectorAll(sel)].filter(e=>e.getClientRects().length);
-
-  // A line that shows up somewhere on the screen and goes again.
-  function whisper(){
-    const el=document.createElement('div');
-    el.className='late-whisper';el.textContent=pick(whispers);
-    document.body.append(el);
-    // Somewhere that does not hide the number, the instructions or the keys.
-    const keep=shown('.keys,.lcd,#hint,#brief,#panel,.intro,header button');
-    const clear=()=>{
-      const a=el.getBoundingClientRect();
-      return keep.every(k=>{const b=k.getBoundingClientRect();return a.right<b.left||a.left>b.right||a.bottom<b.top||a.top>b.bottom});
-    };
-    let found=false;
-    for(let i=0;i<30&&!found;i++){
-      el.style.left=between(2,60)+'%';el.style.top=between(1,94)+'%';
-      found=clear();
-    }
-    if(!found)return el.remove();
-    setTimeout(()=>el.remove(),between(1600,3200));
-  }
-  (function whisperLater(){
-    setTimeout(()=>{
-      if(Late.on&&!document.hidden&&!document.querySelector('.late-scare'))whisper();
-      whisperLater();
-    },between(5000,13000));
-  })();
 
   // Messing up: the screen dies, a heartbeat in the quiet, then it is in your face, then you are put
   // out of the game. One cut, no flashing. done(false) if the switch was turned off part way.
