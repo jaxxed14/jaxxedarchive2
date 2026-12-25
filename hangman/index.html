@@ -129,7 +129,7 @@ input:focus{border-color:var(--accent)}
     <div class="card">
       <h2 id="hello"></h2>
       <p class="muted small" id="acctLine"></p>
-      <p class="muted">Write a secret word for each other. Take turns guessing one letter at a time, even after a hit. Solve their word to win. Nine misses and you’re out!</p>
+      <p class="muted">Write a secret word for each other. One player guesses while the other watches live. Solve the word or miss nine times, then swap roles. Fewer misses wins.</p>
       <div id="waitCount" class="muted small"></div>
       <button id="findBtn" class="btn primary big">Find a match</button>
       <button id="solo" class="btn">Play solo</button>
@@ -532,7 +532,7 @@ async function startMatchWith(oid, oname) {
   const mid = R('matches').push().key;
   const players = { [me.id]: {name:me.name}, [oid]: {name:oname} };
   const turn = Math.random()<0.5 ? me.id : oid;
-  await R('matches/' + mid).set({createdAt:TS, players, turn});
+  await R('matches/' + mid).set({createdAt:TS, players, turn, starter:turn});
   await R('invites/' + oid).set(mid);
   await Promise.all([R('queue/' + oid).remove(), R('queue/' + me.id).remove()]);
   enterMatch(mid);
@@ -747,10 +747,15 @@ function progress(d,id,other) {
   return {word,used,misses,found};
 }
 function outcome(d) {
+  if (d.winner==='draw') return 'draw';
   if (d.winner) return d.winner===me.id ? 'win' : 'lose';
 }
+// Hold the finished board on both screens before round two starts.
+function swapping(d) {
+  return d.starter && d.turn!==d.starter && !d.guesses?.[d.turn];
+}
 function remaining(d) {
-  return Math.max(0, (d.lastAt || 0) + COOLDOWN - now());
+  return Math.max(0, (d.lastAt || 0) + (swapping(d) ? 2500 : COOLDOWN) - now());
 }
 // Server timestamps keep the delay consistent across the two clients.
 function move(d,id,letter,solo) {
@@ -762,10 +767,20 @@ function move(d,id,letter,solo) {
   if (used.includes(letter)) return;
   d.guesses[id] = used + letter;
   d.lastAt = solo ? now() : TS;
-  if (!solo) d.turn = other;
   const p = progress(d,id,other);
-  if (p.found===p.word.length) d.winner = id;
-  if (p.misses>=MAX) d.winner = other;
+  const solved = p.found===p.word.length;
+  if (!d.starter) {
+    // Solo and games already created by the previous client.
+    if (!solo) d.turn = other;
+    if (solved || p.misses>=MAX) d.winner = solved ? id : other;
+  } else if (solved || p.misses>=MAX) {
+    if (id===d.starter) {
+      d.turn = other;
+    } else {
+      const first = progress(d,other,id);
+      d.winner = p.misses===first.misses ? 'draw' : p.misses<first.misses ? id : other;
+    }
+  }
   return d;
 }
 async function commit(change) {
@@ -851,19 +866,27 @@ function renderMatch() {
     $('secretForm').querySelector('button').disabled = !!cur.pending;
     return;
   }
-  const p = progress(d,me.id,other);
-  if (cur.solo) $('rival').textContent = 'Solo practice';
-  else {
-    const rival = progress(d,other,me.id);
-    $('rival').textContent = name+' · '+rival.found+'/'+rival.word.length+' letters · '+rival.misses+'/'+MAX+' misses' + (rival.used ? ' · Last guess: '+rival.used.at(-1) : '');
-  }
-  const mine = cur.solo || d.turn===me.id;
   const delay = remaining(d);
+  const between = swapping(d) && delay>0;
+  const active = between ? d.starter : cur.solo ? me.id : d.turn;
+  const mine = active===me.id;
+  const p = progress(d,active,mine ? other : me.id);
   const waiting = !mine || delay>0 || !!cur.pending;
-  if (!result && mine && delay) cooldownTimer = setTimeout(renderMatch,delay+1);
-  prompt.textContent = result ? (result==='win' ? 'You won!' : 'You lost!')
-    : cur.solo ? 'Guess a letter' : mine ? 'Your turn' : name + '’s turn';
-  $('keyboard').classList.toggle('wait',waiting);
+  if (!result && (mine || between) && delay) cooldownTimer = setTimeout(renderMatch,delay+1);
+  const label = id=>id===me.id ? 'You' : name;
+  const summary = (id,stats)=>label(id)+' · '+stats.word+' · '+stats.misses+(stats.misses===1?' miss':' misses');
+  if (cur.solo) $('rival').textContent = 'Solo practice';
+  else if (result) {
+    $('rival').textContent = summary(me.id,progress(d,me.id,other))+'  /  '+summary(other,progress(d,other,me.id));
+  } else if (d.starter && active!==d.starter) {
+    $('rival').textContent = 'Round 2 of 2 · Round 1: '+summary(d.starter,progress(d,d.starter,active));
+  } else {
+    $('rival').textContent = (d.starter ? 'Round 1 of 2 · ' : '')+(mine ? name+' is watching' : 'Watching '+name+' live');
+  }
+  prompt.textContent = result ? (result==='draw' ? 'Draw!' : result==='win' ? 'You won!' : 'You lost!')
+    : between ? (p.misses===MAX ? 'Nine misses! ' : 'Solved! ')+(mine ? name+' goes next' : 'You’re up next')
+    : cur.solo ? 'Guess a letter' : mine ? 'Your turn' : name + ' is guessing';
+  $('keyboard').classList.toggle('wait',mine && waiting);
   $('letters').style.setProperty('--count',p.word.length);
   for (const id of ['scene','letters','score']) show(id,true);
   [...$('figure').children].forEach((part,i)=>part.style.visibility=i<p.misses?'visible':'hidden');
@@ -871,11 +894,11 @@ function renderMatch() {
   for (const c of p.word) {
     const tile = document.createElement('span');
     const hit = p.used.includes(c);
-    tile.textContent = hit || result ? c : '\u00a0';
+    tile.textContent = hit || result || between ? c : '\u00a0';
     if (!hit) tile.className = 'missed';
     $('letters').append(tile);
   }
-  $('score').textContent = p.misses+' / '+MAX+' misses' + (result && !cur.solo ? ' · Their word was '+d.secrets[me.id] : '');
+  $('score').textContent = (!cur.solo && result ? label(active)+' · ' : '')+p.misses+' / '+MAX+' misses' + (p.used ? ' · Last guess: '+p.used.at(-1) : '');
   show('keyboard',!result);
   for (const key of $('keyboard').querySelectorAll('button')) {
     const used = p.used.includes(key.textContent);
@@ -887,7 +910,7 @@ function renderMatch() {
     $('again').textContent = cur.solo ? 'Play again' : 'Find another match';
     if (!cur.solo && account && !cur.saved) {
       cur.saved = true;
-      JXAccount.rank.result('hangman',cur.id,result==='win'?1:0).then(v=>{ if (!v) flash('Could not save result.'); });
+      JXAccount.rank.result('hangman',cur.id,result==='draw'?0.5:result==='win'?1:0).then(v=>{ if (!v) flash('Could not save result.'); });
     }
   }
 }
