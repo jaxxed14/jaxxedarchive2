@@ -79,15 +79,17 @@ input:focus{border-color:var(--accent)}
 #s-match{margin:auto;width:min(100%,560px);flex:none;text-align:center;gap:14px}
 #s-match .card{align-items:center}
 #scene{height:clamp(110px,29dvh,235px);width:100%}
-#letters,.keys,#offers{display:flex;justify-content:center;gap:clamp(3px,1vw,7px)}
-#letters span{width:min(10vw,48px);border-bottom:3px solid var(--accent);font:bold clamp(22px,5dvh,36px) monospace;padding-bottom:4px}
+#letters,.keys{display:flex;justify-content:center;gap:clamp(3px,1vw,7px)}
+#letters{width:100%;container-type:inline-size;gap:3px}
+#letters span{flex:1;max-width:48px;min-width:0;border-bottom:3px solid var(--accent);font:bold min(5dvh,36px,calc(114cqw / var(--count))) monospace;padding-bottom:4px}
 #letters .missed{color:#ff827a}
 #keyboard{display:grid;gap:6px}
 .keys button{padding:0;width:9%;height:clamp(36px,7dvh,54px);font-size:clamp(14px,4vw,19px);border-radius:7px;background:#53535b}
 .keys .hit{background:#42783f;opacity:1}
 .keys .miss{background:#252528;color:#b1b1bb;text-decoration:line-through;opacity:1}
-#offers{flex-wrap:wrap}
-#offers button{letter-spacing:1px}
+#secretForm{display:grid;gap:12px;width:min(100%,320px)}
+#secretWord{text-align:center;text-transform:uppercase;letter-spacing:2px}
+#keyboard.wait{opacity:.55}
 #rival{color:#ffb873;font-weight:600;overflow-wrap:anywhere}
 #prompt{font-size:18px;overflow-wrap:anywhere}
 #lobbyMsg:empty{display:none}
@@ -127,7 +129,7 @@ input:focus{border-color:var(--accent)}
     <div class="card">
       <h2 id="hello"></h2>
       <p class="muted small" id="acctLine"></p>
-      <p class="muted">Pick a word for your opponent, then race to solve theirs. Six wrong letters and you’re out!</p>
+      <p class="muted">Write a secret word for each other. Take turns guessing one letter at a time, even after a hit. Solve their word to win. Nine misses and you’re out!</p>
       <div id="waitCount" class="muted small"></div>
       <button id="findBtn" class="btn primary big">Find a match</button>
       <button id="solo" class="btn">Play solo</button>
@@ -163,13 +165,20 @@ input:focus{border-color:var(--accent)}
     <p id="rival"></p>
     <div class="card">
       <h2 id="prompt" aria-live="polite"></h2>
-      <div id="offers"></div>
+      <form id="secretForm" autocomplete="off">
+        <label for="secretWord" class="muted">3–16 letters, A–Z only</label>
+        <input id="secretWord" required pattern="[A-Za-z]{3,16}" maxlength="16" autocapitalize="characters" spellcheck="false" aria-label="Secret word">
+        <button class="btn primary" type="submit">Lock in word</button>
+      </form>
       <svg id="scene" viewBox="0 0 240 200" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
         <path stroke="#5b9dff" d="M28 188H210 M60 188V12H156V38 M60 54L102 12"/>
         <g id="figure" stroke="#f5f5f6">
           <circle cx="156" cy="59" r="20"/>
           <path d="M156 80V130"/><path d="M156 88L125 110"/><path d="M156 88L187 110"/>
           <path d="M156 130L133 167"/><path d="M156 130L179 167"/>
+          <path stroke-width="3" d="M146 53l6 6m0-6-6 6"/>
+          <path stroke-width="3" d="M160 53l6 6m0-6-6 6"/>
+          <path stroke-width="3" d="M149 69q7-7 14 0"/>
         </g>
       </svg>
       <div id="letters"></div>
@@ -233,14 +242,12 @@ IDEAL JOLLY MERRY NOBLE OASIS PLAZA RALLY RANCH RIDER SCOUT SKILL SPEAK TRIBE UN
 BALLOON ROCKET TUNNEL PENGUIN LANTERN RAINBOW MARBLE PLANET CASTLE FOREST BASKET BUTTON SUNSET JUNGLE PUZZLE VOLCANO ORANGE ANCHOR PILLOW RABBIT GUITAR TURTLE ISLAND BRIDGE SCHOOL LADDER COOKIE CASTLE PEPPER CANYON SILVER FLOWER BANANA DRAGON WINDOW WINTER CAMERA BUBBLE DIAMOND STATION KITCHEN CRICKET LIBRARY THUNDER PUMPKIN DOLPHIN FREEDOM BLANKET JOURNEY HORIZON
 `).split(/\s+/).filter(w => /^[A-Z]{5,7}$/.test(w))));
 
-const MAX = 6;
+const MAX = 9, COOLDOWN = 500;
 const INVITE_TTL = 60000;   // how long a friend invite stays open (ms)
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hidden', on === false);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const toArr = x => Array.isArray(x) ? x.filter(Boolean)
-  : (x && typeof x === 'object') ? Object.keys(x).sort((a, b) => a - b).map(k => x[k]) : [];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 function store(kind, key, val) {
@@ -521,18 +528,11 @@ async function tryMatch() {
     if (mode === 'queue') { clearTimeout(matchTimer); matchTimer = setTimeout(scheduleMatch, 2500); }
   }
 }
-// Offer equally long words to both players.
-function pickOffers() {
-  const length = [5,6,7][Math.floor(Math.random()*3)];
-  const pool = shuffle(WORDS.filter(w=>w.length===length));
-  return {mine:pool.slice(0,3), theirs:pool.slice(3,6)};
-}
 async function startMatchWith(oid, oname) {
   const mid = R('matches').push().key;
-  const offers = pickOffers();
-  const players = {}; players[me.id] = { name: me.name }; players[oid] = { name: oname };
-  const off = {}; off[me.id] = offers.mine; off[oid] = offers.theirs;
-  await R('matches/' + mid).set({ createdAt: TS, players: players, offers: off });
+  const players = { [me.id]: {name:me.name}, [oid]: {name:oname} };
+  const turn = Math.random()<0.5 ? me.id : oid;
+  await R('matches/' + mid).set({createdAt:TS, players, turn});
   await R('invites/' + oid).set(mid);
   await Promise.all([R('queue/' + oid).remove(), R('queue/' + me.id).remove()]);
   enterMatch(mid);
@@ -681,6 +681,8 @@ async function acceptInvite(fromId) {
 
 
 function enterMatch(mid) {
+  $('secretForm').reset();
+  $('secretForm').querySelector('button').disabled = false;
   clearTimeout(matchTimer);
   stopOutgoing();
   mode = 'match';
@@ -717,6 +719,7 @@ function checkPresence() {
   if (left !== cur.left) { cur.left = left; renderMatch(); }
 }
 function leaveMatch() {
+  clearTimeout(cooldownTimer);
   clearInterval(leftTimer);
   const match = cur;
   cur = null;
@@ -746,34 +749,64 @@ function progress(d,id,other) {
 function outcome(d) {
   if (d.winner) return d.winner===me.id ? 'win' : 'lose';
 }
-// Firebase retries this whole move against the latest match on concurrent writes.
-function move(d,id,letter) {
+function remaining(d) {
+  return Math.max(0, (d.lastAt || 0) + COOLDOWN - now());
+}
+// Server timestamps keep the delay consistent across the two clients.
+function move(d,id,letter,solo) {
   if (!d || d.winner || !d.players[id] || !/^[A-Z]$/.test(letter)) return;
   const other = Object.keys(d.players).find(k=>k!==id);
-  if (!d.secrets?.[other] || (!d.secrets[id] && other!=='cpu')) return;
+  if (!d.secrets?.[other] || (!solo && (!d.secrets[id] || d.turn!==id)) || remaining(d)) return;
   d.guesses ||= {};
   const used = d.guesses[id] || '';
   if (used.includes(letter)) return;
   d.guesses[id] = used + letter;
+  d.lastAt = solo ? now() : TS;
+  if (!solo) d.turn = other;
   const p = progress(d,id,other);
   if (p.found===p.word.length) d.winner = id;
   if (p.misses>=MAX) d.winner = other;
   return d;
 }
-function commit(change) {
+async function commit(change) {
   const match = cur;
+  if (match.pending) return;
   if (match.solo) {
     change(match.data);
     renderMatch();
-  } else if (!isOnline) flash('Reconnecting…');
-  else match.ref.transaction(change,undefined,false).catch(e=>{
+    return;
+  }
+  if (!isOnline) return flash('Reconnecting…');
+  match.pending = true;
+  renderMatch();
+  try {
+    await match.ref.transaction(change,undefined,false);
+  } catch (e) {
     if (match===cur) flash(friendlyError(e));
-  });
+  } finally {
+    match.pending = false;
+    if (match===cur) renderMatch();
+  }
 }
+$('secretForm').onsubmit = e=>{
+  e.preventDefault();
+  const word = $('secretWord').value;
+  if (!cur || cur.left || !/^[a-zA-Z]{3,16}$/.test(word)) return;
+  commit(d=>{
+    if (!d?.players?.[me.id] || d.secrets?.[me.id] || d.winner) return;
+    d.secrets ||= {};
+    d.secrets[me.id] = word.toUpperCase();
+    return d;
+  });
+};
 function guess(letter) {
   if (!cur?.data || cur.left || cur.gone || cur.data.winner || $('keyboard').classList.contains('hidden')) return;
-  commit(d=>move(d,me.id,letter));
+  const d = cur.data;
+  if ((!cur.solo && d.turn!==me.id) || remaining(d) || d.guesses?.[me.id]?.includes(letter)) return;
+  const solo = cur.solo;
+  commit(state=>move(state,me.id,letter,solo));
 }
+let cooldownTimer;
 for (const row of ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM']) {
   const line = document.createElement('div');
   line.className = 'keys';
@@ -792,7 +825,9 @@ function renderMatch() {
   if (!cur) return;
   const d = cur.data;
   renderInvites();
-  for (const id of ['offers','scene','letters','score','keyboard','again']) show(id,false);
+  clearTimeout(cooldownTimer);
+  show('secretForm',!!(d && !cur.solo && !cur.left && !d.secrets?.[me.id]));
+  for (const id of ['scene','letters','score','keyboard','again']) show(id,false);
   $('rival').textContent = '';
   const prompt = $('prompt');
   if (!d) {
@@ -812,30 +847,24 @@ function renderMatch() {
       prompt.textContent = 'You chose ' + d.secrets[me.id] + '. Waiting for ' + name + '…';
       return;
     }
-    prompt.textContent = 'Pick a word for ' + name;
-    show('offers',true);
-    $('offers').replaceChildren();
-    for (const word of toArr(d.offers[me.id])) {
-      const b = document.createElement('button');
-      b.className = 'btn primary';
-      b.textContent = word;
-      b.onclick = ()=>commit(state=>{
-        if (!state || state.secrets?.[me.id] || !toArr(state.offers[me.id]).includes(word)) return;
-        state.secrets ||= {};
-        state.secrets[me.id] = word;
-        return state;
-      });
-      $('offers').append(b);
-    }
+    prompt.textContent = 'Write a word for ' + name;
+    $('secretForm').querySelector('button').disabled = !!cur.pending;
     return;
   }
   const p = progress(d,me.id,other);
   if (cur.solo) $('rival').textContent = 'Solo practice';
   else {
     const rival = progress(d,other,me.id);
-    $('rival').textContent = name+' · '+rival.found+'/'+rival.word.length+' letters · '+rival.misses+'/6 misses';
+    $('rival').textContent = name+' · '+rival.found+'/'+rival.word.length+' letters · '+rival.misses+'/'+MAX+' misses' + (rival.used ? ' · Last guess: '+rival.used.at(-1) : '');
   }
-  prompt.textContent = result ? (result==='win' ? 'You won!' : 'You lost!') : 'Guess a letter';
+  const mine = cur.solo || d.turn===me.id;
+  const delay = remaining(d);
+  const waiting = !mine || delay>0 || !!cur.pending;
+  if (!result && mine && delay) cooldownTimer = setTimeout(renderMatch,delay+1);
+  prompt.textContent = result ? (result==='win' ? 'You won!' : 'You lost!')
+    : cur.solo ? 'Guess a letter' : mine ? 'Your turn' : name + '’s turn';
+  $('keyboard').classList.toggle('wait',waiting);
+  $('letters').style.setProperty('--count',p.word.length);
   for (const id of ['scene','letters','score']) show(id,true);
   [...$('figure').children].forEach((part,i)=>part.style.visibility=i<p.misses?'visible':'hidden');
   $('letters').replaceChildren();
@@ -846,11 +875,12 @@ function renderMatch() {
     if (!hit) tile.className = 'missed';
     $('letters').append(tile);
   }
-  $('score').textContent = p.misses+' / 6 misses' + (result && !cur.solo ? ' · Their word was '+d.secrets[me.id] : '');
+  $('score').textContent = p.misses+' / '+MAX+' misses' + (result && !cur.solo ? ' · Their word was '+d.secrets[me.id] : '');
   show('keyboard',!result);
   for (const key of $('keyboard').querySelectorAll('button')) {
-    key.disabled = p.used.includes(key.textContent);
-    key.className = 'btn' + (key.disabled ? p.word.includes(key.textContent) ? ' hit' : ' miss' : '');
+    const used = p.used.includes(key.textContent);
+    key.disabled = used || waiting;
+    key.className = 'btn' + (used ? p.word.includes(key.textContent) ? ' hit' : ' miss' : '');
   }
   if (result) {
     show('again',true);
