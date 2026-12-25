@@ -113,8 +113,10 @@ input:focus{border-color:var(--accent)}
 
   <!-- setup problem -->
   <section id="s-setup" class="card hidden">
-    <h2>Setup needed</h2>
+    <h2>Online play unavailable</h2>
     <p id="setupMsg" class="muted"></p>
+    <button id="retry" class="btn primary">Retry connection</button>
+    <button id="practice" class="btn">Play solo</button>
   </section>
 
   <!-- username -->
@@ -280,15 +282,20 @@ function render() {
   renderInvites();
 
 }
-function fatal(msg) { mode = 'setup'; $('setupMsg').textContent = msg; render(); }
-function nameMsg(t, ok) { const m = $('nameMsg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); }
+function fatal(msg) {
+  mode = 'setup';
+  $('setupMsg').textContent = msg;
+  $('status').classList.remove('on');
+  $('statusText').textContent = 'Offline';
+  render();
+}
 function flash(msg) {
   const f = $('flash'); f.textContent = msg; f.classList.remove('hidden');
   clearTimeout(flashT); flashT = setTimeout(() => { f.classList.add('hidden'); }, 4500);
 }
 function friendlyError(e) {
   const s = String((e && e.message) || e);
-  if (/PERMISSION_DENIED|permission_denied/i.test(s)) return 'Online play is unavailable. Please try again later.';
+  if (/permission_denied|permission denied/i.test(s)) return 'Firebase denied access to Hangman. Retry or play solo.';
   if (/timeout/i.test(s)) return "Can't reach the database. Check your Firebase config (databaseURL) and that Realtime Database is created.";
   return s;
 }
@@ -313,6 +320,7 @@ function boot() {
   DB.ref('.info/serverTimeOffset').on('value', s => { serverOffset = s.val() || 0; });
   DB.ref('.info/connected').on('value', s => {
     isOnline = s.val() === true;
+    if (mode === 'setup' || cur?.practice) return;
     $('status').classList.toggle('on', isOnline);
     $('statusText').textContent = isOnline ? 'Online' : (connectedOnce ? 'Reconnecting...' : 'Connecting...');
     if (isOnline) { if (connectedOnce) onReconnect(); connectedOnce = true; }
@@ -351,7 +359,11 @@ async function claimName(name) {
   return true;
 }
 let naming = Promise.resolve();
-function onAccount(user) { naming = naming.then(() => setIdentity(user)).catch(e => nameMsg(friendlyError(e))); }
+function onAccount(user) {
+  naming = naming.then(() => {
+    if (mode !== 'setup' && !cur?.practice) return setIdentity(user);
+  }).catch(e => fatal(friendlyError(e)));
+}
 async function setIdentity(user) {
   const name = user ? user.name : JXAccount.guestName();
   const changed = (user ? user.uid : '') !== (account ? account.uid : '') || name !== me.name;
@@ -415,7 +427,7 @@ function renderUsers() {
 }
 /* flag ourselves as "In match" in the online list while a match is open */
 function markInMatch(on) {
-  if (!me.name) return;
+  if (!me.name || !entered) return;
   const r = R('users/' + me.name.toLowerCase() + '/g');
   (on ? r.set(true) : r.remove()).catch(() => {});
 }
@@ -710,17 +722,17 @@ function leaveMatch() {
   cur = null;
   markInMatch(false);
   if (!match?.ref) return;
-  match.ref.transaction(d=>{
-    if (!d) return null;
-    if (d.presence) delete d.presence[me.id];
-    return Object.keys(d.presence || {}).length ? d : null;
-  }).catch(()=>{});
   match.ref.off('value',match.update);
+  // Firebase only allows deletion after both presence entries are gone.
+  match.ref.child('presence/'+me.id).remove()
+    .then(()=>match.ref.transaction(d=>Object.keys(d?.presence || {}).length ? undefined : null))
+    .catch(()=>{});
 }
 function solo() {
+  const practice = mode === 'setup' || !!cur?.practice;
   mode = 'match';
   const word = WORDS[Math.floor(Math.random()*WORDS.length)];
-  cur = {solo:true, data:{players:{[me.id]:{},cpu:{}}, secrets:{cpu:word}}};
+  cur = {solo:true, practice, data:{players:{[me.id]:{},cpu:{}}, secrets:{cpu:word}}};
   markInMatch(true);
   render();
 }
@@ -850,7 +862,13 @@ function renderMatch() {
   }
 }
 $('solo').onclick = solo;
-$('back').onclick = ()=>{ leaveMatch(); goLobby(); };
+$('practice').onclick = solo;
+$('retry').onclick = ()=>location.reload();
+$('back').onclick = ()=>{
+  if (cur?.practice) { cur = null; mode = 'setup'; render(); return; }
+  leaveMatch();
+  goLobby();
+};
 $('again').onclick = ()=>{
   if (cur.solo) return solo();
   leaveMatch();
