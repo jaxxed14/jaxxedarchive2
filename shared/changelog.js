@@ -49,6 +49,7 @@
       version: '1.5.0',
       date: '2026-12-24',
       added: [
+        'Hangman: race a friend, find an online opponent or play solo. Six misses and you’re out!',
         'Snow: it piles up on the search bar. Brush it off, roll and throw snowballs, or stack them into a snowman.',
         "Please Hold! Survive 12 calls, a moving keypad and a pigeon who really wants you fired. The pigeon follows your cursor, blinks, talks and takes a boxing glove to the beak. New lettering and a layout that fits smaller screens. Three vintage hold tunes play in shuffle order. Use ♫ to mute the music.",
         'Checkers: play online, invite someone or take on the computer (Easy, Medium or Hard).',

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <radialGradient id="bg" cy=".3" r=".8"><stop stop-color="#293f62"/><stop offset="1" stop-color="#0c111d"/></radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M0 40V0H40" stroke="#87baff" opacity=".12" fill="none" stroke-width="2"/></pattern>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h800v600H0z"/>
+  <path fill="url(#grid)" d="M0 0h800v600H0z"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="16">
+    <path stroke="#67adff" d="M220 378H580 M285 378V68H467V115 M285 148L365 68"/>
+    <path stroke="#fff" d="M467 196V284M404 252L467 216L530 252M467 284L424 346"/>
+    <circle stroke="#fff" cx="467" cy="156" r="40"/>
+    <path stroke="#ff867b" d="M581 145l36 36m0-36-36 36M581 226l36 36m0-36-36 36"/>
+  </g>
+  <g fill="#fff" font-family="Arial,sans-serif" font-size="76" font-weight="900" text-anchor="middle">
+    <text x="118" y="499">H</text><text x="306" y="499">N</text><text x="400" y="499">G</text><text x="494" y="499">M</text><text x="682" y="499">N</text>
+  </g>
+  <path stroke="#67adff" stroke-width="10" d="M82 520h72m22 0h72m22 0h72m22 0h72m22 0h72m22 0h72m22 0h72"/>
+</svg>

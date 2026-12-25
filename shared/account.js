@@ -484,7 +484,7 @@
       undo = delHooks.map(function (f) { return f(); });
       return Promise.all([DB.ref('inkriot/online/' + uid).remove(), DB.ref('inkriot/challenges/' + uid).remove()]);
     }).then(function () {
-      return Promise.all(['chess', 'wordle'].map(function (g) { return DB.ref('wordle/rank/' + g + '/' + uid).remove(); })).catch(function () {});
+      return Promise.all(['chess', 'wordle', 'hangman'].map(function (g) { return DB.ref('wordle/rank/' + g + '/' + uid).remove(); })).catch(function () {});
     }).then(function () {
       // the account, leaderboard row and profile go in one write, so none of them can be left behind
       var gone = {};
@@ -691,7 +691,7 @@
   // for a player whose list entry has no account id: look the name up in the places that keep names
   function findUid(name) {
     var low = String(name).toLowerCase();
-    var places = ['inkriot/board', 'inkriot/profiles', 'wordle/rank/chess', 'wordle/rank/wordle'];
+    var places = ['inkriot/board', 'inkriot/profiles', 'wordle/rank/chess', 'wordle/rank/wordle', 'wordle/rank/hangman'];
     return places.reduce(function (found, path) {
       return found.then(function (uid) {
         if (uid) return uid;
