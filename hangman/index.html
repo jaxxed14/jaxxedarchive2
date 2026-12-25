@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="../shared/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hangman</title>
+<style>
+:root{
+  --bg:#121213; --card:#1d1d1f; --card2:#2a2a2d; --text:#f5f5f6; --muted:#a0a0a8;
+  --line:#3a3a3c; --correct:#538d4e; --present:#b59f3b; --absent:#3a3a3c;
+  --accent:#5b9dff; --danger:#e5534b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);overflow-x:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+html,body{height:100%}
+body{display:flex;justify-content:center;min-height:100vh}
+#app{width:100%;max-width:760px;min-height:100vh;min-height:100dvh;padding:10px 14px 12px;
+  display:flex;flex-direction:column;gap:10px;margin:0 auto}
+/* menu screens: keep them narrow and centered in the embed */
+#s-name,#s-lobby,#s-queue,#s-invite,#s-setup{width:100%;max-width:520px;align-self:center;margin:auto 0}
+#flash,#inviteBox{width:100%;max-width:520px;align-self:center}
+/* lobby: two cards side by side (play options | players online), stacked on narrow screens */
+#s-lobby{max-width:860px;display:grid;grid-template-columns:1fr 1.25fr;gap:12px;align-items:start}
+@media (max-width:700px){#s-lobby{grid-template-columns:1fr}}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border-bottom:1px solid var(--line);padding-bottom:8px}
+h1{margin:0;font-size:20px;letter-spacing:.5px}
+h2{margin:0;font-size:20px}
+p{margin:0;line-height:1.4}
+.muted{color:var(--muted)} .small{font-size:13px}
+.hidden{display:none !important}
+.status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--danger)}
+.status.on .dot{background:#3fb950}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;
+  display:flex;flex-direction:column;gap:12px}
+.center{align-items:center;text-align:center}
+input{width:100%;padding:13px 14px;border-radius:10px;border:2px solid var(--line);background:var(--card2);
+  color:var(--text);font-size:17px;outline:none}
+input:focus{border-color:var(--accent)}
+.btn{padding:13px 18px;border-radius:10px;border:0;background:var(--card2);color:var(--text);
+  font-size:16px;font-weight:700;cursor:pointer}
+.btn:hover{filter:brightness(1.15)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn.primary{background:var(--accent);color:#07111f}
+.btn.big{padding:16px 18px;font-size:18px}
+.btn.sm{padding:9px 14px;font-size:14px}
+.btn.link{background:none;color:var(--muted);font-weight:500;font-size:14px;text-decoration:underline}
+.msg{min-height:18px;font-size:14px;color:var(--danger)}
+.msg.ok{color:var(--muted)}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.spinner{width:38px;height:38px;border-radius:50%;border:4px solid var(--card2);border-top-color:var(--accent);
+  animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* friend invites */
+#ulist{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}
+.urow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);
+  transition:transform .2s,background .2s}
+.urow:hover{transform:translateX(4px);background:rgba(255,255,255,.1)}
+.urow.new{animation:uin .4s backwards}
+@keyframes uin{from{opacity:0;transform:translateY(10px)}}
+.uav{width:32px;height:32px;border-radius:50%;background:var(--accent);color:#07111f;display:flex;align-items:center;
+  justify-content:center;font-weight:800;flex:none}
+.un{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:2px 6px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.urow,.urow.new{animation:none;transition:none}}
+.flash{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;
+  font-size:14px;text-align:center}
+#inviteBox{border-color:var(--accent);gap:12px}
+.invRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.invText{font-size:15px}
+.invText b{color:var(--accent)}
+.invBtns{display:flex;gap:8px}
+
+#s-match{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;justify-content:center}
+
+#s-match{margin:auto;width:min(100%,560px);flex:none;text-align:center;gap:14px}
+#s-match .card{align-items:center}
+#scene{height:clamp(110px,29dvh,235px);width:100%}
+#letters,.keys,#offers{display:flex;justify-content:center;gap:clamp(3px,1vw,7px)}
+#letters span{width:min(10vw,48px);border-bottom:3px solid var(--accent);font:bold clamp(22px,5dvh,36px) monospace;padding-bottom:4px}
+#letters .missed{color:#ff827a}
+#keyboard{display:grid;gap:6px}
+.keys button{padding:0;width:9%;height:clamp(36px,7dvh,54px);font-size:clamp(14px,4vw,19px);border-radius:7px;background:#53535b}
+.keys .hit{background:#42783f;opacity:1}
+.keys .miss{background:#252528;color:#b1b1bb;text-decoration:line-through;opacity:1}
+#offers{flex-wrap:wrap}
+#offers button{letter-spacing:1px}
+#rival{color:#ffb873;font-weight:600;overflow-wrap:anywhere}
+#prompt{font-size:18px;overflow-wrap:anywhere}
+#lobbyMsg:empty{display:none}
+#back{align-self:center}
+@media(max-height:700px){#s-match{gap:9px}#scene{height:26dvh}}
+@media(max-height:570px){#s-match{gap:6px}#scene{height:90px}#s-match .card{padding:8px;gap:5px}}
+
+</style>
+<link rel="icon" type="image/gif" href="../favicon-small.gif?v=2">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Hangman</h1>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">Connecting&hellip;</span></div>
+  </header>
+
+  <!-- short notices (e.g. "invite expired") -->
+  <div id="flash" class="flash hidden"></div>
+
+  <!-- incoming friend invites -->
+  <section id="inviteBox" class="card hidden"></section>
+
+  <!-- setup problem -->
+  <section id="s-setup" class="card hidden">
+    <h2>Setup needed</h2>
+    <p id="setupMsg" class="muted"></p>
+  </section>
+
+  <!-- username -->
+  <section id="s-name" class="card hidden"><p id="nameMsg" class="muted">Loading&hellip;</p></section>
+
+  <!-- lobby -->
+  <section id="s-lobby" class="hidden">
+    <div class="card">
+      <h2 id="hello"></h2>
+      <p class="muted small" id="acctLine"></p>
+      <p class="muted">Pick a word for your opponent, then race to solve theirs. Six wrong letters and you’re out!</p>
+      <div id="waitCount" class="muted small"></div>
+      <button id="findBtn" class="btn primary big">Find a match</button>
+      <button id="solo" class="btn">Play solo</button>
+      <div id="lobbyMsg" class="msg"></div>
+      <button id="renameBtn" class="btn link">Sign up / Log in</button>
+    </div>
+    <div class="card">
+      <h2>Players online</h2>
+      <div id="cnt" class="muted small"></div>
+      <input id="search" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search for a player&hellip;">
+      <div id="ulist"></div>
+    </div>
+  </section>
+
+  <!-- queue -->
+  <section id="s-queue" class="card center hidden">
+    <div class="spinner"></div>
+    <h2 id="queueTitle">Waiting in queue...</h2>
+    <p id="queueSub" class="muted"></p>
+    <button id="cancelBtn" class="btn">Cancel</button>
+  </section>
+
+  <!-- waiting for a friend to answer our invite -->
+  <section id="s-invite" class="card center hidden">
+    <div class="spinner"></div>
+    <h2 id="inviteTitle">Invite sent</h2>
+    <p id="inviteSub" class="muted"></p>
+    <button id="inviteCancelBtn" class="btn">Cancel invite</button>
+  </section>
+
+
+  <section id="s-match" class="hidden">
+    <p id="rival"></p>
+    <div class="card">
+      <h2 id="prompt" aria-live="polite"></h2>
+      <div id="offers"></div>
+      <svg id="scene" viewBox="0 0 240 200" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
+        <path stroke="#5b9dff" d="M28 188H210 M60 188V12H156V38 M60 54L102 12"/>
+        <g id="figure" stroke="#f5f5f6">
+          <circle cx="156" cy="59" r="20"/>
+          <path d="M156 80V130"/><path d="M156 88L125 110"/><path d="M156 88L187 110"/>
+          <path d="M156 130L133 167"/><path d="M156 130L179 167"/>
+        </g>
+      </svg>
+      <div id="letters"></div>
+      <p id="score" class="muted" aria-live="polite"></p>
+    </div>
+    <div id="keyboard"></div>
+    <button id="again" class="btn primary"></button>
+    <button id="back" class="btn sm">Back to lobby</button>
+  </section>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../shared/account.js?v=2026-12-24-hangman"></script>
+<script src="../shared/role-tags.js"></script>
+
+<script>
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC7_n5f5x1a1bz8Cko_3E7nzhX4sBp362w",
+  authDomain: "jaxxedarchive.firebaseapp.com",
+  databaseURL: "https://jaxxedarchive-default-rtdb.firebaseio.com",
+  projectId: "jaxxedarchive",
+  storageBucket: "jaxxedarchive.firebasestorage.app",
+  messagingSenderId: "495939418727",
+  appId: "1:495939418727:web:32a574d4b492647ee8f2c2",
+  measurementId: "G-JXCV65ZQG6"
+};
+</script>
+
+<script>
+(function () {
+'use strict';
+
+const WORDS = Array.from(new Set((`
+HORSE TIGER ZEBRA SHEEP EAGLE SHARK WHALE SNAKE MOUSE PANDA KOALA LEMUR OTTER ROBIN CRANE GOOSE MOOSE BISON
+CAMEL HIPPO HYENA LLAMA SLOTH SKUNK SQUID SNAIL FINCH DINGO GECKO HERON MACAW PUPPY KITTY CHICK TROUT RAVEN
+STORK QUAIL RHINO TAPIR BUNNY WORMS LARVA OWLET
+APPLE BREAD PIZZA PASTA SALAD LEMON MANGO GRAPE PEACH BERRY MELON ONION CANDY SUGAR HONEY JUICE CREAM BACON
+TOAST SYRUP SPICE OLIVE CHILI CURRY SAUCE SNACK LUNCH DINER STEAK TACOS BAGEL DONUT FUDGE MOCHA LATTE BASIL
+THYME WHEAT BEANS PLUMS GUAVA ICING SWEET CRUST BAKER BROTH GRAVY MAPLE COCOA SALSA SUSHI NACHO GRAIN FLOUR
+TREAT FEAST DOUGH PEARS LIMES TASTE
+RIVER OCEAN BEACH CLOUD STORM RAINY SUNNY WINDY SNOWY FROST FIELD WOODS LEAFY PLANT DAISY TULIP LILAC GRASS
+STONE ROCKY SANDY MUDDY CREEK BROOK CORAL WAVES SHORE CLIFF PETAL BLOOM MOSSY EARTH WORLD COMET STARS SOLAR
+LUNAR ORBIT SPACE ALIEN NIGHT LIGHT SHINE SHADE SPARK FLAME EMBER STEAM FOGGY GLADE HILLY FLORA ACORN BEECH
+CEDAR ASPEN BIRCH WATER FLOAT
+CHAIR TABLE BENCH COUCH CLOCK WATCH PHONE RADIO PIANO FLUTE PAPER BRUSH PAINT FRAME FENCE BRICK STAIR FLOOR
+TOWER TRAIN TRUCK PLANE WHEEL SKATE KITES BLOCK CHESS MAGIC WAGON PLATE SPOON BROOM TOWEL QUILT SHEET SOCKS
+SHOES BOOTS SHIRT DRESS PANTS SCARF GLOVE JEANS SKIRT CROWN PEARL JEWEL MONEY STORE STAMP PRIZE MEDAL PLANK
+BOARD SHELF CABLE ROBOT LASER MUSIC VIDEO PHOTO CLICK PIXEL LEVEL SCORE SOUND VOICE STORY NOVEL TORCH CANOE
+KAYAK DRONE TRAIL ROUTE GLOBE ATLAS FLASK STOVE CLOTH CHALK ERASE RULER NOTES BOOKS FLAGS CHAIN LATCH PEDAL
+SLIDE STACK STICK STRAW YACHT
+HAPPY SMILE LAUGH DANCE QUICK QUIET BRAVE FUNNY SILLY CLEAN FRESH SHARP ROUGH CHEER GREAT SUPER GRAND PROUD
+PEACE TRUST HONOR LUCKY SMART YOUNG CLIMB SWING THROW CATCH BUILD CARVE WRITE LEARN STUDY TEACH THINK DREAM
+IMAGE FOCUS ENJOY SHARE FIRST THIRD FIFTH EIGHT NINTH SEVEN THREE ROUND SHAPE POINT WHITE BLACK GREEN BROWN
+COLOR HOUSE SPEED SWIFT GLIDE TWIRL BLINK SHINY SMELL TOUCH DIVER BREAK SWEEP SWIRL TWIST WHIRL
+GIANT FAIRY ROYAL QUEEN PARTY JOKER CLOWN TRICK GHOST SPORT COACH TRACK RELAY SERVE PITCH DRIVE DAILY MONTH
+TODAY EARLY LATER CABIN PATIO PORCH ATTIC BRAIN HEART NOISE CRISP FLUFF FUZZY BUMPY SLEEP RELAX GUIDE SQUAD
+GROUP CROWD STAGE SCENE MOVIE COMIC DRAMA AWARD ALARM CHIME RHYME TEMPO CHORD SCALE BASIC SOLID THICK LARGE
+SMALL SHORT HEAVY EMPTY CLOSE ABOVE BELOW OUTER UNDER AFTER NEVER OFTEN UNITY HELLO THANK SORRY FAVOR GLORY
+IDEAL JOLLY MERRY NOBLE OASIS PLAZA RALLY RANCH RIDER SCOUT SKILL SPEAK TRIBE UNION ZESTY
+BALLOON ROCKET TUNNEL PENGUIN LANTERN RAINBOW MARBLE PLANET CASTLE FOREST BASKET BUTTON SUNSET JUNGLE PUZZLE VOLCANO ORANGE ANCHOR PILLOW RABBIT GUITAR TURTLE ISLAND BRIDGE SCHOOL LADDER COOKIE CASTLE PEPPER CANYON SILVER FLOWER BANANA DRAGON WINDOW WINTER CAMERA BUBBLE DIAMOND STATION KITCHEN CRICKET LIBRARY THUNDER PUMPKIN DOLPHIN FREEDOM BLANKET JOURNEY HORIZON
+`).split(/\s+/).filter(w => /^[A-Z]{5,7}$/.test(w))));
+
+const MAX = 6;
+const INVITE_TTL = 60000;   // how long a friend invite stays open (ms)
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle('hidden', on === false);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toArr = x => Array.isArray(x) ? x.filter(Boolean)
+  : (x && typeof x === 'object') ? Object.keys(x).sort((a, b) => a - b).map(k => x[k]) : [];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+function store(kind, key, val) {
+  try { const s = kind === 's' ? sessionStorage : localStorage; if (val === undefined) return s.getItem(key); s.setItem(key, val); }
+  catch (e) { return null; }
+  return null;
+}
+function randId() {
+  const a = new Uint8Array(10); crypto.getRandomValues(a);
+  return Array.from(a, b => (b % 36).toString(36)).join('');
+}
+/* ---------- state ---------- */
+let DB, TS;
+let serverOffset = 0, isOnline = false, connectedOnce = false;
+const now = () => Date.now() + serverOffset;
+const R = p => DB.ref('wordle/hangman/' + p);
+
+let pid = store('s', 'hangman_pid') || randId();   // per-tab id, survives reloads
+store('s', 'hangman_pid', pid);
+const me = { id: pid, name: '' };
+let account = null, rec = null, entered = false;   // who is signed in and their record
+let mode = 'boot';          // boot | setup | name | lobby | queue | invite | match
+let queueData = {};
+let listening = false, matching = false, matchTimer = null, busy = false;
+let cur = null;
+let leftTimer;
+let out = null;             // our outgoing friend invite: { toId, toName, ref, userRef, accepted, timer, offT, onSnap, onUser }
+let invList = [];           // incoming friend invites: [{ id, name, t }]
+let accepting = false, lastInvHtml = '', flashT = null;
+let usersData = {}, seenU = {};   // everyone online (wordle/hangman/users), and who we've already shown in the list
+/* ---------- screens ---------- */
+function render() {
+  const map = { setup: 's-setup', name: 's-name', lobby: 's-lobby', queue: 's-queue', invite: 's-invite', match: 's-match' };
+  Object.keys(map).forEach(k => show(map[k], false));
+  if (map[mode]) show(map[mode], true);
+  if (mode === 'lobby') { renderMe(); updateQueueUI(); renderUsers(); refreshRec(); }
+  if (mode === 'queue') updateQueueUI();
+  if (mode === 'match') renderMatch();
+  renderInvites();
+
+}
+function fatal(msg) { mode = 'setup'; $('setupMsg').textContent = msg; render(); }
+function nameMsg(t, ok) { const m = $('nameMsg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); }
+function flash(msg) {
+  const f = $('flash'); f.textContent = msg; f.classList.remove('hidden');
+  clearTimeout(flashT); flashT = setTimeout(() => { f.classList.add('hidden'); }, 4500);
+}
+function friendlyError(e) {
+  const s = String((e && e.message) || e);
+  if (/PERMISSION_DENIED|permission_denied/i.test(s)) return 'Online play is unavailable. Please try again later.';
+  if (/timeout/i.test(s)) return "Can't reach the database. Check your Firebase config (databaseURL) and that Realtime Database is created.";
+  return s;
+}
+function othersWaiting() { return Object.keys(queueData).filter(k => k !== me.id).length; }
+function updateQueueUI() {
+  const n = othersWaiting();
+  if (mode === 'queue') {
+    $('queueTitle').textContent = n ? 'Found someone - matching...' : 'Waiting in queue...';
+    $('queueSub').textContent = n ? 'Setting up your match.' : "No one else is looking right now. You'll be matched as soon as someone joins.";
+  }
+  if (mode === 'lobby') $('waitCount').textContent = n ? n + ' player' + (n > 1 ? 's' : '') + ' waiting for a match' : 'No one is waiting right now';
+}
+
+/* ---------- firebase boot ---------- */
+function boot() {
+  if (typeof firebase === 'undefined') return fatal('Could not load Firebase. Check your connection and reload.');
+  const cfg = window.FIREBASE_CONFIG;
+  try {
+    if (!firebase.apps.some(a => a.name === '[DEFAULT]')) firebase.initializeApp(cfg);   // account.js has its own named app
+    DB = firebase.database(); TS = firebase.database.ServerValue.TIMESTAMP;
+  } catch (e) { return fatal('Firebase failed to start: ' + e.message); }
+  DB.ref('.info/serverTimeOffset').on('value', s => { serverOffset = s.val() || 0; });
+  DB.ref('.info/connected').on('value', s => {
+    isOnline = s.val() === true;
+    $('status').classList.toggle('on', isOnline);
+    $('statusText').textContent = isOnline ? 'Online' : (connectedOnce ? 'Reconnecting...' : 'Connecting...');
+    if (isOnline) { if (connectedOnce) onReconnect(); connectedOnce = true; }
+  });
+  mode = 'name'; render();
+  JXAccount.ready.then(() => { JXAccount.watchKick(); JXAccount.onChange(onAccount); });
+  setTimeout(() => { if (!isOnline) $('statusText').textContent = "Can't reach database"; }, 10000);
+}
+async function onReconnect() {
+  if (me.name) {
+    try {
+      await claimName(me.name);
+    } catch (e) { /* ignore */ }
+  }
+  if (mode === 'queue') registerQueue().catch(() => {});
+  if (mode === 'invite' && out && !out.accepted) {      // the server drops our invite when we disconnect: put it back
+    const r = out.ref;
+    r.onDisconnect().remove();
+    r.set({ name: me.name, t: TS }).catch(() => {});
+  }
+  if (mode === 'match' && cur) { if (!cur.solo) registerPresence(); markInMatch(true); }
+}
+
+/* ---------- who you are ----------
+   Signed in: your account name. Not signed in: a made-up guest name, and nothing is saved. */
+async function claimName(name) {
+  const r = R('users/' + name.toLowerCase());
+  // an account's name is its own, whatever is sitting in the list
+  // u (the account id) is what the owner's Kick button aims at; older database rules may not take it
+  if (account) await firebase.app('inkriot').database().ref('wordle/hangman/users/' + name.toLowerCase()).set({ id: me.id, name: name, u: account.uid }).catch(() => r.set({ id: me.id, name: name }));
+  else {
+    const res = await r.transaction(c => (c && c.id !== me.id) ? undefined : { id: me.id, name: name }, undefined, false);
+    if (!res.committed) return false;
+  }
+  r.onDisconnect().remove();
+  return true;
+}
+let naming = Promise.resolve();
+function onAccount(user) { naming = naming.then(() => setIdentity(user)).catch(e => nameMsg(friendlyError(e))); }
+async function setIdentity(user) {
+  const name = user ? user.name : JXAccount.guestName();
+  const changed = (user ? user.uid : '') !== (account ? account.uid : '') || name !== me.name;
+  account = user;
+  if (!changed) return;
+  rec = null;
+  if (mode === 'queue') leaveQueue();
+  if (mode === 'invite') stopOutgoing();
+  if (mode === 'match') leaveMatch();
+  if (me.name) R('users/' + me.name.toLowerCase()).remove().catch(() => {});
+  me.name = name;
+  if (!(await withTimeout(claimName(name), 12000)) && !user) {
+    me.name = name + Math.floor(Math.random() * 10);
+    await withTimeout(claimName(me.name), 12000);
+  }
+  goLobby();
+  if (!user && !entered) JXAccount.nudge({ once: true, guest: 'Keep playing as guest' });
+  entered = true;
+}
+function playerTag(id, name) {
+  if (id === me.id) return jxRole(account && account.uid);
+  const row = usersData[String(name).toLowerCase()];
+  return row && row.id === id && row.name === name ? jxRole(row.u) : '';
+}
+function renderMe() {
+  $('hello').innerHTML = 'Hi, ' + esc(me.name) + '!' + jxRole(account && account.uid);
+  $('renameBtn').textContent = account ? 'Account' : 'Sign up / Log in';
+  $('acctLine').textContent = !account ? 'Playing as a guest: nothing is saved once you leave.'
+    : rec ? rec.w + ' won \u00b7 ' + rec.l + ' lost \u00b7 ' + rec.d + ' drawn' : '';
+}
+function refreshRec() {
+  const a = account;
+  JXAccount.rank.load('hangman').then(v => { if (account === a) { rec = v; if (mode === 'lobby') renderMe(); } });
+}
+
+/* ---------- lobby + queue ---------- */
+function attachListeners() {
+  if (listening) return; listening = true;
+  R('queue').on('value', onQueueSnap);
+  R('users').on('value', s => { usersData = s.val() || {}; renderUsers(); });
+  R('invites/' + me.id).on('value', onInviteSnap);
+  R('challenges/' + me.id).on('value', onChallengeSnap);
+}
+function goLobby(note) { mode = 'lobby'; $('lobbyMsg').textContent = ''; attachListeners(); render(); if (note) flash(note); }
+
+/* ---------- players online (wordle/hangman/users) ---------- */
+function renderUsers() {
+  if (mode !== 'lobby') return;
+  const q = $('search').value.trim().toLowerCase();
+  const all = Object.values(usersData).filter(u => u && u.id && u.name && u.id !== me.id);
+  $('cnt').textContent = all.length + ' other player' + (all.length === 1 ? '' : 's') + ' online';
+  const l = all.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+  const nw = {}; l.forEach(u => { nw[u.id] = !seenU[u.id]; });
+  $('ulist').innerHTML = l.length ? l.map(u =>
+    '<div class="urow' + (nw[u.id] ? ' new' : '') + '"><span class="uav">' + esc(u.name[0].toUpperCase()) + '</span><span class="un">' + esc(u.name) + jxRole(u.u) + '</span>' +
+    (u.g ? '<span class="tag">In match</span>' : '') +
+    '<button class="btn primary sm" data-inv="' + esc(u.id) + '"' + (u.g || busy ? ' disabled' : '') + '>Invite</button>' +
+    (JXAccount.isOwner() ? '<button class="btn sm" data-kick="' + esc(u.id) + '">Kick</button>' : '') + '</div>').join('')
+    : '<p class="muted">' + (all.length ? 'No players match your search.' : 'No one else is online yet. Send the link to a friend!') + '</p>';
+  l.forEach(u => { seenU[u.id] = 1; });
+}
+/* flag ourselves as "In match" in the online list while a match is open */
+function markInMatch(on) {
+  if (!me.name) return;
+  const r = R('users/' + me.name.toLowerCase() + '/g');
+  (on ? r.set(true) : r.remove()).catch(() => {});
+}
+
+function onQueueSnap(s) {
+  queueData = s.val() || {};
+  updateQueueUI();
+  if (mode === 'queue') scheduleMatch();
+}
+/* "invites/<me>" carries a match id: someone (matchmaking or a friend we invited) created a match for us. */
+function waitingForMatch() { return mode === 'queue' || (mode === 'invite' && !!out); }
+function onInviteSnap(s) {
+  const id = s.val();
+  if (!id) return;
+  R('invites/' + me.id).remove().catch(() => {});
+  if (!waitingForMatch()) return;
+  R('matches/' + id).once('value').then(m => {
+    const d = m.val();
+    if (!waitingForMatch() || !d || !d.players || !d.players[me.id]) return;
+    enterMatch(id);
+  }).catch(() => {});
+}
+async function registerQueue() {
+  const r = R('queue/' + me.id);
+  await r.onDisconnect().remove();
+  await r.set({ name: me.name, t: TS });
+}
+async function joinQueue() {
+  if (mode !== 'lobby') return;
+  mode = 'queue'; render();
+  try { await withTimeout(registerQueue(), 12000); }
+  catch (e) { mode = 'lobby'; render(); $('lobbyMsg').textContent = friendlyError(e); return; }
+  scheduleMatch();
+}
+function leaveQueue() {
+  clearTimeout(matchTimer);
+  mode = 'lobby'; render();
+  R('queue/' + me.id).remove().catch(() => {});
+}
+function scheduleMatch() {
+  if (mode !== 'queue') return;
+  clearTimeout(matchTimer);
+  if (!othersWaiting()) return;
+  matchTimer = setTimeout(tryMatch, 150 + Math.random() * 500);
+}
+
+/* Matchmaking: pick a random waiting player and "claim" both queue entries (in sorted-id order so two
+   players who pick each other at the same moment can't deadlock). Whoever wins the claims creates the match. */
+async function claim(id) {
+  const res = await R('queue/' + id).transaction(c => {
+    if (!c) return;
+    if (c.claimedBy && c.claimedBy !== me.id && now() - (c.claimT || 0) < 8000) return;
+    return Object.assign({}, c, { claimedBy: me.id, claimT: now() });
+  }, undefined, false);
+  return res.committed ? res.snapshot.val() : null;
+}
+function release(id) {
+  return R('queue/' + id).transaction(c =>
+    (c && c.claimedBy === me.id) ? Object.assign({}, c, { claimedBy: null, claimT: null }) : undefined,
+    undefined, false).catch(() => {});
+}
+async function lockPair(oid) {
+  const order = [me.id, oid].sort(), held = [];
+  let entry = null;
+  for (const id of order) {
+    const v = await claim(id);
+    if (!v) { for (const h of held) await release(h); return { entry: null, selfLost: id === me.id }; }
+    held.push(id);
+    if (id === oid) entry = v;
+  }
+  return { entry: entry, selfLost: false };
+}
+async function tryMatch() {
+  if (mode !== 'queue' || matching) return;
+  matching = true;
+  try {
+    const ids = shuffle(Object.keys(queueData).filter(id => id !== me.id));
+    for (const oid of ids) {
+      if (mode !== 'queue') return;
+      const lock = await lockPair(oid);
+      if (lock.selfLost) break;              // someone else is matching me; the invite will arrive
+      if (!lock.entry) continue;
+      if (mode !== 'queue') { await release(oid); await release(me.id); return; }
+      try { await startMatchWith(oid, lock.entry.name); }
+      catch (e) { console.error(e); await release(oid); await release(me.id); }
+      return;
+    }
+  } catch (e) { console.error(e); }
+  finally {
+    matching = false;
+    if (mode === 'queue') { clearTimeout(matchTimer); matchTimer = setTimeout(scheduleMatch, 2500); }
+  }
+}
+// Offer equally long words to both players.
+function pickOffers() {
+  const length = [5,6,7][Math.floor(Math.random()*3)];
+  const pool = shuffle(WORDS.filter(w=>w.length===length));
+  return {mine:pool.slice(0,3), theirs:pool.slice(3,6)};
+}
+async function startMatchWith(oid, oname) {
+  const mid = R('matches').push().key;
+  const offers = pickOffers();
+  const players = {}; players[me.id] = { name: me.name }; players[oid] = { name: oname };
+  const off = {}; off[me.id] = offers.mine; off[oid] = offers.theirs;
+  await R('matches/' + mid).set({ createdAt: TS, players: players, offers: off });
+  await R('invites/' + oid).set(mid);
+  await Promise.all([R('queue/' + oid).remove(), R('queue/' + me.id).remove()]);
+  enterMatch(mid);
+}
+
+/* ---------- friend invites ----------
+   Stored at wordle/hangman/challenges/<recipientId>/<senderId> = { name, t } (+ accepted / declined flags).
+   Sender: looks the username up in wordle/hangman/users, writes the invite, waits (up to INVITE_TTL).
+   Recipient: sees an Accept / Decline box. Accepting claims the invite, creates the match and notifies
+   the sender through the same wordle/hangman/invites/<id> path that normal matchmaking uses. */
+function showInviteScreen(title, sub, canCancel) {
+  $('inviteTitle').textContent = title; $('inviteSub').textContent = sub; show('inviteCancelBtn', canCancel);
+}
+
+async function sendInvite(id) {
+  if (busy || mode !== 'lobby') return;
+  const listed = Object.values(usersData).find(x => x && x.id === id);
+  if (!listed || !listed.name) return flash('That player just went offline.');
+  if (listed.id === me.id) return;
+  busy = true; renderUsers();
+  try {
+    const name = listed.name, key = name.toLowerCase();
+    const snap = await withTimeout(R('users/' + key).once('value'), 12000);
+    const u = snap.val();
+    if (!u || !u.id) { flash(name + ' just went offline.'); return; }
+    if (u.g) { flash(name + ' is in a match right now.'); return; }
+    if (mode !== 'lobby') return;
+    const ref = R('challenges/' + u.id + '/' + me.id);
+    await withTimeout(ref.onDisconnect().remove(), 12000);
+    await withTimeout(ref.set({ name: me.name, t: TS }), 12000);
+    if (mode !== 'lobby') { ref.remove().catch(() => {}); return; }
+
+    const o = { toId: u.id, toName: u.name || name, ref: ref, userRef: R('users/' + key), accepted: false, timer: null, offT: null };
+    out = o;
+    o.onSnap = s => {                                   // the recipient answered
+      if (out !== o) return;
+      const v = s.val();
+      if (!v) return;
+      if (v.declined) { stopOutgoing(); goLobby(o.toName + ' declined your invite.'); }
+      else if (v.accepted) { o.accepted = true; showInviteScreen(o.toName + ' accepted!', 'Setting up your match...', false); renderInvites(); }
+    };
+    o.onUser = s => {                                   // the recipient left or changed username
+      if (out !== o) return;
+      clearTimeout(o.offT);
+      if (!s.exists()) o.offT = setTimeout(() => {
+        if (out === o && !o.accepted) { stopOutgoing(); goLobby(o.toName + ' is no longer online.'); }
+      }, 5000);
+    };
+    o.ref.on('value', o.onSnap);
+    o.userRef.on('value', o.onUser);
+    o.timer = setTimeout(async () => {
+      if (out !== o || o.accepted) return;
+      const gone = await withdrawInvite();
+      if (gone && mode === 'invite' && !out && !accepting) goLobby(o.toName + " didn't answer in time, so the invite expired.");
+    }, INVITE_TTL);
+
+    mode = 'invite';
+    showInviteScreen('Waiting for ' + o.toName + '...', 'Your invite was sent. The match starts as soon as they accept.', true);
+    render();
+  } catch (e) { flash(friendlyError(e)); }
+  finally { busy = false; renderUsers(); }
+}
+
+/* Detach from our outgoing invite and delete it from the database. */
+function stopOutgoing() {
+  const o = out; if (!o) return;
+  out = null;
+  clearTimeout(o.timer); clearTimeout(o.offT);
+  o.ref.off('value', o.onSnap); o.userRef.off('value', o.onUser);
+  o.ref.remove().catch(() => {});
+}
+/* Cancel our outgoing invite. Returns false (and keeps it) if the friend accepted at the very same moment. */
+async function withdrawInvite() {
+  const o = out; if (!o) return true;
+  let accepted = false;
+  try {
+    await o.ref.transaction(c => { accepted = !!(c && c.accepted); return accepted ? undefined : null; }, undefined, false);
+  } catch (e) { /* ignore */ }
+  if (accepted) return false;
+  if (out === o) stopOutgoing();
+  return true;
+}
+async function cancelInvite() {
+  const ok = await withdrawInvite();
+  if (ok && mode === 'invite' && !out && !accepting) goLobby();
+}
+
+function onChallengeSnap(s) {
+  const v = s.val() || {};
+  invList = Object.keys(v)
+    .filter(k => v[k] && v[k].name && !v[k].accepted && !v[k].declined)
+    .map(k => ({ id: k, name: v[k].name, t: v[k].t || 0 }))
+    .sort((a, b) => a.t - b.t);
+  renderInvites();
+}
+function canShowInvites() {
+  if (mode === 'lobby' || mode === 'queue') return true;
+  if (mode === 'invite') return !!out && !out.accepted;
+  if (mode === 'match' && cur) return !!(cur.gone || cur.left || (cur.data && outcome(cur.data)));
+  return false;
+}
+function renderInvites() {
+  const html = canShowInvites() ? invList.map(i =>
+    '<div class="invRow"><div class="invText"><b>' + esc(i.name) + playerTag(i.id, i.name) + '</b> invited you to a match</div>' +
+    '<div class="invBtns"><button class="btn primary sm" data-acc="' + esc(i.id) + '">Accept</button>' +
+    '<button class="btn sm" data-dec="' + esc(i.id) + '">Decline</button></div></div>').join('') : '';
+  if (html === lastInvHtml) return;                     // don't rebuild the buttons while someone is clicking them
+  lastInvHtml = html;
+  $('inviteBox').innerHTML = html;
+  show('inviteBox', !!html);
+
+}
+function declineInvite(fromId) {
+  R('challenges/' + me.id + '/' + fromId).transaction(
+    c => (c && !c.accepted) ? Object.assign({}, c, { declined: true }) : undefined, undefined, false).catch(() => {});
+}
+async function acceptInvite(fromId) {
+  if (accepting) return;
+  const inv = invList.find(i => i.id === fromId);
+  if (!inv) return;
+  accepting = true;
+  try {
+    // 1) if we were waiting on a friend ourselves, drop that invite first
+    if (mode === 'invite') {
+      if (!(await withdrawInvite())) { flash(out ? out.toName + ' just accepted your invite, so that match is starting.' : 'Your own invite was just accepted, so that match is starting.'); return; }
+    }
+    // 2) claim the invite so only one accept can win
+    const res = await R('challenges/' + me.id + '/' + fromId).transaction(
+      c => (c && !c.accepted && !c.declined) ? Object.assign({}, c, { accepted: true }) : undefined, undefined, false);
+    if (!res.committed) {
+      flash(inv.name + "'s invite is no longer available.");
+      if (mode === 'invite' && !out) goLobby();
+      return;
+    }
+    // 3) leave whatever we were doing, then create the match
+    if (mode === 'queue') { clearTimeout(matchTimer); R('queue/' + me.id).remove().catch(() => {}); }
+    else if (mode === 'match') leaveMatch();
+    mode = 'invite';
+    showInviteScreen('Starting your match...', 'Setting things up with ' + inv.name + '.', false);
+    render();
+    try { await startMatchWith(fromId, inv.name); }
+    catch (e) { console.error(e); goLobby(); flash(friendlyError(e)); }
+    R('challenges/' + me.id + '/' + fromId).remove().catch(() => {});
+  } finally { accepting = false; }
+}
+
+
+function enterMatch(mid) {
+  clearTimeout(matchTimer);
+  stopOutgoing();
+  mode = 'match';
+  cur = {id:mid, ref:R('matches/'+mid), started:Date.now()};
+  const match = cur;
+  match.update = snap => {
+    if (cur !== match) return;
+    match.data = snap.val();
+    match.gone = !match.data;
+    checkPresence();
+    renderMatch();
+  };
+  match.ref.on('value', match.update, e => {
+    if (match === cur) { leaveMatch(); goLobby(friendlyError(e)); }
+  });
+  registerPresence();
+  markInMatch(true);
+  leftTimer = setInterval(checkPresence, 1500);
+  render();
+}
+function registerPresence() {
+  const ref = cur.ref.child('presence/'+me.id);
+  ref.onDisconnect().remove();
+  ref.set(true).catch(e=>flash(friendlyError(e)));
+}
+function opponent(d) {
+  return Object.keys(d.players).find(id=>id!==me.id);
+}
+function checkPresence() {
+  if (!cur?.data || cur.data.winner) return;
+  const present = cur.data.presence?.[opponent(cur.data)];
+  if (present) cur.seen = true;
+  const left = !present && (!!cur.seen || Date.now()-cur.started>15000);
+  if (left !== cur.left) { cur.left = left; renderMatch(); }
+}
+function leaveMatch() {
+  clearInterval(leftTimer);
+  const match = cur;
+  cur = null;
+  markInMatch(false);
+  if (!match?.ref) return;
+  match.ref.transaction(d=>{
+    if (!d) return null;
+    if (d.presence) delete d.presence[me.id];
+    return Object.keys(d.presence || {}).length ? d : null;
+  }).catch(()=>{});
+  match.ref.off('value',match.update);
+}
+function solo() {
+  mode = 'match';
+  const word = WORDS[Math.floor(Math.random()*WORDS.length)];
+  cur = {solo:true, data:{players:{[me.id]:{},cpu:{}}, secrets:{cpu:word}}};
+  markInMatch(true);
+  render();
+}
+function progress(d,id,other) {
+  const word = d.secrets[other];
+  const used = d.guesses?.[id] || '';
+  const misses = [...used].filter(c=>!word.includes(c)).length;
+  const found = [...word].filter(c=>used.includes(c)).length;
+  return {word,used,misses,found};
+}
+function outcome(d) {
+  if (d.winner) return d.winner===me.id ? 'win' : 'lose';
+}
+// Firebase retries this whole move against the latest match on concurrent writes.
+function move(d,id,letter) {
+  if (!d || d.winner || !d.players[id] || !/^[A-Z]$/.test(letter)) return;
+  const other = Object.keys(d.players).find(k=>k!==id);
+  if (!d.secrets?.[other] || (!d.secrets[id] && other!=='cpu')) return;
+  d.guesses ||= {};
+  const used = d.guesses[id] || '';
+  if (used.includes(letter)) return;
+  d.guesses[id] = used + letter;
+  const p = progress(d,id,other);
+  if (p.found===p.word.length) d.winner = id;
+  if (p.misses>=MAX) d.winner = other;
+  return d;
+}
+function commit(change) {
+  const match = cur;
+  if (match.solo) {
+    change(match.data);
+    renderMatch();
+  } else if (!isOnline) flash('Reconnecting…');
+  else match.ref.transaction(change,undefined,false).catch(e=>{
+    if (match===cur) flash(friendlyError(e));
+  });
+}
+function guess(letter) {
+  if (!cur?.data || cur.left || cur.gone || cur.data.winner || $('keyboard').classList.contains('hidden')) return;
+  commit(d=>move(d,me.id,letter));
+}
+for (const row of ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM']) {
+  const line = document.createElement('div');
+  line.className = 'keys';
+  for (const letter of row) {
+    const button = document.createElement('button');
+    button.textContent = letter;
+    button.onclick = ()=>guess(letter);
+    line.append(button);
+  }
+  $('keyboard').append(line);
+}
+document.addEventListener('keydown',e=>{
+  if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest('input,textarea,[contenteditable]') && /^[a-z]$/i.test(e.key)) guess(e.key.toUpperCase());
+});
+function renderMatch() {
+  if (!cur) return;
+  const d = cur.data;
+  renderInvites();
+  for (const id of ['offers','scene','letters','score','keyboard','again']) show(id,false);
+  $('rival').textContent = '';
+  const prompt = $('prompt');
+  if (!d) {
+    prompt.textContent = cur.gone ? 'This match has ended.' : 'Joining match…';
+    return;
+  }
+  const other = opponent(d);
+  const name = d.players[other].name;
+  const result = outcome(d);
+  if (cur.left && !result) {
+    prompt.textContent = name + ' disconnected. Waiting for them to rejoin…';
+    return;
+  }
+  if (!cur.solo && (!d.secrets?.[me.id] || !d.secrets?.[other])) {
+    $('rival').textContent = 'Playing against ' + name;
+    if (d.secrets?.[me.id]) {
+      prompt.textContent = 'You chose ' + d.secrets[me.id] + '. Waiting for ' + name + '…';
+      return;
+    }
+    prompt.textContent = 'Pick a word for ' + name;
+    show('offers',true);
+    $('offers').replaceChildren();
+    for (const word of toArr(d.offers[me.id])) {
+      const b = document.createElement('button');
+      b.className = 'btn primary';
+      b.textContent = word;
+      b.onclick = ()=>commit(state=>{
+        if (!state || state.secrets?.[me.id] || !toArr(state.offers[me.id]).includes(word)) return;
+        state.secrets ||= {};
+        state.secrets[me.id] = word;
+        return state;
+      });
+      $('offers').append(b);
+    }
+    return;
+  }
+  const p = progress(d,me.id,other);
+  if (cur.solo) $('rival').textContent = 'Solo practice';
+  else {
+    const rival = progress(d,other,me.id);
+    $('rival').textContent = name+' · '+rival.found+'/'+rival.word.length+' letters · '+rival.misses+'/6 misses';
+  }
+  prompt.textContent = result ? (result==='win' ? 'You won!' : 'You lost!') : 'Guess a letter';
+  for (const id of ['scene','letters','score']) show(id,true);
+  [...$('figure').children].forEach((part,i)=>part.style.visibility=i<p.misses?'visible':'hidden');
+  $('letters').replaceChildren();
+  for (const c of p.word) {
+    const tile = document.createElement('span');
+    const hit = p.used.includes(c);
+    tile.textContent = hit || result ? c : '\u00a0';
+    if (!hit) tile.className = 'missed';
+    $('letters').append(tile);
+  }
+  $('score').textContent = p.misses+' / 6 misses' + (result && !cur.solo ? ' · Their word was '+d.secrets[me.id] : '');
+  show('keyboard',!result);
+  for (const key of $('keyboard').querySelectorAll('button')) {
+    key.disabled = p.used.includes(key.textContent);
+    key.className = 'btn' + (key.disabled ? p.word.includes(key.textContent) ? ' hit' : ' miss' : '');
+  }
+  if (result) {
+    show('again',true);
+    $('again').textContent = cur.solo ? 'Play again' : 'Find another match';
+    if (!cur.solo && account && !cur.saved) {
+      cur.saved = true;
+      JXAccount.rank.result('hangman',cur.id,result==='win'?1:0).then(v=>{ if (!v) flash('Could not save result.'); });
+    }
+  }
+}
+$('solo').onclick = solo;
+$('back').onclick = ()=>{ leaveMatch(); goLobby(); };
+$('again').onclick = ()=>{
+  if (cur.solo) return solo();
+  leaveMatch();
+  mode = 'lobby';
+  joinQueue();
+};
+
+$('findBtn').addEventListener('click', joinQueue);
+$('cancelBtn').addEventListener('click', leaveQueue);
+$('search').addEventListener('input', renderUsers);
+// owner's Kick button: two taps, so nobody gets kicked by a slip
+$('ulist').addEventListener('click', e => {
+  const k = e.target.closest('[data-kick]');
+  if (!k) return;
+  const u = Object.values(usersData).find(x => x && x.id === k.dataset.kick);
+  if (!u) return;
+  if (k.textContent === 'Kick') { k.textContent = 'Tap again'; setTimeout(() => { k.textContent = 'Kick'; }, 3000); return; }
+  k.disabled = true; k.textContent = 'Kicking';
+  JXAccount.kick(u.name, u.u).then(flash);
+});
+$('ulist').addEventListener('click', e => {
+  const b = e.target.closest('[data-inv]');
+  if (b && !b.disabled) sendInvite(b.dataset.inv);
+});
+$('inviteCancelBtn').addEventListener('click', cancelInvite);
+$('inviteBox').addEventListener('click', e => {
+  const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
+  if (a) acceptInvite(a.dataset.acc); else if (d) declineInvite(d.dataset.dec);
+});
+$('renameBtn').addEventListener('click', () => { JXAccount.open(account ? '' : 'up'); });
+boot();
+})();
+</script>
+<script src="../shared/lock.js" data-name="Hangman"></script>
+<style>
+.jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}
+.jx-btn:hover{opacity:1}
+#jx-home{top:10px;left:10px;background:none}
+#jx-fs{top:10px;left:56px}
+.jx-btn img{width:38px;height:38px;display:block;border-radius:10px}
+.jx-btn svg{width:20px;height:20px;stroke:#e5e5e5;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* keep the title clear of the two buttons */
+#app header h1{padding-left:max(0px,calc(90px - max(0px,(100vw - 760px) / 2)))}
+</style>
+<a id="jx-home" class="jx-btn" popover="manual" href="../archive/" tabindex="-1" title="Back to main page"><img src="../favicon-small.gif" alt="Home"></a>
+<button id="jx-fs" class="jx-btn" popover="manual" type="button" tabindex="-1" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<script>
+(function(){
+var d=document,home=d.getElementById('jx-home'),b=d.getElementById('jx-fs'),t=null;
+// keep both buttons in the browser's top layer, above anything lock.js adds
+function bump(){
+  [home,b].forEach(function(el){
+    try{if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}catch(e){}
+  });
+}
+bump();
+addEventListener('load',bump);
+new MutationObserver(function(){clearTimeout(t);t=setTimeout(bump,50)}).observe(d.documentElement,{childList:true,subtree:true});
+setTimeout(bump,1000);setTimeout(bump,3000);
+if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled)){b.style.display='none';return}
+b.addEventListener('mousedown',function(e){e.preventDefault()});
+b.addEventListener('click',function(){
+  var el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
+  b.blur();
+});
+})();
+</script>
+</body>
+</html>
