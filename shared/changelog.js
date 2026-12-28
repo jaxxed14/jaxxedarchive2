@@ -207,6 +207,24 @@
 
   // ── styles (the same look as the Settings window, so the themes recolor it too) ──
   var css = [
+    '.jx-cl-foot { display:flex; gap:10px; } .jx-cl-foot .jx-cl-ok { flex:1; }',
+    '.jx-share-action,.jx-share-later,.jx-share-never { font:inherit; font-size:14px; font-weight:500; cursor:pointer; color:inherit; border:0; background:none; padding:10px 16px; }',
+    '.jx-share-action { border-radius:999px; border:1px solid var(--line,#303030); display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; }',
+    '.jx-share-action:hover { background:var(--surface,#1c1c1c); }',
+    '.jx-cl.jx-share { margin:auto; width:min(410px,100% - 24px); text-align:center; overflow:auto; overscroll-behavior:contain; }',
+    '.jx-share-content { position:relative; padding:26px 22px 14px; } .jx-share .jx-cl-x { position:absolute; top:10px; right:10px; }',
+    '.jx-share-symbol { display:inline-grid; place-items:center; background:var(--surface,#1c1c1c); border:1px solid var(--line,#303030); width:48px; height:48px; border-radius:16px; }',
+    '.jx-share-symbol svg { width:23px; height:23px; stroke-width:2; }',
+    '.jx-share h2 { font-size:22px; font-weight:600; margin:14px 0 6px; }',
+    '.jx-share p { font-size:15px; color:var(--muted,#aaa); line-height:1.45; margin:0 auto 20px; max-width:320px; }',
+    '.jx-share-link { background:var(--surface,#1c1c1c); display:flex; align-items:center; padding:5px; border:1px solid var(--line,#303030); border-radius:14px; }',
+    '.jx-share-link input { min-width:0; flex:1; color:inherit; font:inherit; font-size:14px; border:0; padding:6px; background:transparent; }',
+    '.jx-share-link .jx-cl-ok { width:auto; border-radius:10px; padding:11px 13px; font-size:14px; }',
+    '.jx-share-status { min-height:24px; line-height:24px; font-size:13px; }',
+    '.jx-share-actions { display:flex; justify-content:center; gap:8px; } .jx-share-actions button { flex:1; padding:8px; }',
+    '.jx-share-code img { display:block; margin:16px auto 8px; border-radius:10px; max-width:100%; height:auto; } .jx-share-code a { color:inherit; font-size:14px; text-underline-offset:3px; }',
+    '@media (max-height:760px) { .jx-share.expanded .jx-share-symbol { display:none; } .jx-share.expanded .jx-share-content { padding:12px 16px 8px; } .jx-share.expanded h2 { font-size:19px; margin:8px 18px; } .jx-share.expanded p { margin-bottom:12px; font-size:14px; } .jx-share-code img { width:185px; margin-top:12px; } }',
+    '.jx-share-later { margin-top:8px; } .jx-share-never { color:var(--muted,#aaa); font-size:13px; } .jx-share-never:hover,.jx-share-later:hover { text-decoration:underline; }',
     '.jx-cl { width: min(100% - 24px, 460px); max-height: min(86vh, 720px); max-height: min(86dvh, 720px); padding: 0; overflow: hidden;',
     '  border: 1px solid var(--line, #303030); border-radius: 16px; background: var(--bg, #0f0f0f); color: var(--text, #f1f1f1); text-align: left; font: inherit; }',
     '.jx-cl:focus { outline: none; }',
@@ -413,6 +431,100 @@
     return rel;
   }
 
+
+  // Sharing is always available in What's new. Only automatic logs can trigger a reminder.
+  var shareKey = 'jxShareShownAt';
+  var shareDelay = 14 * 86400000;
+  var shareURL = 'https://jaxxedarchive.com/';
+  // Static QR for shareURL. No tracking or requests to a QR service.
+  var sharePNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAbwAAAG8AQAAAACNyy1yAAACvklEQVR4nO2ca27rIBBGh1H/4x10/7uDFXA1M0Cwe01MGreCfkdWRGKOHKTRhGdcopeI/JpHBLEDxA4QO0DsALEDxA4QO0DsAPFG0VU2oqivitvk1rHCnG0ch19wFIh3ij4ZFp8pSMTWWxKfTYX3PHEYHlcMiKuJruTMlFJNsNTQJNVZ2zgIjwoFiHeIH18/cj6kuKUocZmik+udT2SI50Aci1XS4HRe+wMrtJEhLharqRY0oxopbs4n50NbYbY2MsSlYjU+MqgGZ3JN4VDhe09kiOdAfB6ru5xpfdQol3VZvyTVudrIEJcQKU9FBZ2n0hkquZpbUgj6uRZK/YnayBBXyquuvM/p1AeKm1yaUWWcZR/+5ldliH9bpJwn6yS/5tX81ku+za9as64IIK92gXhjrFKJzEdngPRW6RjkfkINV8RqD4j3xmqyUGxCNJXI3EUy8upzIP5ErKaaSIPetT6ABm29EKvPgHjvnJWrU6k2wqKmLOOsw2LrRG1kiKutscY8/Je41csis5bbD6dqI0NceH7VIKtQpgLQX70MX6+6B+KF+dWynGqrVLIBIG7kwy7Bap0J28gQ15uzonrZW9rlUoytLsPXq+6BOLAnMFkWtSUqH3LcNjuvJmwjQ1xCpLNFf7K7TTnfRX/1ORDvXWOtHNYF6LDqaiBWe0C8UXTNMVU5b/UpR65S0EOsNtrS44FvfOI4/IKjQFyrv+rzJoA88M+zATYzkHdb2dmW3/uqDPFvi5R/9+vYvxRSuwHQqNuu0Ad4AsSfmAcwbJWKfLCTVkJZz8K61QX4SqX/AXFMlDQbpbNaqX+9kjuuJ+I1GOI5EC+J+stOOSbztKoOr+xvWJoFgoM4CEM8B+LYOdbHAMrrUWvZ06JbsHYnrydqI0NcQnT4r+BzIHaA2AFiB4gdIHaA2AFiB4gdJhL/Ae0x4FvnhQxDAAAAAElFTkSuQmCC';
+  var shareIcon = 'M12 15V3m-5 5 5-5 5 5M5 12H4v9h16v-9h-1';
+  function shareArchive(requested) {
+    if (document.hidden || covered() || document.querySelector('dialog[open]')) return;
+    var last = Number(read(shareKey));
+    if (!requested && (last < 0 || (last && Date.now() - last < shareDelay))) return;
+    var box = make('dialog', 'jx-cl jx-share');
+    box.setAttribute('aria-labelledby', 'jx-share-title');
+    box.setAttribute('aria-describedby', 'jx-share-desc');
+    var main = make('div', 'jx-share-content');
+    function button(cls, label, action) {
+      var b = make('button', cls, label);
+      b.type = 'button';
+      b.addEventListener('click', action);
+      return b;
+    }
+    function close() { box.close(); }
+    var x = button('jx-cl-x', '×', close);
+    x.setAttribute('aria-label', 'Close');
+    var icon = make('span', 'jx-share-symbol');
+    icon.appendChild(svg(shareIcon));
+    var title = make('h2', '', 'Share jaxxed archive');
+    title.id = 'jx-share-title';
+    var desc = make('p', '', 'Know someone who’d enjoy the games? Please share the link so more people can play.');
+    desc.id = 'jx-share-desc';
+    var row = make('div', 'jx-share-link');
+    var link = make('input');
+    link.readOnly = true;
+    link.value = shareURL;
+    link.setAttribute('aria-label', 'Website link');
+    link.addEventListener('click', function () { link.select(); });
+    var status = make('div', 'jx-share-status');
+    status.setAttribute('role', 'status');
+    var copy = button('jx-cl-ok', 'Copy link', async function () {
+      try {
+        await navigator.clipboard.writeText(shareURL);
+        status.textContent = 'Link copied!';
+      } catch (_) {
+        link.focus(); link.select();
+        var copied = false;
+        try { copied = document.execCommand('copy'); } catch (_) {}
+        status.textContent = copied ? 'Link copied!' : 'Use Copy on the selected link.';
+      }
+    });
+    row.append(link, copy);
+    var actions = make('div', 'jx-share-actions');
+    var code = make('div', 'jx-share-code');
+    code.id = 'jx-share-code';
+    code.hidden = true;
+    var img = make('img');
+    img.width = img.height = 222;
+    img.alt = 'Scan to open jaxxedarchive.com';
+    img.src = sharePNG;
+    var save = make('a', '', 'Save QR code');
+    save.href = sharePNG;
+    save.download = 'jaxxed-archive.png';
+    code.append(img, save);
+    var toggle = button('jx-share-action', 'Show QR code', function () {
+      code.hidden = !code.hidden;
+      box.classList.toggle('expanded', !code.hidden);
+      toggle.setAttribute('aria-expanded', String(!code.hidden));
+      toggle.textContent = code.hidden ? 'Show QR code' : 'Hide QR code';
+      if (!code.hidden && box.scrollHeight > box.clientHeight) code.scrollIntoView({block:'nearest'});
+    });
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', code.id);
+    actions.appendChild(toggle);
+    var payload = {title:'jaxxed archive', url:shareURL};
+    if (navigator.share && (!document.permissionsPolicy?.allowsFeature || document.permissionsPolicy.allowsFeature('web-share'))) {
+      actions.appendChild(button('jx-share-action', 'Share…', async function () {
+        try { await navigator.share(payload); }
+        catch (err) { if (err.name !== 'AbortError') status.textContent = 'Try Copy link or the QR code.'; }
+      }));
+    }
+    var later = button('jx-share-later', requested ? 'Done' : 'Not now', close);
+    main.append(x, icon, title, desc, row, status, actions, code, later);
+    if (!requested) main.appendChild(button('jx-share-never', 'Don’t ask again', function () {
+      write(shareKey, '-1'); close();
+    }));
+    box.appendChild(main);
+    box.addEventListener('click', function (e) { if (e.target === box) close(); });
+    box.addEventListener('close', function () { box.remove(); }, {once:true});
+    document.body.appendChild(box);
+    try { box.showModal(); } catch (_) { box.remove(); return; }
+    if (last >= 0) write(shareKey, String(Date.now()));
+    x.focus({preventScroll:true});
+  }
+
   // manual: opened with the button (the earlier updates all start closed)
   function build(manual) {
     addStyles();
@@ -461,6 +573,12 @@
     var foot = make('div', 'jx-cl-foot');
     var ok = make('button', 'jx-cl-ok', 'Got it');
     ok.type = 'button';
+    var share = make('button', 'jx-share-action', 'Share');
+    share.type = 'button';
+    share.prepend(svg(shareIcon));
+    share.setAttribute('aria-haspopup','dialog');
+    share.addEventListener('click', function () { done(true); });
+    foot.appendChild(share);
     foot.appendChild(ok);
 
     dialog.appendChild(head);
@@ -470,13 +588,15 @@
 
     // Only closing it yourself counts as seen. (If the admin locks the page, lock.js closes every
     // open window; then it comes back next visit.)
-    function done() {
+    function done(requested) {
       write(SEEN_KEY, String(newest.version));
       seen = String(newest.version);
       seenAt = 0;
       newUpdate = false;
       if (special) write(SPECIAL_SEEN_KEY, special.id);
       if (dialog.open) dialog.close();
+      if (requested === true) shareArchive(true);
+      else if (!manual) setTimeout(function () { shareArchive(false); }, 350);
     }
     x.addEventListener('click', done);
     ok.addEventListener('click', done);
