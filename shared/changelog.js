@@ -70,30 +70,6 @@
       removed: []
     },
     {
-      version: "1.5.0",
-      date: "2026-12-24",
-      added: [
-        "Hangman: Live multiplayer rounds, custom words, and fewest misses wins.",
-        "Snow: Interactive snow accumulation, throwable snowballs, and buildable snowmen.",
-        "Please Hold!: Survive 12 calls, a moving keypad, an interactive pigeon, shuffled hold music, and an improved layout.",
-        "Checkers: Online multiplayer, friend invites, and three computer difficulties.",
-        "jaxxed's pick: Featured game pinned to the top of the menu.",
-        "Chess: Custom 1–15 minute time limits and improved time-based bot behavior.",
-        "Jumping Geometry: Customizable icons and colors, revamped Level 20 visuals and animations, sound effects, improved hitboxes and physics, personal best notifications, and account-saved progress.",
-        "Most Online: Sort games by active player count in Settings.",
-        "Slow Roads: Relaxed endless driving with changing scenery and automatic cache troubleshooting.",
-        "RNG: Hourly rolls, rarity indicators, highest/lowest/most-roll leaderboards, personal bests, recent roll history, and timestamps.",
-        "Jaxxed AI: AI chatbot with account-based conversation history.",
-        "RNG Crown: The highest roller receives an exclusive gold tag across supported games and the menu."
-      ],
-      changed: [
-        "Chess, Checkers, Duel Wordle and Ink Riot now use Cloudflare for live play.",
-        "Notifications and polls: smoother entrances, exits and results.",
-        "Jaxxed AI: Answers now show up by themselves, and the chat tells you when a reply may take a long time. Replies can now include working buttons and other interactive bits, and their text always stays readable."
-      ],
-      removed: []
-    },
-    {
       version: '1.4.0',
       date: '2026-12-16',
       added: [
