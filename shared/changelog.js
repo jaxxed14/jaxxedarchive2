@@ -224,6 +224,12 @@
     '.jx-share-actions { display:flex; justify-content:center; gap:8px; } .jx-share-actions button { flex:1; padding:8px; }',
     '.jx-share-code img { display:block; margin:16px auto 8px; border-radius:10px; max-width:100%; height:auto; } .jx-share-code a { color:inherit; font-size:14px; text-underline-offset:3px; }',
     '@media (max-height:760px) { .jx-share.expanded .jx-share-symbol { display:none; } .jx-share.expanded .jx-share-content { padding:12px 16px 8px; } .jx-share.expanded h2 { font-size:19px; margin:8px 18px; } .jx-share.expanded p { margin-bottom:12px; font-size:14px; } .jx-share-code img { width:185px; margin-top:12px; } }',
+    '.jx-mirrors { text-align:left; border-top:1px solid var(--line,#303030); margin-top:14px; font-size:14px; }',
+    '.jx-mirrors summary { padding:13px 2px 7px; cursor:pointer; font-weight:500; }',
+    '.jx-mirror-line { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; }',
+    '.jx-mirror-line a { color:inherit; overflow-wrap:anywhere; text-underline-offset:3px; }',
+    '.jx-mirror-line button { flex:none; font-size:13px; padding:7px 13px; min-height:36px; }',
+    '.jx-mirror-feedback { color:var(--muted,#aaa); font-size:13px; overflow-wrap:anywhere; }',
     '.jx-share-later { margin-top:8px; } .jx-share-never { color:var(--muted,#aaa); font-size:13px; } .jx-share-never:hover,.jx-share-later:hover { text-decoration:underline; }',
     '.jx-cl { width: min(100% - 24px, 460px); max-height: min(86vh, 720px); max-height: min(86dvh, 720px); padding: 0; overflow: hidden;',
     '  border: 1px solid var(--line, #303030); border-radius: 16px; background: var(--bg, #0f0f0f); color: var(--text, #f1f1f1); text-align: left; font: inherit; }',
@@ -453,6 +459,49 @@
       b.addEventListener('click', action);
       return b;
     }
+    // Keep the burst inside the modal's top layer, outside the focus order.
+    var burst;
+    function celebrate(source) {
+      if (!box.open || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (burst) burst.remove();
+      var canvas = burst = make('canvas');
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:10';
+      main.appendChild(canvas);
+      var ctx = canvas.getContext('2d');
+      if (!ctx) { canvas.remove(); return; }
+      var ratio = Math.min(2, window.devicePixelRatio || 1);
+      var w = main.clientWidth, h = main.clientHeight;
+      canvas.width = w * ratio;
+      canvas.height = h * ratio;
+      ctx.scale(ratio, ratio);
+      var bounds = main.getBoundingClientRect(), origin = source.getBoundingClientRect();
+      var x = origin.left + origin.width / 2 - bounds.left;
+      var y = origin.top + origin.height / 2 - bounds.top;
+      var colors = ['#af8bff','#64eaca','#ffbc47','#ff759c','#5ecaff','#ffec85'];
+      var pieces = Array.from({length:52}, function (_, i) {
+        return {vx:(Math.random() - .5) * 540 + (w/2 - x) * .96,
+          vy:-165 - Math.random()*340, spin:(Math.random()-.5)*26,
+          offset:Math.random()*6, color:colors[i % colors.length]};
+      });
+      var start = performance.now();
+      function frame(now) {
+        var t = Math.max(0,(now-start)/1000);
+        if (t >= 1.05 || !box.open || burst !== canvas) { canvas.remove(); return; }
+        ctx.clearRect(0,0,w,h);
+        ctx.globalAlpha = Math.min(1,(1.05-t)*4);
+        pieces.forEach(function (p) {
+          ctx.save();
+          ctx.translate(x + p.vx*t + 9*Math.sin(p.offset+t*10), y + p.vy*t + 510*t*t);
+          ctx.rotate(p.offset+p.spin*t);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-4,-2,8,4*Math.cos(t*17+p.offset));
+          ctx.restore();
+        });
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
     function close() { box.close(); }
     var x = button('jx-cl-x', '×', close);
     x.setAttribute('aria-label', 'Close');
@@ -474,10 +523,12 @@
       try {
         await navigator.clipboard.writeText(shareURL);
         status.textContent = 'Link copied!';
+        celebrate(copy);
       } catch (_) {
         link.focus(); link.select();
         var copied = false;
         try { copied = document.execCommand('copy'); } catch (_) {}
+        if (copied) celebrate(copy);
         status.textContent = copied ? 'Link copied!' : 'Use Copy on the selected link.';
       }
     });
@@ -493,12 +544,15 @@
     var save = make('a', '', 'Save QR code');
     save.href = sharePNG;
     save.download = 'jaxxed-archive.png';
+    save.addEventListener('click', function () { celebrate(save); });
     code.append(img, save);
     var toggle = button('jx-share-action', 'Show QR code', function () {
       code.hidden = !code.hidden;
+      if (!code.hidden) mirrors.open = false;
       box.classList.toggle('expanded', !code.hidden);
       toggle.setAttribute('aria-expanded', String(!code.hidden));
       toggle.textContent = code.hidden ? 'Show QR code' : 'Hide QR code';
+      if (!code.hidden) celebrate(toggle);
       if (!code.hidden && box.scrollHeight > box.clientHeight) code.scrollIntoView({block:'nearest'});
     });
     toggle.setAttribute('aria-expanded', 'false');
@@ -506,13 +560,74 @@
     actions.appendChild(toggle);
     var payload = {title:'jaxxed archive', url:shareURL};
     if (navigator.share && (!document.permissionsPolicy?.allowsFeature || document.permissionsPolicy.allowsFeature('web-share'))) {
-      actions.appendChild(button('jx-share-action', 'Share…', async function () {
-        try { await navigator.share(payload); }
+      actions.appendChild(button('jx-share-action', 'Share…', async function (event) {
+        var source = event.currentTarget;
+        try { await navigator.share(payload); celebrate(source); }
         catch (err) { if (err.name !== 'AbortError') status.textContent = 'Try Copy link or the QR code.'; }
       }));
     }
     var later = button('jx-share-later', requested ? 'Done' : 'Not now', close);
-    main.append(x, icon, title, desc, row, status, actions, code, later);
+    var mirrors = make('details', 'jx-mirrors');
+    var summary = make('summary', '', 'Other links');
+    var list = make('div');
+    var feedback = make('div', 'jx-mirror-feedback');
+    feedback.setAttribute('role', 'status');
+    mirrors.append(summary, list, feedback);
+    var loaded = false, loading = false;
+    mirrors.addEventListener('toggle', async function () {
+      if (!mirrors.open) return;
+      if (!code.hidden) toggle.click();
+      if (loaded || loading) return;
+      loading = true;
+      feedback.textContent = 'Loading links…';
+      try {
+        var r = await fetch('../shared/mirrors.json', {cache:'no-store'});
+        if (!r.ok) throw Error();
+        var hosts = await r.json();
+        if (!Array.isArray(hosts)) throw Error();
+        var unique = new Set(['jaxxedarchive.com']);
+        hosts.forEach(function (host) {
+          if (typeof host !== 'string' || host.length > 253 || unique.has(host) ||
+              !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return;
+          unique.add(host);
+          var url = 'https://' + host + '/';
+          var item = make('div', 'jx-mirror-line');
+          var a = make('a', '', host);
+          a.href = url;
+          a.addEventListener('click', function () { celebrate(a); });
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          var btn = button('jx-share-action', 'Copy', async function () {
+            try {
+              await navigator.clipboard.writeText(url);
+              feedback.textContent = 'Copied ' + host;
+              celebrate(btn);
+            } catch (_) {
+              var range = document.createRange();
+              range.selectNodeContents(a);
+              var selection = window.getSelection();
+              selection.removeAllRanges();
+              selection.addRange(range);
+              var copied = false;
+              try { copied = document.execCommand('copy'); } catch (_) {}
+              if (copied) celebrate(btn);
+              feedback.textContent = copied ? 'Copied ' + host : 'Use Copy link on ' + host;
+            }
+          });
+          btn.setAttribute('aria-label', 'Copy ' + host);
+          item.append(a, btn);
+          list.appendChild(item);
+        });
+        loaded = true;
+        feedback.textContent = list.childElementCount ? '' : 'No other links right now.';
+      } catch (_) {
+        feedback.textContent = 'Couldn’t load links. Close and reopen Other links to retry.';
+      } finally {
+        loading = false;
+        if (mirrors.open && box.scrollHeight > box.clientHeight) summary.scrollIntoView({block:'nearest'});
+      }
+    });
+    main.append(x, icon, title, desc, row, status, actions, code, mirrors, later);
     if (!requested) main.appendChild(button('jx-share-never', 'Don’t ask again', function () {
       write(shareKey, '-1'); close();
     }));
@@ -573,7 +688,7 @@
     var foot = make('div', 'jx-cl-foot');
     var ok = make('button', 'jx-cl-ok', 'Got it');
     ok.type = 'button';
-    var share = make('button', 'jx-share-action', 'Share');
+    var share = make('button', 'jx-share-action', 'Share & links');
     share.type = 'button';
     share.prepend(svg(shareIcon));
     share.setAttribute('aria-haspopup','dialog');
