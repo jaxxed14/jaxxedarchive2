@@ -2516,6 +2516,17 @@
     // Both admin views run in same-origin frames in the same tab. Only remember
     // which Firebase sign-in was confirmed. Never persist the password or token.
     const SESSION_KEY = "jxAdminSession";
+    const DEVICE_KEY = "jxDesktopConfirmedV1";
+    let desktopPreference = null;
+    try {
+      const parentURL = new URL(window.parent.location.href);
+      if (parentURL.origin === location.origin && parentURL.pathname === "/admin/") {
+        desktopPreference = parentURL.searchParams.get("desktop");
+      }
+    } catch (_) {}
+    if (desktopPreference === "forget") {
+      try { localStorage.removeItem(DEVICE_KEY); } catch (_) {}
+    }
     const form = $("adminUnlock");
     const password = $("adminPassword");
     const submit = $("adminSubmit");
@@ -2523,20 +2534,29 @@
 
     function forgetSession() {
       try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+      try { localStorage.removeItem(DEVICE_KEY); } catch (_) {}
     }
 
     async function rememberSession(user) {
       const { authTime } = await user.getIdTokenResult();
       if (!authTime) return;
-      try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ uid: user.uid, authTime })); } catch (_) {}
+      if (auth.currentUser && auth.currentUser.uid !== user.uid) return;
+      const confirmation = JSON.stringify({ uid: user.uid, authTime });
+      try { sessionStorage.setItem(SESSION_KEY, confirmation); } catch (_) {}
+      if (desktopPreference === "remember") {
+        try { localStorage.setItem(DEVICE_KEY, confirmation); } catch (_) {}
+      }
     }
 
     async function confirmed(user) {
       let saved;
       try { saved = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (_) {}
+      if (!saved && desktopPreference === "remember") {
+        try { saved = JSON.parse(localStorage.getItem(DEVICE_KEY)); } catch (_) {}
+      }
       if (!saved?.authTime || saved.uid !== user.uid) return false;
       const { authTime } = await user.getIdTokenResult();
-      return authTime === saved.authTime;
+      return auth.currentUser === user && authTime === saved.authTime;
     }
 
     function showLocked(text, canPress) {
