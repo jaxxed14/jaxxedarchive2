@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="../shared/gate.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retro Bowl</title><link rel="icon" href="../favicon-small.gif">
+<script src="../shared/lock.js" data-name="Retro Bowl"></script>
+<style>
+body{margin:0;background:#101016;overflow:hidden}iframe{width:100%;height:100%;position:fixed;inset:0;border:0}
+.controls{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;display:flex;gap:7px;z-index:2147483646}
+.controls>*{border:0;background:#101018cc;color:white;border-radius:10px;width:38px;height:38px;display:grid;place-items:center;cursor:pointer;opacity:.8;padding:0}
+.controls>*:hover{opacity:1}#jx-home img{width:38px;border-radius:10px}
+</style></head><body>
+<iframe id="game" title="Retro Bowl" src="play/index.html" allow="autoplay; gamepad; fullscreen" allowfullscreen></iframe>
+<nav class="controls"><a id="jx-home" href="../archive/" title="Menu"><img src="../favicon-small.gif" alt="Menu"></a>
+<button id="jx-fs" title="Fullscreen" aria-label="Fullscreen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></nav>
+<script>
+const frame=document.getElementById('game');
+frame.onload=()=>frame.focus();
+document.getElementById('jx-fs').onclick=async()=>{
+try{
+const d=document,e=d.documentElement;
+if(d.fullscreenElement||d.webkitFullscreenElement)await (d.exitFullscreen||d.webkitExitFullscreen).call(d);
+else await (e.requestFullscreen||e.webkitRequestFullscreen).call(e);
+frame.focus()
+}catch(err){alert('Fullscreen unavailable in this browser. Try F11.')}
+};
+</script></body></html>
