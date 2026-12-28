@@ -46,41 +46,26 @@
 
   var UPDATES = [
     {
-      version: '1.5.0',
-      date: '2026-12-24',
+      version: "1.5.0",
+      date: "2026-12-24",
       added: [
-        'Hangman: watch your opponent play a full round live, then swap roles. Pick your own words. Fewest misses wins!',
-        'Snow: it piles up on the search bar. Brush it off, roll and throw snowballs, or stack them into a snowman.',
-        "Please Hold! Survive 12 calls, a moving keypad and a pigeon who really wants you fired. The pigeon follows your cursor, blinks, talks and takes a boxing glove to the beak. New lettering and a layout that fits smaller screens. Three vintage hold tunes play in shuffle order. Use ♫ to mute the music.",
-        'Checkers: play online, invite someone or take on the computer (Easy, Medium or Hard).',
-        "jaxxed's pick: a highlighted game pinned to the top of the menu.",
-        'Chess: time limits for online, invite and computer games, from 1 minute to 15 minutes. The Medium bot plays worse when it is short on time.',
-        'Jumping Geometry: Icons button in the menu to pick your cube, ship, wave and colors.',
-        'Jumping Geometry: Level 20 is now black and white, pulsing to the beat.',
-        'Jumping Geometry: death and level-complete sounds, and the level 20 song fades in and out.',
-        'Jumping Geometry: the level 20 monster starts closing sooner and more slowly.',
-        'Jumping Geometry: blocks and spikes fade in as they appear.',
-        'Jumping Geometry: the tapping stretch in the level 20 wave is tighter.',
-        'Jumping Geometry: level 20 blocks zip together as they appear and unzip as they leave.',
-        'Jumping Geometry: the real hitboxes show when you die.',
-        'Jumping Geometry: a New Best popup when you get further than ever before.',
-        'Jumping Geometry: log in to keep your levels and bests on your account.',
-        'Jumping Geometry: ship and wave icons line up with the back of their hitbox.',
-        'Jumping Geometry: the cube is more forgiving on blocks and hops up onto edges it barely clips.',
-        'Most online: a new Sort games choice in Settings that puts the games with the most players first',
-        'Slow Roads: relaxed endless driving through changing scenery. If it keeps refreshing, it offers to clear its cache',
-        'RNG: Every roll now shows how rare it is, like 1 in 1,000 (the chance of rolling that number or higher). Hover a recent roll to see it too.',
-        'RNG: Roll one number per hour. Everyone appears once on the board with their best roll (biggest on Highest, smallest on Lowest), so a worse roll never knocks you down. Compare the highest and lowest, or see who has rolled the most.',
-        'RNG: See your 10 most recent rolls under your stats.',
-        'RNG: The board now shows the date and time each number was rolled.',
-        'Jaxxed AI: A new AI chat. Log in, ask it anything, and come back to your past chats.',
-        'RNG crown: The player with the highest roll gets a gold tag in Ink Riot, Chess, Duel Wordle and on the menu.'
+        "Hangman: Live multiplayer rounds, custom words, and fewest misses wins.",
+        "Snow: Interactive snow accumulation, throwable snowballs, and buildable snowmen.",
+        "Please Hold!: Survive 12 calls, a moving keypad, an interactive pigeon, shuffled hold music, and an improved layout.",
+        "Checkers: Online multiplayer, friend invites, and three computer difficulties.",
+        "jaxxed's pick: Featured game pinned to the top of the menu.",
+        "Chess: Custom 1–15 minute time limits and improved time-based bot behavior.",
+        "Jumping Geometry: Customizable icons and colors, revamped Level 20 visuals and animations, sound effects, improved hitboxes and physics, personal best notifications, and account-saved progress.",
+        "Most Online: Sort games by active player count in Settings.",
+        "Slow Roads: Relaxed endless driving with changing scenery and automatic cache troubleshooting.",
+        "RNG: Hourly rolls, rarity indicators, highest/lowest/most-roll leaderboards, personal bests, recent roll history, and timestamps.",
+        "Jaxxed AI: AI chatbot with account-based conversation history.",
+        "RNG Crown: The highest roller receives an exclusive gold tag across supported games and the menu."
       ],
       changed: [
-        'Chess, Checkers, Duel Wordle and Ink Riot now use Cloudflare for live play.',
-        'Notifications and polls: smoother entrances, exits and results.',
-        'Jaxxed AI: Answers now show up by themselves, and the chat tells you when a reply may take a long time.',
-        'Jaxxed AI: Replies can now include working buttons and other interactive bits, and their text always stays readable.'
+        "Chess, Checkers, Duel Wordle and Ink Riot now use Cloudflare for live play.",
+        "Notifications and polls: smoother entrances, exits and results.",
+        "Jaxxed AI: Answers now show up by themselves, and the chat tells you when a reply may take a long time. Replies can now include working buttons and other interactive bits, and their text always stays readable."
       ],
       removed: []
     },
