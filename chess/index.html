@@ -100,10 +100,21 @@ input[type=text]:focus{border-color:var(--ac)}
 .pcw.mv{z-index:6}
 .pc{width:100%;height:100%;display:flex;align-items:center;justify-content:center;user-select:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4));transition:transform .22s cubic-bezier(.3,1.5,.5,1),filter .22s,opacity .25s}
 .ps{width:88%;height:88%;display:block;overflow:visible}
+.ps:not(.studio){width:100%;height:100%}
+.pc:has(.classic){filter:none}
+.pw{--detail:black;--edge:black;--inlay:transparent}
+.pb{--detail:white;--edge:color-mix(in srgb,var(--bp) 78%,black);--inlay:white}
+.classic{--edge:black}
+.ps .shape{fill:var(--f);stroke:var(--edge);stroke-width:3.6;stroke-linejoin:round;stroke-linecap:round}
+.arcade .shape{stroke-linejoin:miter;stroke-linecap:butt;stroke-width:4;shape-rendering:crispEdges}
+.ink,.inlay,.glint{fill:none;stroke:var(--detail)}
+.inlay{stroke:var(--inlay)}
+.glint{stroke:white;opacity:.72;stroke-width:5}
+.facet{fill:#5446af;opacity:.35;stroke:none}
 .ps .f{fill:var(--f);stroke:var(--o);stroke-width:3;stroke-linejoin:round}
 .ps .s{fill:url(#sheen);stroke:none}
-.ps .dt{fill:none;stroke:var(--o);stroke-width:3;stroke-linecap:round}
-.ps .dte{fill:var(--o);stroke:none}
+.dt{fill:none;stroke:var(--o);stroke-width:3;stroke-linecap:round}
+.dte{fill:var(--o);stroke:none}
 .pcw.out{z-index:1}.pcw.out .pc{transform:scale(.3) rotate(28deg);opacity:0}
 @keyframes spawn{from{transform:scale(0);opacity:0}}
 .pcw.up .pc{animation:bob .9s ease-in-out infinite;filter:drop-shadow(0 9px 6px rgba(0,0,0,.45))}
@@ -111,7 +122,6 @@ input[type=text]:focus{border-color:var(--ac)}
 .pcw.fall .pc{transform:rotate(86deg) translate(8%,24%);transform-origin:50% 92%;opacity:.85;transition:transform .85s cubic-bezier(.5,0,.7,1.4),opacity .85s}
 .pw{--f:var(--wp);--o:color-mix(in srgb,var(--wp) 28%,#000)}
 .pb{--f:var(--bp);--o:color-mix(in srgb,var(--bp) 40%,#fff)}
-.pv{width:22px;height:22px;display:block}.pv .ps{width:100%;height:100%}
 .prom button .ps{width:82%;height:82%}
 .rip{position:absolute;width:12.5%;height:12.5%;border:3px solid var(--ac);border-radius:50%;z-index:1;pointer-events:none}
 #cf{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
@@ -143,9 +153,20 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:50;animation:fade .25s;padding:12px}
 @keyframes fade{from{opacity:0}}
 .modal .card{background:var(--bg);width:100%;max-width:440px;max-height:92dvh;overflow:auto;animation:in .35s;text-align:center}
-.themes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#themeM .card{max-width:490px;display:block}
+#themeM h3{font-size:14px;text-align:left;margin:14px 0 6px}
+#themeM .sw{font-size:13px;padding:4px 0}
+.sw[aria-pressed=true]{border-color:var(--ac);color:white;background:var(--card)}
+#pieceGrid .sp{width:90%;height:auto;aspect-ratio:2;max-width:112px;background:linear-gradient(90deg,var(--lt) 50%,var(--dk) 50%)}
+#pieceGrid .ps{width:50%;height:100%}
+#themeGrid .sw{flex-direction:row;justify-content:center}
+#themeGrid .sp{width:22px;height:22px;border-radius:4px;flex:none}
+#themeM details{margin:14px 0;text-align:left;font-size:14px}
+#themeM summary{cursor:pointer;margin-bottom:8px}
+@media(max-width:400px){#themeGrid .sw{flex-direction:column}.cols label{font-size:12px;gap:2px}}
 .sw{background:none;border:2px solid transparent;border-radius:12px;padding:6px 2px;color:var(--mu);font:12px inherit;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .2s}
-.sw:hover{border-color:var(--line);transform:translateY(-2px)}
+.sw:hover:not([aria-pressed=true]){border-color:var(--line);transform:translateY(-2px)}
 .sp{width:48px;height:48px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
 .cols label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--mu)}
@@ -166,6 +187,42 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 <g id="g-b"><circle cx="50" cy="13" r="5"/><path d="M50 19c11 8 18 18 14 30-2 5-7 8-14 8s-12-3-14-8c-4-12 3-22 14-30z"/><path d="M37 57h26l-2 8H39z"/><path d="M41 64h18l9 14H32z"/><rect x="24" y="77" width="52" height="12" rx="6"/><path class="dt" d="M46 41l10-14"/></g>
 <g id="g-q"><path d="M27 32l9 30h28l9-30-14 14-9-22-9 22z"/><circle cx="27" cy="29" r="4.5"/><circle cx="50" cy="20" r="5"/><circle cx="73" cy="29" r="4.5"/><path d="M34 62h32l7 15H27z"/><rect x="24" y="77" width="52" height="12" rx="6"/></g>
 <g id="g-k"><path d="M46 8h8v7h7v8h-7v7h-8v-7h-7v-8h7z"/><path d="M50 32c-8-6-24-4-24 12 0 10 8 14 12 18h24c4-4 12-8 12-18 0-16-16-18-24-12z"/><path d="M33 62h34l7 15H26z"/><rect x="24" y="77" width="52" height="12" rx="6"/><path class="dt" d="M50 36v22"/></g>
+<!-- Classic -->
+<g id="classic-p"><path d="M23 89Q20 69 40 57C28 50 32 37 44 34A9 9 0 1 1 56 34C68 37 72 50 60 57Q80 69 77 89Z"/></g>
+<g id="classic-r" stroke-linejoin="miter"><path d="M19 89V81H26V72L34 65V39L25 32V18H36V24H45V18H55V24H64V18H75V32L66 39V65L74 72V81H81V89Z"/><path class="ink" d="M26 30H74M34 39H66M34 65H66M27 72H73M26 81H74"/></g>
+<g id="classic-n"><path d="M33 89C33 73 53 67 53 51Q46 56 39 57L27 71Q10 69 12 59L23 39Q23 32 30 25L28 12Q37 15 40 21L46 12Q51 15 52 21C78 23 90 55 88 89Z"/><path class="ink" d="M53 51L55 42M32 37L37 33M20 62L22 59M35 24L31 22"/><path class="inlay" d="M54 25Q83 31 83 86"/></g>
+<g id="classic-b"><path d="M50 65C42 88 24 73 12 81L16 89Q38 83 50 89Q62 83 84 89L88 81C76 73 58 88 50 65Z"/><path d="M34 71L39 58C18 37 40 31 50 20C60 31 82 37 61 58L66 71Q50 75 34 71Z"/><circle cx="50" cy="16" r="5"/><path class="ink" d="M50 34V49M43 42H57M39 58Q50 56 61 58M36 67Q50 63 64 67"/></g>
+<g id="classic-q"><path d="M14 28L31 58L31 21L44 55L50 17L56 55L69 21L69 58L86 28L74 67L77 85Q50 93 23 85L26 67Z"/><circle cx="14" cy="27" r="4.4"/><circle cx="31" cy="20" r="4.4"/><circle cx="50" cy="16" r="4.4"/><circle cx="69" cy="20" r="4.4"/><circle cx="86" cy="27" r="4.4"/><path class="ink" d="M26 66Q50 60 74 66M27 74Q50 68 73 74M25 83Q50 75 75 83"/></g>
+<g id="classic-k"><path d="M50 11V30M44 17H56M50 60C24 18 76 18 50 60Z"/><path d="M50 64C44 23 10 32 13 52Q14 59 27 69L24 85Q50 93 76 85L73 69Q86 59 87 52C90 32 56 23 50 64Z"/><path class="inlay" d="M50 63C40 29 4 41 29 64M50 63C60 29 96 41 71 64M50 44V36"/><path class="ink" d="M27 68Q50 61 73 68M27 76Q50 69 73 76M26 84Q50 77 74 84"/></g>
+<!-- Arcade, drawn on a five-unit grid -->
+<g id="arcade-p"><path d="M25 90V80H30V70H40V55H35V50H30V30H35V25H40V20H60V25H65V30H70V50H65V55H60V70H70V80H75V90Z"/><path class="ink" d="M40 40V30H50M35 80H65"/></g>
+<g id="arcade-r"><path d="M20 90V80H25V70H30V45H20V15H30V25H45V15H55V25H70V15H80V45H70V70H75V80H80V90Z"/><path class="ink" d="M30 45H70M50 55V65M30 80H70"/></g>
+<g id="arcade-n"><path d="M15 60V45H20V40H25V35H30V25H35V10H40V15H60V20H70V30H75V40H80V75H85V90H25V75H30V65H40V60H45V50H40V55H30V60Z"/><path class="ink" d="M35 35H45M55 25H60V30H65V40H70V65M30 75H75"/></g>
+<g id="arcade-b"><path d="M20 90V80H30V70H40V60H30V50H25V35H35V25H45V10H55V25H65V35H75V50H70V60H60V70H70V80H80V90Z"/><path class="ink" d="M65 35H55V45H45V55M40 65H60M30 80H70"/></g>
+<g id="arcade-q"><path d="M15 25H25V35H35V45H40V25H45V15H55V25H60V45H65V35H75V25H85V50H80V65H70V80H80V90H20V80H30V65H20V50H15Z"/><path class="ink" d="M25 60H75M30 80H70M50 45V55"/></g>
+<g id="arcade-k"><path d="M45 10H55V20H65V30H55V40H80V60H75V70H65V80H75V90H25V80H35V70H25V60H20V40H45V30H35V20H45Z"/><path class="ink" d="M50 45V60M35 70H65M30 80H70"/></g>
+<!-- Prism -->
+<g id="prism-p"><path d="M50 20L69 40L58 56L76 89H24L42 56L31 40Z"/><path class="facet" d="M50 20L69 40L50 55L76 89H50Z"/><path class="ink" d="M33 40H67M42 56H58"/></g>
+<g id="prism-r"><path d="M18 15L36 26L50 14L64 26L82 15L74 43L64 50L79 89H21L36 50L26 43Z"/><path class="facet" d="M82 15L50 44V89H79L64 50L74 43Z"/><path class="ink" d="M26 43H74M36 50L50 84L64 50"/></g>
+<g id="prism-n"><path d="M15 52L34 28L32 12L50 20L64 16L84 48L76 66L85 89H26L52 50L26 64Z"/><path class="facet" d="M64 16L84 48L76 66L85 89H45L65 51Z"/><path class="ink" d="M34 28L57 31L76 66M36 40L42 38M30 87L76 66"/></g>
+<g id="prism-b"><path d="M50 9L76 42L60 60L79 89H21L40 60L24 42Z"/><path class="facet" d="M50 9L76 42L50 60L79 89H50Z"/><path class="ink" d="M65 29L46 47M40 60H60L50 85Z"/></g>
+<g id="prism-q"><path d="M11 23L35 45L50 10L65 45L89 23L68 68L78 89H22L32 68Z"/><path class="facet" d="M50 10L65 45L50 66L89 23L68 68L78 89H50Z"/><path class="ink" d="M35 45L50 66L65 45M32 68H68L50 86Z"/></g>
+<g id="prism-k"><path d="M50 10V35M40 19H60M50 35L72 29L86 45L67 67L78 89H22L33 67L14 45L28 29Z"/><path class="facet" d="M50 35L72 29L86 45L67 67L78 89H50Z"/><path class="ink" d="M16 45H84M30 32L50 67L70 32M33 67H67"/></g>
+<!-- Pearl -->
+<g id="pearl-p"><path d="M30 80Q50 58 39 48H61Q50 58 70 80Z"/><circle cx="50" cy="37" r="18"/><path class="glint" d="M39 36Q40 29 48 27"/></g>
+<g id="pearl-r"><path d="M27 80Q44 64 32 41H68Q56 64 73 80Z"/><path d="M20 36V20Q27 11 34 20V28H43V19Q50 10 57 19V28H66V20Q73 11 80 20V36Q80 48 50 48T20 36Z"/><path class="glint" d="M30 36Q36 39 48 39"/></g>
+<g id="pearl-n"><path d="M29 79Q29 68 49 51Q34 57 30 63C16 68 9 55 18 43L32 28Q28 5 46 19C77 12 84 49 73 80Z"/><path class="glint" d="M53 25Q70 26 70 50"/><path class="ink" d="M37 36L39 35M49 51L53 45"/></g>
+<g id="pearl-b"><path d="M29 80Q46 67 37 53H63Q54 67 71 80Z"/><circle cx="50" cy="16" r="7"/><path d="M50 21C14 34 25 59 50 59S86 34 50 21Z"/><path class="ink" d="M63 30L51 44"/><path class="glint" d="M37 43Q37 37 44 34"/></g>
+<g id="pearl-q"><path d="M25 80Q39 69 24 49L17 27L38 41L50 18L62 41L83 27L76 49Q61 69 75 80Z"/><circle cx="18" cy="26" r="7"/><circle cx="50" cy="16" r="7"/><circle cx="82" cy="26" r="7"/><path class="ink" d="M30 61Q50 55 70 61"/><path class="glint" d="M33 45L36 51"/></g>
+<g id="pearl-k"><path d="M45 33V25H38V16H45V9H55V16H62V25H55V33C84 21 91 49 72 62Q64 71 76 80H24Q36 71 28 62C9 49 16 21 45 33Z"/><path class="ink" d="M28 62Q50 55 72 62M50 36V49"/><path class="glint" d="M28 46Q28 39 36 39"/></g>
+<g id="pearl-base"><rect x="20" y="76" width="60" height="14" rx="7"/><path class="glint" d="M29 82H43"/></g>
+<!-- Deco -->
+<g id="deco-p"><path d="M28 88V79L42 69V48L35 41V29L44 20H56L65 29V41L58 48V69L72 79V88Z"/><path class="ink" d="M42 48H58M50 56V72M29 80H71"/></g>
+<g id="deco-r"><path d="M21 88V78H28V70H34V44L24 35V15H35V25H44V15H56V25H65V15H76V35L66 44V70H72V78H79V88Z"/><path class="ink" d="M26 35H74M34 44H66M44 51V69M56 51V69M28 78H72"/></g>
+<g id="deco-n"><path d="M21 88V78H28L48 47L23 58L15 48L35 25V12L47 19H62L74 31V43H79V58H74V78H81V88Z"/><path class="ink" d="M28 78H74M38 35H42M49 27L65 39V70M48 47L55 41V70"/></g>
+<g id="deco-b"><path d="M21 88V78H30V71H38V56L28 46V33L50 10L72 33V46L62 56V71H70V78H79V88Z"/><path class="ink" d="M62 23L44 42M38 56H62M50 63V71M30 78H70"/></g>
+<g id="deco-q"><path d="M20 88V78H29V68L15 31H27L35 44V21H44L50 10L56 21H65V44L73 31H85L71 68V78H80V88Z"/><path class="ink" d="M50 27V54M35 44L42 59M65 44L58 59M29 68H71M29 78H71"/></g>
+<g id="deco-k"><path d="M45 31V24H36V15H45V8H55V15H64V24H55V31H73L83 41V52L68 67V78H79V88H21V78H32V67L17 52V41L27 31Z"/><path class="ink" d="M32 67H68M32 78H68M50 39V58M30 41L40 57M70 41L60 57"/></g>
 </defs></svg>
 <div id="bgp"></div><div id="cf"></div>
 <div id="app">
@@ -226,8 +283,11 @@ h1 b{background:linear-gradient(90deg,var(--ac),var(--lt),var(--ac));background-
 
 <div id="themeM" class="modal hidden"><div class="card">
   <h2>Themes</h2>
+  <h3>Pieces</h3>
+  <div class="themes" id="pieceGrid"></div>
+  <h3>Board colors</h3>
   <div class="themes" id="themeGrid"></div>
-  <div class="cols" id="cols"></div>
+  <details><summary>Customize colors</summary><div class="cols" id="cols"></div></details>
   <button class="btn p" id="thDone">Done</button>
 </div></div>
 <div id="promoM" class="modal hidden"><div class="card"><h2>Promote to</h2><div class="prom" id="promo"></div></div></div>
@@ -270,7 +330,18 @@ function store(kind, key, val) {
   return null;
 }
 const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const PS = ch => '<svg class="ps" viewBox="0 0 100 100"><use href="#g-' + ch.toLowerCase() + '" class="f"/><use href="#g-' + ch.toLowerCase() + '" class="s"/></svg>';
+const sets = ['Classic', 'Studio', 'Pearl', 'Prism', 'Deco', 'Arcade'];
+const savedSet = store('l', 'duelchess_pieces');
+let pieceSet = sets.includes(savedSet) ? savedSet : 'Classic';
+function PS(ch, name = pieceSet, side = '') {
+  const type = ch.toLowerCase(), style = name.toLowerCase();
+  const id = (style === 'studio' ? 'g' : style) + '-' + type;
+  const use = (key, cls) => `<use href="#${key}" class="${cls}"/>`;
+  let art = use(id, style === 'studio' ? 'f' : 'shape');
+  if (style === 'studio' || style === 'pearl') art += use(id, 's');
+  if (style === 'pearl') art += use('pearl-base', 'shape');
+  return `<svg aria-hidden="true" class="ps ${style} ${side}" data-type="${type}" viewBox="0 0 100 100">${art}</svg>`;
+}
 function rid() { const a = new Uint8Array(10); crypto.getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join(''); }
 
 /* ---------- sound effects (synthesized, no files needed) ---------- */
@@ -311,6 +382,7 @@ const sfx = {
 /* ---------- themes ---------- */
 const TH = [
   ['Purple', { bg: '#17102b', lt: '#d9c8f5', dk: '#8b5fd0', wp: '#ffffff', bp: '#1d1030', ac: '#a678ff' }],
+  ['Lavender', { bg: '#19162b', lt: '#efefef', dk: '#8577b9', wp: '#ffffff', bp: '#000000', ac: '#b3a3ff' }],
   ['Ocean', { bg: '#0b1a26', lt: '#dbeaf2', dk: '#4f8fb5', wp: '#ffffff', bp: '#0c2233', ac: '#4fc3f7' }],
   ['Forest', { bg: '#0f1a12', lt: '#e6e8c8', dk: '#6a9a5b', wp: '#fbfbf0', bp: '#1b2d1b', ac: '#7bd88f' }],
   ['Classic', { bg: '#1e1710', lt: '#f0d9b5', dk: '#b58863', wp: '#fffaf0', bp: '#2b1d12', ac: '#e0a94f' }],
@@ -325,14 +397,23 @@ try { const t = JSON.parse(store('l', 'duelchess_theme')); if (t && t.lt) Object
 function applyTheme() { for (const k in theme) document.documentElement.style.setProperty('--' + k, theme[k]); }
 function saveTheme() { store('l', 'duelchess_theme', JSON.stringify(theme)); }
 function buildThemes() {
-  $('themeGrid').innerHTML = TH.map((t, i) => {
-    const c = t[1];
-    return '<button class="sw" data-t="' + i + '"><div class="sp" style="background:repeating-conic-gradient(' + c.lt + ' 0 25%,' + c.dk + ' 0 50%) 0 0/50% 50%">' +
-      '<span class="pv" style="--f:' + c.wp + ';--o:#0008">' + PS('n') + '</span><span class="pv" style="--f:' + c.bp + ';--o:#fff8">' + PS('n') + '</span></div>' + t[0] + '</button>';
-  }).join('');
+  $('pieceGrid').innerHTML = sets.map(name =>
+    `<button class="sw" data-set="${name}"><span class="sp">${PS('n', name, 'pb')}${PS('n', name, 'pw')}</span>${name}</button>`
+  ).join('');
+  $('themeGrid').innerHTML = TH.map(([name, c], i) =>
+    `<button class="sw" data-t="${i}"><span class="sp" style="background:repeating-conic-gradient(${c.lt} 0 25%,${c.dk} 0 50%)"></span>${name}</button>`
+  ).join('');
   $('cols').innerHTML = Object.keys(COLN).map(k => '<label>' + COLN[k] + '<input type="color" data-c="' + k + '" value="' + theme[k] + '"></label>').join('');
 }
-function syncPickers() { document.querySelectorAll('#cols input').forEach(i => { i.value = theme[i.dataset.c]; }); }
+function syncPickers() {
+  document.querySelectorAll('#pieceGrid button').forEach(btn =>
+    btn.setAttribute('aria-pressed', btn.dataset.set === pieceSet));
+  document.querySelectorAll('#themeGrid button').forEach(btn => {
+    const colors = TH[btn.dataset.t][1];
+    btn.setAttribute('aria-pressed', Object.keys(colors).every(k => theme[k] === colors[k]));
+  });
+  document.querySelectorAll('#cols input').forEach(i => { i.value = theme[i.dataset.c]; });
+}
 
 /* ---------- chess engine ---------- */
 const GL = { k: '\u265A', q: '\u265B', r: '\u265C', b: '\u265D', n: '\u265E', p: '\u265F' };
@@ -1329,11 +1410,22 @@ $('sfxB').addEventListener('click', () => { muted = !muted; if (muted) Object.va
 $('thB').addEventListener('click', () => { syncPickers(); show('themeM', true); });
 $('thDone').addEventListener('click', () => show('themeM', false));
 $('themeM').addEventListener('click', e => { if (e.target === $('themeM')) show('themeM', false); });
+$('pieceGrid').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  pieceSet = btn.dataset.set;
+  store('l', 'duelchess_pieces', pieceSet);
+  document.querySelectorAll('.pc .ps, .bgp .ps, .prom .ps').forEach(svg => {
+    svg.outerHTML = PS(svg.dataset.type);
+  });
+  syncPickers();
+  sfx.sel();
+});
 $('themeGrid').addEventListener('click', e => {
   const b = e.target.closest('[data-t]'); if (!b) return;
   Object.assign(theme, TH[+b.dataset.t][1]); applyTheme(); saveTheme(); syncPickers(); sfx.sel();
 });
-$('cols').addEventListener('input', e => { const k = e.target.dataset.c; if (k) { theme[k] = e.target.value; applyTheme(); saveTheme(); } });
+$('cols').addEventListener('input', e => { const k = e.target.dataset.c; if (k) { theme[k] = e.target.value; applyTheme(); saveTheme(); syncPickers(); } });
 
 /* ======== STOCKFISH PATCH ======== */
 AIN[3] = 'IMPOSSIBLE Bot';
