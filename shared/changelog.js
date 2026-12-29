@@ -685,6 +685,8 @@
       body.appendChild(rels);
     }
 
+    body.appendChild(make('p', 'jx-cl-note', 'Be the first to say “spontaneous” followed by your Ink Riot username to me anywhere, and I’ll give you 10,000 coins and 5 levels in Ink Riot.'));
+
     var foot = make('div', 'jx-cl-foot');
     var ok = make('button', 'jx-cl-ok', 'Got it');
     ok.type = 'button';
