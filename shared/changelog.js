@@ -187,10 +187,16 @@
   // the updates marked New: after missing some, everything above the last one they closed; otherwise just the latest
   function isNew(u) { var at = UPDATES.indexOf(u); return seenAt > 0 ? at < seenAt : at === 0; }
 
+  var footerNote = 'First person to say “spontaneous” then their Ink Riot name to me gets something.';
   var special = null;             // {id, text} from the admin panel
   var dialog, styled = false;
 
   function fresh(url) { return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now(), { cache: 'no-store' }); }
+
+  function renderFooterNote(el) {
+    el.textContent = footerNote;
+    el.hidden = !footerNote;
+  }
 
   function readSpecial(done) {
     if (!window.fetch) return done();
@@ -201,6 +207,10 @@
       if (!r.ok) throw new Error('special ' + r.status);
       return r.json();
     }).then(function (v) {
+      if (v && typeof v.footerNote === 'string') {
+        footerNote = v.footerNote;
+        if (dialog) renderFooterNote(dialog.querySelector('.jx-cl-footer-note'));
+      }
       if (v && typeof v.text === 'string' && v.text.trim() && v.id != null) special = { id: String(v.id), text: v.text };
     }).catch(function () {}).then(finish);
   }
@@ -302,6 +312,7 @@
     '.jx-cl-rel.open .jx-cl-inner { opacity: 1; visibility: visible; transition: opacity .3s ease .05s, visibility 0s; }',
     '.jx-cl-inner > :first-child { margin-top: 12px; }',
     '.jx-cl-inner > :last-child { margin-bottom: 4px; }',
+    '.jx-cl-footer-note { white-space: pre-wrap; overflow-wrap: anywhere; }',
     '.jx-cl-inner .jx-cl-note { padding: 0 2px; }',
 
     /* the button that opens it again: right above the Settings button, looking just like it */
@@ -685,7 +696,9 @@
       body.appendChild(rels);
     }
 
-    body.appendChild(make('p', 'jx-cl-note', 'First person to say “spontaneous” then their Ink Riot name to me gets something.'));
+    var footer = make('p', 'jx-cl-note jx-cl-footer-note');
+    renderFooterNote(footer);
+    body.appendChild(footer);
 
     var foot = make('div', 'jx-cl-foot');
     var ok = make('button', 'jx-cl-ok', 'Got it');

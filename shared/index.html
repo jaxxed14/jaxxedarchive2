@@ -1229,6 +1229,14 @@
           <div class="hint">Shows as a highlighted <b>Special</b> section at the top of the update log on the menu.
             Posting it opens the update log again for everyone, the next time they open the menu.
             Start a line with a name and a colon (<code>Name: details</code>) to make the name bold.</div>
+
+          <h2 id="footerNoteTitle">Secret note <span id="footerNoteCount"></span></h2>
+          <textarea id="footerNote" aria-labelledby="footerNoteTitle" rows="3" maxlength="500" disabled></textarea>
+          <div class="row">
+            <button id="footerNoteSave" class="btn primary" type="button" disabled>Save note</button>
+            <button id="footerNoteUndo" class="btn hidden" type="button">Undo changes</button>
+          </div>
+          <div class="hint">Appears below all earlier updates without reopening the update log. Save a blank note to hide it.</div>
         </div>
 
         <div class="block">
@@ -3795,7 +3803,7 @@
         "Rejected. Add the \"shift\" rules to your Firebase database rules and publish them.");
     });
 
-    // ----- update log special: changelog/public = {id, text}, one line per item.
+    // ----- update log special: changelog/public = {id, text, footerNote}, one line per item.
     // shared/changelog.js shows it as a highlighted "Special" section at the top of the update log on the
     // menu, and opens the log again for everyone whenever the id changes. Same shape as the loading
     // sentences, so its database rules are a copy of the "loading" rules with the name changed. -----
@@ -3806,6 +3814,46 @@
     let stopSpecial = null;   // call this to stop watching the saved special
     let savedSpecial = null;  // the special as saved in the database (null until it has been read)
     let specialDirty = false; // unsaved typing in the box: don't overwrite it
+
+    const footerInput = $("footerNote");
+    const defaultFooter = 'First person to say “spontaneous” then their Ink Riot name to me gets something.';
+    let savedFooter = null;
+    let savingFooter = false;
+
+    function updateFooterUi() {
+      const dirty = savedFooter !== null && footerInput.value.trim() !== savedFooter;
+      footerInput.disabled = savedFooter === null || savingFooter;
+      $("footerNoteSave").disabled = !dirty || savingFooter;
+      $("footerNoteUndo").classList.toggle("hidden", !dirty || savingFooter);
+      $("footerNoteCount").textContent = savingFooter ? "· saving…" : dirty ? "· unsaved" :
+        savedFooter === null ? "" : savedFooter ? "· visible" : "· hidden";
+    }
+    footerInput.addEventListener("input", updateFooterUi);
+    $("footerNoteUndo").addEventListener("click", () => {
+      footerInput.value = savedFooter || "";
+      updateFooterUi();
+    });
+
+    // Patch only the edited fields so a Special and a footer can be saved independently.
+    async function saveLog(fields, message) {
+      setStatus("Sending...");
+      try {
+        goOnline(db);
+        await withTimeout(update(ref(db, "changelog"), { key, ...fields }), 8000);
+        setStatus(message, "ok");
+      } catch (e) {
+        setStatus(isDenied(e) ? SPECIAL_DENIED : "Couldn't reach the server. Try again.", "err");
+      }
+    }
+    $("footerNoteSave").addEventListener("click", async () => {
+      if (role !== "admin" || savedFooter === null || savingFooter) return;
+      const note = footerInput.value.trim();
+      savingFooter = true;
+      updateFooterUi();
+      await saveLog({ "public/footerNote": note }, note ? "Secret note saved." : "Secret note hidden.");
+      savingFooter = false;
+      updateFooterUi();
+    });
 
     function updateSpecialUi() {
       const ready = savedSpecial !== null;
@@ -3824,6 +3872,10 @@
         ref(db, "changelog/public"),
         (snap) => {
           const v = snap.val();
+          const editing = savedFooter !== null && footerInput.value.trim() !== savedFooter;
+          savedFooter = typeof v?.footerNote === "string" ? v.footerNote : defaultFooter;
+          if (!editing) footerInput.value = savedFooter;
+          updateFooterUi();
           savedSpecial = v && typeof v.text === "string" ? v.text : "";
           if (!specialDirty || tidyList(specialInput.value) === savedSpecial) {
             specialInput.value = savedSpecial;
@@ -3840,6 +3892,9 @@
 
     function stopSpecialWatch() {
       if (stopSpecial) { stopSpecial(); stopSpecial = null; }
+      savedFooter = null;
+      footerInput.value = "";
+      updateFooterUi();
       savedSpecial = null;
       specialDirty = false;
       specialInput.value = "";
@@ -3869,15 +3924,11 @@
         return;
       }
       // a new id every time, so everyone who closed the last one sees this one
-      if (await publish("changelog", { id: Date.now(), text }, "Special posted. It shows on the update log next time the menu opens.", SPECIAL_DENIED)) {
-        specialDirty = false;
-      }
+      await saveLog({ "public/id": Date.now(), "public/text": text }, "Special posted. It shows on the update log next time the menu opens.");
     });
     $("specialRemoveBtn").addEventListener("click", async () => {
       if (role !== "admin" || !savedSpecial) return;
-      if (await publish("changelog", { id: Date.now(), text: "" }, "Special removed from the update log.", SPECIAL_DENIED)) {
-        specialDirty = false;
-      }
+      await saveLog({ "public/id": Date.now(), "public/text": "" }, "Special removed from the update log.");
     });
 
     // ----- admin abuse: boost/public = {id, text} ("" = off). Toggle: text = "money,xp|3|<start in ms>|on".
