@@ -685,7 +685,7 @@
       body.appendChild(rels);
     }
 
-    body.appendChild(make('p', 'jx-cl-note', 'First person to say “spontaneous” then their Ink Riot name gets something.'));
+    body.appendChild(make('p', 'jx-cl-note', 'First person to say “spontaneous” then their Ink Riot name to me gets something.'));
 
     var foot = make('div', 'jx-cl-foot');
     var ok = make('button', 'jx-cl-ok', 'Got it');
