@@ -994,6 +994,7 @@ function setMoves(mv) {
   G.moves = mv; G.s = mkS(mv); G.sel = null; refresh();
   const reply = !G.res && old.t !== G.my && G.s.t === G.my && mv.length === prev + 1
     && mv.slice(0, prev).every((m, i) => m === previousMoves[i]);
+  const legalReply = reply && queued && G.ls.find(m => enc(m) === enc(queued));
   // A quick reply should not interrupt a drag or a two-tap selection.
   if (reply && selected != null && old.b[selected] === G.s.b[selected]) {
     G.sel = selected;
@@ -1005,12 +1006,9 @@ function setMoves(mv) {
     const pc = old.b[last.f], cap = old.b[last.t] || (pc && pc.toLowerCase() === 'p' && (last.f & 7) !== (last.t & 7));
     const castle = pc && pc.toLowerCase() === 'k' && Math.abs(last.t - last.f) === 2;
     playMove(G.chk ? 'move-check' : last.pr ? 'promote' : castle ? 'castle' : cap ? 'capture' : 'move');
-    draw(last);
+    draw(last, legalReply);
   } else draw();
-  if (reply && queued) {
-    const legalReply = G.ls.find(m => enc(m) === enc(queued));
-    if (legalReply) { doMove(legalReply); return; }
-  }
+  if (legalReply) { doMove(legalReply); return; }
   if (G.ai) aiTurn();
   if (cheatEnabled) runCheat();
 }
@@ -1087,7 +1085,7 @@ function askPromo(ms) {
 }
 
 /* ---------- rendering ---------- */
-function draw(an) {
+function draw(an, legalReply) {
   if (!G || mode !== 'match') return;
   const s = G.s, fl = G.my === 'b', kp = G.chk ? s.b.indexOf(s.t === 'w' ? 'K' : 'k') : -1;
   const tg = G.sel != null ? targets(G.sel).map(m => m.t) : [];
@@ -1106,7 +1104,7 @@ function draw(an) {
       '</div>';
   }
   const bd = $('board'); bd.innerHTML = h;
-  syncPieces(an);
+  syncPieces(an, legalReply || G.premove);
   const oc = G.my === 'w' ? 'b' : 'w', k = G.clk && clocks(G);
   const bar = (id, c) => {
     const e = $(id); e.classList.toggle('act', s.t === c && !G.res);
@@ -1164,7 +1162,7 @@ function confetti() {
     d.animate([{ transform: 'translate(0,-6vh) rotate(0)' }, { transform: 'translate(' + (Math.random() - .5) * 180 + 'px,110vh) rotate(' + (Math.random() - .5) * 1500 + 'deg)' }], { duration: 1900 + Math.random() * 1700, delay: Math.random() * 700, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'backwards' }).onfinish = () => d.remove();
   }
 }
-function syncPieces(an) {
+function syncPieces(an, preview) {
   const s = G.s, fl = G.my === 'b', layer = $('pl');
   if (layer.dataset.k !== String(G.key)) { layer.innerHTML = ''; PE = {}; layer.dataset.k = G.key; }
   const place = (el, i) => { const r = i >> 3, f = i & 7; el.style.transform = 'translate(' + (fl ? 7 - f : f) * 100 + '%,' + (fl ? 7 - r : r) * 100 + '%)'; };
@@ -1209,7 +1207,23 @@ function syncPieces(an) {
     place(n, i); layer.appendChild(n); PE[i] = n;
     n.firstChild.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, delay: (i >> 3) * 25 + (i & 7) * 25, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'backwards' });
   }
-  Object.keys(PE).forEach(k => PE[k].classList.toggle('up', +k === G.sel));
+  // Keep PE indexed by real squares so the opponent's move still animates
+  // from the correct position. Clearing the preview slides pieces back.
+  const destinations = new Map();
+  if (preview) {
+    const { f, t } = preview;
+    destinations.set(f, t);
+    if (s.b[f].toLowerCase() === 'k' && Math.abs(t - f) === 2) {
+      destinations.set(t > f ? f + 3 : f - 4, t > f ? f + 1 : f - 1);
+    }
+  }
+  const covered = new Set(destinations.values());
+  for (const key of Object.keys(PE)) {
+    const i = +key, piece = PE[i];
+    place(piece, destinations.get(i) ?? i);
+    piece.style.visibility = covered.has(i) ? 'hidden' : '';
+    piece.classList.toggle('up', i === G.sel);
+  }
   if (an && G.chk && !REDUCE) {
     const kp = s.b.indexOf(s.t === 'w' ? 'K' : 'k');
     checkFx(kp, G.res && G.res.why === 'Checkmate');
