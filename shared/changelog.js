@@ -47,7 +47,7 @@
   var UPDATES = [
     {
       version: "2.0.0",
-      date: "2026-12-28",
+      date: "2026-12-31",
       note: "MERRY CHRISTMAS! ENJOY THE NEW GAMES",
       added: [
         "Hangman: Live multiplayer rounds, custom words, and fewest misses wins.",
@@ -65,7 +65,9 @@
         "Jaxxed AI: Answers now show up by themselves, and the chat tells you when a reply may take a long time. Replies can now include working buttons and other interactive bits, and their text always stays readable.",
         "Snow: Interactive snow accumulation, throwable snowballs, and buildable snowmen.",
         "Chess: Custom 1–15 minute time limits and improved time-based bot behavior.",
-        "Most Online: Sort games by active player count in Settings."
+        "Most Online: Sort games by active player count in Settings.",
+        "Jumping Geometry: Jump orbs in levels 1-18 and Acheron. Tap while touching one to jump again.",
+        "Jumping Geometry: Acheron's ship section is harder, and there's a new orb finale."
       ],
       removed: []
     },

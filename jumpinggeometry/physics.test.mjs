@@ -155,11 +155,9 @@ test('Acheron has a playable climb, dive and return through the spike gates into
   // At 240 Hz this route allows at least 125 ms between ship inputs.
   run(`
     start(20);
-    const changesAt=new Set([56,57,172,173,296,297,414,415,552,553,693,694,874,875,
-      947,1007,1097,1157,1187,1217,1307,1337,1367,1397,1487,1517,1547,1607,
-      1637,1667,1697,1727,1757,1787,1877,1907,1937]);
+    const changesAt=new Set([174,288,354,528,564,1050,1170,1296,1398,1458,1608,1692,1764,1812,1980]);
     let climbed=false,dived=false,returned=false;
-    for(let t=0;t<1963&&!dead;t++){
+    for(let t=0;t<2070&&!dead;t++){
       if(changesAt.has(t)){hold=1-hold;if(hold)buf=.05}
       step();
       if(P.m!=='s')continue;
@@ -470,4 +468,18 @@ test('the ship can skim solid faces but its core catches a wall and its outer bo
   assert.ok(run('P.y=2.54; hold=1; flyStep(); !dead && P.y===2.5 && P.vy===0'));
   assert.ok(run('P.y=3.5; flyStep(); dead'));
   assert.ok(run("reset(); enterMode('s'); L.bk={4:[{t:'s',x:4,y:1}]}; P.y=2.05; flyStep(); dead"));
+});
+
+test('an orb jumps again only on a fresh press while touching it', () => {
+  const run = game();
+  run(`
+    function touch(presses) {
+      start(1); P.x=5; P.y=1; P.vy=-1; P.g=0; L.bk={5:[{t:'o',x:5,y:1,w:1,h:1}]};
+      hold=buf=presses?1:0; if(buf)buf=.05;
+      cubeStep(); return P.vy;
+    }
+  `);
+  assert.ok(run('touch(true)===V0 && !P.armed'));
+  assert.ok(run('touch(false)<0'));
+  assert.ok(run('hold=1; buf=0; P.y=1; P.vy=-1; P.g=0; cubeStep(); P.vy<0'));
 });

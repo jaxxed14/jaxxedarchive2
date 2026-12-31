@@ -222,6 +222,16 @@ function build(n){
    last=bag.pop();return last;
   };
  }
+ // Jump orbs: a fresh press while touching one jumps again in mid-air. Yellow is a
+ // full jump and pink a smaller one. The spike beds are too long to clear without them.
+ const orb=(at,y,pink)=>{const o=add('o',x+at,y);if(pink)o.pink=true};
+ const bed=(at,n)=>{for(let i=0;i<n;i++)spike(at+i)};
+ const orbs={
+  hop(){bed(0,6);orb(3,1.3);return 9},
+  roof(){bed(0,5);orb(2.6,1.3,true);block(1,5,1,4.4);return 8},
+  ledge(){bed(0,5);orb(2.8,1.2);block(5,4,3);return 9},
+  chain(){bed(0,11);orb(3,1.3);orb(7.6,1.6);return 14}
+ };
  // A ship gate is a pair of flat platforms. Each character spans one tile:
  // ^ floor spike, v ceiling spike, x both, . bare faces the ship can skim.
  const shipGate=(at,low,high,row)=>{
@@ -328,19 +338,19 @@ function build(n){
   // Leave room to recover after the two crests and at the bottom of the
   // dive. Only the middle of each long passage has opposing spikes.
   L.pt.push({x,m:'s',mini:false});
-  shipGate(6,1,8,'^..');
-  shipGate(9,2,7,'.v^');
-  shipGate(12,3,8,'.^');
-  shipGate(14,4,8,'.^x..');
-  shipGate(19,3,8,'.v.');
-  shipGate(22,2,7,'^.v');
-  shipGate(25,1,6,'.v');
-  shipGate(27,1,5,'.vx..');
-  shipGate(32,1,6,'^.');
-  shipGate(34,2,7,'^.');
-  shipGate(36,3,8,'.^');
-  shipGate(38,4,8,'.^v');
-  shipGate(41,3,7,'.v.');
+  shipGate(6,2,7,'^v.');
+  shipGate(9,3,7,'.vx');
+  shipGate(12,4,8,'x^');
+  shipGate(14,5,9,'^xxv.');
+  shipGate(19,4,8,'vx.');
+  shipGate(22,3,7,'vx^');
+  shipGate(25,2,6,'xv');
+  shipGate(27,1,5,'vxx^^');
+  shipGate(32,2,6,'^x');
+  shipGate(34,3,7,'^x');
+  shipGate(36,4,8,'^x');
+  shipGate(38,5,9,'^xv');
+  shipGate(41,4,8,'vxv');
   x+=44;
   // Leave room to line up before the first full-speed wave reversal.
   channel('w',[[0,5,1.6],[3,6,1.12],[5,8,.92],[10,3,.9],[13,6,.87],
@@ -352,7 +362,10 @@ function build(n){
   block(0,3,3,2);block(6,2,2);gap(8,10);block(12,1,3);block(18,1,4);
   x+=20;
   block(3,2,1);gap(5,15);block(9,1,2);block(15,1,3);block(19,1,5);
-  L.end=x+24;
+  x+=30;
+  // Orb finale: a chained pit, then an orb up onto a high ledge.
+  x+=orbs.chain()+6;x+=orbs.ledge();
+  L.end=x+7;
   return L;
  }
  const pick=sequence(n<5?'steps bridge terrace split':n<10?'steps bridge terrace split vault tunnel shelf':
@@ -362,6 +375,11 @@ function build(n){
   do{
    const name=++groups%5===0?'spikes':pick();
    x+=patterns[name]()+Math.round(lp(9,6));
+   // Every fourth group is followed by an orb jump. Harder ones join in later levels.
+   if(groups%4===1){
+    const kinds=n<4?['hop']:n<8?['hop','ledge','roof']:['chain','ledge','hop','roof'];
+    x+=orbs[kinds[(n+(groups>>2))%kinds.length]]()+Math.round(lp(9,6));
+   }
   }while(x<e);
  };
  // Narrow the opening and shorten the steps in later levels. Keep the
@@ -662,7 +680,7 @@ function build(n){
  }
  if(n===1){
   add('s',14);x=23;x+=patterns.steps()+8;
-  x+=patterns.bridge();L.end=x+9;return L;
+  x+=orbs.hop()+8;x+=patterns.bridge();L.end=x+9;return L;
  }
  if(n===18){
   // Keep the normal wave opener, then introduce the three mini forms in sequence.
@@ -979,6 +997,9 @@ function hitsSpike(o,half,bottomY=P.y){
  return Math.abs(dx*u+dy*v)<half+w*c+h*s&&Math.abs(dy*u-dx*v)<half+w*s+h*c&&
   Math.abs(dx*a+dy*b)<w+half*(c+s)&&Math.abs(dy*a-dx*b)<h+half*(c+s);
 }
+// Orbs reach a little past their tile, so brushing one is enough.
+const ORB_REACH=.6,PINK_ORB=.72;
+const hitsOrb=(o,half)=>Math.abs(P.x-o.x-.5)<half+ORB_REACH&&Math.abs(P.y+half-o.y-.5)<half+ORB_REACH;
 // Land on the full square, but only its inner square catches a block edge.
 const CORE=.15;
 function hitsBlockCore(o,mid,core){
@@ -994,7 +1015,7 @@ function enterMode(m,mini=false){
  P.mini=mini;
  // Carry part of a jump into flight without launching at cube speed.
  P.vy=m==='s'?clamp(P.vy*.45,-6,6):0;
- P.m=m;P.rearAngle=0;P.rot=0;P.tilt=0;P.g=0;P.chain=false;P.spin=0;buf=0;tr=[];
+ P.m=m;P.armed=0;P.rearAngle=0;P.rot=0;P.tilt=0;P.g=0;P.chain=false;P.spin=0;buf=0;tr=[];
  P.y=m==='c'?Math.max(0,center-HALF*sizeOf(P)):center;
  if(m==='w'){
   P.waveAngle=P.turnFrom=P.turnTo=P.turnTick=0;
@@ -1003,6 +1024,8 @@ function enterMode(m,mini=false){
 }
 function cubeStep(){
  const size=sizeOf(P),half=HALF*size,core=CORE*size;
+ // A press stays ready for an orb while it is held, until a jump uses it.
+ if(buf>0)P.armed=1;else if(!hold)P.armed=0;
  // Decay only the visual offset, including during a buffered jump.
  P.tilt*=Math.exp(-36*DT);
  if(Math.abs(P.tilt)<.0005)P.tilt=0;
@@ -1012,7 +1035,7 @@ function cubeStep(){
    const launch=P.mini?MINI_JUMP:1;
    P.vy=V0*launch*(P.chain&&hold?CHAIN_BOOST:1);
    P.spin=Math.PI*G/(2*P.vy);
-   buf=0;P.g=0;
+   buf=0;P.g=0;P.armed=0;
   }
   P.chain=false;
  }
@@ -1035,6 +1058,11 @@ function cubeStep(){
    if(P.x>o.x+(PIT_LIP*size)&&P.x<o.x+o.w-(PIT_LIP*size)&&P.y<=0)return die();
   }else if(o.t==='s'){
    if(hitsSpike(o,half))return die();
+  }else if(o.t==='o'){
+   if(P.armed&&hitsOrb(o,half)){
+    P.vy=V0*(o.pink?PINK_ORB:1)*(P.mini?MINI_JUMP:1);
+    P.spin=Math.PI/AIR;P.chain=false;P.armed=0;buf=0;
+   }
   }else if(P.x+half>o.x&&P.x-half<o.x+o.w&&P.y<o.y+o.h&&P.y+size>o.y){
    const top=o.y+o.h,mid=P.y+half;
    if(hitsBlockCore(o,mid,core))return die();
@@ -1851,6 +1879,7 @@ function drawHitboxes(cam,X,Y){
  for(let c=Math.max(0,Math.floor(cam));c<cam+W/B+1;c++)for(const o of L.bk[c]||[]){
   if(o.fake||seen.has(o))continue;seen.add(o);
   if(o.t==='b')box(o.x,o.y,o.w,o.h,BOX_COLOR.solid);
+  else if(o.t==='o')box(o.x+.5-ORB_REACH,o.y+.5-ORB_REACH,2*ORB_REACH,2*ORB_REACH,BOX_COLOR.special);
   else if(o.t==='s'){
    const x=o.angle?spikeCenterX(o):o.x+.5,y=o.angle?spikeCenterY(o):spikeBottom(o)+SPIKE_HEIGHT/2;
    box(x-SPIKE_WIDTH/2,y-SPIKE_HEIGHT/2,SPIKE_WIDTH,SPIKE_HEIGHT,BOX_COLOR.hazard);
@@ -2087,6 +2116,13 @@ function draw(){
     else if(mono)tiles((x,y)=>{if(x<W&&x+B>0)zipper(x,y,()=>paint(x,y))});
     else tiles(paint);
    }
+   else if(o.t==='o'){
+    const x=X(o.x+.5),y=Y(o.y+.5),color=mono?'#fff':o.pink?'#ff6bd6':'#ffe14d';
+    cx.save();cx.fillStyle=cx.strokeStyle=color;
+    cx.beginPath();cx.arc(x,y,B*.24,0,Math.PI*2);cx.fill();
+    cx.lineWidth=3;cx.beginPath();cx.arc(x,y,B*(.4+.03*Math.sin(P.x*4)),0,Math.PI*2);cx.stroke();
+    cx.restore();
+   }
    else if(o.down){
     cx.save();cx.translate(X(o.x),Y(o.y+1));cx.scale(1,-1);spikeArt(0,0,B);cx.restore();
    }else spikeArt(X(o.x),Y(o.y),B,o.angle);}}
@@ -2175,7 +2211,7 @@ function draw(){
  cx.font='bold 13px GD,"Trebuchet MS",Verdana,sans-serif';cx.textAlign='left';cx.fillStyle='#fff';
  cx.fillText(stageName(lv)+'   /   Attempt '+att,20,H-14,260);
  cx.textAlign='center';cx.fillStyle=mono?'#fff':modes[P.m][1];
- const hint={c:'Tap to jump  /  Hold to repeat',s:'Hold for thrust  /  Release to descend',w:'Hold to rise  /  Release to dive'};
+ const hint={c:'Tap to jump  /  Tap again on an orb',s:'Hold for thrust  /  Release to descend',w:'Hold to rise  /  Release to dive'};
  cx.fillText((P.mini?'MINI ':'')+modes[P.m][0]+'   /   '+hint[P.m],W/2,H-14,340);
  if(lv===BONUS){
   const seconds=Math.min(447,Math.floor(pc*447));
