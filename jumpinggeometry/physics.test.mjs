@@ -104,17 +104,64 @@ test('ship motion at terminal speed is independent of a split input tick', () =>
   assert.ok(run('Math.abs(P.y-whole.y)<1e-9 && P.vy===whole.vy'));
 });
 
-test('a sharp wall tip between samples hits the ship box regardless of pitch or skin', () => {
+test('a sharp wave wall catches a full wave and leaves a mini wave room', () => {
   const run = game();
   run(`
-    start(1); enterMode('s'); P.y=5;
-    L.ws=[{x0:3,x1:6,F:[[3,0],[4.3,4.7],[6,0]],C:[[3,10],[6,10]]}];
+    start(1); enterMode('w'); P.y=5;
+    L.ws=[{x0:3,x1:6,F:[[3,0],[4.1,4.9],[6,0]],C:[[3,10],[6,10]]}];
   `);
   assert.ok(run('hitsChannel(flightHalf())'));
-  assert.ok(run('icon.ship=2; P.rot=.75; hitsChannel(flightHalf())'));
   assert.ok(run('P.mini=true; !hitsChannel(flightHalf())'));
-  assert.ok(run("enterMode('w'); !hitsChannel(flightHalf())"));
-  assert.ok(run('L.islands=[{x:4.2,y:5,w:.1,h:.2}]; hitsChannel(flightHalf())'));
+  assert.ok(run('L.islands=[{x:4.15,y:5,w:.1,h:.2}]; hitsChannel(flightHalf())'));
+});
+
+test('all ship sections have flat blocks and spikes on both sides with no wave walls', () => {
+  const run = game();
+  const sections = run(`
+    const sections=[];
+    for(let level=1;level<=BONUS;level++){
+      const course=build(level);
+      for(const [i,portal] of course.pt.entries()){
+        if(portal.m!=='s')continue;
+        const start=portal.x,end=course.pt[i+1].x;
+        const objects=[...new Set(Object.values(course.bk).flat())].filter(o=>o.x>=start&&o.x<end);
+        const blocks=objects.filter(o=>o.t==='b'),spikes=objects.filter(o=>o.t==='s');
+        sections.push({level, start,
+          clear:course.ws.every(w=>w.x1<=start||w.x0>=end),
+          floor:spikes.some(o=>!o.down),ceiling:spikes.some(o=>o.down),
+          supported:spikes.every(o=>blocks.some(b=>b.x<=o.x && o.x+1<=b.x+b.w &&
+            (o.down ? b.y===o.y+1 : b.y+b.h===o.y)))
+        });
+      }
+    }
+    sections
+  `);
+  assert.equal(sections.length,13);
+  for(const s of sections){
+    assert.ok(s.clear && s.floor && s.ceiling && s.supported, `Level ${s.level} at ${s.start}`);
+  }
+});
+
+test('Acheron has a playable climb, dive and return through the spike gates into wave', () => {
+  const run = game();
+  // Input changes in 240 Hz ticks from the start of the level.
+  run(`
+    start(20);
+    const changesAt=new Set([56,57,172,173,296,297,414,415,552,553,658,659,912,913,
+      947,983,1019,1031,1103,1115,1127,1151,1163,1175,1187,1235,1259,1271,
+      1439,1451,1463,1475,1487,1499,1523,1535,1571,1631,1643,1655,1667,1679,
+      1691,1715,1739,1751,1763,1787,1883,1919,1955]);
+    let climbed=false,dived=false,returned=false;
+    for(let t=0;t<1963&&!dead;t++){
+      if(changesAt.has(t)){hold=1-hold;if(hold)buf=.05}
+      step();
+      if(P.m!=='s')continue;
+      if(P.y>6)climbed=true;
+      if(climbed&&P.y<3)dived=true;
+      if(dived&&P.y>6)returned=true;
+    }
+  `);
+  assert.ok(run("returned && !dead && P.m==='w' && P.x>=89"));
 });
 
 test('level 20 keeps the original four-tick takeoff window over the opening teeth', () => {
@@ -300,7 +347,8 @@ test('ship and wave freeze their pose and input on impact until reset', () => {
     const run = game();
     run(`
       start(1); enterMode('${mode}'); P.y=5; hold=1;
-      L.islands=[{x:4.8,y:5.3,w:.15,h:1}];
+      if(P.m==='s')L.bk={5:[{t:'s',x:5,y:5}]};
+      else L.islands=[{x:4.8,y:5.3,w:.15,h:1}];
       for(let i=0;!dead&&i<25;i++)step();
       const contact=JSON.stringify([P,tr,boxHistory,playerBox()]);
       clearControls(); simulateUntil(performance.now()+100);

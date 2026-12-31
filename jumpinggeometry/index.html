@@ -219,6 +219,16 @@ function build(n){
    last=bag.pop();return last;
   };
  }
+ // A ship gate is a pair of flat platforms. Each character spans one tile:
+ // ^ floor spike, v ceiling spike, x both, . bare faces the ship can skim.
+ const shipGate=(at,low,high,row)=>{
+  block(at,row.length,low);
+  block(at,row.length,CE-high,high);
+  for(let i=0;i<row.length;i++){
+   if(row[i]==='^'||row[i]==='x')spike(at+i,low);
+   if(row[i]==='v'||row[i]==='x')spike(at+i,high-1).down=true;
+  }
+ };
  const channel=(mode,points,mini=false)=>{
   const F=[],C=[];
   for(const [dx,center,half] of points){
@@ -312,9 +322,23 @@ function build(n){
   // Edge jumps alternate with short hops across the pit.
   block(0,2,2);gap(2,18);block(6,1,3);block(12,1,4);block(17,1,2);
   x+=24;
-  // A high arc, a low dive, then a climb back to the wave entry.
-  channel('s',[[0,5,5],[5,5,5],[10,4.6,1.35],[16,6.9,1.08],
-   [21,5.6,1.05],[28,2.5,1.05],[32,3.2,1],[39,6.5,1.12],[44,5,1.6]]);
+  // Acheron: stagger opposing teeth on each step so the ship can change
+  // altitude between the tight double rows. The wave still starts at x=89.
+  L.pt.push({x,m:'s',mini:false});
+  shipGate(6,2,7,'^v.');
+  shipGate(9,3,6,'xx^');
+  shipGate(12,4,7,'.^');
+  shipGate(14,5,8,'^xxxv');
+  shipGate(19,4,7,'vxv');
+  shipGate(22,3,6,'vxv');
+  shipGate(25,2,5,'vv');
+  shipGate(27,1,4,'vxxx^');
+  shipGate(32,2,5,'^^');
+  shipGate(34,3,6,'^^');
+  shipGate(36,4,7,'^^');
+  shipGate(38,5,8,'^xv');
+  shipGate(41,4,7,'vxv');
+  x+=44;
   // Leave room to line up before the first full-speed wave reversal.
   channel('w',[[0,5,1.6],[3,6,1.12],[5,8,.92],[10,3,.9],[13,6,.87],
    [17,2,.84],[23,8,.84],
@@ -337,18 +361,22 @@ function build(n){
    x+=patterns[name]()+Math.round(lp(9,6));
   }while(x<e);
  };
- // The wider ship channel changes height gradually so players can brake before a crest.
+ // Narrow the opening and shorten the steps in later levels. Keep the
+ // original section lengths and one seeded direction choice per flight.
  const ship=()=>{
-  const len=Math.round(lp(42,59)),end=x+len;
-  const F=[[x,0],[x+7,0]],C=[[x,CE],[x+7,CE]];
-  const half=lp(3.45,1.85),amplitude=lp(.9,2.25),sign=r()<.5?-1:1;
-  for(let i=12;i<=len-7;i++){
-   const center=5+sign*amplitude*Math.sin((i-12)*.19);
-   F.push([x+i,center-half]);C.push([x+i,center+half]);
+  const len=Math.round(lp(42,59)),sign=r()<.5?-1:1;
+  const gap=n<8?6:n<14?5:4;
+  const rows=n<8?['.^^..','..vv.','^...v','.x...']:
+   n<14?['^..v','.vv.','x..^','.^x.']:['^x.','.vv','x.^','v.x'];
+  L.pt.push({x:x+2,m:'s',mini:n===10||n===15});
+  for(let i=10,j=0;i<len-5;j++){
+   const row=rows[(j+groups)%rows.length].slice(0,len-5-i);
+   const center=5+sign*lp(.9,2.25)*Math.sin((i+row.length/2-12)*.19);
+   const low=Math.round(center-gap/2);
+   shipGate(i,low,low+gap,row);
+   i+=row.length;
   }
-  F.push([end-1,0],[end,0]);C.push([end-1,CE],[end,CE]);
-  L.ws.push({x0:x,x1:end,F,C});L.pt.push({x:x+2,m:'s',mini:n===10||n===15});
-  x=end;L.pt.push({x,m:'c'});x+=10;
+  x+=len;L.pt.push({x,m:'c'});x+=10;
  };
  const wave=mini=>{
   const slope=waveSlope(mini);
@@ -636,8 +664,17 @@ function build(n){
  if(n===18){
   // Keep the normal wave opener, then introduce the three mini forms in sequence.
   cube(18+cs);wave(false);cube(x+cs);
-  channel('s',[[0,5,5],[8,5,5],[13,4,2.8],[21,6.4,2.6],
-   [32,3.6,2.6],[41,5.8,2.7],[47,5,5]],true);
+  // Mini ship: two climbs separated by a low passage.
+  L.pt.push({x,m:'s',mini:true});
+  shipGate(8,1,6,'^..vv');
+  shipGate(13,2,6,'x..^');
+  shipGate(17,3,7,'.^^.');
+  shipGate(21,4,8,'^xx.v');
+  shipGate(26,3,7,'vv..');
+  shipGate(30,2,6,'v.x.^');
+  shipGate(35,3,7,'.^x.');
+  shipGate(39,4,8,'^..v');
+  x+=47;
   L.pt.push({x,m:'c',mini:true});x+=10;
   // Allow the mini cube to land before the first jump.
   block(0,4,1);gap(4,2);block(6,4,1);spike(14);
@@ -1108,7 +1145,7 @@ function flyStep(dt=DT){
  P.x+=speed*dt;
  const half=flightHalf();
  if(ship){
-  const hit=shipBlocks(half)||hitsChannel(half);
+  const hit=shipBlocks(half);
   // End at the nozzle even on impact. Use distance so split ticks don't shorten the trail.
   const rear=shipRear();
   tr.push(rear);
