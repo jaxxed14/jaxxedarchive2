@@ -96,7 +96,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
  <label>Show hitboxes<input id="liveBoxes" type="checkbox" role="switch"></label>
  <label>Show hitboxes on death<input id="deathBoxes" type="checkbox" role="switch"></label>
  <label>Hitbox trail<input id="boxTrail" type="checkbox" role="switch"></label>
- <p>Shows every physics frame until it scrolls off screen.</p>
+ <label>Show clicks<input id="showClicks" type="checkbox" role="switch"></label>
+ <p>Every frame stays until it scrolls off screen. Purple marks held clicks.</p>
  </section>
  </div>
  <button id="settingsDone">Done</button>
@@ -130,7 +131,7 @@ const FINAL=20, BONUS=21;
 const lastChoice=()=>prog>=FINAL?BONUS:prog;
 const stageName=n=>n===BONUS?'IMPOSSIBLE':n===FINAL?'Acheron':'Level '+n;
 let practice=false,checkpoints=[];
-let toast='',tt=0,ci=0,st='menu',lv=1,sel=1,prog=1,att=1,L,P,hold=0,buf=0,dead=0,dt0=0,pts=[],tr=[],hue=0;
+let toast='',tt=0,ci=0,st='menu',lv=1,sel=1,prog=1,att=1,L,P,hold=0,buf=0,dead=0,dt0=0,tr=[],hue=0;
 const KEY='cubedash_v1',IB=[W-140,12,124,30],SETTINGS_BUTTON=[W-140,86,124,28];let storageOK=true;
 // Guests use the plain keys. Each account has its own copy on this device, so two people sharing
 // a computer don't mix progress. UID_KEY remembers who was signed in until the login loads.
@@ -707,8 +708,13 @@ function drawCube(c,s,auto,pilot=false){
 // ahead of this point, independent of the selected skin and hitbox.
 const HULL_BACK=.12,HULL_CENTER=.68,FLIGHT_COLOR='#00f5ff';
 function shipRear(){
- const size=sizeOf(P);
- return [P.x-(HULL_CENTER-HULL_BACK)*size,P.y-(icon.ship===0 ? .16 : 0)*size];
+ const size=sizeOf(P),length=(HULL_CENTER-HULL_BACK)*size;
+ const seat=(icon.ship===0 ? .16 : 0)*size;
+ // Keep the rear fixed through small steering taps. On sustained slopes
+ // guide it back along the path so the cabin stays inside the hitbox.
+ const track=P.track-clamp(P.track,-.24,.24);
+ const sin=Math.sin(track),cos=Math.cos(track);
+ return [P.x-length*cos+seat*sin,P.y-length*sin-seat*cos];
 }
 function drawShip(c,thrust){
  const main=MAIN[icon.main]||'#ff9154',wing=DETAIL[icon.detail]||'#522e6c',glass='#14223d';
@@ -882,7 +888,7 @@ function reset(){
  if(!point)P.floorY=P.m==='c'?CUBE_FLOOR:FLIGHT_FLOOR;
  // Rebuild portal flags from position so returning across a portal works in either direction.
  L.pt.forEach(p=>p.d=Number(p.x<=P.x));
- dead=0;tr=P.m==='w'?[[P.x,P.y]]:[];pts=[];buf=0;fade=point||L.startMode?0:1;syncMusic();
+ dead=0;tr=P.m==='w'?[[P.x,P.y]]:[];buf=0;fade=point||L.startMode?0:1;syncMusic();
 }
 function start(n){clearControls();lv=n;L=build(n);hue=n===BONUS?0:(n*47+200)%360;att=1;st='play';reset()}
 // Furthest percent reached on each level, from normal runs only (practice doesn't count).
@@ -898,10 +904,14 @@ function recordBest(percent){
  storeBest();
  return percent;
 }
-function die(){if(dead)return;dead=1;newBest=recordBest(Math.min(99,Math.floor((P.x-4)/(L.end-4)*100)));if(newBest)sync();syncMusic();deathSound();dt0=1.2;att++;
- // Leave the cube intact at the contact angle until the next attempt.
- if(P.m==='c')return;
- for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
+function die(){
+ if(dead)return;
+ // Keep the contact pose (including the nozzle) through key releases and pauses.
+ dead=1;P.deathHold=hold;
+ newBest=recordBest(Math.min(99,Math.floor((P.x-4)/(L.end-4)*100)));
+ if(newBest)sync();
+ syncMusic();deathSound();dt0=1.2;att++;
+}
 const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
 // Hitbox numbers. The collisions and the after-death outlines both read these.
 // The exposed tip and both corners are safe. The red strip belongs to the
@@ -913,13 +923,13 @@ const spikeBottom=o=>o.y+(o.down?1-SPIKE_INSET-SPIKE_HEIGHT:SPIKE_INSET);
 // Angles are clockwise in canvas space. The tooth pivots at its base.
 const spikeCenterX=o=>o.x+.5+Math.sin(o.angle)*(SPIKE_INSET+SPIKE_HEIGHT/2);
 const spikeCenterY=o=>o.y+Math.cos(o.angle)*(SPIKE_INSET+SPIKE_HEIGHT/2);
-function hitsSpike(o,half){
+function hitsSpike(o,half,bottomY=P.y){
  const w=SPIKE_WIDTH/2,h=SPIKE_HEIGHT/2;
  if(!o.angle){
   const bottom=spikeBottom(o);
-  return Math.abs(P.x-o.x-.5)<half+w&&P.y<bottom+SPIKE_HEIGHT&&P.y+2*half>bottom;
+  return Math.abs(P.x-o.x-.5)<half+w&&bottomY<bottom+SPIKE_HEIGHT&&bottomY+2*half>bottom;
  }
- const dx=P.x-spikeCenterX(o),dy=spikeCenterY(o)-(P.y+half);
+ const dx=P.x-spikeCenterX(o),dy=spikeCenterY(o)-(bottomY+half);
  if(Math.abs(dx)>=half+w||Math.abs(dy)>=half+h)return false;
  const angle=P.rot+P.tilt;
  const c=Math.abs(Math.cos(angle-o.angle)),s=Math.abs(Math.sin(angle-o.angle));
@@ -929,6 +939,9 @@ function hitsSpike(o,half){
 }
 // Land on the full square, but only its inner square catches a block edge.
 const CORE=.15;
+function hitsBlockCore(o,mid,core){
+ return P.x+core>o.x&&P.x-core<o.x+o.w&&mid-core<o.y+o.h&&mid+core>o.y;
+}
 // The cube uses a bottom coordinate, flying modes use the center line.
 function crossPortal(p){
  if(p.sizeOnly){P.mini=p.mini;return}
@@ -939,7 +952,7 @@ function enterMode(m,mini=false){
  P.mini=mini;
  // Carry part of a jump into flight without launching at cube speed.
  P.vy=m==='s'?clamp(P.vy*.45,-6,6):0;
- P.m=m;P.rot=0;P.tilt=0;P.g=0;P.chain=false;P.spin=0;buf=0;tr=[];
+ P.m=m;P.track=0;P.rot=0;P.tilt=0;P.g=0;P.chain=false;P.spin=0;buf=0;tr=[];
  P.y=m==='c'?Math.max(0,center-HALF*sizeOf(P)):center;
  if(m==='w'){
   P.waveAngle=P.turnFrom=P.turnTo=P.turnTick=0;
@@ -982,7 +995,7 @@ function cubeStep(){
    if(hitsSpike(o,half))return die();
   }else if(P.x+half>o.x&&P.x-half<o.x+o.w&&P.y<o.y+o.h&&P.y+size>o.y){
    const top=o.y+o.h,mid=P.y+half;
-   if(P.x+core>o.x&&P.x-core<o.x+o.w&&mid-core<top&&mid+core>o.y)return die();
+   if(hitsBlockCore(o,mid,core))return die();
    // Landing: either it came from above, or it clipped the edge low enough to be moved up.
    if(P.vy<=0&&(oldY>=top-1e-7||mid-core>=top))floor=Math.max(floor,top);
   }
@@ -995,9 +1008,9 @@ function cubeStep(){
   P.rot=flat;
  }
 }
-// One axis-aligned box follows the center, independent of skin and pitch.
-// Decorative fins and the nose can graze a slope. Mini scales both axes.
-const flightHalf=(player=P)=>sizeOf(player)*(player.m==='s' ? .4 : .14);
+// The ship's upright hazard box spans one tile, even at full pitch.
+// The wave keeps its smaller tip box.
+const flightHalf=(player=P)=>sizeOf(player)*(player.m==='s'?HALF:.14);
 // A linear segment reaches its extreme at one of its ends. Include every
 // vertex between the two sides of the box, even very short teeth in level 19.
 function hitsEdge(edge,left,right,limit,dir){
@@ -1027,6 +1040,23 @@ function hitsChannel(r){
  }
  return false;
 }
+// Flat block faces support either side of the ship. On a corner the
+// smaller blue square decides whether the ship can slide onto the face.
+function shipBlocks(half){
+ const core=CORE*sizeOf(P);
+ for(const o of near()){
+  if(o.fake)continue;
+  if(o.t==='s'&&hitsSpike(o,half,P.y-half))return true;
+  if(o.t!=='b'||P.x+half<=o.x||P.x-half>=o.x+o.w)continue;
+  if(hitsBlockCore(o,P.y,core))return true;
+  const top=o.y+o.h;
+  if(P.vy<=0&&P.y-core>=top&&P.y-half<top)P.y=top+half;
+  else if(P.vy>=0&&P.y+core<=o.y&&P.y+half>o.y)P.y=o.y-half;
+  else continue;
+  P.vy=P.rot=P.track=0;
+ }
+ return false;
+}
 // A new input interrupts the visual turn at its current angle.
 const WAVE_TURN_TICKS=Math.round(.075/DT);
 function turnWave(target,dt=DT){
@@ -1038,21 +1068,38 @@ function turnWave(target,dt=DT){
  const t=P.turnTick/WAVE_TURN_TICKS;
  P.waveAngle=target+(P.turnFrom-target)*(1-t)**3;
 }
+// Approximate the recorded takeoff and coast in tiles/second. Reversing
+// a steep climb or dive sheds speed faster than a near-level correction.
+// Split exactly at the braking threshold and cap, even inside an input tick.
+function shipMotion(dt){
+ const dir=hold?1:-1,rate=P.mini?1.3:1,speed=P.mini?1.15:1;
+ const brake=-5*speed,cap=(hold?13:11.5)*speed;
+ let v=dir*P.vy;
+ function accelerate(to,accel){
+  const t=Math.min(dt,(to-v)/accel);
+  P.y+=dir*(v+.5*accel*t)*t;
+  v=Math.min(to,v+accel*t);
+  dt-=t;
+ }
+ if(v<brake)accelerate(brake,(hold?55:45)*rate);
+ if(v<cap)accelerate(cap,(hold?42:30)*rate);
+ P.vy=dir*Math.min(v,cap);
+ P.y+=P.vy*dt;
+}
 function flyStep(dt=DT){
  const speed=L.drop&&P.x>=L.drop.x-1e-8?L.drop.speed:S;
  const ship=P.m==='s',size=sizeOf(P);
  if(ship){
-  // Balance thrust and gravity so steady taps can hold a line. Mini turns
-  // faster. Integrate the time before and after hitting terminal speed
-  // separately, since a press can split a physics tick.
-  const accel=(hold?34:-33)*(P.mini?1.3:1);
-  const cap=(hold?9.5:-10.25)*(P.mini?1.15:1);
-  const t=clamp((cap-P.vy)/accel,0,dt);
-  P.y+=P.vy*t+.5*accel*t*t+cap*(dt-t);
-  P.vy=t<dt?cap:P.vy+accel*t;
+  const oldY=P.y;
+  shipMotion(dt);
   const edge=flightHalf();
   if(P.y<=edge||P.y>=CE-edge){
-   P.y=clamp(P.y,edge,CE-edge);P.vy=0;P.rot=0;
+   P.y=clamp(P.y,edge,CE-edge);P.vy=0;P.rot=P.track=0;
+  }else{
+   // Tow the nozzle along the path the hitbox travelled. Pitch still
+   // turns the nose around this point without swinging the exhaust.
+   const length=(HULL_CENTER-HULL_BACK)*size;
+   P.track=Math.atan2(length*Math.sin(P.track)+P.y-oldY,length*Math.cos(P.track)+speed*dt);
   }
   const pitch=-Math.atan2(P.vy,speed);
   P.rot+=(pitch-P.rot)*(1-Math.exp(-18*dt));
@@ -1069,7 +1116,8 @@ function flyStep(dt=DT){
   turnWave(target,dt);
  }
  P.x+=speed*dt;
- if(hitsChannel(flightHalf()))return die();
+ const half=flightHalf();
+ if((ship&&shipBlocks(half))||hitsChannel(half))return die();
  tr.push(ship?shipRear():[P.x,P.y]);
  if(tr.length>(ship?78:170))tr.shift();
 }
@@ -1099,15 +1147,19 @@ function followHeight(){
 // Keep every fixed physics frame, including the approach to a death.
 // Only discard a box once its right edge has scrolled completely past us.
 const boxHistory=[];
-function step(dt=DT){
- const cube=P.m==='c',r=cube?HALF*sizeOf(P):flightHalf();
- const y=P.y+(cube?r:0),angle=cube?P.rot+P.tilt:0;
- const extent=cube?r*(Math.abs(Math.cos(angle))+Math.abs(Math.sin(angle))):r;
- boxHistory.push({x:P.x,y,r,angle,extent});
+function playerBox(){
+ const cube=P.m==='c',wave=P.m==='w',size=sizeOf(P);
+ const r=cube?HALF*size:flightHalf(),y=P.y+(cube?r:0);
+ const angle=wave?P.waveAngle:cube?P.rot+P.tilt:P.rot;
+ const extent=r*(Math.abs(Math.cos(angle))+Math.abs(Math.sin(angle)));
+ return {x:P.x,y,r,angle,extent,core:wave?0:CORE*size,pressed:!!(dead?P.deathHold:hold)};
+}
+function step(dt=DT,frame=playerBox()){
+ boxHistory.push(frame);
  const left=P.x-PLAYER_X/B;
  while(boxHistory[0].x+boxHistory[0].extent<left)boxHistory.shift();
- if(cube){
-  tr.push([P.x,y]);
+ if(P.m==='c'){
+  tr.push([P.x,frame.y]);
   if(tr.length>72)tr.shift();
  }
  if(buf>0)buf-=DT;
@@ -1192,8 +1244,8 @@ $('restartRun').onclick=restartLevel;
 
 const settings=$('settings'),bindButtons=[0,1,2].map(i=>$('bind'+i));
 const DEFAULT_KEYS=['Space','ArrowUp','KeyW'],PREFS_KEY='cubedash_controls_v1';
-const boxOptions=['liveBoxes','deathBoxes','boxTrail'];
-const prefs={keys:[...DEFAULT_KEYS],liveBoxes:false,deathBoxes:true,boxTrail:true};
+const boxOptions=['liveBoxes','deathBoxes','boxTrail','showClicks'];
+const prefs={keys:[...DEFAULT_KEYS],liveBoxes:false,deathBoxes:true,boxTrail:true,showClicks:true};
 function bindable(code){
  if(typeof code!=='string'||code==='KeyR'||code==='KeyM')return false;
  return /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Right|Left)|Space|Enter|Shift(Left|Right))$/.test(code)
@@ -1295,18 +1347,23 @@ function simulateUntil(now){
   const end=simulatedUntil+tick;
   let cursor=simulatedUntil;
   // Cube jumps stay on the fixed physics grid. Flight can turn inside a tick.
+  // Keep a single, evenly spaced outline even if several edges split this tick.
+  const frame=playerBox();
+  frame.pressed=false;
   const cutoff=P.m==='c'?cursor:end;
   while(changes.length&&changes[0].time<end&&changes[0].time<=cutoff){
    const change=changes.shift();
    if(change.time>cursor){
+    if(hold)frame.pressed=true;
     flyStep((change.time-cursor)/1000);
-    if(dead||st!=='play')return;
+    if(dead||st!=='play'){boxHistory.push(frame);return}
     cursor=change.time;
    }
    hold=Number(change.down);
-   if(hold)buf=.05;
+   if(hold){buf=.05;frame.pressed=true}
   }
-  if(end>cursor)step((end-cursor)/1000);
+  if(hold)frame.pressed=true;
+  if(end>cursor)step((end-cursor)/1000,frame);
   simulatedUntil=end;
  }
 }
@@ -1642,23 +1699,37 @@ function vzip(x,y,paint){
   cx.beginPath();cx.rect(x,dir<0?y:y+B/2,B,B/2);cx.clip();paint();cx.restore();
  }
 }
-function drawBoxHistory(cam,X,Y){
- cx.save();cx.lineWidth=1;cx.strokeStyle='#3dff6e';cx.globalAlpha=.55;
- // Stroke all frames together so overlapping edges have equal opacity.
- cx.beginPath();
- for(const {x,y,r,angle,extent} of boxHistory){
-  if(x+extent<cam||Y(y+extent)>H||Y(y-extent)<0)continue;
-  const px=X(x),py=Y(y),d=r*B;
-  cx.rect(px-d,py-d,2*d,2*d);
-  if(angle%HP){
-   cx.save();cx.translate(px,py);cx.rotate(angle);cx.rect(-d,-d,2*d,2*d);cx.restore();
-  }
+const BOX_COLOR={
+ solid:'#0000ff',hazard:'#ff0000',special:'#00ff00',passable:'#00ffff',
+ rotation:'#9c0000',click:'#8000ff',clickRotation:'#5900b3'
+};
+// Draw from the same snapshot for the live icon, the contact pose and each
+// trail frame. Rotation shows pitch; the upright square tests tunnel walls.
+function drawPlayerBox(frame,X,Y){
+ const {x,y,r,angle,core,pressed}=frame,px=X(x),py=Y(y),d=r*B;
+ const click=prefs.boxTrail&&prefs.showClicks&&pressed;
+ if(angle%HP){
+  cx.save();cx.translate(px,py);cx.rotate(angle);
+  cx.strokeStyle=click?BOX_COLOR.clickRotation:BOX_COLOR.rotation;
+  cx.strokeRect(-d,-d,2*d,2*d);cx.restore();
  }
- cx.stroke();cx.restore();
+ cx.strokeStyle=click?BOX_COLOR.click:BOX_COLOR.hazard;
+ cx.strokeRect(px-d,py-d,2*d,2*d);
+ if(core){
+  const k=core*B;
+  cx.strokeStyle=BOX_COLOR.solid;
+  cx.strokeRect(px-k,py-k,2*k,2*k);
+ }
 }
-// Live and death overlays use the same geometry as collision detection.
-// Red is the upright cube and its hazards. Dark red marks the rotating
-// pair. Blue is the core for block deaths. Flying modes have one green box.
+function drawBoxHistory(cam,X,Y){
+ cx.save();cx.lineWidth=.75;cx.lineJoin='miter';
+ for(const frame of boxHistory){
+  const {x,y,extent}=frame;
+  if(x+extent<cam||Y(y+extent)>H||Y(y-extent)<0)continue;
+  drawPlayerBox(frame,X,Y);
+ }
+ cx.restore();
+}
 function drawHitboxes(cam,X,Y){
  const scale=sizeOf(P);
  cx.save();cx.lineWidth=2;cx.lineJoin='miter';
@@ -1666,19 +1737,22 @@ function drawHitboxes(cam,X,Y){
  const line=(x1,y1,x2,y2,color)=>{cx.strokeStyle=color;cx.beginPath();cx.moveTo(X(x1),Y(y1));cx.lineTo(X(x2),Y(y2));cx.stroke()};
  const rotatedBox=(x,y,w,h,angle)=>{
   cx.save();cx.translate(X(x),Y(y));cx.rotate(angle);
-  cx.strokeStyle='#c81736';cx.strokeRect(-w*B/2,-h*B/2,w*B,h*B);cx.restore();
+  cx.strokeStyle=BOX_COLOR.rotation;cx.strokeRect(-w*B/2,-h*B/2,w*B,h*B);cx.restore();
  };
+ // Portal triggers use the player's center. Flat flight boundaries are safe.
+ for(const p of L.pt)if(X(p.x)>=0&&X(p.x)<=W)line(p.x,0,p.x,CE,BOX_COLOR.special);
+ if(L.drop)line(L.drop.x,0,L.drop.x,CE,BOX_COLOR.special);
  const seen=new Set();
  for(let c=Math.max(0,Math.floor(cam));c<cam+W/B+1;c++)for(const o of L.bk[c]||[]){
   if(o.fake||seen.has(o))continue;seen.add(o);
-  if(o.t==='b')box(o.x,o.y,o.w,o.h,'#3da5ff');
+  if(o.t==='b')box(o.x,o.y,o.w,o.h,BOX_COLOR.solid);
   else if(o.t==='s'){
    const x=o.angle?spikeCenterX(o):o.x+.5,y=o.angle?spikeCenterY(o):spikeBottom(o)+SPIKE_HEIGHT/2;
-   box(x-SPIKE_WIDTH/2,y-SPIKE_HEIGHT/2,SPIKE_WIDTH,SPIKE_HEIGHT,'#ff3b4f');
+   box(x-SPIKE_WIDTH/2,y-SPIKE_HEIGHT/2,SPIKE_WIDTH,SPIKE_HEIGHT,BOX_COLOR.hazard);
    if(o.angle)rotatedBox(x,y,SPIKE_WIDTH,SPIKE_HEIGHT,o.angle);
   }
-  // Pits are tested against the middle of the cube's bottom edge (the dot).
-  else line(o.x+PIT_LIP*scale,0,o.x+o.w-PIT_LIP*scale,0,'#ff3b4f');
+  // Pits are tested against the middle of the cube's bottom edge.
+  else line(o.x+PIT_LIP*scale,0,o.x+o.w-PIT_LIP*scale,0,BOX_COLOR.hazard);
  }
  // Trace the same wall vertices used by flyStep, including every tooth.
  cx.save();cx.lineJoin='round';cx.lineCap='round';
@@ -1692,7 +1766,10 @@ function drawHitboxes(cam,X,Y){
     if(X(a)>W+5)break;
     if(X(c)<-5)continue;
     const solid=edge===w.F?Math.max(b,d)>0:Math.min(b,d)<CE;
-    if(!solid){drawing=false;continue}
+    if(!solid){
+     cx.strokeStyle=BOX_COLOR.passable;cx.strokeRect(X(a),Y(b),(c-a)*B,0);
+     drawing=false;continue;
+    }
     if(!drawing)cx.moveTo(X(a),Y(b));
     cx.lineTo(X(c),Y(d));drawing=true;
    }
@@ -1703,18 +1780,10 @@ function drawHitboxes(cam,X,Y){
   cx.lineTo(X(q.x+q.w),Y(q.y));cx.lineTo(X(q.x),Y(q.y-q.h));cx.closePath();
  }
  cx.lineWidth=6;cx.strokeStyle='#10091e';cx.stroke();
- cx.lineWidth=2.5;cx.strokeStyle='#fff347';cx.stroke();
+ cx.lineWidth=2;cx.strokeStyle=BOX_COLOR.hazard;cx.stroke();
  cx.restore();
- if(P.m==='c'){
-  const size=sizeOf(P),half=HALF*size,core=CORE*size;
-  rotatedBox(P.x,P.y+half,size,size,P.rot+P.tilt);
-  box(P.x-half,P.y,size,size,'#ff3b4f');
-  box(P.x-core,P.y+half-core,2*core,2*core,'#3da5ff');
-  cx.fillStyle='#3dff6e';cx.fillRect(X(P.x)-3,Y(P.y)-3,6,6);
- }else{
-  const r=flightHalf();
-  box(P.x-r,P.y-r,2*r,2*r,'#3dff6e');
- }
+ // Keep current outlines above the icon even with the trail switched off.
+ drawPlayerBox(playerBox(),X,Y);
  cx.restore();
 }
 // Stalemate pulse sampled from the bass of the supplied clip at 20 Hz.
@@ -1798,7 +1867,7 @@ function drawCubeTrail(X,Y){
  }
  cx.closePath();cx.fill();cx.restore();
 }
-function draw(dt){
+function draw(){
  if(st=='menu')return menu();
  GY=lv===BONUS?BONUS_FLOOR+P.view*B:P.floorY;
  const cam=P.x-PLAYER_X/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
@@ -1940,21 +2009,19 @@ function draw(dt){
  }
  // finish line
  cx.fillStyle='rgba(255,255,255,.8)';cx.fillRect(X(L.end),0,6,GY);
- if(!dead||P.m==='c'){
-  if(P.m==='c')drawCubeTrail(X,Y);
-  else{
-   const wave=P.m==='w',color=MAIN[icon.main]||(wave?FLIGHT_COLOR:modes[P.m][1]);
-   cx.save();cx.lineJoin='round';cx.lineCap='round';cx.beginPath();
-   tr.forEach(([x,y],i)=>i?cx.lineTo(X(x),Y(y)):cx.moveTo(X(x),Y(y)));
-   if(wave){
-    cx.lineJoin='miter';cx.miterLimit=3;cx.lineCap='butt';
-    cx.strokeStyle=color;cx.lineWidth=B*.46*sizeOf(P);cx.stroke();
-   }else{
-    cx.strokeStyle=color+'55';cx.lineWidth=10;cx.stroke();
-    cx.strokeStyle=color;cx.lineWidth=2;cx.stroke();
-   }
-   cx.restore();
+ if(P.m==='c')drawCubeTrail(X,Y);
+ else{
+  const wave=P.m==='w',color=MAIN[icon.main]||(wave?FLIGHT_COLOR:modes[P.m][1]);
+  cx.save();cx.lineJoin='round';cx.lineCap='round';cx.beginPath();
+  tr.forEach(([x,y],i)=>i?cx.lineTo(X(x),Y(y)):cx.moveTo(X(x),Y(y)));
+  if(wave){
+   cx.lineJoin='miter';cx.miterLimit=3;cx.lineCap='butt';
+   cx.strokeStyle=color;cx.lineWidth=B*.46*sizeOf(P);cx.stroke();
+  }else{
+   cx.strokeStyle=color+'55';cx.lineWidth=10;cx.stroke();
+   cx.strokeStyle=color;cx.lineWidth=2;cx.stroke();
   }
+  cx.restore();
  }
  const showHitboxes=dead?prefs.deathBoxes:prefs.liveBoxes;
  if(showHitboxes&&prefs.boxTrail)drawBoxHistory(cam,X,Y);
@@ -1971,13 +2038,13 @@ function draw(dt){
    cx.fillStyle='#10381e';cx.fillRect(-3,-3,6,6);cx.restore();
   }
  }
- if(!dead||P.m==='c'){
+ {
   const size=sizeOf(P);
   cx.save();cx.lineJoin='round';
   if(P.m==='s'){
    const [rearX,rearY]=shipRear();
    cx.translate(X(rearX),Y(rearY));cx.rotate(P.rot);cx.scale(size,size);
-   cx.translate(-HULL_BACK*B,0);drawShip(cx,hold);
+   cx.translate(-HULL_BACK*B,0);drawShip(cx,dead?P.deathHold:hold);
   }else if(P.m==='w'){
    cx.translate(X(P.x),Y(P.y));cx.rotate(P.waveAngle);cx.scale(size,size);drawWave(cx);
   }else{
@@ -1985,9 +2052,6 @@ function draw(dt){
   }
   cx.restore()
  }
- for(let i=pts.length-1;i>=0;i--){const p=pts[i];p.vy-=30*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt;if(p.l<=0){pts.splice(i,1);continue}
-  cx.globalAlpha=Math.min(1,p.l*2);cx.fillStyle='#fff';cx.fillRect(X(p.x),Y(p.y),8,8)}
- cx.globalAlpha=1;
  if(showHitboxes)drawHitboxes(cam,X,Y);
  // HUD
  if(hell){
@@ -2033,7 +2097,7 @@ function loop(t){
   else simulateUntil(t);
  }
  fadeMusic();
- draw(st==='paused'||st==='practiceEnd'?0:dt);
+ draw();
  if(st!=='menu'&&fade>0){cx.fillStyle=`rgba(0,0,0,${1-(1-fade)**2})`;cx.fillRect(0,0,W,H);if(st==='play')fade-=dt}
  if(tt>0){tt-=dt;cx.globalAlpha=Math.min(1,tt);cx.fillStyle='rgba(0,0,0,.75)';cx.fillRect(W/2-190,H-76,380,46);
   cx.fillStyle='#7f7';cx.font='bold 20px GD,"Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText(toast,W/2,H-46);cx.globalAlpha=1}

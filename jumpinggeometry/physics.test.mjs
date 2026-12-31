@@ -86,9 +86,9 @@ test('ship coasts through reversals, dives promptly and can sustain a level tap 
     function fly(pressed,ticks) { hold=pressed; while(ticks--)flyStep() }
   `);
   assert.ok(run('fly(1,24); fly(0,12); P.vy>0'));
-  assert.ok(run('fly(0,36); P.vy < -3'));
-  // Slightly less time on thrust balances the lighter pull on release.
-  run('P.vy=0; P.y=5; for(let i=0;i<12;i++){fly(1,16); flyStep(DT/2); fly(0,34); fly(1,16); flyStep(DT/2)}');
+  assert.ok(run('fly(0,48); P.vy < -3'));
+  // A centered 5:7 duty cycle balances near-level thrust and pull.
+  run('P.vy=0; P.y=5; for(let i=0;i<12;i++){fly(1,10); fly(0,28); fly(1,10)}');
   assert.ok(run('Math.abs(P.y-5)<1e-7 && Math.abs(P.vy)<1e-7'));
   assert.ok(run('fly(0,156); P.y===flightHalf() && P.vy===0'));
   assert.ok(run('fly(1,360); P.y===CE-flightHalf() && P.vy===0'));
@@ -97,7 +97,7 @@ test('ship coasts through reversals, dives promptly and can sustain a level tap 
 test('ship motion at terminal speed is independent of a split input tick', () => {
   const run = game();
   run(`
-    start(1); enterMode('s'); P.y=4; P.vy=9.45; hold=1;
+    start(1); enterMode('s'); P.y=4; P.vy=12.95; hold=1;
     const initial={...P}; flyStep(); const whole={...P};
     P={...initial}; flyStep(DT*.4); flyStep(DT*.6);
   `);
@@ -141,9 +141,9 @@ test('click keys and overlay settings survive reload and reserved keys stay free
     press('KeyR');
   `);
   assert.ok(run("binding===0 && prefs.keys[0]==='Space'"));
-  run("press('KeyF'); prefs.liveBoxes=true; prefs.deathBoxes=false; savePrefs()");
+  run("press('KeyF'); prefs.liveBoxes=true; prefs.deathBoxes=false; prefs.showClicks=false; savePrefs()");
   const reload = game(storage);
-  assert.ok(reload("prefs.liveBoxes && !prefs.deathBoxes && prefs.keys[0]==='KeyF'"));
+  assert.ok(reload("prefs.liveBoxes && !prefs.deathBoxes && !prefs.showClicks && prefs.keys[0]==='KeyF'"));
   assert.ok(reload("start(1); press('Space'); !controls.size"));
   assert.ok(reload("press('KeyF'); controls.has('KeyF') && changes.length===1"));
 });
@@ -170,7 +170,7 @@ test('death-only trails retain every visible frame through portals and clear on 
     step();
   `);
   assert.ok(run("!prefs.liveBoxes && boxHistory.length===121 && boxHistory[0].r===.5"));
-  assert.ok(run('boxHistory.at(-1).r===.24'));
+  assert.ok(run('boxHistory.at(-1).r===.3 && boxHistory.at(-1).core===.09'));
   run('for(let i=0;i<200;i++) step(); die()');
   assert.ok(run('boxHistory.length>120 && boxHistory.length<150'));
   assert.ok(run('boxHistory.every((p,i)=>!i || Math.abs(p.x-boxHistory[i-1].x-S*DT)<1e-8)'));
@@ -202,7 +202,7 @@ test('Tab suspends active play, restores it and leaves an existing pause alone',
 test('cube death preserves its pose and cosmetic trail without spawning particles', () => {
   const run = game();
   run('start(1); P.x=13.8; hold=1; for(let i=0;i<8&&!dead;i++)step()');
-  assert.ok(run('dead && !pts.length && tr.length && P.rot>0'));
+  assert.ok(run('dead && tr.length && P.rot>0 && playerBox().angle===P.rot+P.tilt'));
   assert.ok(run('reset(); tr.length===0 && !dead'));
 });
 
@@ -216,4 +216,78 @@ test('every ship skin pitches around a stationary exhaust that matches the fligh
       assert.ok(run('P.rot=.7; shipRear().every((v,i)=>v===tr.at(-1)[i])'));
     }
   }
+});
+
+test('the recorded takeoff rises about 2.7 tiles on thrust and coasts another two', () => {
+  const run = game();
+  // The first purple stretch spans about 3.75 tiles at normal speed.
+  run("start(1); enterMode('s'); hold=1; for(let i=0;i<86;i++)flyStep()");
+  assert.ok(run('Math.abs(P.y-.5-2.7)<.1 && P.vy===13'));
+  run('const release=P.y; hold=0; for(let i=0;i<83;i++)flyStep()');
+  assert.ok(run('Math.abs(P.y-release-2)<.1 && Math.abs(P.vy)<.2'));
+  run('for(let i=0;i<95;i++)flyStep()');
+  assert.ok(run('P.vy===-11.5 && P.y>flightHalf()'));
+});
+
+test('sub-tick taps mark exactly one purple frame without shifting the trail', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s'); P.y=5;
+    const tick=DT*1000,t0=simulatedUntil;
+    control({timeStamp:t0+tick*1.2},'key',true);
+    control({timeStamp:t0+tick*1.7},'key',false);
+    simulateUntil(t0+3*tick);
+  `);
+  assert.deepEqual([...run('boxHistory.map(f=>f.pressed)')], [false,true,false]);
+  assert.ok(run('boxHistory.every((f,i)=>Math.abs(f.x-4-i*S*DT)<1e-9)'));
+  assert.ok(run('boxHistory[2].angle!==0 && !hold'));
+});
+
+test('ship and wave freeze their pose and input on impact until reset', () => {
+  for (const mode of ['s','w']) {
+    const run = game();
+    run(`
+      start(1); enterMode('${mode}'); P.y=5; hold=1;
+      L.islands=[{x:4.8,y:5.3,w:.15,h:1}];
+      for(let i=0;!dead&&i<25;i++)step();
+      const contact=JSON.stringify([P,tr,boxHistory,playerBox()]);
+      clearControls(); simulateUntil(performance.now()+100);
+    `);
+    assert.ok(run('dead && playerBox().pressed && tr.length && playerBox().angle!==0'));
+    assert.ok(run('contact===JSON.stringify([P,tr,boxHistory,playerBox()])'));
+    assert.ok(run('reset(); !dead && !playerBox().pressed && !boxHistory.length'));
+  }
+});
+
+test('player outlines use the one-tile ship box, pitch and blue core even without history', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s'); P.y=5; hold=1; flyStep();
+    const strokes=[];
+    Object.assign(cx,{save(){},restore(){},translate(){},rotate(){},
+      strokeRect(x,y,w,h){strokes.push([this.strokeStyle,w,h])}
+    });
+    function outlines(){
+      strokes.length=0;
+      drawPlayerBox(playerBox(),x=>x,y=>y);
+      return strokes.map(s=>s[0]).join(',');
+    }
+    prefs.boxTrail=false;
+  `);
+  assert.equal(run('outlines()'), '#9c0000,#ff0000,#0000ff');
+  assert.ok(run('strokes[1][1]===B && strokes[1][2]===B && strokes[2][1]===B*.3'));
+  assert.equal(run('prefs.boxTrail=true; outlines()'), '#5900b3,#8000ff,#0000ff');
+  assert.equal(run('prefs.showClicks=false; outlines()'), '#9c0000,#ff0000,#0000ff');
+});
+
+test('the ship can skim solid faces but its core catches a wall and its outer box catches a spike', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s');
+    L.bk={4:[{t:'b',x:4,y:3,w:1,h:1}]};
+  `);
+  assert.ok(run('P.y=4.46; P.vy=-1; flyStep(); !dead && P.y===4.5 && P.vy===0'));
+  assert.ok(run('P.y=2.54; hold=1; flyStep(); !dead && P.y===2.5 && P.vy===0'));
+  assert.ok(run('P.y=3.5; flyStep(); dead'));
+  assert.ok(run("reset(); enterMode('s'); L.bk={4:[{t:'s',x:4,y:1}]}; P.y=2.05; flyStep(); dead"));
 });
