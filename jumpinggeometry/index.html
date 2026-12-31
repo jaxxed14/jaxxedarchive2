@@ -358,14 +358,23 @@ function build(n){
    // Eight flat tiles require repeated taps before the last zigzag.
    [26,5,.713],[34,5,.713],[36,7,.85],[39,4,.88],[41,6,1],[43,5,5]]);
   L.pt.push({x,m:'c'});x+=9;
-  // A low ceiling forces a late takeoff into the final climb.
-  block(0,3,3,2);block(6,2,2);gap(8,10);block(12,1,3);block(18,1,4);
-  x+=20;
-  block(3,2,1);gap(5,15);block(9,1,2);block(15,1,3);block(19,1,5);
-  x+=30;
-  // Orb finale: a chained pit, then an orb up onto a high ledge.
-  x+=orbs.chain()+6;x+=orbs.ledge();
-  L.end=x+7;
+  // The finale has no flat rests: triples, thin pillars over spikes and orbs.
+  // It ends with the 18 second song, so the finish stays at about 191.
+  bed(1,3);
+  block(8,2,1);
+  bed(10,3);
+  block(12,2,2);
+  bed(15,10);
+  orb(17,3.4);
+  orb(21,3.4);
+  block(25,2,1);
+  bed(27,10);
+  orb(29.5,2.4);
+  orb(33.5,2.6);
+  block(37,1,1);
+  bed(39,8);
+  orb(41.5,2.4);
+  L.end=x+50;
   return L;
  }
  const pick=sequence(n<5?'steps bridge terrace split':n<10?'steps bridge terrace split vault tunnel shelf':

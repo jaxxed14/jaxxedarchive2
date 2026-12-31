@@ -483,3 +483,8 @@ test('an orb jumps again only on a fresh press while touching it', () => {
   assert.ok(run('touch(false)<0'));
   assert.ok(run('hold=1; buf=0; P.y=1; P.vy=-1; P.g=0; cubeStep(); P.vy<0'));
 });
+
+test('Acheron finishes as its 18.02 second song does', () => {
+  const seconds = game()('start(20); runTime(L.end)');
+  assert.ok(seconds > 17.5 && seconds <= 18.02);
+});

@@ -67,7 +67,7 @@
         "Chess: Custom 1–15 minute time limits and improved time-based bot behavior.",
         "Most Online: Sort games by active player count in Settings.",
         "Jumping Geometry: Jump orbs in levels 1-18 and Acheron. Tap while touching one to jump again.",
-        "Jumping Geometry: Acheron's ship section is harder, and there's a new orb finale."
+        "Jumping Geometry: Acheron has a harder ship section and a much harder ending that finishes with the song."
       ],
       removed: []
     },
