@@ -11,18 +11,45 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
 #ic button{min-width:34px;height:34px;padding:0 10px;background:#1b2030;color:#fff;border:2px solid #2c3350;border-radius:8px;font:700 13px GD,"Trebuchet MS",Verdana,sans-serif;cursor:pointer}
 #ic button[aria-pressed="true"]{border-color:#fff}#ic button:focus-visible{outline:2px solid #75ffcd;outline-offset:2px}
 #ic #icClose{width:100%;margin-top:14px}
-#pausePanel,#practiceTools{font:500 14px/1.45 GD,system-ui,sans-serif;color:#f4f6ff}
+#pausePanel,#practiceTools,#settings{font:500 14px/1.45 GD,system-ui,sans-serif;color:#f4f6ff}
 #pausePanel:not([hidden]){position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#060919bc;backdrop-filter:blur(5px);overflow:auto}
 #pausePanel .sheet{box-sizing:border-box;width:min(440px,94vw);padding:24px;background:#111528;border:1px solid #393c59;border-radius:22px;box-shadow:0 22px 80px #0007}
 #pausePanel h2{font-size:30px;line-height:1.2;margin:4px 0 18px;letter-spacing:-.03em}
 #pauseLevel{font-size:12px;font-weight:700;letter-spacing:.13em;color:#bab1ff}
-#pausePanel button,#practiceTools button{font:inherit;font-weight:650;color:inherit;cursor:pointer;background:#20263e;border:1px solid #393f60;border-radius:12px;touch-action:manipulation}
+#pausePanel button,#practiceTools button,#settings button{font:inherit;font-weight:650;color:inherit;cursor:pointer;background:#20263e;border:1px solid #393f60;border-radius:12px;touch-action:manipulation}
 #pausePanel button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:10px 16px;margin-top:9px;font-size:16px}
 #pausePanel svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #pausePanel #resumeRun{background:#b9abff;color:#191532;border-color:#d4ccff}
 #practiceToggle svg{color:#71f4d1}
-#pausePanel button:hover,#practiceTools button:hover{filter:brightness(1.2)}
-#pausePanel button:focus-visible,#practiceTools button:focus-visible{outline:2px solid white;outline-offset:2px}
+#pausePanel button:hover,#practiceTools button:hover,#settings button:hover{filter:brightness(1.2)}
+#pausePanel button:focus-visible,#practiceTools button:focus-visible,#settings :focus-visible{outline:2px solid white;outline-offset:2px}
+#settings{box-sizing:border-box;width:min(460px,94vw);max-height:94dvh;padding:22px;background:#111528;border:1px solid #393c59;border-radius:22px;box-shadow:0 22px 80px #0007}
+#settings::backdrop{background:#060919bc;backdrop-filter:blur(5px)}
+#settings h2{margin:0;font-size:26px}
+#settings h3{font-size:13px;color:#bab1ff;margin:18px 0 10px}
+#settings .row,#settings label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#settings button{padding:9px;min-height:42px}
+#settings #defaults{background:none;border:0;padding:2px;min-height:0;font-size:12px;color:#83f4d6}
+#settings .keys button{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}
+#settings .keys button[aria-pressed=true]{color:#83f4d6;border-color:currentColor}
+#settings p{margin:10px 0;color:#bec6e2;font:14px/1.4 system-ui,sans-serif}
+#settings label{min-height:43px;border-top:1px solid #303854;cursor:pointer}
+#settings input{appearance:none;flex:none;margin:0;width:44px;height:24px;border-radius:20px;padding:3px;background:#454e6e;cursor:pointer}
+#settings input:before{content:"";display:block;width:18px;height:18px;background:white;border-radius:50%}
+#settings input:checked{background:#83f4d6}
+#settings input:checked:before{transform:translateX(20px);background:#101426}
+#settings #settingsDone{background:#b9abff;color:#191532;width:100%;margin-top:5px}
+@media(max-width:420px),(max-height:620px){#settings{padding:14px}#settings label{font-size:12px}#settings h3{margin-top:10px}}
+@media(max-height:620px){#settings p{margin:6px 0}#settings label{min-height:38px}}
+@media(max-width:420px) and (max-height:540px){#settings p{font-size:13px}#settings h3{margin:6px 0}#settings label{min-height:35px}}
+@media(min-width:600px) and (max-height:460px){
+ #settings{width:min(740px,96vw)}
+ #settings .groups{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+ #settings h2{font-size:20px}
+ #settings p{font-size:13px;margin:4px 0}
+ #settings h3{margin:6px 0}
+ #settings label{min-height:35px}
+}
 #practiceHelp{color:#bec6e2;margin:16px 0 0;font-size:13px}
 #practiceTools:not([hidden]){position:fixed;inset:auto 0 0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;background:#101426f5;padding:6px 8px}
 #practiceTools button{padding:6px 12px;min-height:36px}
@@ -47,10 +74,33 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
   <h2 id="pauseTitle">Paused</h2>
   <button id="practiceToggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></svg><span>Practice</span></button>
   <button id="resumeRun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z" fill="currentColor"/></svg><span>Resume</span></button>
+  <button id="restartRun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg>Restart level (R)</button>
+  <button id="pauseSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Settings</button>
   <button id="backMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>Back to Menu</button>
   <p id="practiceHelp"></p>
  </div>
 </div>
+<dialog id="settings" aria-labelledby="settingsTitle">
+ <h2 id="settingsTitle">Settings</h2>
+ <div class="groups">
+ <section>
+ <div class="row"><h3>Click keys</h3><button id="defaults">Reset keys</button></div>
+ <div class="row keys">
+  <button id="bind0" autofocus></button><button id="bind1"></button><button id="bind2"></button>
+ </div>
+ <p id="bindHelp" role="status"></p>
+ <p>R restarts and clears checkpoints. Tab toggles settings.</p>
+ </section>
+ <section>
+ <h3>Hitboxes</h3>
+ <label>Show hitboxes<input id="liveBoxes" type="checkbox" role="switch"></label>
+ <label>Show hitboxes on death<input id="deathBoxes" type="checkbox" role="switch"></label>
+ <label>Hitbox trail<input id="boxTrail" type="checkbox" role="switch"></label>
+ <p>Shows every physics frame until it scrolls off screen.</p>
+ </section>
+ </div>
+ <button id="settingsDone">Done</button>
+</dialog>
 <div id="practiceTools" hidden>
  <span id="checkpointCount" aria-live="polite"></span>
  <button id="placePoint" aria-label="Place checkpoint">Z / Place</button>
@@ -81,7 +131,7 @@ const lastChoice=()=>prog>=FINAL?BONUS:prog;
 const stageName=n=>n===BONUS?'IMPOSSIBLE':n===FINAL?'Acheron':'Level '+n;
 let practice=false,checkpoints=[];
 let toast='',tt=0,ci=0,st='menu',lv=1,sel=1,prog=1,att=1,L,P,hold=0,buf=0,dead=0,dt0=0,pts=[],tr=[],hue=0;
-const KEY='cubedash_v1',IB=[W-140,12,124,30];let storageOK=true;
+const KEY='cubedash_v1',IB=[W-140,12,124,30],SETTINGS_BUTTON=[W-140,86,124,28];let storageOK=true;
 // Guests use the plain keys. Each account has its own copy on this device, so two people sharing
 // a computer don't mix progress. UID_KEY remembers who was signed in until the login loads.
 const UID_KEY='cubedash_uid';
@@ -144,7 +194,15 @@ function build(n){
   underpass(){block(0,3,2,2);block(5,3,1);gap(8,4);block(12,2,1);block(17,3,2,2);return 20},
   doubleStep(){block(0,4,1);block(4,3,3);gap(7,4);block(11,1,3);gap(12,4);block(16,2,4);return 18},
   broken(){block(0,3,2);gap(3,21);block(6,2,1,1);block(12,1,1);block(17,2,2);block(23,2,2);return 25},
-  spikes(){const k=n<5?1:n<12?2:3;for(let i=0;i<k;i++)spike(i);return k}
+  spikes(){
+   const k=n<5?1:n<12?2:3;
+   for(let i=0;i<k;i++){
+    const o=spike(i);
+    // Lean the two outer teeth of generated triples slightly inward.
+    if(k===3&&i!==1)o.angle=(1-i)*Math.PI/15;
+   }
+   return k;
+  }
  };
  // A shuffled bag keeps the rhythm varied without changing a level on retry.
  function sequence(names){
@@ -645,9 +703,13 @@ function drawCube(c,s,auto,pilot=false){
   default:box(-13,-9,5,15);box(8,-9,5,15);
  }
 }
-// Pivot at the cabin. The exhaust and the pilot turn with the hull.
+// The rear nozzle stays on the flight path. Pitch only moves the body
+// ahead of this point, independent of the selected skin and hitbox.
 const HULL_BACK=.12,HULL_CENTER=.68,FLIGHT_COLOR='#00f5ff';
-const shipOffset=()=>icon.ship===0 ? .16 : 0;
+function shipRear(){
+ const size=sizeOf(P);
+ return [P.x-(HULL_CENTER-HULL_BACK)*size,P.y-(icon.ship===0 ? .16 : 0)*size];
+}
 function drawShip(c,thrust){
  const main=MAIN[icon.main]||'#ff9154',wing=DETAIL[icon.detail]||'#522e6c',glass='#14223d';
  const hull=(points,fill,edge)=>shape(c,points.map(([x,y])=>[x*B,y*B]),fill,edge);
@@ -808,7 +870,7 @@ function syncMusic(){
  if(levelMusic.paused)levelMusic.play().catch(()=>{}); // Audio must never block a run.
 }
 function reset(){
- resetInputClock();
+ resetInputClock();boxHistory.length=0;
  const point=practice && checkpoints.at(-1);
  P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',mini:false,rot:0,tilt:0};
  // Practice points copy the complete camera state along with the cube.
@@ -837,13 +899,34 @@ function recordBest(percent){
  return percent;
 }
 function die(){if(dead)return;dead=1;newBest=recordBest(Math.min(99,Math.floor((P.x-4)/(L.end-4)*100)));if(newBest)sync();syncMusic();deathSound();dt0=1.2;att++;
- for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y+(P.m==='c'?HALF*sizeOf(P):0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
+ // Leave the cube intact at the contact angle until the next attempt.
+ if(P.m==='c')return;
+ for(let i=0;i<18;i++){const a=Math.random()*6.28,s=3+Math.random()*7;pts.push({x:P.x,y:P.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s+3,l:.7})}}
 const near=()=>{const c=P.x|0,a=[];for(let i=c-1;i<=c+1;i++){const b=L.bk[i];if(b)a.push(...b)}return a};
 // Hitbox numbers. The collisions and the after-death outlines both read these.
 // The exposed tip and both corners are safe. The red strip belongs to the
 // obstacle, so a mini portal changes only the player side of the overlap.
 const SPIKE_WIDTH=.2,SPIKE_HEIGHT=.4,SPIKE_INSET=.18,PIT_LIP=.12;
 const spikeBottom=o=>o.y+(o.down?1-SPIKE_INSET-SPIKE_HEIGHT:SPIKE_INSET);
+// Normal spikes only check the upright square. For a freely tilted tooth,
+// also test the spinning square against the rotated strip on all four axes.
+// Angles are clockwise in canvas space. The tooth pivots at its base.
+const spikeCenterX=o=>o.x+.5+Math.sin(o.angle)*(SPIKE_INSET+SPIKE_HEIGHT/2);
+const spikeCenterY=o=>o.y+Math.cos(o.angle)*(SPIKE_INSET+SPIKE_HEIGHT/2);
+function hitsSpike(o,half){
+ const w=SPIKE_WIDTH/2,h=SPIKE_HEIGHT/2;
+ if(!o.angle){
+  const bottom=spikeBottom(o);
+  return Math.abs(P.x-o.x-.5)<half+w&&P.y<bottom+SPIKE_HEIGHT&&P.y+2*half>bottom;
+ }
+ const dx=P.x-spikeCenterX(o),dy=spikeCenterY(o)-(P.y+half);
+ if(Math.abs(dx)>=half+w||Math.abs(dy)>=half+h)return false;
+ const angle=P.rot+P.tilt;
+ const c=Math.abs(Math.cos(angle-o.angle)),s=Math.abs(Math.sin(angle-o.angle));
+ const u=Math.cos(angle),v=Math.sin(angle),a=Math.cos(o.angle),b=Math.sin(o.angle);
+ return Math.abs(dx*u+dy*v)<half+w*c+h*s&&Math.abs(dy*u-dx*v)<half+w*s+h*c&&
+  Math.abs(dx*a+dy*b)<w+half*(c+s)&&Math.abs(dy*a-dx*b)<h+half*(c+s);
+}
 // Land on the full square, but only its inner square catches a block edge.
 const CORE=.15;
 // The cube uses a bottom coordinate, flying modes use the center line.
@@ -888,6 +971,7 @@ function cubeStep(){
   const v=Math.max(-FALL_LIMIT,P.vy-G*DT);
   P.y+=(P.vy+v)*DT/2;P.vy=v;
  }
+ if(!P.g)P.rot+=(P.spin||Math.PI/AIR)*DT;
  P.x+=S*DT;P.g=0;
  let floor=0;
  for(const o of near()){
@@ -895,8 +979,7 @@ function cubeStep(){
   if(o.t==='v'){
    if(P.x>o.x+(PIT_LIP*size)&&P.x<o.x+o.w-(PIT_LIP*size)&&P.y<=0)return die();
   }else if(o.t==='s'){
-   const bottom=spikeBottom(o);
-   if(Math.abs(P.x-o.x-.5)<half+SPIKE_WIDTH/2&&P.y<bottom+SPIKE_HEIGHT&&P.y+size>bottom)return die();
+   if(hitsSpike(o,half))return die();
   }else if(P.x+half>o.x&&P.x-half<o.x+o.w&&P.y<o.y+o.h&&P.y+size>o.y){
    const top=o.y+o.h,mid=P.y+half;
    if(P.x+core>o.x&&P.x-core<o.x+o.w&&mid-core<top&&mid+core>o.y)return die();
@@ -910,11 +993,11 @@ function cubeStep(){
   const flat=Math.round(P.rot/HP)*HP;
   P.tilt+=P.rot-flat;
   P.rot=flat;
- }else P.rot+=(P.spin||Math.PI/AIR)*DT;
+ }
 }
 // One axis-aligned box follows the center, independent of skin and pitch.
 // Decorative fins and the nose can graze a slope. Mini scales both axes.
-const flightHalf=()=>sizeOf(P)*(P.m==='s' ? .4 : .14);
+const flightHalf=(player=P)=>sizeOf(player)*(player.m==='s' ? .4 : .14);
 // A linear segment reaches its extreme at one of its ends. Include every
 // vertex between the two sides of the box, even very short teeth in level 19.
 function hitsEdge(edge,left,right,limit,dir){
@@ -962,8 +1045,8 @@ function flyStep(dt=DT){
   // Balance thrust and gravity so steady taps can hold a line. Mini turns
   // faster. Integrate the time before and after hitting terminal speed
   // separately, since a press can split a physics tick.
-  const accel=(hold?34:-34)*(P.mini?1.3:1);
-  const cap=(hold?9.5:-10.5)*(P.mini?1.15:1);
+  const accel=(hold?34:-33)*(P.mini?1.3:1);
+  const cap=(hold?9.5:-10.25)*(P.mini?1.15:1);
   const t=clamp((cap-P.vy)/accel,0,dt);
   P.y+=P.vy*t+.5*accel*t*t+cap*(dt-t);
   P.vy=t<dt?cap:P.vy+accel*t;
@@ -973,6 +1056,10 @@ function flyStep(dt=DT){
   }
   const pitch=-Math.atan2(P.vy,speed);
   P.rot+=(pitch-P.rot)*(1-Math.exp(-18*dt));
+  // Level the nose before the hull reaches either flat boundary.
+  const clearance=Math.min(P.y,CE-P.y)-edge;
+  const maxPitch=Math.asin(clamp(clearance/((1.38-HULL_BACK)*size),0,1));
+  if((P.rot>0&&P.y<CE/2)||(P.rot<0&&P.y>CE/2))P.rot=clamp(P.rot,-maxPitch,maxPitch);
  }else{
   const slope=waveSlope(P.mini),edge=.15*size;
   P.vy=(hold?speed:-speed)*slope;
@@ -983,11 +1070,7 @@ function flyStep(dt=DT){
  }
  P.x+=speed*dt;
  if(hitsChannel(flightHalf()))return die();
- // Attach the trail to the rotating exhaust in world coordinates.
- if(ship){
-  const dx=(HULL_BACK-HULL_CENTER)*size,dy=shipOffset()*size;
-  tr.push([P.x+dx*Math.cos(P.rot)-dy*Math.sin(P.rot),P.y-dx*Math.sin(P.rot)-dy*Math.cos(P.rot)]);
- }else tr.push([P.x,P.y]);
+ tr.push(ship?shipRear():[P.x,P.y]);
  if(tr.length>(ship?78:170))tr.shift();
 }
 // Only move the focus when the cube leaves a vertical band wider than
@@ -1013,7 +1096,20 @@ function followHeight(){
  // Keep even a missed landing in view during a long free fall.
  P.view=clamp(P.view,Math.max(0,P.y-6.2),P.y+1);
 }
+// Keep every fixed physics frame, including the approach to a death.
+// Only discard a box once its right edge has scrolled completely past us.
+const boxHistory=[];
 function step(dt=DT){
+ const cube=P.m==='c',r=cube?HALF*sizeOf(P):flightHalf();
+ const y=P.y+(cube?r:0),angle=cube?P.rot+P.tilt:0;
+ const extent=cube?r*(Math.abs(Math.cos(angle))+Math.abs(Math.sin(angle))):r;
+ boxHistory.push({x:P.x,y,r,angle,extent});
+ const left=P.x-PLAYER_X/B;
+ while(boxHistory[0].x+boxHistory[0].extent<left)boxHistory.shift();
+ if(cube){
+  tr.push([P.x,y]);
+  if(tr.length>72)tr.shift();
+ }
  if(buf>0)buf-=DT;
  if(P.m==='c')cubeStep();else flyStep(dt);
  if(dead)return;
@@ -1050,6 +1146,9 @@ function checkpoint(remove){
 function setPractice(enabled){
  practice=enabled;checkpoints=[];tt=0;practiceTools.hidden=!enabled;updateCount();rs();
 }
+function checkpointHelp(){
+ return checkpointKey('KeyZ')+' places a checkpoint. '+checkpointKey('KeyX')+' deletes the last one. Practice runs do not unlock levels.';
+}
 function pauseRun(finished=false){
  st=finished?'practiceEnd':'paused';syncMusic();
  clearControls();tt=0;
@@ -1058,7 +1157,7 @@ function pauseRun(finished=false){
  $('practiceToggle').querySelector('span').textContent=practice?'Normal mode / Restart':'Practice';
  $('resumeRun').querySelector('span').textContent=finished?'Retry practice':'Resume';
  $('practiceHelp').textContent=finished?'No progress awarded. Finish a normal run to clear the level.':
-  'Z places a checkpoint. X deletes the last one. Practice runs don\'t unlock levels.';
+  checkpointHelp();
  pausePanel.hidden=false;practiceTools.inert=true;
  $('resumeRun').focus({preventScroll:true});
 }
@@ -1082,12 +1181,93 @@ $('resumeRun').onclick=()=>{
 $('backMenu').onclick=toMenu;
 $('placePoint').onclick=()=>checkpoint(false);
 $('removePoint').onclick=()=>checkpoint(true);
-const showBoxes=$('showBoxes');
-showBoxes.onclick=()=>{
- showBoxes.setAttribute('aria-pressed',String(showBoxes.getAttribute('aria-pressed')!=='true'));
- cv.focus();
-};
-const JK={Space:1,ArrowUp:1,KeyW:1};
+function restartLevel(){
+ // die() already counted the next attempt during the death freeze.
+ if(!dead)att++;
+ checkpoints=[];updateCount();tt=0;
+ pausePanel.hidden=true;practiceTools.inert=false;st='play';
+ clearControls();reset();cv.focus();
+}
+$('restartRun').onclick=restartLevel;
+
+const settings=$('settings'),bindButtons=[0,1,2].map(i=>$('bind'+i));
+const DEFAULT_KEYS=['Space','ArrowUp','KeyW'],PREFS_KEY='cubedash_controls_v1';
+const boxOptions=['liveBoxes','deathBoxes','boxTrail'];
+const prefs={keys:[...DEFAULT_KEYS],liveBoxes:false,deathBoxes:true,boxTrail:true};
+function bindable(code){
+ if(typeof code!=='string'||code==='KeyR'||code==='KeyM')return false;
+ return /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Right|Left)|Space|Enter|Shift(Left|Right))$/.test(code)
+  || /^Numpad([0-9]|Add|Subtract|Multiply|Divide|Decimal|Enter)$/.test(code)
+  || /^(Comma|Period|Slash|Semicolon|Quote|BracketLeft|BracketRight|Backslash|Minus|Equal|Backquote)$/.test(code);
+}
+try{
+ const saved=JSON.parse(localStorage.getItem(PREFS_KEY));
+ if(Array.isArray(saved?.keys)&&saved.keys.length===3&&saved.keys.every(k=>k===null||bindable(k)))prefs.keys=saved.keys;
+ for(const key of boxOptions)if(typeof saved?.[key]==='boolean')prefs[key]=saved[key];
+}catch{}
+const keyName=code=>code?code.replace(/^(Key|Digit|Arrow)/,'').replace('Numpad','Num ').replace('Shift','Shift '):'Add';
+// Z and X remain usable as click keys. Avoid using an assigned Shift key
+// for their alternate checkpoint shortcuts.
+const checkpointModifier=()=>prefs.keys.includes('ShiftLeft')||prefs.keys.includes('ShiftRight')?'Alt':'Shift';
+const checkpointKey=code=>(prefs.keys.includes(code)?checkpointModifier()+' + ':'')+keyName(code);
+let binding=-1;
+function refreshSettings(message){
+ for(const key of boxOptions)$(key).checked=prefs[key];
+ $('showBoxes').setAttribute('aria-pressed',String(prefs.liveBoxes));
+ $('placePoint').textContent=checkpointKey('KeyZ')+' / Place';
+ $('removePoint').textContent=checkpointKey('KeyX')+' / Delete';
+ bindButtons.forEach((button,i)=>{
+  button.textContent=binding===i?'Press key':keyName(prefs.keys[i]);
+  button.setAttribute('aria-pressed',String(binding===i));
+  button.setAttribute('aria-label','Click key '+(i+1)+', '+button.textContent);
+ });
+ $('bindHelp').textContent=message||(binding<0?
+  'Select a slot, then press a key. Clicks and taps still work.':
+  'Press a new key. Backspace clears this slot. Esc cancels.');
+}
+function savePrefs(){
+ let error='';
+ try{localStorage.setItem(PREFS_KEY,JSON.stringify(prefs))}catch{error='Settings will only last for this session.'}
+ binding=-1;refreshSettings(error);
+ if(st==='paused')$('practiceHelp').textContent=checkpointHelp();
+ if(practice)rs();
+}
+let resumeAfterSettings=false;
+function openSettings(){
+ resumeAfterSettings=st==='play';
+ if(resumeAfterSettings){
+  st='paused';clearControls();syncMusic();
+ }
+ binding=-1;refreshSettings();settings.showModal();
+}
+function closeSettings(){
+ binding=-1;settings.close();
+ if(resumeAfterSettings&&st==='paused')closePause('play');
+ resumeAfterSettings=false;
+}
+settings.oncancel=e=>{e.preventDefault();closeSettings()};
+$('pauseSettings').onclick=openSettings;
+$('settingsDone').onclick=closeSettings;
+$('defaults').onclick=()=>{prefs.keys=[...DEFAULT_KEYS];savePrefs()};
+for(const key of boxOptions)$(key).onchange=()=>{prefs[key]=$(key).checked;savePrefs()};
+$('showBoxes').onclick=()=>{prefs.liveBoxes=!prefs.liveBoxes;savePrefs();cv.focus()};
+bindButtons.forEach((button,i)=>button.onclick=()=>{binding=binding===i?-1:i;refreshSettings()});
+function captureBinding(e){
+ if(binding<0)return;
+ if(e.code==='Tab'){binding=-1;refreshSettings();return}
+ e.preventDefault();
+ if(e.repeat)return;
+ if(e.code==='Escape'){binding=-1;refreshSettings();return}
+ if(e.code==='Backspace'||e.code==='Delete')prefs.keys[binding]=null;
+ else{
+  if(!bindable(e.code)||e.ctrlKey||e.metaKey||e.altKey)return refreshSettings('Choose another key. R restarts and M opens the menu.');
+  const other=prefs.keys.indexOf(e.code);
+  if(other>=0&&other!==binding)return refreshSettings('Already assigned. Press another key or Esc to cancel.');
+  prefs.keys[binding]=e.code;
+ }
+ savePrefs();
+}
+refreshSettings();
 function advance(){if(lv<FINAL)start(lv+1);else toMenu()}
 // Click Between Frames. Event timestamps and animation frames use the same clock.
 const controls=new Set(),changes=[];
@@ -1134,6 +1314,33 @@ const CODE='jaxson is the best person ever';
 function cheat(e){if(e.key.length!=1)return;const k=e.key.toLowerCase();ci=k==CODE[ci]?ci+1:(k==CODE[0]?1:0);
  if(ci==CODE.length){ci=0;prog=20;save();sync();toast='All levels unlocked!';tt=3}}
 addEventListener('keydown',e=>{
+ if(e.code==='Tab'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&!$('ic').classList.contains('on')){
+  e.preventDefault();
+  if(!e.repeat){if(settings.open)closeSettings();else openSettings()}
+  return;
+ }
+ if(settings.open){
+  if(binding<0&&['ArrowDown','ArrowUp'].includes(e.code)){
+   e.preventDefault();
+   const items=[...settings.querySelectorAll('button,input')];
+   const next=items.indexOf(document.activeElement)+(e.code==='ArrowUp'?-1:1);
+   items[(next+items.length)%items.length].focus();
+  }else captureBinding(e);
+  return;
+ }
+ if(e.ctrlKey||e.metaKey)return;
+ const clickKey=prefs.keys.includes(e.code);
+ if(practice&&st==='play'&&(e.code==='KeyZ'||e.code==='KeyX')){
+  const alternate=checkpointModifier()==='Alt'?e.altKey:e.shiftKey;
+  if((!clickKey&&!e.altKey)||(clickKey&&alternate)){
+   e.preventDefault();if(!e.repeat)checkpoint(e.code==='KeyX');
+   return;
+  }
+ }
+ if(e.altKey)return;
+ if(e.code==='KeyR'&&st!=='menu'){
+  e.preventDefault();if(!e.repeat)restartLevel();return;
+ }
  if($('ic').classList.contains('on')){if(e.code=='Escape')icClose();return}
  if(!pausePanel.hidden){
   if(e.repeat){e.preventDefault();return}
@@ -1148,12 +1355,8 @@ addEventListener('keydown',e=>{
   }
   return;
  }
- if(st==='play'&&(e.code==='KeyZ'||e.code==='KeyX')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-  if(!e.repeat)checkpoint(e.code==='KeyX');
-  return;
- }
  cheat(e);if(st!='play'&&e.code=='Space'&&ci>0)return;
- if(JK[e.code]||e.code=='Enter'||e.code.startsWith('Arrow'))e.preventDefault();
+ if(clickKey||e.code==='Space'||e.code==='Enter'||e.code.startsWith('Arrow'))e.preventDefault();
  if(st=='menu'){
   if(e.code=='ArrowRight')sel=Math.min(lastChoice(),sel+1);else if(e.code=='ArrowLeft')sel=Math.max(1,sel-1);
   else if(e.code=='ArrowDown')sel=Math.min(lastChoice(),sel+5);else if(e.code=='ArrowUp')sel=sel===BONUS?FINAL:Math.max(1,sel-5);
@@ -1164,13 +1367,18 @@ addEventListener('keydown',e=>{
   return;
  }
  if(st=='win'){if(e.code=='Space'||e.code=='Enter')advance();return}
- if(JK[e.code]&&!e.repeat)control(e,e.code,true)});
-addEventListener('keyup',e=>{if(JK[e.code])control(e,e.code,false)});
+ if(clickKey&&!e.repeat)control(e,e.code,true)});
+addEventListener('keyup',e=>{if(controls.has(e.code))control(e,e.code,false)});
 addEventListener('blur',clearControls);
 cv.addEventListener('pointerdown',e=>{
  e.preventDefault();cv.focus();cv.setPointerCapture(e.pointerId);
  const b=cv.getBoundingClientRect(),mx=(e.clientX-b.left)*W/b.width,my=(e.clientY-b.top)*H/b.height;
- if(st=='menu'){if(mx>IB[0]&&mx<IB[0]+IB[2]&&my>IB[1]&&my<IB[1]+IB[3])return icOpen();if(window.JXAccount&&mx>AB[0]&&mx<AB[0]+AB[2]&&my>AB[1]&&my<AB[1]+AB[3])return void JXAccount.open();for(let i=1;i<=lastChoice();i++){const c=cell(i);if(mx>c[0]&&mx<c[0]+c[2]&&my>c[1]&&my<c[1]+c[3]){sel=i;start(i)}}}
+ if(st==='menu'){
+  const [x,y,w,h]=SETTINGS_BUTTON;
+  if(mx>=x&&mx<=x+w&&my>=y&&my<=y+h)return openSettings();
+  if(mx>IB[0]&&mx<IB[0]+IB[2]&&my>IB[1]&&my<IB[1]+IB[3])return icOpen();
+  if(window.JXAccount&&mx>AB[0]&&mx<AB[0]+AB[2]&&my>AB[1]&&my<AB[1]+AB[3])return void JXAccount.open();
+  for(let i=1;i<=lastChoice();i++){const c=cell(i);if(mx>c[0]&&mx<c[0]+c[2]&&my>c[1]&&my<c[1]+c[3]){sel=i;start(i)}}}
  else if(st=='win')advance()
  else if(st==='play'&&my<48&&mx>W-130)pauseRun()
  else control(e,e.pointerId,true)});
@@ -1280,7 +1488,9 @@ function menu(){
  cx.fillStyle='#10131c';cx.fillRect(0,0,W,H);
  cx.fillStyle='#fff';cx.font='900 46px GD,"Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText('JUMPING GEOMETRY',W/2,62);
  cx.font='12px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillStyle='#9aa4bd';
- cx.fillText('Space / Up / tap    /    Cube: jump',W/2,90);cx.fillText('Ship: hold for thrust    /    Wave: hold to rise, release to dive',W/2,110);
+ const keys=prefs.keys.filter(Boolean).map(keyName);
+ cx.fillText([...keys,'click','tap'].join(' / ')+'    /    Cube: jump',W/2,90,640);
+ cx.fillText('Ship: hold for thrust    /    Wave: hold to rise, release to dive',W/2,110);
  for(let i=1;i<=FINAL;i++){const [x,y,w,h]=cell(i),ok=i<=prog,hh=(i*47+200)%360;
   cx.fillStyle=ok?`hsl(${hh},55%,32%)`:'#1b2030';cx.fillRect(x,y,w,h);
   cx.lineWidth=i==sel?4:1.5;cx.strokeStyle=i==sel?'#fff':ok?`hsl(${hh},80%,65%)`:'#2c3350';cx.strokeRect(x,y,w,h);
@@ -1300,8 +1510,10 @@ function menu(){
   centred('Unlocks with '+stageName(FINAL),x+w/2,y+46,w-18,16);
  }
  cx.textAlign='center';
- cx.fillStyle='#9aa4bd';cx.font='14px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillText('Arrows to select   /   Space to start   /   Esc to pause',W/2,H-46);
+ cx.fillStyle='#9aa4bd';cx.font='14px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillText('Arrows to select  /  Space to start  /  Esc to pause  /  R to restart  /  Tab for settings',W/2,H-46,W-48);
  cx.strokeStyle='#2c3350';cx.lineWidth=1.5;cx.textAlign='center';
+ cx.fillStyle='#1b2030';cx.fillRect(...SETTINGS_BUTTON);cx.strokeRect(...SETTINGS_BUTTON);
+ cx.fillStyle='#fff';centred('Settings',SETTINGS_BUTTON[0]+62,SETTINGS_BUTTON[1]+14,110,18);
  cx.fillStyle='#1b2030';cx.fillRect(...IB);cx.strokeRect(...IB);
  const tw=Math.min(IB[2]-44,cx.measureText('Icons').width),left=IB[0]+(IB[2]-28-tw)/2;
  cx.save();cx.translate(left+10,IB[1]+15);drawCube(cx,20,'#ff8a5c');cx.restore();
@@ -1414,10 +1626,10 @@ function drawEcho(){
 }
 const shade=(top,bottom,ctx=cx)=>{const g=ctx.createLinearGradient(0,top,0,bottom);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,.12)');return g};
 // White outline, black fading down. (x,y) is the bottom left corner, h the height.
-function spikeArt(x,y,h){
+function spikeArt(x,y,h,angle=0){
  const g=cx.createLinearGradient(0,y-h,0,y);g.addColorStop(0,'#000');g.addColorStop(.6,'#000');g.addColorStop(1,'rgba(0,0,0,.55)');
  cx.fillStyle=g;cx.strokeStyle='#fff';cx.lineWidth=2.5;
- cx.beginPath();cx.moveTo(x+2,y);cx.lineTo(x+B/2,y-h+3);cx.lineTo(x+B-2,y);cx.closePath();cx.fill();cx.stroke();
+ cx.beginPath();cx.moveTo(x+2,y);cx.lineTo(x+B/2+Math.tan(angle)*(h-3),y-h+3);cx.lineTo(x+B-2,y);cx.closePath();cx.fill();cx.stroke();
 }
 // Split across the middle: the top half drops in, the bottom half rises, and they meet.
 const tileLayer=document.createElement('canvas');
@@ -1430,19 +1642,41 @@ function vzip(x,y,paint){
   cx.beginPath();cx.rect(x,dir<0?y:y+B/2,B,B/2);cx.clip();paint();cx.restore();
  }
 }
-// Show the same geometry during practice and after a death.
-// Green = you (spikes and landing), small blue square = the part of the cube that dies on a block,
-// red = kills you, blue = solid.
+function drawBoxHistory(cam,X,Y){
+ cx.save();cx.lineWidth=1;cx.strokeStyle='#3dff6e';cx.globalAlpha=.55;
+ // Stroke all frames together so overlapping edges have equal opacity.
+ cx.beginPath();
+ for(const {x,y,r,angle,extent} of boxHistory){
+  if(x+extent<cam||Y(y+extent)>H||Y(y-extent)<0)continue;
+  const px=X(x),py=Y(y),d=r*B;
+  cx.rect(px-d,py-d,2*d,2*d);
+  if(angle%HP){
+   cx.save();cx.translate(px,py);cx.rotate(angle);cx.rect(-d,-d,2*d,2*d);cx.restore();
+  }
+ }
+ cx.stroke();cx.restore();
+}
+// Live and death overlays use the same geometry as collision detection.
+// Red is the upright cube and its hazards. Dark red marks the rotating
+// pair. Blue is the core for block deaths. Flying modes have one green box.
 function drawHitboxes(cam,X,Y){
  const scale=sizeOf(P);
  cx.save();cx.lineWidth=2;cx.lineJoin='miter';
  const box=(x,y,w,h,color)=>{cx.strokeStyle=color;cx.strokeRect(X(x),Y(y+h),w*B,h*B)};
  const line=(x1,y1,x2,y2,color)=>{cx.strokeStyle=color;cx.beginPath();cx.moveTo(X(x1),Y(y1));cx.lineTo(X(x2),Y(y2));cx.stroke()};
+ const rotatedBox=(x,y,w,h,angle)=>{
+  cx.save();cx.translate(X(x),Y(y));cx.rotate(angle);
+  cx.strokeStyle='#c81736';cx.strokeRect(-w*B/2,-h*B/2,w*B,h*B);cx.restore();
+ };
  const seen=new Set();
  for(let c=Math.max(0,Math.floor(cam));c<cam+W/B+1;c++)for(const o of L.bk[c]||[]){
   if(o.fake||seen.has(o))continue;seen.add(o);
   if(o.t==='b')box(o.x,o.y,o.w,o.h,'#3da5ff');
-  else if(o.t==='s')box(o.x+.5-SPIKE_WIDTH/2,spikeBottom(o),SPIKE_WIDTH,SPIKE_HEIGHT,'#ff3b4f');
+  else if(o.t==='s'){
+   const x=o.angle?spikeCenterX(o):o.x+.5,y=o.angle?spikeCenterY(o):spikeBottom(o)+SPIKE_HEIGHT/2;
+   box(x-SPIKE_WIDTH/2,y-SPIKE_HEIGHT/2,SPIKE_WIDTH,SPIKE_HEIGHT,'#ff3b4f');
+   if(o.angle)rotatedBox(x,y,SPIKE_WIDTH,SPIKE_HEIGHT,o.angle);
+  }
   // Pits are tested against the middle of the cube's bottom edge (the dot).
   else line(o.x+PIT_LIP*scale,0,o.x+o.w-PIT_LIP*scale,0,'#ff3b4f');
  }
@@ -1473,7 +1707,8 @@ function drawHitboxes(cam,X,Y){
  cx.restore();
  if(P.m==='c'){
   const size=sizeOf(P),half=HALF*size,core=CORE*size;
-  box(P.x-half,P.y,size,size,'#3dff6e');
+  rotatedBox(P.x,P.y+half,size,size,P.rot+P.tilt);
+  box(P.x-half,P.y,size,size,'#ff3b4f');
   box(P.x-core,P.y+half-core,2*core,2*core,'#3da5ff');
   cx.fillStyle='#3dff6e';cx.fillRect(X(P.x)-3,Y(P.y)-3,6,6);
  }else{
@@ -1547,6 +1782,22 @@ function obsidian(edge,X,Y,dir){
 }
 
 
+// A short ribbon follows the actual cube centers, separate from debug boxes.
+function drawCubeTrail(X,Y){
+ if(tr.length<2)return;
+ cx.save();cx.fillStyle=DETAIL[icon.detail]||'#fff';cx.globalAlpha=.28;
+ cx.beginPath();
+ for(const side of [1,-1]){
+  for(let n=0;n<tr.length;n++){
+   const i=side===1?n:tr.length-1-n;
+   const [x,y]=tr[i],a=tr[Math.max(0,i-1)],b=tr[Math.min(tr.length-1,i+1)];
+   const dx=b[0]-a[0],dy=b[1]-a[1];
+   const width=side*B*.066*sizeOf(P)*i/72/Math.hypot(dx,dy);
+   cx.lineTo(X(x)+dy*width,Y(y)+dx*width);
+  }
+ }
+ cx.closePath();cx.fill();cx.restore();
+}
 function draw(dt){
  if(st=='menu')return menu();
  GY=lv===BONUS?BONUS_FLOOR+P.view*B:P.floorY;
@@ -1656,7 +1907,7 @@ function draw(dt){
    }
    else if(o.down){
     cx.save();cx.translate(X(o.x),Y(o.y+1));cx.scale(1,-1);spikeArt(0,0,B);cx.restore();
-   }else spikeArt(X(o.x),Y(o.y),B);}}
+   }else spikeArt(X(o.x),Y(o.y),B,o.angle);}}
  cx.globalAlpha=1;
  for(const p of L.pt){
   const x=X(p.x);if(x< -50||x>W+50)continue;
@@ -1689,8 +1940,9 @@ function draw(dt){
  }
  // finish line
  cx.fillStyle='rgba(255,255,255,.8)';cx.fillRect(X(L.end),0,6,GY);
- if(!dead){
-  if(P.m!=='c'){
+ if(!dead||P.m==='c'){
+  if(P.m==='c')drawCubeTrail(X,Y);
+  else{
    const wave=P.m==='w',color=MAIN[icon.main]||(wave?FLIGHT_COLOR:modes[P.m][1]);
    cx.save();cx.lineJoin='round';cx.lineCap='round';cx.beginPath();
    tr.forEach(([x,y],i)=>i?cx.lineTo(X(x),Y(y)):cx.moveTo(X(x),Y(y)));
@@ -1704,6 +1956,8 @@ function draw(dt){
    cx.restore();
   }
  }
+ const showHitboxes=dead?prefs.deathBoxes:prefs.liveBoxes;
+ if(showHitboxes&&prefs.boxTrail)drawBoxHistory(cam,X,Y);
  // Pins sit above the entire trail, but the player stays visible at respawn.
  if(practice){
   for(let i=checkpoints.length-1;i>=0;i--){
@@ -1717,12 +1971,13 @@ function draw(dt){
    cx.fillStyle='#10381e';cx.fillRect(-3,-3,6,6);cx.restore();
   }
  }
- if(!dead){
+ if(!dead||P.m==='c'){
   const size=sizeOf(P);
   cx.save();cx.lineJoin='round';
   if(P.m==='s'){
-   cx.translate(X(P.x),Y(P.y));cx.rotate(P.rot);cx.scale(size,size);
-   cx.translate(-HULL_CENTER*B,shipOffset()*B);drawShip(cx,hold);
+   const [rearX,rearY]=shipRear();
+   cx.translate(X(rearX),Y(rearY));cx.rotate(P.rot);cx.scale(size,size);
+   cx.translate(-HULL_BACK*B,0);drawShip(cx,hold);
   }else if(P.m==='w'){
    cx.translate(X(P.x),Y(P.y));cx.rotate(P.waveAngle);cx.scale(size,size);drawWave(cx);
   }else{
@@ -1733,7 +1988,7 @@ function draw(dt){
  for(let i=pts.length-1;i>=0;i--){const p=pts[i];p.vy-=30*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt;if(p.l<=0){pts.splice(i,1);continue}
   cx.globalAlpha=Math.min(1,p.l*2);cx.fillStyle='#fff';cx.fillRect(X(p.x),Y(p.y),8,8)}
  cx.globalAlpha=1;
- if(dead||(practice&&showBoxes.getAttribute('aria-pressed')==='true'))drawHitboxes(cam,X,Y);
+ if(showHitboxes)drawHitboxes(cam,X,Y);
  // HUD
  if(hell){
   cx.save();cx.font='bold 13px Trebuchet MS, sans-serif';cx.textAlign='left';cx.fillStyle='#ffb296';
