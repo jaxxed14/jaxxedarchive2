@@ -662,7 +662,7 @@ function go(m) {
   remindQueue(fromMatch);
   ['load', 'lobby', 'locker', 'match'].forEach(k => show('s-' + k, k === m));
   document.body.classList.toggle('playing', m === 'match');
-  if (m !== 'lobby') { show('boardM', false); show('profM', false); prof = null; }
+  if (m !== 'lobby') { closeBoard(); show('profM', false); prof = null; }
   if (m === 'match') JXAccount.close();          // an accepted invite must not start a match behind a pop-up
   if (m !== 'lobby') stopSearch();
   if (m === 'lobby') { renderMe(); renderUsers(); renderPend(); }
@@ -718,7 +718,8 @@ function enterGuest() {
 function dropGuest() {
   closeMatch(true);
   guest = false; A = null; me.id = ''; prof = null; pvEq = null; pvAb = null;
-  ['endM', 'profM', 'boardM'].forEach(k => show(k, false));
+  closeBoard();
+  ['endM', 'profM'].forEach(k => show(k, false));
 }
 let unsub = [];
 // loads the account for a signed-in user, creating it the first time
@@ -765,7 +766,8 @@ function leaveAccount() {
   A = null; me.id = ''; invList = []; seenInv = {}; usersData = {};
   document.documentElement.classList.remove('owner');
   boardSent = ''; boardData = null;
-  ['endM', 'profM', 'boardM'].forEach(k => show(k, false)); prof = null;
+  closeBoard();
+  ['endM', 'profM'].forEach(k => show(k, false)); prof = null;
   me.id = '';
   enterGuest();
 }
@@ -829,6 +831,7 @@ async function openProfile(id) {
     const v = (await withTimeout(R('profiles/' + id).once('value'), 12000)).val();
     if (!prof || prof.id !== id) return;
     prof = Object.assign(prof, v || {}, { loading: false, missing: !v || !v.look });
+    if (stopBoard && boardData?.[id]) Object.assign(prof, {lv: boardData[id].lv, xp: boardData[id].xp});
     if (id === me.id) prof = Object.assign(prof, { name: A.name, lv: A.lv, xp: A.xp, wins: A.wins, losses: A.losses, pvp: A.pvp, look: Object.assign(lookOf(A.eq, isOwner()), { weapon: myWeapon() }), ab: myAbility(), missing: false });
   } catch (e) {
     if (!prof || prof.id !== id) return;
@@ -900,16 +903,39 @@ function postScore() {
   boardSent = sig;
   R('board/' + me.id).set(row).catch(() => { boardSent = ''; });
 }
-async function openBoard() {
+let stopBoard = null;
+function closeBoard() {
+  if (stopBoard) stopBoard();
+  stopBoard = null;
   boardData = null;
+  show('boardM', false);
+}
+function openBoard() {
+  closeBoard();
   show('boardM'); renderBoard();
-  try {
-    boardData = (await withTimeout(R('board').once('value'), 12000)).val() || {};
+  const board = R('board');
+  const stop = () => { clearTimeout(timer); board.off('value', changed); };
+  function changed(snapshot) {
+    if (stopBoard !== stop) return;
+    clearTimeout(timer);
+    boardData = snapshot.val() || {};
     renderBoard();
-  } catch (e) {
+    if (prof && boardData[prof.id]) {
+      const row = boardData[prof.id];
+      prof.lv = row.lv; prof.xp = row.xp;
+      renderProfile();
+    }
+  }
+  function failed(e) {
+    if (stopBoard !== stop) return;
+    stop();
+    stopBoard = null;
     $('boardList').innerHTML = '';
     $('boardNote').textContent = guest ? 'Sign up or log in to see the leaderboard.' : /permission_denied/i.test(String((e && e.message) || e)) ? "The leaderboard isn't switched on yet. The site owner needs to publish the new database rules." : friendly(e);
   }
+  const timer = setTimeout(() => failed(new Error('timeout')), 12000);
+  stopBoard = stop;
+  board.on('value', changed, failed);
 }
 function renderBoard() {
   document.querySelectorAll('#boardTabs button').forEach(b => b.classList.toggle('on', b.dataset.b === boardTab));
@@ -1476,6 +1502,15 @@ function cloneThink(c, foe, dt) {
   c.next = .12 + Math.random() * .1;
   inp.left = inp.right = false;
   const reach = W[b.look.weapon].reach, d = Math.abs(foe.x - b.x), toward = foe.x > b.x ? 'right' : 'left';
+  // Pursue opponents on another platform instead of swinging underneath them.
+  if (Math.abs(foe.y-b.y)>84 && d<reach+80 && onGround(b)) {
+    if (foe.y<b.y) { inp.jump=.15; inp[toward]=true; }
+    else {
+      const platform=platsNow().find(p=>Math.abs(p.y-b.y)<1 && b.x>=p.x-6 && b.x<=p.x+p.w+6);
+      inp[platform ? (b.x<platform.x+platform.w/2?'left':'right') : toward]=true;
+    }
+    return;
+  }
   const threat = (foe.act === 'light' || foe.act === 'heavy') && foe.t < foe.dur * .6 && d < W[foe.look.weapon].reach + 40;
   if (threat && Math.random() < .35) { inp.block = true; c.hold = .25; return; }
   if (d > reach + 6) { inp[toward] = true; if (d > 240 && Math.random() < .2) inp.dash = .15; }
@@ -1504,7 +1539,7 @@ function stepClone(g, dt, c) {
 }
 // the Ban Hammer swing. It goes through blocks and dashes: if it connects, the other player is thrown out of the match.
 function checkBan(f, foe) {
-  if (f.act !== 'ban' || f.hitDone || foe.act === 'ko') return null;
+  if (!f.owner || f.ab !== 'ban' || f.act !== 'ban' || f.hitDone || foe.act === 'ko') return null;
   if (f.t < BAN_PH[0] || f.t > BAN_PH[0] + BAN_PH[1]) return null;
   const d = (foe.x - f.x) * f.face;
   if (d < -22 || d > BAN_REACH || Math.abs(f.y - foe.y) > 110) return null;
@@ -1556,14 +1591,13 @@ function stepBolts(g, dt, fighting) {
   }
   return hits;
 }
-// the owner's Ban Hammer finished its swing and the hit reached you: the match closes and you land back on the menu. It is
-// only honored when the player who sent it really is the owner's account (a match is one on one, so that is exactly your
-// opponent). Leaving removes your presence, so the owner's side ends the match as a win for them.
+// Only called after checking the attacker's account. This exits the current match only.
 function bannedByOwner(g) {
   if (G !== g || g.banned) return;
   g.banned = true;
   // no message: the screen shakes, a loud glitchy blast plays, and it is cut off as the whole site's main page loads
-  try { R('matches/' + g.mid + '/presence/' + me.id).remove(); } catch (e) {}
+  if (g.arena) g.edge.stop();
+  else R('matches/' + g.mid + '/presence/' + me.id).remove().catch(()=>{});
   document.body.style.pointerEvents = 'none';
   setInterval(() => { shake = 34; }, 30);
   tone(900, 1.6, 'square', .5, 0); tone(1350, 1.6, 'sawtooth', .35, 0); tone(110, 1.6, 'sawtooth', .5, 0, 40);
@@ -1908,7 +1942,6 @@ function startArena(arena,cards,edge,mid) {
   newMatch({arena,mid,edge,online:!!edge,fighters,mine,foe,shadows:[],results:{},
     scores:Array(arena==='ffa'?4:2).fill(0),sendT:0});
   const g=G;
-  if (mine.ab==='ban') { mine.ab='none'; setAbBtn(); }
   const teammate=fighters.find(f=>f!==mine && f.team===mine.team);
   g.description=modes[arena]+' · '+(teammate ? (mine.team?'Blue':'Red')+' team with '+teammate.name+' · No friendly fire'
     : arena==='ffa'?'Last fighter standing':'Against '+foe.name);
@@ -2032,6 +2065,15 @@ function arenaImpact(from,to,h) {
     G.edge.send({t:'hit',n:G.round,from:from.slot,to:to.slot,h});
     return;
   }
+  if (h.kind==='ban') {
+    if (!from.owner || from.ab!=='ban' || to.shadow) return;
+    if (to===G.mine && G.online) return bannedByOwner(G);
+    if (!to.bot) return;
+    spark(to,'heavy'); shake=20; sfx.heavy();
+    to.hp=0; setAct(to,'ko'); to.vy=-330; to.y=Math.min(to.y,FLOOR-1);
+    G.sendT=0;
+    return;
+  }
   if (h.kind==='wet') { soak(to); return; }
   if (h.kind==='blackout') {
     if (now()<to.immuneUntil) return;
@@ -2085,6 +2127,7 @@ function readArenaState(g,v,at) {
     sfx.land(f.hp-hp>=12);
   }
   f.face=face;
+  if (act==='ban' && f.seq!==seq) f.banSnd=false;
   if (shot>f.shot) {
     bolts.push({x:f.x+face*34,y:f.y-66,dir:face,by:f,life:1.3});
     f.shotT=.4;
@@ -2115,12 +2158,9 @@ function updateArena(g,dt) {
   if (g.phase!=='fight') return;
   g.left=Math.max(0,(g.endAt-now())/1000);
   blind=Math.max(0,blind-dt);
-  if (!g.autoClone && g.pt>.35) {
+  if (!g.autoClone && now()>=g.at+350) {
     g.autoClone=true;
-    for (const f of g.fighters) if (alive(f) && f.ab==='clone' && !f.cloneUsed) {
-      f.cloneUsed=true;
-      spawnClone(g,f,f===g.mine);
-    }
+    for (const f of g.cloneCasters) if (alive(f)) spawnClone(g,f,f===g.mine);
   }
   for (const c of g.shadows) {
     if (!alive(c.owner)) c.f.hp=0;
@@ -2152,7 +2192,19 @@ function updateArena(g,dt) {
     stepFighter(f,foe,input,dt);
   }
   for (const f of actors) {
-    if (!f.local || !alive(f) || f.hitDone || !['light','heavy'].includes(f.act)) continue;
+    if (!alive(f)) continue;
+    if (f.act==='ban' && f.owner && f.ab==='ban') {
+      if (!f.banSnd && f.t>=BAN_PH[0]) { f.banSnd=true; sfx.ban(); }
+      if (f.local && !f.hitDone) {
+        for (const enemy of targets(g,f,false)) {
+          if (!checkBan(f,enemy)) continue;
+          arenaImpact(f,enemy,{kind:'ban'});
+          break;
+        }
+      }
+      continue;
+    }
+    if (!f.local || f.hitDone || !['light','heavy'].includes(f.act)) continue;
     const slam=f.act==='heavy' && f.look.weapon==='hammer' && !f.surgeStrike;
     let landed=false;
     for (const other of targets(g,f)) {
@@ -2220,7 +2272,7 @@ async function enterMatch(mid) {
       f.shield = sd;
       const bk = v.bk | 0;            // a new Blink: puff of ink where they were, then snap to where they landed
       if (f.netBk === undefined) f.netBk = bk;
-      else if (bk > f.netBk) { f.netBk = bk; if (f.ab === 'wet') { f.abCd = WET_CD; if (g.phase === 'fight') { soak(g.mine); sfx.wet(); } } else if (f.ab === 'blackout') { f.abCd = BLACK_CD; if (g.phase === 'fight') { blind = BLACK_TIME; sfx.blackout(); } } else if (f.ab === 'poison') { f.abCd = POISON_CD; if (g.phase === 'fight') throwFlask(f, false); } else if (f.ab === 'clone') { f.cloneUsed = true; f.abCd = CLONE_CD; if (g.phase === 'fight') spawnClone(g, f, false); } else { f.abCd = BLINK_CD; blinkFx(f.x, f.y); f.x = clamp(v.x, 34, WW - 34); blinkFx(f.x, f.y); sfx.blink(); } }
+      else if (bk > f.netBk) { f.netBk = bk; if (f.ab === 'wet') { f.abCd = WET_CD; if (g.phase === 'fight') { soak(g.mine); sfx.wet(); } } else if (f.ab === 'blackout') { f.abCd = BLACK_CD; if (g.phase === 'fight') { blind = BLACK_TIME; sfx.blackout(); } } else if (f.ab === 'poison') { f.abCd = POISON_CD; if (g.phase === 'fight') throwFlask(f, false); } else if (f.ab === 'clone') { f.abCd = CLONE_CD; } else { f.abCd = BLINK_CD; blinkFx(f.x, f.y); f.x = clamp(v.x, 34, WW - 34); blinkFx(f.x, f.y); sfx.blink(); } }
       f.net = { x: v.x, y: v.y, vx: v.vx, vy: v.vy, age: at ? clamp((now()-at)/1000,0,.09) : 0 };
     }
     const seenHits=new Set();
@@ -2318,7 +2370,12 @@ function beginRound(n, at) {
   resetFighter(G.mine); resetFighter(G.foe); G.foe.netN = -1; G.mine.seq = 0; G.banWait = false; G.hitMe = null;
   presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; bolts = [];
   if (G.botInp) G.botInp = noPress();
-  if (G.arena) arenaReset(G);
+  if (G.arena) {
+    arenaReset(G);
+    // The server consumes the use when the loadout locks, even if the tab is hidden.
+    G.cloneCasters=G.fighters.filter(f=>alive(f) && f.ab==='clone' && canClone(f.uid) && !f.cloneUsed);
+    for (const f of G.cloneCasters) f.cloneUsed=true;
+  }
 }
 function maybeFight(g) {
   if (g.phase === 'count' && now() >= g.at) { g.phase = 'fight'; g.endAt = g.at + ROUND_S * 1000; g.pt = 0; sfx.bell(); }
@@ -2336,7 +2393,7 @@ function maybeStart() {
 // Only things you own show up. Online, each pick goes to matches/<id>/loadout/<round>/<uid> so the other player sees your
 // weapon, and either player may write start/<round> (first write wins) once both are ready.
 const pickWeapons = () => Object.keys(W).filter(id => owns(A, 'weapon', id));
-const pickAbils = () => Object.keys(ABIL).filter(id => !(G?.arena && id==='ban') && haveAb(id) && !(id === 'clone' && G && G.mine.cloneUsed));
+const pickAbils = () => Object.keys(ABIL).filter(id => haveAb(id) && !(id === 'clone' && G && G.mine.cloneUsed));
 function openPick(g, n, full) {
   const t = Date.now(), forced = n > 1 && g.mine.cloneUsed && g.mine.ab === 'clone';
   if (forced) full = true;
@@ -2889,6 +2946,12 @@ function update(dt) {
   const fighting = g.phase === 'fight';
   // an equipped Shadow Clone starts itself a moment after FIGHT! (so the other screen is fighting too and sees it)
   if (fighting && g.pt > .4 && !g.autoClone) { g.autoClone = true; if (g.mine.ab === 'clone' && !g.mine.cloneUsed) { cloneAuto = true; useAbility(g.mine, g.foe); cloneAuto = false; sendState(true); } }
+  // A late first state can already contain the spawn counter. Use the confirmed
+  // ability and round time so a missed counter change cannot hide the enemy clone.
+  if (fighting && g.online && g.pt>.4 && f.ab==='clone' && !f.cloneUsed) {
+    f.cloneUsed=true;
+    spawnClone(g,f,false);
+  }
   const inp = fighting ? Object.assign(presses, held) : noPress();
   stepFighter(m, f, inp, dt);
   if (g.online) {
@@ -3954,7 +4017,7 @@ $('lkBack').addEventListener('click', () => go('lobby'));
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; pvEq = null; pvAb = null; renderShop(); } });
 $('shop').addEventListener('click', shopClick);
 $('boardB').addEventListener('click', openBoard);
-$('boardX').addEventListener('click', () => show('boardM', false));
+$('boardX').addEventListener('click', closeBoard);
 $('boardTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { boardTab = b.dataset.b; if (boardData) renderBoard(); else document.querySelectorAll('#boardTabs button').forEach(x => x.classList.toggle('on', x === b)); } });
 $('search').addEventListener('input', renderUsers);
 $('ulist').addEventListener('click', e => {
@@ -3967,7 +4030,7 @@ $('hello').addEventListener('click', () => openProfile(me.id));
 $('mePv').addEventListener('click', () => openProfile(me.id));
 $('pfX').addEventListener('click', () => { show('profM', false); prof = null; });
 $('profM').addEventListener('click', e => { if (e.target === $('profM')) { show('profM', false); prof = null; } });
-$('pfInv').addEventListener('click', () => { const id = prof && prof.id; show('profM', false); show('boardM', false); prof = null; if (id) sendInvite(id); });
+$('pfInv').addEventListener('click', () => { const id = prof && prof.id; show('profM', false); closeBoard(); prof = null; if (id) sendInvite(id); });
 $('pendX').addEventListener('click', stopOut);
 $('invBox').addEventListener('click', e => {
   const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');

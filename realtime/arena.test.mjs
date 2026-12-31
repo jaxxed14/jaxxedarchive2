@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ArenaQueue, ArenaMatch} from './arena.mjs';
-import {roundWinner, scoreRound, leader} from '../ink-riot/arena.mjs';
+import {roundWinner, scoreRound, leader, OWNER_UID} from '../ink-riot/arena.mjs';
 
 function players(n) {
   return Array.from({length:n},(_,i)=>({
@@ -94,4 +94,54 @@ test('team health, last fighter, timeout ties, and first to three',()=>{
   const scores=[2,2,2,2];
   assert.ok(scoreRound(scores,2,9));
   assert.equal(leader(scores),2);
+});
+
+test('only the equipped owner can land one Ban Hammer hit on an enemy', t=>{
+  const team=players(4);
+  const [owner,enemy,ally,other]=team;
+  owner.uid=OWNER_UID;
+  const m=new ArenaMatch(team,'teams');
+  t.after(()=>clearTimeout(m.timer));
+  m.receive(owner,{...loadout,ab:'ban'});
+  for (const p of [enemy,ally,other]) m.receive(p,loadout);
+  assert.equal(m.cards[0].ab,'ban');
+  m.at=Date.now();
+  const hit={t:'hit',n:1,from:0,to:1,h:{kind:'ban'}};
+  m.receive(owner,{...hit,to:2});
+  m.receive(ally,{...hit,from:2});
+  assert.equal(ally.ws.sent.at(-1).t,'begin');
+  assert.equal(enemy.ws.sent.at(-1).t,'begin');
+  const row=state(0,100);
+  row[6]='ban';
+  m.receive(owner,{t:'state',n:1,rows:[row]});
+  assert.equal(enemy.ws.sent.at(-1).rows[0][6],'ban');
+  m.receive(owner,hit);
+  assert.deepEqual(enemy.ws.sent.at(-1),hit);
+  m.receive(owner,{...hit,to:3});
+  assert.equal(other.ws.sent.at(-1).t,'state');
+});
+
+test('Shadow Clone can fight, be hit and only be selected once per match',t=>{
+  const team=players(2);
+  const [owner,opponent]=team;
+  owner.uid=OWNER_UID;
+  const m=new ArenaMatch(team,'duel');
+  t.after(()=>clearTimeout(m.timer));
+  m.receive(owner,{...loadout,ab:'clone'});
+  m.receive(opponent,loadout);
+  m.at=Date.now();
+  assert.equal(m.cards[0].ab,'clone');
+  m.receive(owner,{t:'state',n:1,rows:[state(0,100),state(4,30)]});
+  assert.equal(opponent.ws.sent.at(-1).rows[1][8],30);
+  const hit={t:'hit',n:1,from:4,to:1,h:{kind:'clone',dmg:4.2,kb:1,dir:1,heavy:false}};
+  m.receive(owner,hit);
+  assert.deepEqual(opponent.ws.sent.at(-1),hit);
+  m.receive(opponent,{...hit,from:1,to:4,h:{...hit.h,kind:'melee'}});
+  assert.equal(owner.ws.sent.at(-1).to,4);
+  m.n=2;
+  m.pick();
+  m.receive(owner,{...loadout,n:2,ab:'clone'});
+  assert.equal(m.loads[0].ab,'none');
+  m.receive(owner,{...loadout,n:2,ab:'ban'});
+  assert.equal(m.loads[0].ab,'ban');
 });

@@ -3061,6 +3061,38 @@
     setInterval(()=>{
       if (owner && !document.hidden && !$("acctList").contains(document.activeElement) && !reasonDrafts.size) loadAccounts();
     }, 90000);
+    // Offline players cannot republish their score. Refresh the public copies
+    // even on an unchanged Save, so older out-of-sync entries can be repaired.
+    async function saveInkStats(id, original, coins, level) {
+      if (!owner) throw Error("Owner required");
+      const account = "inkriot/accounts/" + id;
+      const data = {};
+      if (coins !== original.coins) data.coins = coins;
+      const minXp = lv => 25 * (lv - 1) * (lv + 2);
+      if (level !== original.lv || original.xp < minXp(level) ||
+          (level < 99 && original.xp >= minXp(level + 1))) {
+        data.lv = level;
+        data.xp = minXp(level);
+      }
+      if (Object.keys(data).length) await update(ref(db, account), data);
+      if (bans[id]) return "Account saved. Banned players stay off the leaderboard.";
+      const current = await read(account);
+      if (!current) throw Error("Account no longer exists");
+      const {name, lv, xp, pvp = 0, wins = 0, losses = 0} = current;
+      const profile = "inkriot/profiles/" + id;
+      const results = await Promise.allSettled([
+        withTimeout(set(ref(db, "inkriot/board/" + id), {name, lv, xp, beaten:pvp, played:wins+losses}), 10000),
+        read(profile).then(row => {
+          if (row && (row.lv !== lv || row.xp !== xp))
+            return withTimeout(update(ref(db, profile), {lv, xp}), 10000);
+        })
+      ]);
+      const failed = ["leaderboard", "profile"].filter((_, i) => results[i].status === "rejected");
+      if (!failed.length) return "Saved. Ink Riot leaderboard updated.";
+      const denied = results.some(r => r.status === "rejected" && isDenied(r.reason));
+      return "Account saved. " + (denied ? "Firebase denied the " : "Couldn’t refresh the ") +
+        failed.join(" and ") + (denied ? " update. Check owner write permissions." : ". Try Save again.");
+    }
     function accountDetails(a) {
       const box = el("div", "more");
       box.append(el("div", "hint", "Account id: " + a.id));
@@ -3154,12 +3186,18 @@
           return () => Math.min(max, Math.max(min, Math.round(Number(i.value) || 0)));
         };
         const coins = num("Coins", v.coins, 0, 1000000), level = num("Level", v.lv, 1, 99);
-        stats.append(actionButton("Save", false, () => act("Saved. It shows the next time they open Ink Riot.", async () => {
-          const data = { coins: coins() };
-          const lv = level();
-          if (lv !== v.lv) { data.lv = lv; data.xp = 25 * (lv - 1) * (lv + 2); }
-          await update(ref(db, "inkriot/accounts/" + a.id), data);
-        })));
+        const save = actionButton("Save", false, async () => {
+          save.disabled = true;
+          acctNote("Saving Ink Riot stats…");
+          try {
+            const message = await saveInkStats(a.id, v, coins(), level());
+            renderAccounts();
+            acctNote(message);
+          } catch (e) {
+            acctNote(isDenied(e) ? "Firebase refused the account change." : "Couldn't confirm the save. Refresh and try again.");
+          } finally { save.disabled = false; }
+        });
+        stats.append(save);
       }).catch(() => { stats.textContent = "Couldn't read their stats."; });
       return box;
     }

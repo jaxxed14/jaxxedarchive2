@@ -1,5 +1,5 @@
 import {ArenaQueue} from './arena.mjs';
-import {canClone} from '../ink-riot/arena.mjs';
+import {OWNER_UID} from '../ink-riot/arena.mjs';
 import {allowed,accountFor} from '../moderation/access.mjs';
 import {duel} from './duel.mjs';
 const db='https://jaxxedarchive-default-rtdb.firebaseio.com/';
@@ -68,7 +68,7 @@ export class Room {
         if(!a?.name || ban)return null;
         // Only public appearance and training leave the worker.
         const {name,lv,eq,train}=a;
-        return {uid:user.uid,owned:a.owned||{},clone:canClone(user.uid),
+        return {uid:user.uid,owned:a.owned||{},
           card:{name,lv,look:{...eq,weapon:'fists'},train}};
       });
       return new Response(null,{status:101,webSocket:client});
@@ -150,7 +150,7 @@ export class Room {
       if(p.t==='state'){
         if(!['x','y','vx','vy','hp','n','f'].every(k=>Number.isFinite(v[k])&&Math.abs(v[k])<1e6)||typeof v.a!=='string'||!Number.isFinite(p.at))throw Error();
       }else if(p.t==='hit'){
-        if(!/^[\w-]{20}$/.test(p.id)||!(v.dmg>0&&v.dmg<=33&&v.kb>0&&v.kb<=1.7)||![v.dmg,v.kb,v.dir].every(Number.isFinite)||Math.abs(v.dir)!==1||v.heavy==null||(v.ban&&a.uid!=='NuyMrQIZfeMc0x1mk3eY8CwZsHa2'))throw Error();
+        if(!/^[\w-]{20}$/.test(p.id)||!(v.dmg>0&&v.dmg<=33&&v.kb>0&&v.kb<=1.7)||![v.dmg,v.kb,v.dir].every(Number.isFinite)||Math.abs(v.dir)!==1||v.heavy==null||(v.ban&&a.uid!==OWNER_UID))throw Error();
       }else throw Error();
       for(const peer of this.peers(ws))if(peer.deserializeAttachment().uid===a.other)peer.send(raw);
     }catch{ws.close(1008,'Invalid session')}

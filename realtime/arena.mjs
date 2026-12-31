@@ -1,8 +1,8 @@
-import {botCard, teamOf, leader, roundWinner, scoreRound} from '../ink-riot/arena.mjs';
+import {OWNER_UID, canClone, botCard, teamOf, leader, roundWinner, scoreRound} from '../ink-riot/arena.mjs';
 
 const weapons = ['fists','bat','nunchucks','daggers','katana','spear','hammer','watergun'];
-const abilities = ['none','heal','shield','blink','crossbow','poison','blackout','wet','clone'];
-const actions = ['idle','jump','run','block','dash','light','heavy','heal','hurt','ko'];
+const abilities = ['none','heal','shield','blink','crossbow','poison','blackout','wet','clone','ban'];
+const actions = ['idle','jump','run','block','dash','light','heavy','heal','hurt','ko','ban'];
 const send = (p, data) => {
   if (p.ws.readyState === 1) p.ws.send(JSON.stringify(data));
 };
@@ -141,7 +141,8 @@ export class ArenaMatch {
       const {w,ab,ok}=msg;
       if (this.loads[p.slot].ok || !weapons.includes(w) || !abilities.includes(ab) ||
           (w!=='fists' && !p.owned['weapon_'+w]) ||
-          (ab==='clone' ? (!p.clone || p.used) : ab!=='none' && !p.owned['ability_'+ab])) return;
+          (ab==='ban' ? p.uid!==OWNER_UID :
+           ab==='clone' ? (!canClone(p.uid) || p.used) : ab!=='none' && !p.owned['ability_'+ab])) return;
       const taken=ab==='clone' && this.loads.some((l,i)=>i!==p.slot && l.ok &&
         l.ab==='clone' && teamOf(this.mode,i)===teamOf(this.mode,p.slot));
       this.loads[p.slot]={w,ab:taken?'none':ab,ok:ok===true};
@@ -152,9 +153,10 @@ export class ArenaMatch {
     if (this.phase!=='fight') return;
     const card=i=>Number.isInteger(i)&&i>=0&&i<8&&this.cards[i%4];
     const controls=i=>card(i)?.driver===p.slot && (i<4 || card(i).ab==='clone');
+    const hammer=i=>i===p.slot && p.uid===OWNER_UID && card(i).ab==='ban';
     if (msg.t==='state') {
       if (!Array.isArray(msg.rows) || msg.rows.length>4) return;
-      if (!msg.rows.every(v=>validState(v) && controls(v[0]))) return;
+      if (!msg.rows.every(v=>validState(v) && controls(v[0]) && (v[6]!=='ban' || hammer(v[0])))) return;
       for (const v of msg.rows) {
         const i=v[0];
         if (i>=4 || !this.health[i]) continue;
@@ -167,6 +169,14 @@ export class ArenaMatch {
       const {from,to,h}=msg;
       if (!controls(from) || !card(to) || !this.health[from%4] || !this.health[to%4] ||
           teamOf(this.mode,from%4)===teamOf(this.mode,to%4)) return;
+      if (h.kind==='ban') {
+        if (!hammer(from) || to>=4 || Date.now()<p.nextHammer) return;
+        p.nextHammer=Date.now()+1400;
+        const target=this.players[card(to).driver];
+        if (target!==p) send(target,{t:'hit',n:this.n,from,to,h:{kind:'ban'}});
+        return;
+      }
+      if ((from>=4)!==(h.kind==='clone') || (to>=4 && card(to).ab!=='clone')) return;
       if (!['wet','blackout','melee','water','bolt','poison','surge','clone'].includes(h.kind)) return;
       if (['wet','blackout'].includes(h.kind)) {
         if (card(from).ab!==h.kind || from>=4) return;

@@ -61,6 +61,7 @@
         "Jaxxed AI: AI chatbot with account-based conversation history."
       ],
       changed: [
+        "Ink Riot now updates the leaderboard while it’s open. Shadow Clones can chase opponents across platforms.",
         "Chess, Checkers, Duel Wordle and Ink Riot now use Cloudflare for live play.",
         "Notifications and polls: smoother entrances, exits and results.",
         "Jaxxed AI: Answers now show up by themselves, and the chat tells you when a reply may take a long time. Replies can now include working buttons and other interactive bits, and their text always stays readable.",
