@@ -1632,13 +1632,40 @@
       if (flashBlocked() || Date.now() - asked > FLASH_LATE_MS) { dbg("last flash", "skipped"); return; }
       flashShow(img);
     }
-    img.onload = function () {
+    function afterGap(fn) {
       if (mine !== flashRun) return;
       var wait = FLASH_GAP_MS - (Date.now() - flashShownAt);
-      if (wait > 0) flashTimer = setTimeout(show, wait);
-      else show();
-    };
-    img.src = assetUrl("../flashes/" + encodeURIComponent(name));
+      if (wait > 0) flashTimer = setTimeout(fn, wait);
+      else fn();
+    }
+    img.onload = function () { afterGap(show); };
+    var url = assetUrl("../flashes/" + encodeURIComponent(name));
+    if (!/\.gif$/i.test(name)) { img.src = url; return; }
+
+    // Reuse cached bytes, but give each press its own animation timeline.
+    // A thumbnail or a previous flash may still be playing the same GIF.
+    function freshUrl() {
+      if (mine === flashRun) img.src = url + "?flash=" + (token || asked);
+    }
+    fetch(url).then(function (response) {
+      if (!response.ok) throw Error("GIF unavailable");
+      return response.blob();
+    }).then(function (blob) {
+      afterGap(function () {
+        if (mine !== flashRun || flashBlocked()) return;
+        if (!URL.createObjectURL) { freshUrl(); return; }
+        var src = URL.createObjectURL(blob);
+        var loaded = img.onload, failed = img.onerror;
+        img.onload = function () { URL.revokeObjectURL(src); loaded(); };
+        img.onerror = function () {
+          URL.revokeObjectURL(src);
+          img.onload = loaded;
+          img.onerror = failed;
+          freshUrl();
+        };
+        img.src = src;
+      });
+    }).catch(freshUrl);
   }
 
   function flashShow(img) {
