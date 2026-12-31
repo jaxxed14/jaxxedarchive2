@@ -369,9 +369,11 @@
   .catalog { padding-top: 20px; }
   /* ── jaxxed's pick: the game the admin panel chose. An ordinary card that always comes first, outlined in purple ── */
   .catalog .card.picked { order: -1000 !important; box-shadow: 0 0 0 2px #a678ff, 0 0 18px rgba(166, 120, 255, .4); }
-  .pick-tag { position: absolute; top: 8px; left: 8px; z-index: 6; padding: 4px 9px; border-radius: 999px; background: #7c4ddb; color: #fff;
-    font-size: .72rem; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none; }
-  @media (max-width: 560px) { .pick-tag { top: 6px; left: 6px; padding: 3px 7px; font-size: .62rem; } }
+  .pick-tag { position: absolute; top: 8px; left: 8px; z-index: 6; padding: 4px 9px; border-radius: 12px; background: #7c4ddb; color: #fff;
+    font-size: .72rem; font-weight: 600; line-height: 1.2; pointer-events: none;
+    max-width: calc(100% - 56px); white-space: pre-line; overflow-wrap: anywhere; overflow: hidden;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  @media (max-width: 560px) { .pick-tag { top: 6px; left: 6px; padding: 3px 7px; font-size: .62rem; max-width: calc(100% - 46px); } }
 
 </style>
 </head>
@@ -1661,7 +1663,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 });
 </script>
 
-<!-- jaxxed's pick: the admin panel saves the game's folder name at pick/public = {id, text} in the database.
+<!-- jaxxed's pick: pick/public.text holds the folder name followed by optional badge text.
      The last answer is remembered so the pick shows straight away, then it is checked again every 30 seconds. -->
 <script>
 (() => {
@@ -1672,11 +1674,13 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
   const idOf = (c) => c.getAttribute('href').split('?')[0].replace(/^(\.\.\/)+|\/+$/g, '');
   const tag = document.createElement('span');
   tag.className = 'pick-tag';
-  tag.textContent = "jaxxed's pick";
+  tag.dir = 'auto';
   let pick = '';
   try { pick = localStorage.getItem(KEY) || ''; } catch (e) {}
   function show() {
-    const card = cards.find((c) => idOf(c) === pick);
+    const [folder, ...lines] = pick.split('\n');
+    tag.textContent = lines.join('\n').trim() || "jaxxed's pick";
+    const card = cards.find((c) => idOf(c) === folder);
     cards.forEach((c) => c.classList.toggle('picked', c === card));
     if (card) card.querySelector('.card-media').appendChild(tag);
     else tag.remove();
@@ -1735,7 +1739,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
-<script src="../shared/changelog.js?v=20261231rng"></script>
+<script src="../shared/changelog.js?v=20261231ink"></script>
 
 <!-- One button, bottom left, that opens into Account, What's new, Settings and Info. The last three are the same
      buttons as before, moved inside it (Holding that button also pops out a hidden one for the admin page. -->

@@ -50,6 +50,7 @@
       date: "2026-12-31",
       note: "MERRY CHRISTMAS! ENJOY THE NEW GAMES",
       added: [
+        "Ink Riot: Random matchmaking, 2v2 and free-for-all. Practice both new modes with three Sketchbots.",
         "Hangman: Live multiplayer rounds, custom words, and fewest misses wins.",
         "Please Hold!: Survive 12 calls, a moving keypad, an interactive pigeon, shuffled hold music, and an improved layout.",
         "Checkers: Online multiplayer, friend invites, and three computer difficulties.",

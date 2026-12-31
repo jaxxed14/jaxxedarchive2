@@ -1,3 +1,5 @@
+import {ArenaQueue} from './arena.mjs';
+import {canClone} from '../ink-riot/arena.mjs';
 import {allowed,accountFor} from '../moderation/access.mjs';
 import {duel} from './duel.mjs';
 const db='https://jaxxedarchive-default-rtdb.firebaseio.com/';
@@ -19,7 +21,7 @@ export default {
       const res=await env.ROOMS.get(env.ROOMS.idFromName('/live/site')).fetch(req);
       return new Response(null,{status:res.status,headers});
     }
-    if(!/^\/live\/(site|duel\/(?:chess|checkers|wordle)\/[\w-]{20}|fight\/[\w-]{1,96})$/.test(path)||req.headers.get('Upgrade')!=='websocket') return reply(404);
+    if(!/^\/live\/(site|arena|duel\/(?:chess|checkers|wordle)\/[\w-]{20}|fight\/[\w-]{1,96})$/.test(path)||req.headers.get('Upgrade')!=='websocket') return reply(404);
     return env.ROOMS.get(env.ROOMS.idFromName(path)).fetch(req);
   }
 };
@@ -53,6 +55,24 @@ export class Room {
     }
     const [client,server]=Object.values(new WebSocketPair());
     const path=new URL(req.url).pathname, site=path==='/live/site';
+    if(path==='/live/arena'){
+      this.queue ||= new ArenaQueue();
+      this.queue.connect(server,async token=>{
+        const user=await accountFor('Bearer '+token);
+        if(!user)return null;
+        const [a,ban]=await Promise.all(['inkriot/accounts/'+user.uid,'bans/'+user.uid].map(async path=>{
+          const r=await rest(path,token);
+          if(!r.ok)throw Error();
+          return r.json();
+        }));
+        if(!a?.name || ban)return null;
+        // Only public appearance and training leave the worker.
+        const {name,lv,eq,train}=a;
+        return {uid:user.uid,owned:a.owned||{},clone:canClone(user.uid),
+          card:{name,lv,look:{...eq,weapon:'fists'},train}};
+      });
+      return new Response(null,{status:101,webSocket:client});
+    }
     if(path.startsWith('/live/duel/')){
       const [game,match]=path.split('/').slice(-2);
       this.ctx.acceptWebSocket(server,['duel']);

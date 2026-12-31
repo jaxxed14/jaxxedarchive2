@@ -64,6 +64,14 @@ form{display:contents}.seg{display:flex;gap:6px}.seg .btn{flex:1}.seg .btn.on{ba
 .un{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{font-size:11px;color:var(--mu);border:1px solid var(--line);border-radius:8px;padding:2px 6px}
 #pend{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;padding:8px 12px;border-radius:12px;border:1px dashed var(--ac)}
+.playGroup{display:grid;gap:8px}
+.playGroup h3{margin:0;color:var(--tx)}
+.playGroup p{text-align:center}
+#botModes .btn{white-space:nowrap;padding:10px 4px}
+#queueHint{display:flex;align-items:center;gap:7px;font-size:14px;border-left:3px solid var(--gold);background:#ffd45e12;padding:10px;border-radius:8px;line-height:1.35}
+#queueHint span{flex:1}
+#pkMode{color:var(--gold);font-weight:700}
+#pick.mini #pkMode{display:none}
 /* locker */
 #lockTop{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 #lkPv{width:200px;height:190px;background:var(--paper);border-radius:12px}
@@ -191,11 +199,27 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
         <h2 id="hello"></h2><div class="xp"><i id="xpBar"></i></div>
         <div class="small muted" id="xpTx"></div><div class="small" id="recTx"></div></div></div>
       <p class="small hidden" id="guestTx">Playing as a guest: nothing is saved once you leave.</p>
-      <button id="findB" class="btn p big">Find a match</button>
-      <button id="botGo" class="btn p big">Fight the Sketchbot</button>
-      <p class="muted small" id="botTx"></p>
-      <button id="lockerB" class="btn big">Shop</button>
-      <button id="boardB" class="btn big">Leaderboard</button>
+      <div class="playGroup">
+        <button id="findB" class="btn p big">Random match</button>
+        <p class="muted small" id="queueTx" aria-live="polite">Online · 1v1, 2v2 or free-for-all · Sketchbots fill open spots</p>
+        <div id="queueHint" class="hidden" role="status">
+          <span>Friends busy? Try matchmaking. Two players are enough to start.</span>
+          <button id="joinHint" class="btn sm p">Join</button>
+          <button id="hideHint" class="btn sm" aria-label="Dismiss matchmaking reminder">×</button>
+        </div>
+      </div>
+      <div class="playGroup">
+        <h3>Practice with Sketchbots</h3>
+        <div class="seg" id="botModes" role="group" aria-label="Sketchbot mode">
+          <button class="btn sm on" data-mode="duel" aria-pressed="true">1v1</button>
+          <button class="btn sm" data-mode="teams" aria-pressed="false">2v2</button>
+          <button class="btn sm" data-mode="ffa" aria-pressed="false">Free-for-all</button>
+        </div>
+        <button id="botGo" class="btn big">Fight the Sketchbot</button>
+        <p class="muted small" id="botTx"></p>
+      </div>
+      <div class="seg"><button id="lockerB" class="btn">Shop</button>
+      <button id="boardB" class="btn">Leaderboard</button></div>
       <p class="muted small">Move <b>A / D</b> &middot; Jump <b>W</b> &middot; Block <b>S</b> &middot; Hit <b>J</b> &middot; Heavy <b>K</b> (breaks blocks) &middot; Dash <b>L</b> &middot; Ability <b>E</b> (buy one in the Shop)</p>
       <p class="muted small"><b>Combos</b> · Ink Rush (J → K → J) launches your rival. Page Break (K → J → K) sends them flying. Alternate Hit and Heavy within 1.25s. Hold forward to step in. Land in the gold zone for extra damage. Repeats deal 25% less.</p>
       <p class="muted small"><b>Ink Surge</b> · Tap Hit → Block → Hit → Heavy (J → S → J → K). Keep each gap under half a second. No incoming attack needed. 4s cooldown.</p>
@@ -230,6 +254,7 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
           <button class="btn p" id="pkChange">Change loadout (Q)</button>
         </div>
         <div id="pkFull">
+          <div id="pkMode" class="small hidden"></div>
           <div class="pkLbl">Weapon</div><div class="pkRow" id="pkW"></div>
           <div class="pkLbl">Ability</div><div class="pkRow" id="pkA"></div>
         </div>
@@ -272,7 +297,8 @@ html.owner #s-lobby>.card:first-child,html.owner #s-locker{border-color:#a463ff;
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="../shared/account.js?v=2026-12-17b"></script>
 <script src="../shared/role-tags.js?v=purple-rank-1"></script>
-<script>
+<script type="module">
+import {modes, botCard, teamOf, spawns, roundWinner, scoreRound, leader, OWNER_UID, canClone} from './arena.mjs';
 (function () {
 'use strict';
 const CFG = {
@@ -297,10 +323,6 @@ function rid() { const a = new Uint8Array(12); crypto.getRandomValues(a); return
 
 /* the site owner's account. The perks (purple aura, OWNER tag, owner-only cosmetics and sounds) are decided from this
    account id, which nobody else can have. the Firebase rules also refuse the owner-only cosmetics for every other account. */
-const OWNER_UID = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
-// accounts that get the Shadow Clone ability (plus the owner). It can't be bought.
-const SHADOW_UIDS = ['uTPxF4eKwOPyh5yzDZEbdDs1W2A2', 'MB9zWezmy1ZCrDey1xMoPAhY1c73', 'TV4U8fWqS9P2C12vhUyIjcAyjdt1', 'aiGVlhyzvgNeIQr3V0uRf0IOp6n1'];
-const canClone = uid => uid === OWNER_UID || SHADOW_UIDS.includes(uid);
 const isOwner = () => me.id === OWNER_UID;
 const ownTag = id => jxRole(id);
 
@@ -635,7 +657,9 @@ function musicStop() {
 /* ---------- screens ---------- */
 let mode = 'load', flashT = null, busy = false;
 function go(m) {
+  const fromMatch=mode==='match';
   mode = m;
+  remindQueue(fromMatch);
   ['load', 'lobby', 'locker', 'match'].forEach(k => show('s-' + k, k === m));
   document.body.classList.toggle('playing', m === 'match');
   if (m !== 'lobby') { show('boardM', false); show('profM', false); prof = null; }
@@ -765,7 +789,7 @@ JXAccount.beforeDelete(() => {
 function onReconnect() {
   if (A) setOnline();
   if (out) { out.ref.onDisconnect().remove(); out.ref.set(inviteData()).catch(() => {}); }
-  if (G && G.online) regPresence();
+  if (G && G.online && !G.arena) regPresence();
 }
 /* ---------- changing your username ----------
    The change itself is made in the account window (shared/account.js). This completes one that was cut off halfway. */
@@ -836,6 +860,7 @@ function renderProfile() {
 
 /* ---------- lobby ---------- */
 let usersData = {};
+let botMode='duel';
 function renderMe() {
   if (!A) return;
   const li = levelInfo(A.xp);
@@ -845,11 +870,13 @@ function renderMe() {
   $('xpBar').style.width = (li.into / li.need * 100) + '%';
   $('xpTx').textContent = li.into + ' / ' + li.need + ' XP to level ' + (li.lv + 1);
   $('recTx').innerHTML = '<span class="coins">' + A.coins + ' coins</span> &middot; ' + A.wins + 'W ' + A.losses + 'L &middot; ' + A.pvp + ' players beaten<br>Ability: <b>' + ABIL[myAbility()].name + '</b>' + (myAbility() === 'none' ? ' (get one in the Shop)' : '');
-  $('botTx').textContent = 'It learns how you fight and adjusts. Right now it is level ' + botLevel(A.skill) + '. ' + habitText(A.habits);
+  $('botGo').textContent = botMode==='duel'?'Fight the Sketchbot':'Play '+modes[botMode]+' with 3 bots';
+  $('botTx').textContent = botMode==='teams' ? 'One bot on your team, two on theirs. No friendly fire.' :
+    botMode==='ffa' ? 'Four fighters. Last one standing takes the round.' : 'It learns how you fight and adjusts. Right now it is level ' + botLevel(A.skill) + '. ' + habitText(A.habits);
 }
 function renderUsers() {
   if (mode !== 'lobby' || !A) return;
-  if (guest) { $('cnt').textContent = ''; $('ulist').innerHTML = '<p class="muted">Sign up or log in to fight other players. As a guest you can fight the Sketchbot.</p>'; return; }
+  if (guest) { $('cnt').textContent = ''; $('ulist').innerHTML = '<p class="muted">Sign up or log in to fight other players. Guests can play all three Sketchbot modes.</p>'; return; }
   const q = $('search').value.trim().toLowerCase(), seen = {};
   const all = Object.values(usersData).filter(u => u && u.id && u.name && u.id !== me.id && u.name !== A.name && !seen[u.name] && (seen[u.name] = 1));
   $('cnt').textContent = all.length + ' other player' + (all.length === 1 ? '' : 's') + ' online';
@@ -908,7 +935,9 @@ const inviteData = () => Object.assign(myCard(), { t: TS });
 function renderPend() { show('pend', !!out); if (out) $('pendTx').textContent = 'Invite sent to ' + out.name + '. Waiting for an answer...'; }
 // missed: set for a matchmade invite, called if it isn't answered in a few seconds
 async function sendInvite(id, missed) {
-  if (busy || out || mode !== 'lobby') return;
+  if (busy || out || accepting || mode !== 'lobby') return;
+  if (!missed) stopSearch();
+  show('queueHint',false);
   const u = Object.values(usersData).find(x => x && x.id === id);
   if (!u) return;
   busy = true;
@@ -922,7 +951,7 @@ async function sendInvite(id, missed) {
       if (out !== o) return;
       const v = s.val(); if (!v) return;
       if (v.declined) { stopOut(); flash(o.name + ' declined your invite.'); }
-      else if (v.match) { stopOut(); enterMatch(v.match); }
+      else if (v.match) { stopOut(); if (missed) markMatched(); enterMatch(v.match); }
     };
     ref.on('value', o.fn);
     o.timer = setTimeout(() => {
@@ -940,20 +969,99 @@ function stopOut() {
   renderPend(); renderUsers();
 }
 /* ---------- matchmaking ----------
-   The queue pairs two players of similar strength; the one who made the pair then sends an ordinary invite, and the
-   other one accepts it automatically. */
+   Random matches share a single live queue. The legacy duel fallback uses
+   the existing rating-based invite flow. */
 let mm = null, autoFrom = '', autoT = null;
 // strength for matchmaking: how well you do against the Sketchbot, your level and the players you've beaten
 const rating = () => Math.round(1000 + (A.skill - .25) * 600 + Math.min(A.lv, 40) * 15 + Math.min(A.pvp, 60) * 5);
-function searching(on) { $('findB').textContent = on ? 'Searching\u2026 tap to cancel' : 'Find a match'; }
+const queueInfo=$('queueTx').textContent;
+function searching(on) {
+  $('findB').textContent=on?'Searching… tap to cancel':'Random match';
+  $('queueTx').textContent=on?'Connecting to matchmaking…':queueInfo;
+}
 function stopSearch() {
   clearTimeout(autoT); autoFrom = '';
   if (mm) { mm.stop(); mm = null; }
   searching(false);
 }
+// Remind players in the lobby only. Remember actual matches, not taps on Cancel.
+const queueKey = key => 'inkriot_queue_' + key + '_' + me.id;
+let reminderTimer;
+function remindQueue(fromMatch=false) {
+  clearTimeout(reminderTimer);
+  show('queueHint',false);
+  if (mode!=='lobby' || guest || !A || store('l',queueKey('played'))) return;
+  const elapsed=Date.now()-Number(store('l',queueKey('shown')));
+  reminderTimer=setTimeout(()=>{
+    if (mode!=='lobby' || guest || !A || store('l',queueKey('played'))) return;
+    if (document.hidden || mm || out || autoFrom || accepting || invList.length ||
+        !$('profM').classList.contains('hidden') || !$('boardM').classList.contains('hidden')) return remindQueue();
+    store('l',queueKey('shown'),Date.now());
+    show('queueHint');
+    reminderTimer=setTimeout(remindQueue,15000);
+  },Math.max(fromMatch===true?500:12000,180000-elapsed));
+}
+function markMatched() {
+  store('l',queueKey('played'),'1');
+  remindQueue();
+}
 function startSearch() {
+  if (mode!=='lobby'||!A||guest||mm||busy||accepting) return;
+  if (!window.JXRealtime) return legacySearch();
+  searching(true);
+  show('queueHint',false);
+  let joined=false, timeout, ticker;
+  const q=mm={stop(){
+    clearTimeout(timeout);
+    clearInterval(ticker);
+    edge.stop();
+  }};
+  function lost() {
+    if (G?.arena && G.edge===edge) {
+      if (!G.done) { closeMatch(); flash('Disconnected from the arena. Try another match.'); }
+      return;
+    }
+    if (mm!==q) return;
+    stopSearch();
+    if (!joined) legacySearch();
+    else flash('Queue disconnected. Tap Random match to retry.');
+  }
+  const edge=JXRealtime.connect('arena',p=>{
+    if (G?.arena && G.edge===edge) return arenaMessage(G,p);
+    if (mm!==q) return;
+    if (p.t==='queue') {
+      joined=true;
+      clearTimeout(timeout);
+      clearInterval(ticker);
+      const label=()=>{
+        $('queueTx').textContent=p.until ? p.count+' queued · Starting in '+Math.max(0,Math.ceil((p.until-now())/1000))+'s · Sketchbots fill open spots'
+          : 'Waiting for another player · You can cancel anytime';
+      };
+      label();
+      if (p.until) ticker=setInterval(label,500);
+    }
+    if (p.t==='match') {
+      clearInterval(ticker);
+      clearTimeout(timeout);
+      mm=null;
+      searching(false);
+      edge.ready=true;
+      startArena(p.mode,p.cards,edge,p.id);
+    }
+  },async socket=>{
+    try {
+      const token=await AUTH.currentUser.getIdToken();
+      if (mm===q && socket.readyState===1) socket.send(JSON.stringify({t:'join',token}));
+    } catch { lost(); }
+  },lost);
+  timeout=setTimeout(lost,14000);
+}
+
+// Keep the existing duel queue available during worker upgrades.
+function legacySearch() {
   if (mm || mode !== 'lobby' || !A || guest) return;
   searching(true);
+  $('queueTx').textContent='Arena unavailable · Searching for a 1v1';
   mm = JXAccount.matchmake(DB, 'ink', {
     id: me.id, name: A.name, r: rating(), u: me.id,
     paired: opp => { mm = null; inviteMatched(opp); },
@@ -967,7 +1075,8 @@ function startSearch() {
   });
 }
 function findMatch() {
-  if (guest) return void JXAccount.nudge({ text: 'Fighting other players needs a free account. As a guest you can fight the Sketchbot.' });
+  if (busy || accepting) return;
+  if (guest) return void JXAccount.nudge({ text: 'Fighting other players needs a free account. Guests can play all three Sketchbot modes.' });
   if (mm || autoFrom) return stopSearch();
   if (out) stopOut();
   startSearch();
@@ -981,7 +1090,7 @@ function takeMatched() {
   if (!autoFrom || !invList.some(i => i.id === autoFrom)) return;
   const id = autoFrom;
   clearTimeout(autoT); autoFrom = ''; searching(false);
-  acceptInv(id);
+  acceptInv(id,true);
 }
 
 /* ---------- kick (owner only) ---------- */
@@ -1037,9 +1146,10 @@ function renderInv() {
 function declineInv(id) {
   R('challenges/' + me.id + '/' + id + '/declined').set(true).catch(() => {});
 }
-async function acceptInv(id) {
+async function acceptInv(id,matched=false) {
   if (accepting || !A) return;
   const inv = invList.find(i => i.id === id); if (!inv) return;
+  stopSearch();
   accepting = true;
   let mid = null;
   try {
@@ -1050,6 +1160,7 @@ async function acceptInv(id) {
     await withTimeout(R('matches/' + mid).set({ a: id, b: me.id, p: p, t: TS }), 12000);
     await withTimeout(R('challenges/' + me.id + '/' + id + '/match').set(mid), 12000);   // refused if the invite is gone
     if (out) stopOut();
+    if (matched) markMatched();
     enterMatch(mid);
   } catch (e) {
     if (mid) R('matches/' + mid).remove().catch(() => {});
@@ -1173,7 +1284,7 @@ function stepFighter(f, foe, inp, dt) {
       // A short advancing step rewards chasing a confirmed hit with the opposite strike.
       const chain = foe.chain;
       f.linkStep = g && dir && dir===f.face && (foe.x-f.x)*dir>0 &&
-        (f===G.mine || f===G.foe) && chain && chain.keys.length<3 &&
+        (G.arena ? !f.shadow && foe.chainFrom===f.slot : f===G.mine || f===G.foe) && chain && chain.keys.length<3 &&
         now()-chain.at<LINK_MS && chain.keys.endsWith(a==='light'?'H':'L') ? .115 : 0;
     } else if (inp.ability > 0 && useAbility(f, foe)) {
       inp.ability = 0;
@@ -1238,7 +1349,7 @@ function drop(f, mine) {
 }
 // Poison: a flask that flies in an arc and smashes on whoever, or whatever, it meets
 function throwFlask(f, mine) {
-  bolts.push({ x: f.x + f.face * 28, y: f.y - 80, dir: f.face, mine: mine, life: 1.6, vial: true, vy: -200, spin: 0 });
+  bolts.push({ by:f, x: f.x + f.face * 28, y: f.y - 80, dir: f.face, mine: mine, life: 1.6, vial: true, vy: -200, spin: 0 });
   sfx.poison();
 }
 function smashFlask(x, y) {
@@ -1265,7 +1376,7 @@ function useAbility(f, foe) {
   if (f.ab === 'crossbow') {
     if (f.abCd > 0) return false;
     f.abCd = CROSS_CD; f.shotT = .4; f.shot++;
-    bolts.push({ x: f.x + f.face * 34, y: f.y - 66, dir: f.face, mine: f === G.mine, life: 1.3 });
+    bolts.push({ by:f, x: f.x + f.face * 34, y: f.y - 66, dir: f.face, mine: f === G.mine, life: 1.3 });
     for (let i = 0; i < 5; i++) parts.push({ x: f.x + f.face * 40, y: f.y - 62, vx: f.face * (120 + Math.random() * 120), vy: (Math.random() - .5) * 80, g: 0, life: .18, r: 2.5, c: '#e8a21a' });
     sfx.shoot();
     return true;
@@ -1285,6 +1396,7 @@ function useAbility(f, foe) {
   }
   if (f.ab === 'blink') {
     if (f.abCd > 0) return false;
+    if (G.arena) foe=aim(f)||foe;
     // land just behind the opponent; if that is outside the arena, jump away from them instead
     const d = foe.x >= f.x ? 1 : -1, behind = foe.x + d * BLINK_GAP, from = f.x;
     f.x = behind > 40 && behind < WW - 40 ? behind : clamp(f.x - d * BLINK_BACK, 34, WW - 34);
@@ -1303,7 +1415,9 @@ function useAbility(f, foe) {
   if (f.ab === 'wet') {
     if (f.abCd > 0) return false;
     f.abCd = WET_CD; f.blinks++; sfx.wet();          // the counter tells the other screen that its fighter is now slipping
-    soak(foe);          // offline (the Sketchbot) this is the real thing; online it's just the look, the other device makes its own fighter slip
+    if (G.arena) {
+      for (const enemy of targets(G,f,false)) if (distance(f,enemy)<260) arenaImpact(f,enemy,{kind:'wet'});
+    } else soak(foe);          // offline (the Sketchbot) this is the real thing; online it's just the look, the other device makes its own fighter slip
     parts.push({ x: f.x, y: f.y - 130, vx: 0, vy: -50, g: 0, life: .9, text: 'WET PAPER', c: '#2563eb' });
     return true;
   }
@@ -1316,7 +1430,8 @@ function useAbility(f, foe) {
   if (f.ab === 'blackout') {
     if (f.abCd > 0) return false;
     f.abCd = BLACK_CD; f.blinks++; sfx.blackout();          // the counter tells the other screen to go black
-    if (f === G.mine && !G.online) G.botBlind = BLACK_TIME + .6;       // the Sketchbot has no screen, so it stumbles around instead
+    if (G.arena) { const target=aim(f); if (target) arenaImpact(f,target,{kind:'blackout'}); }
+    else if (f === G.mine && !G.online) G.botBlind = BLACK_TIME + .6;       // the Sketchbot has no screen, so it stumbles around instead
     parts.push({ x: f.x, y: f.y - 130, vx: 0, vy: -50, g: 0, life: .9, text: 'BLACKOUT', c: '#17151f' });
     return true;
   }
@@ -1344,7 +1459,12 @@ function spawnClone(g, caster, mine) {
   const cf = makeFighter({ name: 'Shadow', lv: caster.lv, look: Object.assign({}, caster.look, { color: 'black', trail: 'none' }), train: caster.train }, caster.side, '');
   cf.shadow = true; cf.ammo = 0; cf.maxHp = cf.hp = CLONE_HP; cf.dmgK = caster.dmgK * CLONE_DMG; cf.spd = caster.spd * 1.08; cf.wind = 1.25;
   cf.x = clamp(caster.x - caster.face * 70, 34, WW - 34); cf.y = caster.y; cf.face = caster.face;
-  g[mine ? 'clone' : 'eclone'] = { f: cf, mine: mine, ko: 0, inp: noPress(), next: .2, cool: .4, hold: 0 };
+  const c={ f:cf, mine, ko:0, inp:noPress(), next:.2, cool:.4, hold:0 };
+  if (g.arena) {
+    c.owner=caster;
+    Object.assign(cf,{slot:caster.slot+4,team:caster.team,local:caster.local,controller:c});
+    g.shadows.push(c);
+  } else g[mine ? 'clone' : 'eclone']=c;
   blinkFx(cf.x, cf.y); sfx.blink();
   parts.push({ x: cf.x, y: cf.y - 150, vx: 0, vy: -40, g: 0, life: 1.5, text: 'SHADOW CLONE', c: '#6d28d9' });
 }
@@ -1404,14 +1524,19 @@ function stepBolts(g, dt, fighting) {
     b.life -= dt; b.x += b.dir * (b.water ? 950 : b.vial ? 640 : 980) * dt;
     if (b.water) { b.vy += 560 * dt; b.y += b.vy * dt; }          // water droops as it flies
     else if (b.vial) { b.vy += 900 * dt; b.y += b.vy * dt; b.spin += 13 * dt; }
-    const t = b.mine ? g.foe : g.mine, by = b.mine ? g.mine : g.foe;
-    let touch = t.act !== 'ko' && Math.abs(b.x - t.x) < (b.vial ? 42 : 24) && b.y > t.y - 112 && b.y < t.y + 6;
+    const by = b.by || (b.mine ? g.mine : g.foe);
+    const enemies=g.arena ? targets(g,by) : [b.mine?g.foe:g.mine];
+    const touches=t=>t.act!=='ko' && Math.abs(b.x-t.x)<(b.vial?42:24) && b.y>t.y-112 && b.y<t.y+6;
+    let victims=enemies.filter(touches).slice(0,1);
+    const t=victims[0];
+    let touch=!!t;
     const floor = (b.water || b.vial) && b.vy > 0 && b.y >= groundY(b.x, py);
     if (b.vial && (touch || floor || b.life <= 0 || b.x < 6 || b.x > WW - 6)) {
       const y = floor ? groundY(b.x, py) : b.y;
       smashFlask(b.x, y);
       // the splash catches anyone standing close to where it broke
-      if (!touch) touch = t.act !== 'ko' && Math.abs(b.x - t.x) < POISON_SPLASH && y > t.y - 112 && y < t.y + 50;
+      victims=enemies.filter(e=>e===t || (e.act!=='ko' && Math.abs(b.x-e.x)<POISON_SPLASH && y>e.y-112 && y<e.y+50));
+      touch=victims.length>0;
     } else if (b.water && (touch || floor)) {
       splash(b.x, floor ? groundY(b.x, py) : b.y, b.dir, touch ? 9 : 5);
       if (touch) t.wetT = .5;
@@ -1424,7 +1549,9 @@ function stepBolts(g, dt, fighting) {
     const h = b.water ? { dmg: Math.round(GUN_DMG * by.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .2, water: 1 }
       : b.vial ? { dmg: POISON_HIT, heavy: false, dir: b.dir, kb: .3, poison: 1 }
       : { dmg: Math.round(10 * by.dmgK * 10) / 10, heavy: false, dir: b.dir, kb: .5, bolt: 1 };
-    if (b.mine) hits.push(h);
+    if (g.arena) {
+      if (by.local) victims.forEach(e=>arenaImpact(by,e,{...h,kind:b.water?'water':b.vial?'poison':'bolt'}));
+    } else if (b.mine) hits.push(h);
     else if (!g.online) (g.hitMe || (g.hitMe = [])).push(h);
   }
   return hits;
@@ -1588,7 +1715,7 @@ function chainHud(target,side) {
 function takeHit(f, h) {
   const away = !!G && f === G.mine && awayNow();
   if (f.act === 'ko' || (f.inv > 0 && !away)) return 'miss';
-  const melee = G && (f===G.mine || f===G.foe) && !h.clone && !h.bolt && !h.water && !h.ban;
+  const melee = G && (G.arena ? !f.shadow : f===G.mine || f===G.foe) && !h.clone && !h.bolt && !h.water && !h.ban;
   if (melee && (f.shield>0 && !away || !away && f.act==='block' && f.face===-h.dir)) {
     f.chain=null; f.chainRev++;
   }
@@ -1615,10 +1742,12 @@ function takeHit(f, h) {
   if (blocking && !h.heavy) { f.hp = Math.max(1, f.hp - 1); f.x = clamp(f.x + h.dir * 14, 34, WW - 34); spark(f, 'block'); sfx.block(); return 'block'; }
   let link = null;
   if (melee && !blocking) {
+    if (G.arena && f.chainFrom!==h.source) f.chain=null;
+    f.chainFrom=h.source;
     link = f.chain = strikeChain(f.chain, h.heavy, now());
     f.chainRev++;
-    const other = f===G.mine ? G.foe : G.mine;
-    if (!G.online && other.chain) { other.chain=null; other.chainRev++; }
+    const other = G.arena ? actorAt(G,h.source) : f===G.mine ? G.foe : G.mine;
+    if (!G.online && other?.chain) { other.chain=null; other.chainRev++; }
   }
   const finisher = link && link.keys.length===3;
   const dmg = blocking ? h.dmg * .5 : Math.round(h.dmg * chainFactor(link) * 10)/10;
@@ -1661,7 +1790,7 @@ function habitText(h) {
 }
 // A.skill (0 to 1) moves with your results (see reward), and every number here slides with it
 function botThink(b, p, dt) {
-  const k = G.ai, inp = G.botInp, s = clamp(A.skill, 0, 1), h = habitShare(merged(A.habits, G.habits));
+  const k = b.ai || G.ai, inp = b.input || G.botInp, s = k.skill ?? clamp(A.skill, 0, 1), h = habitShare(merged(A.habits, G.habits));
   k.next -= dt; k.hold -= dt; k.cool -= dt;
   if (k.hold <= 0) inp.block = false;
   // admin abuse "Horrid bot": slow soft swings, no blocking or dodging, and a lot of wandering about
@@ -1759,6 +1888,294 @@ function startBot() {
   newMatch({ online: false, mine: mine, foe: bot, ai: { next: .6, hold: 0, cool: .6, wind: bot.wind, dmgK: bot.dmgK }, botInp: noPress() });
   openPick(G, 1, true);          // pick a loadout first, then the round starts
 }
+/* ---------- random matches and four-player practice ---------- */
+function startArena(arena,cards,edge,mid) {
+  const slot=cards.findIndex(c=>c.uid===me.id);
+  const fighters=cards.map((c,i)=>{
+    const f=makeFighter(c,i%2,c.uid);
+    Object.assign(f,{slot:i,team:teamOf(arena,i),local:!edge || c.driver===slot,bot:c.bot,ab:c.ab||'none'});
+    if (c.bot) {
+      const s=edge ? .55 : clamp(A.skill,0,1);
+      f.wind=lerp(1.9,1,s);
+      f.dmgK*=lerp(.55,1,s);
+      f.spd*=lerp(.7,1,s);
+      f.ai={wind:f.wind,dmgK:f.dmgK,skill:s};
+    }
+    return f;
+  });
+  const mine=fighters[slot], foe=fighters.find(f=>f.team!==mine.team);
+  mine.look.weapon=myWeapon();
+  newMatch({arena,mid,edge,online:!!edge,fighters,mine,foe,shadows:[],results:{},
+    scores:Array(arena==='ffa'?4:2).fill(0),sendT:0});
+  const g=G;
+  if (mine.ab==='ban') { mine.ab='none'; setAbBtn(); }
+  const teammate=fighters.find(f=>f!==mine && f.team===mine.team);
+  g.description=modes[arena]+' · '+(teammate ? (mine.team?'Blue':'Red')+' team with '+teammate.name+' · No friendly fire'
+    : arena==='ffa'?'Last fighter standing':'Against '+foe.name);
+  const bots=fighters.filter(f=>f.bot).length;
+  if (edge && bots) g.description+=' · '+bots+(bots===1?' bot':' bots');
+  $('botNote').textContent=g.description+' · First to 3';
+  if (edge) g.off.push(()=>{edge.stop();perf.pings=[]});
+  else openPick(g,1,true);
+}
+function arenaReset(g) {
+  g.shadows=[];
+  g.lastSent='';
+  g.comboTarget=null;
+  parts=[];
+  clearInput();
+  for (const f of g.fighters) {
+    resetFighter(f);
+    f.x=spawns[g.arena][f.slot];
+    f.face=f.x<WW/2?1:-1;
+    f.blind=0;
+    f.immuneUntil=0;
+    f.netN=-1;
+    f.chainFrom=null;
+    f.squirt=f.shot=f.blinks=0;
+    if (f.bot) {
+      f.input=noPress();
+      Object.assign(f.ai,{next:.35+Math.random()*.35,hold:0,cool:.55});
+    }
+    if (f.left) { f.hp=0; setAct(f,'ko'); }
+  }
+}
+function arenaMessage(g,p) {
+  if (p.t==='pong') return g.edge.pong?.();
+  if (g.done) return;
+  if (p.t==='pick') {
+    g.loads=p.loads;
+    openPick(g,p.n,p.n===1);
+    sendPick(g);
+  }
+  if (p.t==='loads') {
+    g.loads=p.loads;
+    if (g.phase==='pick' && !g.pick.ok && g.pick.ab==='clone' &&
+        g.fighters.some(f=>f!==g.mine && f.team===g.mine.team && p.loads[f.slot].ab==='clone' && p.loads[f.slot].ok)) {
+      g.pick.ab=g.mine.ab='none';
+      renderPick(g);
+      sendPick(g);
+    }
+  }
+  if (p.t==='begin') {
+    if (p.n===1) markMatched();
+    g.loads=p.loads;
+    g.pick=null;
+    g.fighters.forEach((f,i)=>{
+      f.look.weapon=p.loads[i].w;
+      f.ab=abOk(p.loads[i].ab,f);
+    });
+    beginRound(p.n,p.at);
+    setAbBtn();
+  }
+  if (p.t==='left') {
+    const f=g.fighters[p.slot];
+    f.left=true; f.hp=0; setAct(f,'ko');
+    g.loads[p.slot].ok=true;
+    $('botNote').textContent=f.name+' left · '+g.description;
+  }
+  if (p.t==='forfeit') {
+    if (!p.played) { closeMatch(); flash('Opponent left before the fight started.'); return; }
+    g.results[g.round]=g.mine.team;
+    g.edge.stop();
+    return finish(true,'Other players left the match');
+  }
+  if (p.n!==g.round) return;
+  if (p.t==='result') return arenaResult(g,p.winner,p.scores,p.final);
+  if (g.phase==='count') maybeFight(g);
+  if (g.phase!=='fight' && g.phase!=='count') return;
+  if (p.t==='state') p.rows.forEach(v=>readArenaState(g,v,p.at));
+  if (p.t==='hit') {
+    const f=actorAt(g,p.to), from=actorAt(g,p.from);
+    if (f?.local && from && f.team!==from.team) {
+      arenaImpact(from,f,p.h);
+      if (document.hidden || !alive(f)) arenaState(g,0);
+    }
+  }
+}
+function arenaResult(g,winner,scores,final) {
+  g.results[g.round]=winner;
+  g.phase='over';
+  g.scores=scores;
+  g.banner=winner===-1?'DRAW':winner===g.mine.team?'ROUND WON':'ROUND LOST';
+  blind=0;
+  bolts=[];
+  g.shadows=[];
+  for (const f of g.fighters) {
+    f.score=scores[f.team];
+    if (f.team===winner && f.hp>0) setAct(f,'win');
+  }
+  sfx.bell();
+  if (final!==null) {
+    g.edge?.stop();
+    const summary=scores.map((n,i)=>(g.arena==='teams'?['Red','Blue'][i]:g.fighters[i].name)+' '+n).join(' · ');
+    finish(final===-1?null:final===g.mine.team,summary);
+  } else {
+    musicPrepare();
+    if (!g.online) setTimeout(()=>{if (g===G) openPick(g,g.round+1,false)},2400);
+  }
+}
+const actorAt=(g,i)=>i<4?g.fighters[i]:g.shadows.find(c=>c.f.slot===i)?.f;
+const alive=f=>f.hp>0 && !f.left;
+const distance=(f,e)=>Math.hypot(f.x-e.x,f.y-e.y);
+function targets(g,f,includeShadows=true) {
+  const candidates=includeShadows?g.fighters.concat(g.shadows.map(c=>c.f)):g.fighters;
+  return candidates.filter(e=>e.team!==f.team && alive(e)).sort((a,b)=>distance(f,a)-distance(f,b));
+}
+function aim(f) {
+  const candidates=targets(G,f,false);
+  return candidates.find(e=>(e.x-f.x)*f.face>=0)||candidates[0];
+}
+function arenaImpact(from,to,h) {
+  if (!alive(to) || from.team===to.team) return;
+  if (!to.local) {
+    G.edge.send({t:'hit',n:G.round,from:from.slot,to:to.slot,h});
+    return;
+  }
+  if (h.kind==='wet') { soak(to); return; }
+  if (h.kind==='blackout') {
+    if (now()<to.immuneUntil) return;
+    to.immuneUntil=now()+5000;
+    if (to===G.mine) blind=BLACK_TIME;
+    else to.blind=BLACK_TIME;
+    return;
+  }
+  const hit={...h,source:from.slot};
+  if (h.kind==='surge') hit.surgeStrike=true;
+  else if (h.kind!=='melee') hit[h.kind]=true;
+  takeHit(to,hit);
+  if (from===G.mine && to.chainFrom===from.slot) G.comboTarget=to;
+  G.sendT=0;
+}
+
+// One compact packet per client tick including any bots and shadows it controls.
+// The same device always drives a fighter and resolves incoming hits on it.
+function arenaState(g,dt) {
+  if (!g.online || (g.sendT-=dt)>0) return;
+  g.sendT=1/25;
+  const rows=[];
+  for (const f of [...g.fighters,...g.shadows.map(c=>c.f)]) if (f.local) {
+    rows.push([f.slot,Math.round(f.x),Math.round(f.y),Math.round(f.vx),Math.round(f.vy),
+      f.face,f.act,f.seq,Math.round(f.hp*10)/10,f.shot,f.squirt,f.blinks,+!!(f.shield>0),
+      f.poisonN,f.ammo,Math.round(f.slip*10),+!!f.surgeStrike,busyAct(f)?Math.round(f.t*100):0,
+      Math.round(f.dur*100),f.healLeft,+!!(f.sprayT>0),Math.max(0,Math.round(f.abCd*10)),
+      f.chainRev,f.chainFrom??-1,f.chain?.keys||'',f.chain?.at||0,f.chain?.perfect?1:f.chain?.repeat?2:0]);
+  }
+  const key=JSON.stringify(rows);
+  if (key===g.lastSent) return;
+  g.lastSent=key;
+  g.edge.send({t:'state',n:g.round,rows});
+}
+function readArenaState(g,v,at) {
+  const [slot,x,y,vx,vy,face,act,seq,hp,shot,squirt,blinks,shield,poison,ammo,slip,surge,t,dur,healLeft,spray,cd]=v;
+  const f=actorAt(g,slot);
+  if (!f || f.local || f.left || f.hp<=0) return;
+  if (v[22]>f.chainRev) {
+    f.chainRev=v[22];
+    f.chainFrom=v[23];
+    f.chain=v[24] && Math.abs(v[25]-now())<LINK_MS ?
+      {keys:v[24],at:v[25],perfect:v[26]===1,repeat:v[26]===2}:null;
+    if (f.chain && f.chainFrom===g.mine.slot) {
+      g.comboTarget=f;
+      chainFX(f,f.chain);
+    }
+  }
+  if (hp<f.hp) {
+    spark(f,'hit',Math.round(f.hp-hp));
+    sfx.land(f.hp-hp>=12);
+  }
+  f.face=face;
+  if (shot>f.shot) {
+    bolts.push({x:f.x+face*34,y:f.y-66,dir:face,by:f,life:1.3});
+    f.shotT=.4;
+    sfx.shoot();
+  }
+  if (squirt>f.squirt) drop(f,false);
+  if (blinks>f.blinks) {
+    if (f.ab==='poison') throwFlask(f,false);
+    if (f.ab==='blink') { blinkFx(f.x,f.y); f.x=x; blinkFx(x,y); }
+  }
+  if (slip>0) g.wet=Math.max(g.wet,slip/10);
+  Object.assign(f,{net:{x,y,vx,vy,age:clamp((now()-at)/1000,0,.09)},vx,vy,act,seq,hp,shot,squirt,
+    blinks,shield,sick:poison>0,ammo,slip:slip/10,surgeStrike:!!surge,t:t/100,dur:dur/100,
+    healLeft,sprayT:spray ? .18 : 0,abCd:cd/10});
+}
+function advanceRemote(f,dt) {
+  f.t+=dt; f.shotT-=dt;
+  const n=f.net;
+  if (!n) return;
+  const e=Math.min(.10,n.age+=dt), k=Math.min(1,dt*24);
+  f.x=lerp(f.x,clamp(n.x+n.vx*e,34,WW-34),k);
+  f.y=lerp(f.y,Math.min(FLOOR,n.y+n.vy*e),k);
+}
+function updateArena(g,dt) {
+  g.pt+=dt;
+  if (g.phase==='pick') { checkPick(g); return; }
+  maybeFight(g);
+  if (g.phase!=='fight') return;
+  g.left=Math.max(0,(g.endAt-now())/1000);
+  blind=Math.max(0,blind-dt);
+  if (!g.autoClone && g.pt>.35) {
+    g.autoClone=true;
+    for (const f of g.fighters) if (alive(f) && f.ab==='clone' && !f.cloneUsed) {
+      f.cloneUsed=true;
+      spawnClone(g,f,f===g.mine);
+    }
+  }
+  for (const c of g.shadows) {
+    if (!alive(c.owner)) c.f.hp=0;
+    if (!alive(c.f)) c.ko+=dt;
+  }
+  g.shadows=g.shadows.filter(c=>c.ko<.8);
+  const actors=g.fighters.concat(g.shadows.map(c=>c.f));
+  for (const f of actors) {
+    if (!f.local) { advanceRemote(f,dt); continue; }
+    const foe=targets(g,f)[0];
+    if (!foe || !alive(f)) {
+      if (f.act==='ko') stepFighter(f,foe||f,noPress(),dt);
+      continue;
+    }
+    let input;
+    if (f===g.mine) {
+      input=Object.assign(presses,held);
+    } else if (f.shadow) {
+      cloneThink(f.controller,foe,dt);
+      input=f.controller.inp;
+    } else {
+      input=f.input;
+      if (f.blind>0) {
+        f.blind-=dt;
+        input.left=input.right=input.block=false;
+        input[f.face>0?'left':'right']=true;
+      } else botThink(f,foe,dt);
+    }
+    stepFighter(f,foe,input,dt);
+  }
+  for (const f of actors) {
+    if (!f.local || !alive(f) || f.hitDone || !['light','heavy'].includes(f.act)) continue;
+    const slam=f.act==='heavy' && f.look.weapon==='hammer' && !f.surgeStrike;
+    let landed=false;
+    for (const other of targets(g,f)) {
+      const hit=checkAttack(f,other);
+      if (!hit) continue;
+      landed=true;
+      arenaImpact(f,other,{...hit,kind:f.shadow?'clone':hit.surgeStrike?'surge':'melee'});
+      if (!slam) break;
+      f.hitDone=false;
+    }
+    if (landed) f.hitDone=true;
+  }
+  stepBolts(g,dt,true);
+  if (g.online) arenaState(g,dt);
+  else {
+    const winner=roundWinner(g.arena,g.fighters.map(f=>f.hp/f.maxHp),g.left<=0);
+    if (winner!==null) {
+      const done=scoreRound(g.scores,winner,g.round);
+      arenaResult(g,winner,g.scores,done?leader(g.scores):null);
+    }
+  }
+}
+
 async function enterMatch(mid) {
   try {
     const d = (await withTimeout(R('matches/' + mid).once('value'), 12000)).val();
@@ -1795,7 +2212,7 @@ async function enterMatch(mid) {
       if (f.netSq === undefined) f.netSq = sq;
       else if (sq > f.netSq) { const n = sq - f.netSq; f.netSq = sq; f.ammo = Math.max(0, f.ammo - n); f.sprayT = .18; for (let i = 0; i < Math.min(n, 3); i++) { drop(f, false); bolts[bolts.length - 1].x -= f.face * i * 90; } }
       if (f.netSh === undefined) f.netSh = sh;
-      else if (sh > f.netSh) { f.netSh = sh; f.abCd = CROSS_CD; f.shotT = .4; bolts.push({ x: f.x + f.face * 34, y: f.y - 66, dir: f.face, mine: false, life: 1.3 }); sfx.shoot(); }
+      else if (sh > f.netSh) { f.netSh = sh; f.abCd = CROSS_CD; f.shotT = .4; bolts.push({ by:f, x: f.x + f.face * 34, y: f.y - 66, dir: f.face, mine: false, life: 1.3 }); sfx.shoot(); }
       // "sd" is flags: 1 Ink Shield bubble, 2 poisoned
       f.sick = !!(v.sd & 2);
       const sd = v.sd & 1;
@@ -1901,6 +2318,7 @@ function beginRound(n, at) {
   resetFighter(G.mine); resetFighter(G.foe); G.foe.netN = -1; G.mine.seq = 0; G.banWait = false; G.hitMe = null;
   presses.light = presses.heavy = presses.jump = presses.dash = presses.ability = 0; bolts = [];
   if (G.botInp) G.botInp = noPress();
+  if (G.arena) arenaReset(G);
 }
 function maybeFight(g) {
   if (g.phase === 'count' && now() >= g.at) { g.phase = 'fight'; g.endAt = g.at + ROUND_S * 1000; g.pt = 0; sfx.bell(); }
@@ -1918,7 +2336,7 @@ function maybeStart() {
 // Only things you own show up. Online, each pick goes to matches/<id>/loadout/<round>/<uid> so the other player sees your
 // weapon, and either player may write start/<round> (first write wins) once both are ready.
 const pickWeapons = () => Object.keys(W).filter(id => owns(A, 'weapon', id));
-const pickAbils = () => Object.keys(ABIL).filter(id => haveAb(id) && !(id === 'clone' && G && G.mine.cloneUsed));
+const pickAbils = () => Object.keys(ABIL).filter(id => !(G?.arena && id==='ban') && haveAb(id) && !(id === 'clone' && G && G.mine.cloneUsed));
 function openPick(g, n, full) {
   const t = Date.now(), forced = n > 1 && g.mine.cloneUsed && g.mine.ab === 'clone';
   if (forced) full = true;
@@ -1929,8 +2347,11 @@ function openPick(g, n, full) {
   g.pick = { w: g.mine.look.weapon, ab: forced ? 'none' : g.mine.ab, ok: false, forced: forced };
   if (forced) { g.pickTot = MENU_S; g.pickEnd = t + MENU_S * 1000; g.hardEnd = t + MENU_S * 1000 + 3000; }
   resetFighter(g.mine); resetFighter(g.foe); bolts = [];
+  if (g.arena) arenaReset(g);
+  show('pkMode',!!g.arena);
+  if (g.arena) $('pkMode').textContent=g.description+' · First to 3';
   renderPick(g); show('pick', true);
-  if (g.online) sendState(true);
+  if (g.online && !g.arena) sendState(true);
 }
 function openMenu(g) {
   if (!g || g.phase !== 'pick' || g.pickOpen || g.pick.ok) return;
@@ -1960,11 +2381,20 @@ function pickTick(g) {
   const left = Math.max(0, (g.pickEnd - Date.now()) / 1000);
   $('pkTime').textContent = g.pick.ok ? '✓' : Math.ceil(left);
   $('pkBar').firstElementChild.style.width = (g.pick.ok ? 0 : 100 * left / g.pickTot) + '%';
+  if (g.arena) {
+    const ready=g.online?g.loads.filter(l=>l.ok).length:g.fighters.length-1+Number(g.pick.ok);
+    const cloneTaken=g.online && g.arena==='teams' && g.fighters.some(f=>f!==g.mine && f.team===g.mine.team && g.loads[f.slot]?.ab==='clone' && g.loads[f.slot].ok);
+    const cloneButton=$('pkA').querySelector('[data-pa="clone"]');
+    if (cloneButton && !g.pick.ok) cloneButton.disabled=cloneTaken;
+    $('pkFoe').textContent=ready+' / '+g.fighters.length+' ready'+(cloneTaken?' · Teammate has Shadow Clone':'');
+    return;
+  }
   $('pkFoe').textContent = !g.online ? 'Sketchbot is ready' : foeReady(g) ? 'Opponent is ready' : 'Opponent is choosing…';
 }
 function sendPick(g) {
   if (g.pick.ok) { store('l', wpKey(), g.pick.w); if (!(g.pick.forced && g.pick.ab === 'none')) setAbility(g.pick.ab); }          // next match starts with this loadout
   if (!g.online) return;
+  if (g.arena) return g.edge.send({t:'loadout',n:g.pickN,w:g.pick.w,ab:g.pick.ab,ok:g.pick.ok});
   if(g.command?.({t:'loadout',n:g.pickN,w:g.pick.w,ab:g.pick.ab,ok:g.pick.ok}))return;
   R('matches/' + g.mid + '/loadout/' + g.pickN + '/' + me.id).set({ w: g.pick.w, ab: g.pick.ab, ok: g.pick.ok }).catch(() => {});
 }
@@ -1974,6 +2404,7 @@ function checkPick(g) {
   const t = Date.now();
   if (!g.pick.ok && t >= g.pickEnd) { g.pick.ok = true; sendPick(g); renderPick(g); }
   pickTick(g);
+  if (g.online && g.arena) return;
   if (!((g.pick.ok && foeReady(g)) || t >= g.hardEnd)) return;
   if (!g.online) { beginRound(g.pickN, now() + 3000); return; }
   if (t - g.pickTry < 1500) return;            // the start is on its way (try again if it got lost)
@@ -1982,7 +2413,7 @@ function checkPick(g) {
 }
 // the other player's picks: their weapon shows as soon as they choose it
 function foeLoadout(g) {
-  if (!g || !g.online) return;
+  if (!g || !g.online || g.arena) return;
   const n = g.phase === 'pick' ? g.pickN : g.phase === 'count' ? g.round : 0;
   const l = n && (g.loads[n] || {})[g.oid];
   if (!l) return;
@@ -2057,7 +2488,9 @@ async function finish(won, why) {
   g.done = true; g.phase = 'done'; show('pick', false);
   musicStop();
   g.banner = won === null ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT';
-  if (won) { setAct(g.mine, 'win'); sfx.win(); } else if (won === false) { setAct(g.foe, 'win'); sfx.lose(); }
+  if (g.arena) {
+    if (won) sfx.win(); else if (won===false) sfx.lose();
+  } else if (won) { setAct(g.mine, 'win'); sfx.win(); } else if (won === false) { setAct(g.foe, 'win'); sfx.lose(); }
   $('leaveB').textContent = 'Back to lobby';
   const fought = !g.online || Object.keys(g.results).length > 0 || g.mine.hp < g.mine.maxHp || g.foe.hp < g.foe.maxHp;
   const gains = await reward(g, won, fought);
@@ -2068,6 +2501,7 @@ async function finish(won, why) {
     $('endT').textContent = won === null ? 'Draw' : won ? 'You win!' : 'You lose';
     $('endS').textContent = why;
     $('endG').innerHTML = gains;
+    $('endAgain').textContent=g.arena?'Rematch bots':'Rematch bot';
     show('endAgain', !g.online); show('endM');
   }, 900);
 }
@@ -2088,7 +2522,7 @@ async function reward(g, won, fought) {
       a.xp += xp; a.coins += coins;
       a.coins = Math.min(c0 + 300, a.coins + (lvOf(a) - l0) * 50);   // level-up bonus
       if (won) { a.wins++; if (g.online) a.pvp++; } else if (won === false) a.losses++;
-      if (!g.online && !g.horrid) {   // a horrid-bot fight says nothing about how good you are
+      if (!g.online && !g.horrid && !g.arena) {   // a horrid-bot fight says nothing about how good you are
         if (won !== null) a.skill = Math.round(clamp(a.skill + (won ? 1 : -1) * (.04 + Math.abs(margin) * .02), 0, 1) * 1000) / 1000;
         for (const k in a.habits) a.habits[k] = Math.round((a.habits[k] * .7 + g.habits[k]) * 10) / 10;
       }
@@ -2106,7 +2540,7 @@ function closeMatch(keepScreen) {
   musicStop();
   if (g) {
     g.off.forEach(f => f());
-    if (g.online) {
+    if (g.online && !g.arena) {
       const base = 'matches/' + g.mid;
       R(base + '/presence/' + me.id).remove().then(() => R(base + '/presence').once('value')).then(s => { if (!s.exists()) return R(base).remove(); }).catch(() => {});
     }
@@ -2445,6 +2879,7 @@ function tick(ts) {
   render(ts / 1000, dt);
 }
 function update(dt) {
+  if (G.arena) return updateArena(G,dt);
   const g = G, m = g.mine, f = g.foe;
   g.pt += dt; if (blind > 0) blind = Math.max(0, blind - dt);
   if (g.phase === 'wait') { g.waited += dt; if (g.waited > 20 && !g.done) { flash('Your opponent never joined.'); closeMatch(); } return; }
@@ -2909,7 +3344,7 @@ function abilityChip(f, x, y, isMe) {
 }
 // the drops of one blaster joined up into a jet of water: a dark edge, a blue body and a bright core
 function waterStreams(g) {
-  [g.mine, g.foe].forEach(f => {
+  (g.fighters || [g.mine,g.foe]).forEach(f => {
     const d = bolts.filter(b => b.water && b.by === f);
     if (!d.length) return;
     const runs = []; let run = [], last = null;
@@ -3080,7 +3515,7 @@ function voidBase(time, l, t, rt) {
   }
 }
 // the owner's void arena shows for everyone in a match the owner is in, not just on the owner's own screen
-const voidMatch = () => isOwner() || !!(G && (G.mine.owner || G.foe.owner));
+const voidMatch = () => isOwner() || !!(G && (G.fighters ? G.fighters.some(f=>f.owner) : G.mine.owner || G.foe.owner));
 function paper(time) {
   const l = -view.x - 20, t = -view.y - 20, rt = WW + view.x + 20, m = G.map, v = voidMatch();
   if (v) voidBase(time, l, t, rt); else { cx.fillStyle = m.paper === 'blank' ? '#f8f3e4' : '#f6f0df'; cx.fillRect(l, t, rt - l, WH + 40 - t); }
@@ -3150,6 +3585,44 @@ function nameWithLevel(f, x, y, align, size) {
 }
 // the owner's fighter gets a violet health bar everywhere (opponents see it too): a gradient with a light sweeping
 // across, a glowing frame, purple round markers, and it turns pulsing hot pink when health is low
+const teamInk=['#cb3434','#205bc9','#16804e','#8234ba'];
+function arenaTag(g,f,labels) {
+  const x=clamp(f.x,54,WW-54), ink=teamInk[f.team];
+  let y=f.y-153-(f.levH||0);
+  while (labels.some(l=>Math.abs(l.x-x)<108 && Math.abs(l.y-y)<28)) y-=28;
+  labels.push({x,y});
+  const label=f===g.mine?'▼ YOU':f.name.slice(0,11);
+  text(label,x,y,14,ink);
+  cx.fillStyle='#17151f'; cx.fillRect(x-31,y+4,62,7);
+  cx.fillStyle='#fff'; cx.fillRect(x-30,y+5,60,5);
+  cx.fillStyle=f.poisonN>0||f.sick?'#83ad12':ink;
+  cx.fillRect(x-30,y+5,60*f.hp/f.maxHp,5);
+}
+function arenaHud(g) {
+  const team=g.arena==='teams';
+  const roster=team?[g.fighters[0],g.fighters[2],g.fighters[1],g.fighters[3]]:g.fighters;
+  const width=roster.length===2?350:194;
+  roster.forEach((f,i)=>{
+    const x=roster.length===2?(i?590:20):[16,222,544,750][i];
+    const ink=teamInk[f.team];
+    const label=f===g.mine?'YOU':f.name.slice(0,11)+(f.bot?' · BOT':'');
+    text(label,x,25,17,alive(f)?ink:'#777','left');
+    text(f.left?'LEFT':!alive(f)?'KO':'●'.repeat(f.score)+'○'.repeat(WINS-f.score),x+width,25,14,ink,'right');
+    cx.fillStyle='#17151f'; cx.fillRect(x-2,32,width+4,15);
+    cx.fillStyle='#fff'; cx.fillRect(x,34,width,11);
+    cx.fillStyle=f.poisonN>0||f.sick?'#91ba18':ink;
+    cx.fillRect(x,34,width*clamp(f.hp/f.maxHp,0,1),11);
+    if (f===g.mine && alive(f)) {
+      abilityChip(f,x,53,true);
+      ammoChip(f,x,75);
+    }
+  });
+  text(String(Math.ceil(g.left)),WW/2,35,30);
+  text('ROUND '+(g.phase==='pick'?g.pickN:g.round),WW/2,54,13);
+  if (!alive(g.mine) && g.phase==='fight') {
+    text(team?'Watching your teammate':'Spectating',WW/2,WH-20,17);
+  }
+}
 function hud(time) {
   const g = G, L = g.mine.side === 0 ? g.mine : g.foe, Rf = L === g.mine ? g.foe : g.mine;
   [L, Rf].forEach((f, i) => {
@@ -3193,10 +3666,11 @@ const CAM_MAX = 1.45;
 function camStep(g, dt) {
   const full = { x: WW / 2, y: WH - view.h / 2, z: 1 };
   let tx = full.x, ty = full.y, tz = 1, k = 3.2;
-  const fs = [g.mine, g.foe].map(f => { const h = !f.rift && f.rag && f.rag.p[0]; return h ? { x: h.x, y: h.y + 60, f } : { x: f.x, y: f.y, f }; });
-  if (g.phase === 'fight' || g.phase === 'done') {
-    const l = Math.min(fs[0].x, fs[1].x) - 140, r = Math.max(fs[0].x, fs[1].x) + 140;
-    const top = Math.min(fs[0].y, fs[1].y) - 200, bot = Math.max(fs[0].y, fs[1].y) + 50;
+  const fs = (g.fighters || [g.mine,g.foe]).filter(f=>!g.arena || alive(f)).map(f => { const h = !f.rift && f.rag && f.rag.p[0]; return h ? { x: h.x, y: h.y + 60, f } : { x: f.x, y: f.y, f }; });
+  if (fs.length && (g.phase === 'fight' || g.phase === 'done')) {
+    const xs=fs.map(o=>o.x),ys=fs.map(o=>o.y);
+    const l=Math.min(...xs)-140, r=Math.max(...xs)+140;
+    const top=Math.min(...ys)-200, bot=Math.max(...ys)+50;
     tz = clamp(Math.min(view.w / (r - l), view.h / (bot - top)), 1, CAM_MAX);
     tx = (l + r) / 2; ty = (top + bot) / 2;
     // knockout: swing in on whoever got knocked out for a moment
@@ -3214,7 +3688,7 @@ function camStep(g, dt) {
 // Wet Paper: a blue water stain soaks the paper under the slipping fighter, with a shiny puddle on the floor
 function wetPaper(g, time, dt) {
   g.wet -= dt;
-  const f = g.mine.slip > 0 ? g.mine : g.foe.slip > 0 ? g.foe : null, a = clamp(g.wet / .6, 0, 1) * clamp((WET_TIME - g.wet) / .25, 0, 1);
+  const f = g.arena ? g.fighters.find(f=>f.slip>0) : g.mine.slip > 0 ? g.mine : g.foe.slip > 0 ? g.foe : null, a = clamp(g.wet / .6, 0, 1) * clamp((WET_TIME - g.wet) / .25, 0, 1);
   if (!f) return;
   cx.save(); cx.globalAlpha = a;
   const gy = groundY(f.x, f.y), st = cx.createRadialGradient(f.x, gy - 30, 10, f.x, gy - 30, 190);
@@ -3239,16 +3713,20 @@ function render(time, dt) {
   paper(time);
   if (g.wet > 0) wetPaper(g, time, dt);
   drawRift(g.riftTarget?.rift,false);
-  [g.clone, g.eclone].forEach(cl => { if (!cl) return; const cf = cl.f; cx.save(); cx.globalAlpha = .6 * (1 - Math.min(1, cl.ko / .8)); cx.shadowColor = 'rgba(124,58,237,.95)'; cx.shadowBlur = 16; drawStick(cx, cf, time, dt); cx.restore();
+  (g.shadows || [g.clone,g.eclone]).forEach(cl => { if (!cl) return; const cf = cl.f; cx.save(); cx.globalAlpha = .6 * (1 - Math.min(1, cl.ko / .8)); cx.shadowColor = 'rgba(124,58,237,.95)'; cx.shadowBlur = 16; drawStick(cx, cf, time, dt); cx.restore();
     if (cf.act !== 'ko') { cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(cf.x - 22, cf.y - 122, 44, 6); cx.fillStyle = cl.mine ? '#8b5cf6' : '#d9352b'; cx.fillRect(cf.x - 22, cf.y - 122, 44 * clamp(cf.hp / cf.maxHp, 0, 1), 6); } });
-  [g.foe, g.mine].forEach(actor => {
+  const roster=g.fighters || [g.foe,g.mine];
+  const labels=[];
+  roster.forEach(actor => {
     const f=actor.owner && victor ? victor : actor;
     if (f.act !== 'ko') trail(f);
     drawStick(cx, f, time, dt);
+    if (g.arena) return;
     // stack the two name tags when the fighters are close
     const lift = f === g.foe && Math.abs(g.foe.x - g.mine.x) < 150 && Math.abs(g.foe.y - g.mine.y) < 40 ? 48 : 0;
     if (f.act !== 'ko' && (f!==victor || f.settled)) nameWithLevel(f, clamp(f.x, 80, WW - 80), f.y - 138 - lift - (f.levH || 0), 'center', 15);
   });
+  if (g.arena) roster.filter(alive).forEach(f=>arenaTag(g,f,labels));
   drawRift(g.riftTarget?.rift,true);
   waterStreams(g);
   bolts.forEach(b => {
@@ -3261,21 +3739,25 @@ function render(time, dt) {
     cx.strokeStyle = '#d9352b'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-20, 0); cx.lineTo(-26, -5); cx.moveTo(-20, 0); cx.lineTo(-26, 5); cx.stroke();
     cx.restore();
   });
-  [g.foe, g.mine].forEach(f => { if (f.act === 'heal' && f.t < f.dur + .2 && Math.random() < dt * 16) parts.push({ x: f.x + (Math.random() - .5) * 56, y: f.y - 24 - Math.random() * 70, vx: 0, vy: -70, g: 0, life: .7, text: '+', c: '#2f9e55' }); });
+  roster.forEach(f => { if (f.act === 'heal' && f.t < f.dur + .2 && Math.random() < dt * 16) parts.push({ x: f.x + (Math.random() - .5) * 56, y: f.y - 24 - Math.random() * 70, vx: 0, vy: -70, g: 0, life: .7, text: '+', c: '#2f9e55' }); });
   const hot = isOwner() ? '#7c3aed' : '#d9352b';          // the owner's banners and marker are violet instead of red
-  if (g.phase !== 'done' && !g.mine.rift) {
+  if (!g.arena && g.phase !== 'done' && !g.mine.rift) {
     const mine=victor || g.mine, h=mine.rag && mine.rag.p[0];
     if (!victor || victor.settled) text('▼', h ? h.x : mine.x, h ? h.y-30 : mine.y-164-(mine.levH||0),14,hot);
   }
-  surgeArc(g.mine); surgeArc(g.foe);
-  inkBurst(g.mine); inkBurst(g.foe);
+  roster.forEach(f=>{surgeArc(f); inkBurst(f)});
+  if (g.arena && parts.length>180) parts.splice(0,parts.length-180);
   drawParts(dt);
   cx.restore();
   cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, 0);      // the health bars stay at the top of the screen
-  hud(time);
+  if (g.arena) arenaHud(g); else hud(time);
   if(g.phase==='fight') surgeHud(g.mine);
   if(g.phase==='fight'||g.phase==='done'){
-    chainHud(g.foe,g.mine.side); chainHud(g.mine,g.foe.side);
+    if (!g.arena) { chainHud(g.foe,g.mine.side); chainHud(g.mine,g.foe.side); }
+    else if (alive(g.mine)) {
+      if (g.comboTarget?.chainFrom===g.mine.slot) chainHud(g.comboTarget,0);
+      chainHud(g.mine,1);
+    }
   }
   cx.setTransform(view.s, 0, 0, view.s, view.x * view.s, view.y * view.s);
   let b = g.banner;
@@ -3416,6 +3898,7 @@ async function shopClick(e) {
 /* ---------- controls ---------- */
 const KEYS = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'block', ArrowDown: 'block', KeyW: 'jump', ArrowUp: 'jump', Space: 'jump', KeyJ: 'light', KeyK: 'heavy', KeyL: 'dash', ShiftLeft: 'dash', KeyZ: 'light', KeyX: 'heavy', KeyC: 'dash', KeyE: 'ability', KeyI: 'ability' };
 function press(k, down) {
+  if (G?.arena && G.mine.hp<=0) return;
   if (down && G && G.phase==='fight' && k!=='left' && k!=='right' &&
       !(k==='block' && held.block) && surgeInput(G.mine,k)) return;
   if (k in held) held[k] = down; else if (down) presses[k] = .16;
@@ -3446,7 +3929,26 @@ $('retryB').addEventListener('click', () => { if (AUTH && AUTH.currentUser) sign
 $('acctB').addEventListener('click', () => JXAccount.open());
 $('inB').addEventListener('click', () => JXAccount.open('up'));
 $('findB').addEventListener('click', findMatch);
-$('botGo').addEventListener('click', () => { stopSearch(); if (out) stopOut(); startBot(); });
+$('hideHint').onclick=remindQueue;
+$('joinHint').onclick=findMatch;
+$('botModes').onclick=e=>{
+  const mode=e.target.dataset.mode;
+  if (!mode) return;
+  botMode=mode;
+  for (const b of $('botModes').children) {
+    b.classList.toggle('on',b.dataset.mode===mode);
+    b.setAttribute('aria-pressed',b.dataset.mode===mode);
+  }
+  renderMe();
+};
+function practice() {
+  if (busy || accepting) return;
+  stopSearch();
+  if (out) stopOut();
+  if (botMode==='duel') startBot();
+  else startArena(botMode,[{...myCard(),uid:me.id},botCard(1),botCard(2),botCard(3)]);
+}
+$('botGo').addEventListener('click',practice);
 $('lockerB').addEventListener('click', () => { pvEq = null; pvAb = null; go('locker'); });
 $('lkBack').addEventListener('click', () => go('lobby'));
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; pvEq = null; pvAb = null; renderShop(); } });
@@ -3473,7 +3975,7 @@ $('invBox').addEventListener('click', e => {
 });
 $('leaveB').addEventListener('click', leaveMatch);
 $('endLobby').addEventListener('click', () => closeMatch());
-$('endAgain').addEventListener('click', startBot);
+$('endAgain').addEventListener('click', practice);
 $('sfxB').addEventListener('click', () => { muted = !muted; store('l', 'inkriot_mute', muted ? '1' : '0'); $('sfxB').textContent = 'Sound: ' + (muted ? 'off' : 'on'); if (musicOut) musicOut.gain.value = muted ? 0 : 1; });
 $('statsB').addEventListener('click', () => { setStats(!perf.on); $('statsB').blur(); });
 addEventListener('keydown', e => { if (e.code === 'F3' && !e.repeat) { e.preventDefault(); setStats(!perf.on); } });
