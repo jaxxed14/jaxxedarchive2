@@ -148,17 +148,33 @@ test('click keys and overlay settings survive reload and reserved keys stay free
   assert.ok(reload("press('KeyF'); controls.has('KeyF') && changes.length===1"));
 });
 
-test('R restarts from the beginning in practice and counts a death only once', () => {
+test('R restores the latest practice checkpoint and keeps earlier checkpoints available', () => {
   const run = game();
   run(`
-    start(1); practice=true;
+    start(4); practice=true;
     for(let i=0;i<60;i++) step();
-    checkpoint(false); press('Space'); press('KeyR');
+    checkpoint(false);
+    enterMode('s'); hold=1;
+    for(let i=0;i<40;i++) step();
+    checkpoint(false);
+    const saved=JSON.stringify(checkpoints);
+    for(let i=0;i<8;i++) step();
+    press('Space'); press('KeyR');
   `);
-  assert.ok(run("practice && st==='play' && !checkpoints.length && att===2 && P.x===4"));
+  assert.ok(run("practice && st==='play' && checkpoints.length===2 && att===2"));
+  assert.ok(run("P!==checkpoints[1] && JSON.stringify(P)===JSON.stringify(checkpoints[1])"));
   assert.ok(run('!controls.size && !changes.length && !boxHistory.length'));
   assert.ok(run("press('KeyR',{repeat:true}); att===2"));
-  assert.ok(run("die(); press('KeyR'); !dead && P.x===4 && att===3"));
+  assert.ok(run("step(); die(); press('KeyR'); !dead && P.x===checkpoints[1].x && att===3"));
+  assert.ok(run("JSON.stringify(checkpoints)===saved"));
+  assert.ok(run("press('KeyX'); press('KeyR'); checkpoints.length===1 && P.x===checkpoints[0].x && P.m==='c'"));
+  assert.ok(run("press('KeyX'); press('KeyR'); !checkpoints.length && P.x===4"));
+});
+
+test('R in normal mode still restarts the level and counts each attempt once', () => {
+  const run = game();
+  assert.ok(run("start(1); step(); press('KeyR'); P.x===4 && att===2"));
+  assert.ok(run("step(); die(); press('KeyR'); !dead && P.x===4 && att===3"));
 });
 
 test('death-only trails retain every visible frame through portals and clear on respawn', () => {
@@ -206,14 +222,27 @@ test('cube death preserves its pose and cosmetic trail without spawning particle
   assert.ok(run('reset(); tr.length===0 && !dead'));
 });
 
-test('every ship skin pitches around a stationary exhaust that matches the flight trail', () => {
+test('every ship keeps the same rear pivot throughout steep climbs and dives', () => {
   const run = game();
-  run("start(4); enterMode('s'); P.y=5; hold=1");
+  run(`
+    function steadyPivot(skin,mini){
+      start(4); icon.ship=skin; enterMode('s',mini); P.y=3;
+      const [x,y]=shipRear(),dx=P.x-x,dy=P.y-y;
+      let min=0,max=0;
+      for(let i=0;i<300;i++){
+        hold=Number(i<90);
+        flyStep();
+        min=Math.min(min,P.rot);max=Math.max(max,P.rot);
+        const [a,b]=tr.at(-1);
+        if(Math.abs(P.x-a-dx)>1e-9 || Math.abs(P.y-b-dy)>1e-9)return false;
+        if(!shipRear().every((v,j)=>v===tr.at(-1)[j]))return false;
+      }
+      return min<-.6 && max>.6;
+    }
+  `);
   for (const mini of [true, false]) {
     for (let skin = 0; skin < 4; skin++) {
-      run(`P.mini=${mini}; icon.ship=${skin}; P.rot=0; flyStep()`);
-      assert.ok(run('P.rot=-.7; shipRear().every((v,i)=>v===tr.at(-1)[i])'));
-      assert.ok(run('P.rot=.7; shipRear().every((v,i)=>v===tr.at(-1)[i])'));
+      assert.ok(run(`steadyPivot(${skin},${mini})`));
     }
   }
 });

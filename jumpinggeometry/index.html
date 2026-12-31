@@ -74,7 +74,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
   <h2 id="pauseTitle">Paused</h2>
   <button id="practiceToggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></svg><span>Practice</span></button>
   <button id="resumeRun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z" fill="currentColor"/></svg><span>Resume</span></button>
-  <button id="restartRun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg>Restart level (R)</button>
+  <button id="restartRun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg><span id="restartLabel">Restart level (R)</span></button>
   <button id="pauseSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Settings</button>
   <button id="backMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>Back to Menu</button>
   <p id="practiceHelp"></p>
@@ -89,7 +89,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
   <button id="bind0" autofocus></button><button id="bind1"></button><button id="bind2"></button>
  </div>
  <p id="bindHelp" role="status"></p>
- <p>R restarts and clears checkpoints. Tab toggles settings.</p>
+ <p>R retries from your last checkpoint or the start. Tab toggles settings.</p>
  </section>
  <section>
  <h3>Hitboxes</h3>
@@ -704,22 +704,16 @@ function drawCube(c,s,auto,pilot=false){
   default:box(-13,-9,5,15);box(8,-9,5,15);
  }
 }
-// The rear nozzle stays on the flight path. Pitch only moves the body
-// ahead of this point, independent of the selected skin and hitbox.
+// The nozzle is the local origin for pitch. It moves only with the player,
+// never with the pitch angle, speed or thrust. The ribbon ends here too.
 const HULL_BACK=.12,HULL_CENTER=.68,FLIGHT_COLOR='#00f5ff';
 function shipRear(){
- const size=sizeOf(P),length=(HULL_CENTER-HULL_BACK)*size;
- const seat=(icon.ship===0 ? .16 : 0)*size;
- // Keep the rear fixed through small steering taps. On sustained slopes
- // guide it back along the path so the cabin stays inside the hitbox.
- const track=P.track-clamp(P.track,-.24,.24);
- const sin=Math.sin(track),cos=Math.cos(track);
- return [P.x-length*cos+seat*sin,P.y-length*sin-seat*cos];
+ const size=sizeOf(P);
+ return [P.x-(HULL_CENTER-HULL_BACK)*size,P.y-(icon.ship===0 ? .16 : 0)*size];
 }
-function drawShip(c,thrust){
+function drawShip(c){
  const main=MAIN[icon.main]||'#ff9154',wing=DETAIL[icon.detail]||'#522e6c',glass='#14223d';
  const hull=(points,fill,edge)=>shape(c,points.map(([x,y])=>[x*B,y*B]),fill,edge);
- hull([[HULL_BACK,-.12],[HULL_BACK-(thrust?.62:.24),0],[HULL_BACK,.12]],thrust?'#fff3a0':'#ff8652');
  const style=STYLES.ship[icon.ship];
  if(style==='Default'){
   const body=MAIN[icon.main]||FLIGHT_COLOR,fin=DETAIL[icon.detail]||'#fff';
@@ -730,7 +724,7 @@ function drawShip(c,thrust){
   plate([[.47,-.06],[.87,-.06],[.87,.22],[.47,.22]]);
   plate([[.87,-.10],[1.20,-.04],[1.20,.12],[.87,.22]]);
   // Seat the selected cube behind the rail in the ship's local coordinates.
-  c.save();c.translate(.68*B,-.34*B);
+  c.save();c.translate(HULL_CENTER*B,-.34*B);
   drawCube(c,.52*B,body,true);c.restore();
   plate([[.35,-.27],[.44,-.27],[.44,-.13],[1.06,-.08],[1.06,0],[.35,0]],fin);
   c.restore();return;
@@ -782,7 +776,7 @@ function drawPreview(){
  const c=document.getElementById('icPreview').getContext('2d');
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,840,200);c.lineJoin='round';
  c.setTransform(2.4,0,0,2.4,170,100);drawCube(c,B,'#ff8a5c');
- c.setTransform(2.4,0,0,2.4,380,100);drawShip(c,1);
+ c.setTransform(2.4,0,0,2.4,380,100);drawShip(c);
  c.setTransform(2.4,0,0,2.4,695,100);drawWave(c);
 }
 function iconButtons(){
@@ -906,7 +900,7 @@ function recordBest(percent){
 }
 function die(){
  if(dead)return;
- // Keep the contact pose (including the nozzle) through key releases and pauses.
+ // Keep the contact frame's click color through key releases and pauses.
  dead=1;P.deathHold=hold;
  newBest=recordBest(Math.min(99,Math.floor((P.x-4)/(L.end-4)*100)));
  if(newBest)sync();
@@ -952,7 +946,7 @@ function enterMode(m,mini=false){
  P.mini=mini;
  // Carry part of a jump into flight without launching at cube speed.
  P.vy=m==='s'?clamp(P.vy*.45,-6,6):0;
- P.m=m;P.track=0;P.rot=0;P.tilt=0;P.g=0;P.chain=false;P.spin=0;buf=0;tr=[];
+ P.m=m;P.rot=0;P.tilt=0;P.g=0;P.chain=false;P.spin=0;buf=0;tr=[];
  P.y=m==='c'?Math.max(0,center-HALF*sizeOf(P)):center;
  if(m==='w'){
   P.waveAngle=P.turnFrom=P.turnTo=P.turnTick=0;
@@ -1053,7 +1047,7 @@ function shipBlocks(half){
   if(P.vy<=0&&P.y-core>=top&&P.y-half<top)P.y=top+half;
   else if(P.vy>=0&&P.y+core<=o.y&&P.y+half>o.y)P.y=o.y-half;
   else continue;
-  P.vy=P.rot=P.track=0;
+  P.vy=P.rot=0;
  }
  return false;
 }
@@ -1090,16 +1084,10 @@ function flyStep(dt=DT){
  const speed=L.drop&&P.x>=L.drop.x-1e-8?L.drop.speed:S;
  const ship=P.m==='s',size=sizeOf(P);
  if(ship){
-  const oldY=P.y;
   shipMotion(dt);
   const edge=flightHalf();
   if(P.y<=edge||P.y>=CE-edge){
-   P.y=clamp(P.y,edge,CE-edge);P.vy=0;P.rot=P.track=0;
-  }else{
-   // Tow the nozzle along the path the hitbox travelled. Pitch still
-   // turns the nose around this point without swinging the exhaust.
-   const length=(HULL_CENTER-HULL_BACK)*size;
-   P.track=Math.atan2(length*Math.sin(P.track)+P.y-oldY,length*Math.cos(P.track)+speed*dt);
+   P.y=clamp(P.y,edge,CE-edge);P.vy=0;P.rot=0;
   }
   const pitch=-Math.atan2(P.vy,speed);
   P.rot+=(pitch-P.rot)*(1-Math.exp(-18*dt));
@@ -1117,9 +1105,18 @@ function flyStep(dt=DT){
  }
  P.x+=speed*dt;
  const half=flightHalf();
- if((ship&&shipBlocks(half))||hitsChannel(half))return die();
- tr.push(ship?shipRear():[P.x,P.y]);
- if(tr.length>(ship?78:170))tr.shift();
+ if(ship){
+  const hit=shipBlocks(half)||hitsChannel(half);
+  // End at the nozzle even on impact. Use distance so split ticks don't shorten the trail.
+  const rear=shipRear();
+  tr.push(rear);
+  while(tr[0][0]<rear[0]-6)tr.shift();
+  if(hit)die();
+ }else{
+  if(hitsChannel(half))return die();
+  tr.push([P.x,P.y]);
+  if(tr.length>170)tr.shift();
+ }
 }
 // Only move the focus when the cube leaves a vertical band wider than
 // a full jump. A second easing stage rounds off the start and end of a pan.
@@ -1208,6 +1205,7 @@ function pauseRun(finished=false){
  $('pauseTitle').textContent=finished?'Practice complete':'Paused';
  $('practiceToggle').querySelector('span').textContent=practice?'Normal mode / Restart':'Practice';
  $('resumeRun').querySelector('span').textContent=finished?'Retry practice':'Resume';
+ $('restartLabel').textContent=practice&&checkpoints.length?'Retry checkpoint (R)':'Restart level (R)';
  $('practiceHelp').textContent=finished?'No progress awarded. Finish a normal run to clear the level.':
   checkpointHelp();
  pausePanel.hidden=false;practiceTools.inert=true;
@@ -1236,7 +1234,8 @@ $('removePoint').onclick=()=>checkpoint(true);
 function restartLevel(){
  // die() already counted the next attempt during the death freeze.
  if(!dead)att++;
- checkpoints=[];updateCount();tt=0;
+ // reset() restores the latest practice point, or the level start if none.
+ tt=0;
  pausePanel.hidden=true;practiceTools.inert=false;st='play';
  clearControls();reset();cv.focus();
 }
@@ -1851,17 +1850,21 @@ function obsidian(edge,X,Y,dir){
 }
 
 
-// A short ribbon follows the actual cube centers, separate from debug boxes.
-function drawCubeTrail(X,Y){
+// Taper the cosmetic trail independently of the frame-by-frame hitboxes.
+function drawRibbon(X,Y){
  if(tr.length<2)return;
- cx.save();cx.fillStyle=DETAIL[icon.detail]||'#fff';cx.globalAlpha=.28;
+ const ship=P.m==='s',radius=B*sizeOf(P)*(ship ? .075 : .066);
+ const length=tr.at(-1)[0]-tr[0][0];
+ if(length<=0)return;
+ cx.save();cx.fillStyle=DETAIL[icon.detail]||'#fff';cx.globalAlpha=ship ? .56 : .28;
  cx.beginPath();
  for(const side of [1,-1]){
   for(let n=0;n<tr.length;n++){
    const i=side===1?n:tr.length-1-n;
    const [x,y]=tr[i],a=tr[Math.max(0,i-1)],b=tr[Math.min(tr.length-1,i+1)];
    const dx=b[0]-a[0],dy=b[1]-a[1];
-   const width=side*B*.066*sizeOf(P)*i/72/Math.hypot(dx,dy);
+   const taper=ship?(x-tr[0][0])/length:i/72;
+   const width=side*radius*taper/Math.hypot(dx,dy);
    cx.lineTo(X(x)+dy*width,Y(y)+dx*width);
   }
  }
@@ -2009,20 +2012,12 @@ function draw(){
  }
  // finish line
  cx.fillStyle='rgba(255,255,255,.8)';cx.fillRect(X(L.end),0,6,GY);
- if(P.m==='c')drawCubeTrail(X,Y);
- else{
-  const wave=P.m==='w',color=MAIN[icon.main]||(wave?FLIGHT_COLOR:modes[P.m][1]);
-  cx.save();cx.lineJoin='round';cx.lineCap='round';cx.beginPath();
+ if(P.m==='w'){
+  cx.save();cx.lineJoin='miter';cx.miterLimit=3;cx.lineCap='butt';cx.beginPath();
   tr.forEach(([x,y],i)=>i?cx.lineTo(X(x),Y(y)):cx.moveTo(X(x),Y(y)));
-  if(wave){
-   cx.lineJoin='miter';cx.miterLimit=3;cx.lineCap='butt';
-   cx.strokeStyle=color;cx.lineWidth=B*.46*sizeOf(P);cx.stroke();
-  }else{
-   cx.strokeStyle=color+'55';cx.lineWidth=10;cx.stroke();
-   cx.strokeStyle=color;cx.lineWidth=2;cx.stroke();
-  }
+  cx.strokeStyle=MAIN[icon.main]||FLIGHT_COLOR;cx.lineWidth=B*.46*sizeOf(P);cx.stroke();
   cx.restore();
- }
+ }else drawRibbon(X,Y);
  const showHitboxes=dead?prefs.deathBoxes:prefs.liveBoxes;
  if(showHitboxes&&prefs.boxTrail)drawBoxHistory(cam,X,Y);
  // Pins sit above the entire trail, but the player stays visible at respawn.
@@ -2044,7 +2039,7 @@ function draw(){
   if(P.m==='s'){
    const [rearX,rearY]=shipRear();
    cx.translate(X(rearX),Y(rearY));cx.rotate(P.rot);cx.scale(size,size);
-   cx.translate(-HULL_BACK*B,0);drawShip(cx,dead?P.deathHold:hold);
+   cx.translate(-HULL_BACK*B,0);drawShip(cx);
   }else if(P.m==='w'){
    cx.translate(X(P.x),Y(P.y));cx.rotate(P.waveAngle);cx.scale(size,size);drawWave(cx);
   }else{
