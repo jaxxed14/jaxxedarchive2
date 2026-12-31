@@ -13,6 +13,8 @@ function game(storage = new Map()) {
   const element = {
     showModal() { this.open = true; }, close() { this.open = false; },
     hidden: true, classList: { contains: () => false }, style: {}, focus: noop, setAttribute: noop, addEventListener: noop,
+    querySelector: () => element,
+    getBoundingClientRect: () => ({ left: 20, top: 10, width: 480, height: 270 }),
     getContext: () => ({ setTransform: noop })
   };
   const ctx = createContext({
@@ -21,6 +23,12 @@ function game(storage = new Map()) {
     window: {}, performance, innerWidth: 960, innerHeight: 540, devicePixelRatio: 1,
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v) },
     addEventListener: (name, fn) => (listeners[name] ??= []).push(fn),
+    wheel(deltaY, options = {}) {
+      let handled = false;
+      for (const fn of listeners.wheel) fn({ deltaY, deltaMode: 0, clientX: 140, clientY: 100,
+        preventDefault() { handled = true; }, ...options });
+      return handled;
+    },
     press(code, options = {}) {
       for (const fn of listeners.keydown) fn({ code, key: code, preventDefault: noop, timeStamp: performance.now(), ...options });
     },
@@ -260,6 +268,36 @@ test('Tab suspends active play, restores it and leaves an existing pause alone',
   assert.ok(run("press('Tab',{repeat:true}); settings.open"));
   assert.ok(run("press('Tab'); !settings.open && st==='play'"));
   assert.ok(run("st='paused'; press('Tab'); press('Tab'); st==='paused'"));
+});
+
+test('pause wheel zoom keeps the cursor anchored and returns to the paused menu at 1x', () => {
+  const run = game();
+  assert.ok(run("start(1); !wheel(-100) && !pauseZoom"));
+  run("step(); press('Escape')");
+  assert.ok(run("st==='paused' && !pausePanel.hidden && !wheel(100) && !wheel(-100,{ctrlKey:true})"));
+  // The mock canvas is half-size with an offset. The pointer maps to (240,180).
+  assert.ok(run("wheel(-300) && pauseZoom.scale===2 && pauseZoom.x===-240 && pauseZoom.y===-180"));
+  assert.ok(run("pausePanel.hidden && practiceTools.inert && st==='paused'"));
+  assert.ok(run("wheel(-3000) && pauseZoom.scale===8"));
+  assert.ok(run("wheel(600) && pausePanel.hidden && pauseZoom.scale===2"));
+  assert.ok(run("wheel(300) && !pauseZoom && !pausePanel.hidden && st==='paused'"));
+  assert.ok(run("press('Escape'); st==='play' && !practiceTools.inert"));
+});
+
+test('inspection freezes the death timer and leaves settings, Esc and practice retries usable', () => {
+  const run = game();
+  run(`
+    start(1); practice=true; step(); checkpoint(false); step(); die();
+    press('Escape'); wheel(-3,{deltaMode:1});
+    const frozen=JSON.stringify([P,boxHistory,tr,dt0,att,checkpoints]);
+    draw=()=>{}; fade=0;
+    press('Space'); loop(performance.now()+1000);
+  `);
+  assert.ok(run("pauseZoom && !changes.length && frozen===JSON.stringify([P,boxHistory,tr,dt0,att,checkpoints])"));
+  assert.ok(run("press('Tab'); settings.open && !wheel(600)"));
+  assert.ok(run("press('Tab'); pauseZoom && st==='paused'"));
+  assert.ok(run("press('Escape'); !pauseZoom && !pausePanel.hidden && st==='paused'"));
+  assert.ok(run("wheel(-150); press('KeyR'); !pauseZoom && st==='play' && checkpoints.length===1 && P.x===checkpoints[0].x"));
 });
 
 test('cube death preserves its pose and cosmetic trail without spawning particles', () => {

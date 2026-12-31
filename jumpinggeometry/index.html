@@ -15,6 +15,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
 #pausePanel:not([hidden]){position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#060919bc;backdrop-filter:blur(5px);overflow:auto}
 #pausePanel .sheet{box-sizing:border-box;width:min(440px,94vw);padding:24px;background:#111528;border:1px solid #393c59;border-radius:22px;box-shadow:0 22px 80px #0007}
 #pausePanel h2{font-size:30px;line-height:1.2;margin:4px 0 18px;letter-spacing:-.03em}
+#zoomHelp{display:none}
+@media (any-pointer:fine){#zoomHelp:not([hidden]){display:block;margin:-8px 0 10px;color:#83f4d6;font-size:12px}}
 #pauseLevel{font-size:12px;font-weight:700;letter-spacing:.13em;color:#bab1ff}
 #pausePanel button,#practiceTools button,#settings button{font:inherit;font-weight:650;color:inherit;cursor:pointer;background:#20263e;border:1px solid #393f60;border-radius:12px;touch-action:manipulation}
 #pausePanel button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:10px 16px;margin-top:9px;font-size:16px}
@@ -72,6 +74,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
  <div class="sheet">
   <div id="pauseLevel"></div>
   <h2 id="pauseTitle">Paused</h2>
+  <p id="zoomHelp">Scroll to zoom / Drag to pan</p>
   <button id="practiceToggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></svg><span>Practice</span></button>
   <button id="resumeRun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z" fill="currentColor"/></svg><span>Resume</span></button>
   <button id="restartRun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg><span id="restartLabel">Restart level (R)</span></button>
@@ -1237,20 +1240,56 @@ function setPractice(enabled){
 function checkpointHelp(){
  return checkpointKey('KeyZ')+' places a checkpoint. '+checkpointKey('KeyX')+' deletes the last one. Practice runs do not unlock levels.';
 }
+// The pause inspector changes only the world-to-canvas transform. Keep
+// the camera in logical pixels so resizing and high-DPI displays work alike.
+let pauseZoom=null;
+function resetZoom(){
+ pauseZoom=null;cv.style.cursor='';
+}
+function showPausePanel(){
+ resetZoom();
+ pausePanel.hidden=false;practiceTools.inert=true;
+ $('resumeRun').focus({preventScroll:true});
+}
+function moveZoom(x,y){
+ const z=pauseZoom;
+ z.x=clamp(x,W*(1-z.scale),0);
+ z.y=clamp(y,H*(1-z.scale),0);
+}
+addEventListener('wheel',e=>{
+ if(st!=='paused'||settings.open||e.ctrlKey||e.metaKey||!e.deltaY)return;
+ // Let the menu itself scroll on short displays.
+ if(!pauseZoom&&(e.deltaY>0||pausePanel.scrollTop>0))return;
+ e.preventDefault();
+ const unit=e.deltaMode===1?32:e.deltaMode===2?H:1;
+ const amount=clamp((pauseZoom?.amount||0)-e.deltaY*unit,0,900);
+ if(amount<.001)return showPausePanel();
+ const rect=cv.getBoundingClientRect();
+ const mx=(e.clientX-rect.left)*W/rect.width,my=(e.clientY-rect.top)*H/rect.height;
+ if(!pauseZoom){
+  pauseZoom={scale:1,x:0,y:0};
+  pausePanel.hidden=true;cv.style.cursor='grab';cv.focus({preventScroll:true});
+ }
+ const z=pauseZoom,scale=2**(amount/300),ratio=scale/z.scale;
+ // Leave the point under the pointer fixed as the view changes scale.
+ z.amount=amount;z.scale=scale;
+ moveZoom(mx+(z.x-mx)*ratio,my+(z.y-my)*ratio);
+},{passive:false});
 function pauseRun(finished=false){
  st=finished?'practiceEnd':'paused';syncMusic();
  clearControls();tt=0;
  $('pauseLevel').textContent=stageName(lv).toUpperCase()+(practice?'   /   PRACTICE':'');
+ $('zoomHelp').hidden=finished;
  $('pauseTitle').textContent=finished?'Practice complete':'Paused';
  $('practiceToggle').querySelector('span').textContent=practice?'Normal mode / Restart':'Practice';
  $('resumeRun').querySelector('span').textContent=finished?'Retry practice':'Resume';
  $('restartLabel').textContent=practice&&checkpoints.length?'Retry checkpoint (R)':'Restart level (R)';
  $('practiceHelp').textContent=finished?'No progress awarded. Finish a normal run to clear the level.':
   checkpointHelp();
- pausePanel.hidden=false;practiceTools.inert=true;
- $('resumeRun').focus({preventScroll:true});
+ showPausePanel();
 }
 function closePause(next){
+ resetZoom();
  st=next;syncMusic();pausePanel.hidden=true;practiceTools.inert=false;
  clearControls();resetInputClock();cv.focus();
 }
@@ -1271,6 +1310,7 @@ $('backMenu').onclick=toMenu;
 $('placePoint').onclick=()=>checkpoint(false);
 $('removePoint').onclick=()=>checkpoint(true);
 function restartLevel(){
+ resetZoom();
  // die() already counted the next attempt during the death freeze.
  if(!dead)att++;
  // reset() restores the latest practice point, or the level start if none.
@@ -1437,6 +1477,10 @@ addEventListener('keydown',e=>{
   e.preventDefault();if(!e.repeat)restartLevel();return;
  }
  if($('ic').classList.contains('on')){if(e.code=='Escape')icClose();return}
+ if(pauseZoom){
+  if(e.code==='Escape'&&!e.repeat)showPausePanel();
+  e.preventDefault();return;
+ }
  if(!pausePanel.hidden){
   if(e.repeat){e.preventDefault();return}
   if(e.code==='Escape'){
@@ -1467,6 +1511,10 @@ addEventListener('keyup',e=>{if(controls.has(e.code))control(e,e.code,false)});
 addEventListener('blur',clearControls);
 cv.addEventListener('pointerdown',e=>{
  e.preventDefault();cv.focus();cv.setPointerCapture(e.pointerId);
+ if(pauseZoom){
+  pauseZoom.drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  cv.style.cursor='grabbing';return;
+ }
  const b=cv.getBoundingClientRect(),mx=(e.clientX-b.left)*W/b.width,my=(e.clientY-b.top)*H/b.height;
  if(st==='menu'){
   const [x,y,w,h]=SETTINGS_BUTTON;
@@ -1477,6 +1525,16 @@ cv.addEventListener('pointerdown',e=>{
  else if(st=='win')advance()
  else if(st==='play'&&my<48&&mx>W-130)pauseRun()
  else control(e,e.pointerId,true)});
+cv.addEventListener('pointermove',e=>{
+ const drag=pauseZoom?.drag;
+ if(!drag||drag.id!==e.pointerId)return;
+ const b=cv.getBoundingClientRect();
+ moveZoom(pauseZoom.x+(e.clientX-drag.x)*W/b.width,pauseZoom.y+(e.clientY-drag.y)*H/b.height);
+ drag.x=e.clientX;drag.y=e.clientY;
+});
+cv.addEventListener('lostpointercapture',e=>{
+ if(pauseZoom?.drag?.id===e.pointerId){pauseZoom.drag=null;cv.style.cursor='grab'}
+});
 const rel=e=>control(e,e.pointerId,false);cv.addEventListener('pointerup',rel);cv.addEventListener('pointercancel',rel);cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.focus();
 
@@ -1911,6 +1969,10 @@ function drawRibbon(X,Y){
 }
 function draw(){
  if(st=='menu')return menu();
+ if(pauseZoom){
+  const {x,y,scale}=pauseZoom;
+  cx.save();cx.translate(x,y);cx.scale(scale,scale);
+ }
  GY=lv===BONUS?BONUS_FLOOR+P.view*B:P.floorY;
  const cam=P.x-PLAYER_X/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
  const hell=lv===19;
@@ -2087,6 +2149,13 @@ function draw(){
   cx.restore()
  }
  if(showHitboxes)drawHitboxes(cam,X,Y);
+ if(pauseZoom){
+  cx.restore();
+  cx.save();cx.textAlign='right';cx.font='bold 13px GD,system-ui';
+  cx.fillStyle='#090b19dc';cx.fillRect(W-185,12,173,30);
+  cx.fillStyle='#fff';cx.fillText('Paused   /   '+pauseZoom.scale.toFixed(2)+'x',W-24,32,150);
+  cx.restore();return;
+ }
  // HUD
  if(hell){
   cx.save();cx.font='bold 13px Trebuchet MS, sans-serif';cx.textAlign='left';cx.fillStyle='#ffb296';
@@ -2132,7 +2201,7 @@ function loop(t){
  }
  fadeMusic();
  draw();
- if(st!=='menu'&&fade>0){cx.fillStyle=`rgba(0,0,0,${1-(1-fade)**2})`;cx.fillRect(0,0,W,H);if(st==='play')fade-=dt}
+ if(!pauseZoom&&st!=='menu'&&fade>0){cx.fillStyle=`rgba(0,0,0,${1-(1-fade)**2})`;cx.fillRect(0,0,W,H);if(st==='play')fade-=dt}
  if(tt>0){tt-=dt;cx.globalAlpha=Math.min(1,tt);cx.fillStyle='rgba(0,0,0,.75)';cx.fillRect(W/2-190,H-76,380,46);
   cx.fillStyle='#7f7';cx.font='bold 20px GD,"Trebuchet MS",Verdana,sans-serif';cx.textAlign='center';cx.fillText(toast,W/2,H-46);cx.globalAlpha=1}
  requestAnimationFrame(loop)}
