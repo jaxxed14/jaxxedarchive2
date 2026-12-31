@@ -152,13 +152,12 @@ test('all ship sections have flat blocks and spikes on both sides with no wave w
 
 test('Acheron has a playable climb, dive and return through the spike gates into wave', () => {
   const run = game();
-  // Input changes in 240 Hz ticks from the start of the level.
+  // At 240 Hz this route allows at least 125 ms between ship inputs.
   run(`
     start(20);
-    const changesAt=new Set([56,57,172,173,296,297,414,415,552,553,658,659,912,913,
-      947,983,1019,1031,1103,1115,1127,1151,1163,1175,1187,1235,1259,1271,
-      1439,1451,1463,1475,1487,1499,1523,1535,1571,1631,1643,1655,1667,1679,
-      1691,1715,1739,1751,1763,1787,1883,1919,1955]);
+    const changesAt=new Set([56,57,172,173,296,297,414,415,552,553,693,694,874,875,
+      947,1007,1097,1157,1187,1217,1307,1337,1367,1397,1487,1517,1547,1607,
+      1637,1667,1697,1727,1757,1787,1877,1907,1937]);
     let climbed=false,dived=false,returned=false;
     for(let t=0;t<1963&&!dead;t++){
       if(changesAt.has(t)){hold=1-hold;if(hold)buf=.05}
@@ -307,7 +306,7 @@ test('cube death preserves its pose and cosmetic trail without spawning particle
   assert.ok(run('reset(); tr.length===0 && !dead'));
 });
 
-test('the ship stays centered on the collision box when jumping into Acheron flight', () => {
+test('the ship center stays inside the blue core when jumping into Acheron flight', () => {
   const run = game();
   run(`
     start(20); P.x=L.pt[0].x-1.9; hold=1;
@@ -322,12 +321,53 @@ test('the ship stays centered on the collision box when jumping into Acheron fli
   // The default hull's center sits .56 tiles ahead of and .16 above the nozzle.
   assert.ok(run(`
     const [rx,ry]=shipRear(),c=Math.cos(P.rot),s=Math.sin(P.rot);
-    Math.abs(rx+.56*c+.16*s-playerBox().x)<1e-9 &&
-    Math.abs(ry-.56*s+.16*c-playerBox().y)<1e-9
+    const box=playerBox();
+    Math.hypot(rx+.56*c+.16*s-box.x,ry-.56*s+.16*c-box.y)<box.core
   `));
 });
 
-test('every ship pitches from the trail endpoint without drifting off its hitbox', () => {
+test('the nose turns gradually around a point above the default exhaust', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s'); P.y=2; P.vy=13; hold=1;
+    const hinge=shipPivot(),nozzle=shipRear();
+  `);
+  assert.ok(run('hinge.x===nozzle[0] && Math.abs(hinge.y-nozzle[1]-.26)<1e-9'));
+  // At a fixed position, rotating the nose alone should leave the hinge in place.
+  assert.ok(run('P.rot=-.5; shipPivot().x===hinge.x && shipPivot().y===hinge.y'));
+  run('P.rot=0; for(let i=0;i<12;i++)flyStep()');
+  assert.ok(run('P.rot<-.3 && P.rot>-.4 && P.rot<P.rearAngle && P.rearAngle<0'));
+});
+
+test('the ship eases flat on either side of blocks and at both flight limits', () => {
+  const run = game();
+  run(`
+    function levelsOut(up,platform){
+      start(1); enterMode('s');
+      const block={t:'b',x:4,y:3,w:16,h:1};
+      L.bk={}; if(platform)for(let x=4;x<20;x++)L.bk[x]=[block];
+      const contact=platform?(up?2.5:4.5):(up?9.5:.5);
+      const dir=up?1:-1;
+      P.y=contact-dir*.01; P.vy=dir*6; hold=Number(up);
+      P.rot=P.rearAngle=-dir*.5;
+      for(let i=0;i<120;i++){
+        const before=-dir*P.rot;
+        flyStep();
+        const after=-dir*P.rot;
+        if(dead || P.y!==contact || P.vy!==0)return false;
+        if(after>=before || after<before*.9)return false;
+      }
+      return Math.abs(P.rot)<.005;
+    }
+  `);
+  for (const up of [false,true]) {
+    for (const platform of [false,true]) {
+      assert.ok(run(`levelsOut(${up},${platform})`));
+    }
+  }
+});
+
+test('every ship keeps the trail at the nozzle and its center inside the blue core', () => {
   const run = game();
   run(`
     function aligned(skin,mini){
@@ -343,7 +383,9 @@ test('every ship pitches from the trail endpoint without drifting off its hitbox
         // Transform the rendered hull center from ship space to the world.
         const c=Math.cos(box.angle),s=Math.sin(box.angle);
         const cx=x+size*(.56*c+lift*s),cy=y+size*(lift*c-.56*s);
-        if(Math.hypot(cx-box.x,cy-box.y)>1e-9)return false;
+        if(Math.hypot(cx-box.x,cy-box.y)>box.core)return false;
+        const pivot=shipPivot(),rise=pivot.rise*size;
+        if(Math.hypot(x+rise*s-pivot.x,y+rise*c-pivot.y)>1e-9)return false;
       }
       return min<-.6 && max>.6;
     }
