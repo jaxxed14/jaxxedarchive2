@@ -38,7 +38,7 @@ export async function accountFor(header) {
     && !(claims.auth_time < Number(u.validSince)) ? { uid:u.localId, created:Number(u.createdAt), email:u.email, displayName:u.displayName } : null;
 }
 
-async function active(uid, seen) {
+export async function active(uid, seen) {
   const r = await fetch('https://jaxxedarchive-default-rtdb.firebaseio.com/bans/' + uid + '.json',
     { headers:{'Cache-Control':'no-cache'}, redirect:'manual', signal:AbortSignal.timeout(5000) });
   if (!r.ok) throw Error('Ban check unavailable');

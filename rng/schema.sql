@@ -15,6 +15,8 @@ CREATE INDEX IF NOT EXISTS rng_best_high ON rng_players(length(best) DESC, best 
 CREATE INDEX IF NOT EXISTS rng_best_low ON rng_players(length(low), low, last_at, uid);
 CREATE INDEX IF NOT EXISTS rng_recent ON rng_scores(uid, id DESC);
 CREATE INDEX IF NOT EXISTS rng_count ON rng_players(rolls DESC, last_at, uid);
+-- The auto roll upgrade (server.mjs also creates this table by itself).
+CREATE TABLE IF NOT EXISTS rng_auto (uid TEXT PRIMARY KEY, enabled INTEGER NOT NULL, since INTEGER NOT NULL);
 CREATE TRIGGER IF NOT EXISTS rng_record AFTER INSERT ON rng_scores
 BEGIN
   INSERT INTO rng_players(uid,name,rolls,last_at,last_value,best,low)

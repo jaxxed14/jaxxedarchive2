@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RNG · Jaxxed Archive</title>
-<link rel="stylesheet" href="style.css?v=roll-scroll-1">
+<link rel="stylesheet" href="style.css?v=upgrades-1">
 <link rel="preload" as="image" href="orbit.svg">
 </head>
 <body>
@@ -34,10 +34,12 @@
       </div>
       <button id="roll" disabled>Connecting…</button>
       <p id="status" role="status">One roll per hour · Three decimal places</p>
+      <p id="autoNote"></p>
       <div class="tools">
         <button id="replay" hidden>↻ Replay</button>
         <button id="skip" hidden>Show result</button>
         <button id="testing" hidden>Testing Grounds</button>
+        <button id="upgrades">Upgrades</button>
         <button id="how">How it works</button>
       </div>
     </div>
@@ -64,16 +66,23 @@
     <footer>♛ &nbsp;Highest roll holds the RNG crown across the site.</footer>
   </aside>
 </main>
+<dialog id="shop">
+  <h2>Upgrades</h2>
+  <p>Unlocked by your total rolls. None of them changes your luck or the hourly limit.</p>
+  <div id="upgradeList"></div>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
 <dialog id="guide">
   <h2>How RNG works</h2>
   <p>Sign in with your site account and roll once every hour. The server saves your number immediately, even if you leave during the reveal. Your username and scores appear on the public boards.</p>
   <p>Numbers start at <b>1.000</b>. The first digit is 1–9. Each extra digit has a <b>40%</b> chance to appear, up to 100 whole digits. Three random decimal places finish the number.</p>
   <p>A million or more is about 1 in 244. A billion or more is about 1 in 3,815.</p>
   <p>Each player appears once on the Highest and Lowest boards, with their best roll (biggest on Highest, smallest on Lowest), so a worse roll never replaces it. Most rolls counts turns per player. Earlier rolls win ties. Recent Rolls shows the last 25 rolls from all players, newest first. It checks for new rolls every 3 seconds while open. Your last 10 rolls are listed under your stats. Replays never change your score.</p>
+  <p>At 25 rolls you can turn on auto roll in <b>Upgrades</b>. Every 5 hours without a roll, it rolls for you.</p>
   <form method="dialog"><button>Got it</button></form>
 </dialog>
 <script src="../shared/account.js?v=rng1"></script>
-<script src="game.js?v=recent-25"></script>
+<script src="game.js?v=upgrades-1"></script>
 <script src="../shared/lock.js" data-name="RNG"></script>
 <style>
 .jx-btn{position:fixed;top:10px;z-index:2147483647;width:38px;height:38px;margin:0;border-radius:10px;border:0;padding:0;overflow:visible;inset:auto;background:rgba(15,15,15,.6);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .15s;text-decoration:none}

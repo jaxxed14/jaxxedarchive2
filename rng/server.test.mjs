@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {board,draw,HOUR,playerState,rng} from './server.mjs';
+import {autoRoll,board,draw,HOUR,OWNER,playerState,rng,setAuto,setup} from './server.mjs';
 function database() {
   const sql = new DatabaseSync(':memory:');
   sql.exec(readFileSync(new URL('schema.sql',import.meta.url),'utf8'));
@@ -96,4 +96,28 @@ test('recent board keeps repeated players and returns the last 25 rolls in rever
   const {rows}=await board(db,'recent');
   assert.deepEqual(rows.map(r=>r.value),Array.from({length:25},(_,i)=>(102-i)+'.000'));
   assert.deepEqual({...rows[0]},{uid:'b',name:'Ben',value:'102.000',at:51});
+});
+
+test('auto roll unlocks at 25, catches up every 5 hours (owner every hour) and never doubles',async()=>{
+  const db=database(),add=db.sql.prepare('INSERT INTO rng_scores(uid,name,value,at) VALUES(?,?,?,?)');
+  await setup(db);
+  for(let i=0;i<24;i++) add.run('a','Alex','1.000',i);
+  assert.equal(await setAuto(db,'a',true,100),false);
+  add.run('a','Alex','1.000',100);
+  assert.equal(await setAuto(db,'a',true,100),true);
+  add.run(OWNER,'jex','1.000',100);
+  await setAuto(db,OWNER,true,100);
+  const rolls=async uid=>(await playerState(db,{uid},false)).rolls;
+  await autoRoll(db,100+HOUR-1);
+  assert.deepEqual([await rolls('a'),await rolls(OWNER)],[25,1]);
+  const later=100+11*HOUR;
+  await Promise.all([autoRoll(db,later),autoRoll(db,later)]);
+  assert.deepEqual([await rolls('a'),await rolls(OWNER)],[27,12]);
+  const state=await playerState(db,{uid:'a'},false,later);
+  assert.equal(state.autoNext,100+15*HOUR);
+  assert.equal(state.recent.length,25);
+  assert.equal(state.recent[0].at,100+10*HOUR);
+  await setAuto(db,'a',false,later);
+  await autoRoll(db,later+10*HOUR,async uid=>uid===OWNER);
+  assert.deepEqual([await rolls('a'),await rolls(OWNER)],[27,12]);
 });

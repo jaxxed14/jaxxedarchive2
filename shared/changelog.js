@@ -66,6 +66,7 @@
         "Snow: Interactive snow accumulation, throwable snowballs, and buildable snowmen.",
         "Chess: Custom 1–15 minute time limits and improved time-based bot behavior.",
         "Most Online: Sort games by active player count in Settings.",
+        "RNG: Upgrades unlocked by your total rolls, including auto roll every 5 hours at 25 rolls.",
         "Jumping Geometry: Jump orbs in levels 1-18 and Acheron. Tap while touching one to jump again.",
         "Jumping Geometry: Acheron has a harder ship section and a much harder ending that finishes with the song."
       ],

@@ -5,7 +5,7 @@
   const stage = $('stage'), display = $('display'), roll = $('roll');
   const fx = $('fx'), ctx = fx.getContext('2d');
   let player, state, mode='high', epoch=0, boardVersion=0, busy=false, revealing=false;
-  let audio, gain, sound=true, skip=false, until=0, finalText='', lastCheck=0;
+  let audio, gain, sound=true, skip=false, until=0, autoUntil=0, finalText='', lastCheck=0;
   const motion = () => {
     try { if (JSON.parse(localStorage.getItem('jxSettings') || '{}').motion === false) return false; } catch {}
     return !matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -30,6 +30,71 @@
     return '1 in '+m+' × 10'+sup;
   }
   function status(s) { $('status').textContent=s; }
+
+  // Upgrades unlock by total rolls. None of them changes luck or the hourly limit.
+  const UPGRADES=[
+    {at:5,id:'quick',name:'Quick reveal',info:'Your digits appear much faster.',options:['Off','On']},
+    {at:10,id:'sparks',name:'Spark colors',info:'Recolor the sparks around your number.',options:['Default','Fire','Toxic','Candy']},
+    {at:15,name:'Longer history',info:'Your recent rolls list keeps 25 instead of 10.'},
+    {at:20,name:'Lifetime stats',info:'See your average size, million rolls and start date.'},
+    {at:25,name:'Auto roll',info:'Rolls for you, even while you are away.'},
+    {at:50,id:'sky',name:'Skies',info:'Change the page background.',options:['Default','Sunset','Emerald','Void']},
+    {at:75,id:'number',name:'Number colors',info:'Recolor your rolled number.',options:['Default','Gold','Rose','Mint']},
+    {at:100,name:'Gold name',info:'Your name turns gold on the Highest and Lowest boards.'},
+    {at:200,id:'shape',name:'Celebrations',info:'Change what bursts out of a roll.',options:['Sparks','Stars','Hearts','Confetti']},
+    {at:500,name:'Legend badge',info:'A ★ Legend tag by your name on the boards.'}
+  ];
+  const SPARKS={Fire:['#ffd166','#ff8c42','#ff4d4d'],Toxic:['#d9ff4f','#57ff8a','#00e0b0'],Candy:['#ff8fd8','#b79bff','#8ee8ff']};
+  let chosen={};
+  const unlocked=u=>(state?.rolls||0)>=u.at || (u.at===25&&owner());
+  // A saved choice only counts while this account has the upgrade.
+  const pick=id=>{const u=UPGRADES.find(u=>u.id===id);return unlocked(u)&&u.options.includes(chosen[id])?chosen[id]:u.options[0];};
+  const chosenKey=()=>'rng-upgrades:'+(player?.uid||'');
+  function applyUpgrades(){
+    document.body.dataset.sky=pick('sky');document.body.dataset.number=pick('number');
+  }
+  function upgradeRow(u){
+    const row=document.createElement('div'),title=document.createElement('b'),info=document.createElement('span');
+    const open=unlocked(u);
+    row.className='upgrade'+(open?'':' locked');
+    title.textContent=(open?'✓ ':'🔒 ')+u.name;
+    info.textContent=open?u.info:u.info+' Unlocks at '+u.at+' rolls ('+(state?.rolls||0)+'/'+u.at+').';
+    row.append(title,info);
+    if(!open)return row;
+    if(u.options){
+      const select=document.createElement('select');
+      select.setAttribute('aria-label',u.name);
+      for(const o of u.options)select.add(new Option(o,o));
+      select.value=pick(u.id);
+      select.onchange=()=>{
+        chosen[u.id]=select.value;
+        try {localStorage.setItem(chosenKey(),JSON.stringify(chosen));} catch {}
+        applyUpgrades();
+      };
+      row.append(select);
+    }
+    if(u.at===20&&state?.stats){
+      const s=document.createElement('span');
+      s.textContent='Average '+state.stats.digits.toFixed(2)+' digits · '+state.stats.millions+' million+ rolls · since '+new Date(state.stats.since).toLocaleDateString();
+      row.append(s);
+    }
+    if(u.at===25){
+      const b=document.createElement('button'),hours=state.autoHours;
+      b.type='button';b.disabled=busy||revealing||testing;
+      b.textContent=(state.auto?'On':'Off')+' · every '+(hours===1?'hour':hours+' hours')+(state.auto?' (turn off)':' (turn on)');
+      b.onclick=async()=>{b.disabled=true;await sync('auto&on='+(state.auto?0:1));paintUpgrades();};
+      row.append(b);
+    }
+    return row;
+  }
+  function paintUpgrades(){
+    if(!player||!state){
+      const p=document.createElement('p');p.textContent=player?'Could not load your rolls. Try again.':'Sign in to see your upgrades.';
+      $('upgradeList').replaceChildren(p);return;
+    }
+    $('upgradeList').replaceChildren(...UPGRADES.map(upgradeRow));
+  }
+  $('upgrades').onclick=()=>{paintUpgrades();$('shop').showModal();};
   function text(id,s) { const el=$(id); if(el.textContent!==s) el.textContent=s; }
 
   // Synthesize every sound locally. Only a user gesture starts audio.
@@ -79,9 +144,11 @@
   function burst(power,color,x=w/2,y=h/2) {
     if(!motion()) return;
     const amount=Math.floor(12+power*16);
+    const own=SPARKS[pick('sparks')], shape={Stars:'★',Hearts:'♥',Confetti:'■'}[pick('shape')];
+    if(own)color=own[Math.floor(Math.random()*own.length)];
     for(let i=0;i<amount;i++){
       const a=Math.random()*Math.PI*2,s=(.18+Math.random()*.63)*Math.min(w,h)*(1+power*.13);
-      motes.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,age:0,life:.34+Math.random()*(.4+power*.08),color:i%4?color:'#fff'});
+      motes.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,age:0,life:.34+Math.random()*(.4+power*.08),color:i%4?(own?own[i%own.length]:color):'#fff',shape});
     }
     if(power>=1) rings.push({x,y,age:0,color});
     if(motes.length>650)motes.splice(0,motes.length-650);
@@ -108,6 +175,7 @@
       p.age+=dt;const f=Math.max(0,1-p.age/p.life);
       p.x+=p.vx*dt*f;p.y+=p.vy*dt*f;
       ctx.globalAlpha=f;ctx.strokeStyle=p.color;ctx.lineWidth=1+1.5*f;
+      if(p.shape){ctx.fillStyle=p.color;ctx.font=(7+9*f)+'px sans-serif';ctx.fillText(p.shape,p.x,p.y);continue;}
       ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*.042*f,p.y-p.vy*.042*f);ctx.stroke();
     }
     motes=motes.filter(p=>p.age<p.life);
@@ -165,7 +233,8 @@
       // No unrevealed characters, slots or final-width layout enter the DOM.
       text('trail',revealed.length>16?'…'+revealed.slice(-16):revealed);
       text('display',char);
-      const ms=motion()?Math.max(165,475-i*14):210;
+      const quick=pick('quick')==='On';
+      const ms=quick?55:motion()?Math.max(165,475-i*14):210;
       if(motion()){
         display.animate([{opacity:.1,scale:'1.45',filter:'blur(7px)'},{opacity:1,scale:'1',filter:'blur(0)',offset:.48},{opacity:1}],{duration:ms*.9,easing:'ease-out'});
         burst(.35,colors[Math.floor(i/3)%colors.length]);
@@ -212,7 +281,7 @@
     box.replaceChildren(fragment);
   }
   function paintStats(){
-    paintRecent();
+    paintRecent();applyUpgrades();
     text('best',fmt(state?.best));text('low',fmt(state?.low));text('count',state?state.rolls.toLocaleString():'—');
   }
   function controls(){
@@ -223,6 +292,8 @@
     for(const btn of $('presets').children)btn.disabled=revealing;
     roll.disabled=busy||revealing||(!testing&&!!left);
     const clock=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(n=>String(n).padStart(2,'0')).join(':');
+    const auto=state?.autoNext ? Math.max(0,Math.ceil((autoUntil-performance.now())/1000)) : null;
+    text('autoNote',auto===null||testing?'':'Auto roll in '+[Math.floor(auto/3600),Math.floor(auto/60)%60,auto%60].map(n=>String(n).padStart(2,'0')).join(':'));
     text('roll',revealing?'Revealing…':busy?'Connecting…':testing?'Test number  ✦':!player?'Sign in to roll':!state?'Retry connection':left?'Next roll · '+clock:'Roll number  ✦');
     $('replay').hidden=testing||busy||revealing||!state?.latest;
     $('account').disabled=busy||revealing;$('refresh').disabled=busy||revealing;
@@ -235,11 +306,14 @@
     try{
       const data=await request('?action='+action,user);
       if(session!==epoch)return;
+      const rolled=data.accepted||(state&&data.rolls>state.rolls);
       state=data;until=performance.now()+Math.max(0,data.next-data.now);lastCheck=Date.now();
-      if(data.accepted)await reveal(data.latest,session);
+      autoUntil=performance.now()+Math.max(0,data.autoNext-data.now);
+      applyUpgrades();
+      if(rolled)await reveal(data.latest,session);
       else if(data.latest){
         result(data.latest,false);
-        status(data.next>data.now?'Last roll · Saved to your account':'Your next roll is ready.');
+        status(data.autoRolled>0?'Auto rolled '+data.autoRolled+' while you were away':data.next>data.now?'Last roll · Saved to your account':'Your next roll is ready.');
       }else status('One roll per hour · Three decimal places');
       if(session!==epoch)return;
       paintStats();
@@ -330,8 +404,12 @@
         const rank=document.createElement('em'),score=document.createElement('strong');
         row.className='score'+(player?.uid===r.uid?' mine':'')+(mode==='high'&&!i?' champ':'');
         rank.textContent=i+1;name.textContent=r.name;
+        if(r.rolls>=100&&mode!=='rolls')name.className='gold';
         if(r.uid===data.champion){
           const badge=document.createElement('small');badge.textContent='♛ RNG #1';name.appendChild(badge);
+        }
+        if(r.rolls>=500){
+          const tag=document.createElement('small');tag.textContent='★ Legend';name.appendChild(tag);
         }
         score.textContent=mode==='rolls'?r.rolls.toLocaleString():fmt(r.value);
         if(mode!=='rolls'&&r.at){
@@ -372,11 +450,18 @@
   });
   JXAccount.onChange(user=>{
     epoch++;boardVersion++;busy=false;revealing=false;state=null;until=0;player=user;
+    chosen={};try {chosen=JSON.parse(localStorage.getItem(chosenKey()))||{};} catch {}
+    if($('shop').open)$('shop').close();
     setTesting(false);$('custom').value='1000000000.000';$('skip').hidden=true;text('account',user?.name||'Log in');paintStats();
     status('One roll per hour · Three decimal places');
     if(player)sync('state');else{controls();loadBoard();}
   });
-  setInterval(()=>{if(player&&!busy&&!revealing)controls();},500);
+  setInterval(()=>{
+    if(!player||busy||revealing)return;
+    controls();
+    // Show an auto roll as it comes due.
+    if(state?.autoNext&&!testing&&!document.hidden&&performance.now()>=autoUntil&&Date.now()-lastCheck>10000)sync('state');
+  },500);
   startPolling();
   function resume(){
     if(document.hidden||busy||revealing||testing)return;

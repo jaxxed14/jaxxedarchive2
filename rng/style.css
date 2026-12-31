@@ -108,3 +108,20 @@ dialog::backdrop{background:#000a}
 .testing .records{display:none}
 .testing #roll{background:linear-gradient(110deg,#ffe59b,#ffbc83);color:#261909;border-color:#ffedb9}
 .testing .stage::after{content:'TESTING GROUNDS';position:absolute;bottom:3%;background:#100d22de;color:#decaff;padding:5px 12px;border-radius:12px;font:700 10px system-ui;letter-spacing:.16em}
+#autoNote{font-size:12px;color:#72fbe4;font-variant-numeric:tabular-nums}
+#autoNote:empty{display:none}
+#upgradeList{max-height:52dvh;overflow-y:auto;margin-bottom:14px}
+.upgrade{display:grid;gap:4px;padding:10px 2px;border-bottom:1px solid #ffffff14}
+.upgrade span{font-size:13px;color:#c2cde6;line-height:1.45}
+.upgrade.locked{opacity:.6}
+.upgrade select{font:inherit;color:#eef4ff;background:#080d20;border:1px solid #435479;border-radius:8px;padding:6px}
+.score .gold{color:#ffd76a}
+body[data-sky=Sunset]{background:radial-gradient(ellipse at 25% 34%,#5a1f3f,transparent 62%),#160a14}
+body[data-sky=Emerald]{background:radial-gradient(ellipse at 25% 34%,#0c4436,transparent 62%),#04100d}
+body[data-sky=Void]{background:#000}
+body[data-sky=Sunset] .game{background:radial-gradient(ellipse at 50% 34%,#6b2a4a,#1a0b18 70%)}
+body[data-sky=Emerald] .game{background:radial-gradient(ellipse at 50% 34%,#11604a,#061410 70%)}
+body[data-sky=Void] .game{background:#000}
+body[data-number=Gold] #display{color:#ffd76a;text-shadow:0 0 18px #b77900,0 4px 22px #020820}
+body[data-number=Rose] #display{color:#ff9ecb;text-shadow:0 0 18px #c22d72,0 4px 22px #020820}
+body[data-number=Mint] #display{color:#8dffd2;text-shadow:0 0 18px #0f9c6b,0 4px 22px #020820}
