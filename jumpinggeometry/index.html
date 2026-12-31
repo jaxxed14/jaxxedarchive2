@@ -704,12 +704,14 @@ function drawCube(c,s,auto,pilot=false){
   default:box(-13,-9,5,15);box(8,-9,5,15);
  }
 }
-// The nozzle is the local origin for pitch. It moves only with the player,
-// never with the pitch angle, speed or thrust. The ribbon ends here too.
+// P is the collision center. Rotate the nozzle-to-center offset with the
+// hull, then subtract it to locate the rear pivot and the trail endpoint.
+// Canvas y points down, world y points up.
 const HULL_BACK=.12,HULL_CENTER=.68,FLIGHT_COLOR='#00f5ff';
 function shipRear(){
- const size=sizeOf(P);
- return [P.x-(HULL_CENTER-HULL_BACK)*size,P.y-(icon.ship===0 ? .16 : 0)*size];
+ const size=sizeOf(P),c=Math.cos(P.rot),s=Math.sin(P.rot);
+ const length=(HULL_CENTER-HULL_BACK)*size,lift=(icon.ship===0 ? .16 : 0)*size;
+ return [P.x-length*c-lift*s,P.y+length*s-lift*c];
 }
 function drawShip(c){
  const main=MAIN[icon.main]||'#ff9154',wing=DETAIL[icon.detail]||'#522e6c',glass='#14223d';

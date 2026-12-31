@@ -222,27 +222,50 @@ test('cube death preserves its pose and cosmetic trail without spawning particle
   assert.ok(run('reset(); tr.length===0 && !dead'));
 });
 
-test('every ship keeps the same rear pivot throughout steep climbs and dives', () => {
+test('the ship stays centered on the collision box when jumping into Acheron flight', () => {
   const run = game();
   run(`
-    function steadyPivot(skin,mini){
+    start(20); P.x=L.pt[0].x-1.9; hold=1;
+    for(let i=0;i<50&&P.m==='c'&&!dead;i++)step();
+  `);
+  assert.ok(run("P.m==='s' && P.y>2 && P.vy>0"));
+  run(`
+    hold=0;
+    for(let i=0;i<78&&!dead;i++)step();
+  `);
+  assert.ok(run("P.rot>.35 && P.m==='s'"));
+  // The default hull's center sits .56 tiles ahead of and .16 above the nozzle.
+  assert.ok(run(`
+    const [rx,ry]=shipRear(),c=Math.cos(P.rot),s=Math.sin(P.rot);
+    Math.abs(rx+.56*c+.16*s-playerBox().x)<1e-9 &&
+    Math.abs(ry-.56*s+.16*c-playerBox().y)<1e-9
+  `));
+});
+
+test('every ship pitches from the trail endpoint without drifting off its hitbox', () => {
+  const run = game();
+  run(`
+    function aligned(skin,mini){
       start(4); icon.ship=skin; enterMode('s',mini); P.y=3;
-      const [x,y]=shipRear(),dx=P.x-x,dy=P.y-y;
+      const size=sizeOf(P),lift=skin===0 ? .16 : 0;
       let min=0,max=0;
       for(let i=0;i<300;i++){
         hold=Number(i<90);
         flyStep();
         min=Math.min(min,P.rot);max=Math.max(max,P.rot);
-        const [a,b]=tr.at(-1);
-        if(Math.abs(P.x-a-dx)>1e-9 || Math.abs(P.y-b-dy)>1e-9)return false;
+        const [x,y]=tr.at(-1),box=playerBox();
         if(!shipRear().every((v,j)=>v===tr.at(-1)[j]))return false;
+        // Transform the rendered hull center from ship space to the world.
+        const c=Math.cos(box.angle),s=Math.sin(box.angle);
+        const cx=x+size*(.56*c+lift*s),cy=y+size*(lift*c-.56*s);
+        if(Math.hypot(cx-box.x,cy-box.y)>1e-9)return false;
       }
       return min<-.6 && max>.6;
     }
   `);
   for (const mini of [true, false]) {
     for (let skin = 0; skin < 4; skin++) {
-      assert.ok(run(`steadyPivot(${skin},${mini})`));
+      assert.ok(run(`aligned(${skin},${mini})`));
     }
   }
 });
