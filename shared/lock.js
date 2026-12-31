@@ -81,7 +81,7 @@
   var JS_MAX_S = 60;            // safety net so it can never get stuck on screen
   var GLITCH_SIGNAL = "__glitch__.mp3";  // sent like a sound, but means "glitch the screen" (no such file; must match index.html)
   var BLINK_SIGNAL = "__blink__.mp3";    // same idea, means "blink the screen"
-  var FLASH_SIGNAL = "__flash__/";       // "__flash__/cat.png.mp3" means "flash flashes/cat.png" (must match index.html)
+  var FLASH_SIGNAL = "__flash__/";       // silent picture controls (must match index.html)
   var FLASH_TYPES = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
   var SOUND_MAX_AGE_MS = 45000; // ignore a sound older than this (a device that just woke up)
   var CHECK_MS = 5000;          // plain-web-request check, in case the live connection quietly drops (iPads do that)
@@ -1547,16 +1547,41 @@
   }
 
   // ===========================================================================
-  // IMAGE FLASH: a picture from the flashes folder pops up over the page, then fades away.
+  // IMAGE FLASH: keep the picture visible until the admin releases it.
   // Silent, and taps / keys still reach the page underneath.
   // ===========================================================================
   var FLASH_POP_MS = 120;     // popping up
   var FLASH_FADE_MS = 750;    // fading away
   var FLASH_GAP_MS = 350;     // a new flash can't replace one sooner than this (under 3 flashes a second)
   var FLASH_LATE_MS = 10000;  // a picture that took longer than this to download is skipped
+  var FLASH_EXPIRE_MS = 6000; // the panel renews every 2s while pressed
   var flashEl = null, flashTimer = 0, flashRun = 0, flashShownAt = 0;
+  var flashToken = null, flashExpiry = 0, recentFlashes = [];
+
+  function flashRenew() {
+    clearTimeout(flashExpiry);
+    flashExpiry = setTimeout(flashFade, FLASH_EXPIRE_MS);
+  }
+
+  function flashFade() {
+    clearTimeout(flashExpiry);
+    clearTimeout(flashTimer);
+    flashToken = null;
+    flashRun++; // a late download must not appear after release
+    if (!flashEl) return;
+    try {
+      flashEl.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(1.04)" }],
+        { duration: FLASH_FADE_MS, easing: "ease-in", fill: "forwards" });
+    } catch (e) {
+      flashEl.style.transition = "opacity " + FLASH_FADE_MS + "ms ease-in";
+      flashEl.style.opacity = "0";
+    }
+    flashTimer = setTimeout(flashRemove, FLASH_FADE_MS);
+  }
 
   function flashStop() {
+    clearTimeout(flashExpiry);
+    flashToken = null;
     flashRun++;                 // also cancels a picture that is still downloading
     flashRemove();
   }
@@ -1575,26 +1600,49 @@
 
   function flashStart(signal) {
     var name = signal.slice(FLASH_SIGNAL.length).replace(/\.mp3$/, "");
+    var control = /^(hold|keep|end)\.([a-f0-9]{16})(?:\.(.+))?$/.exec(name);
+    var token = control && control[2];
+    if (control) {
+      // Firebase and the live relay can deliver duplicate or out-of-order signals.
+      // Never replay a completed hold or let an old release hide a new picture.
+      if (control[1] === "keep") {
+        if (flashToken === token) flashRenew();
+        return;
+      }
+      if (control[1] === "end" && flashToken === token) flashFade();
+      if (recentFlashes.indexOf(token) !== -1) return;
+      recentFlashes.push(token);
+      if (recentFlashes.length > 128) recentFlashes.shift();
+      if (control[1] !== "hold") return;
+      name = control[3] || "";
+    }
     // only a picture that sits directly in the flashes folder
     if (!FLASH_TYPES.test(name) || /[\/\\]/.test(name) || flashBlocked()) { dbg("last flash", "skipped"); return; }
-    if (flashEl && Date.now() - flashShownAt < FLASH_GAP_MS) { dbg("last flash", "skipped (too soon)"); return; }
-    var mine = ++flashRun, asked = Date.now();
+    flashStop();
+    flashToken = token;
+    if (token) flashRenew();
+    var mine = flashRun, asked = Date.now();
     var img = el("img", "display:block;width:100%;height:100%;max-width:none;max-height:none;min-width:0;min-height:0;" +
       "margin:0;padding:0;border:0;border-radius:0;background:transparent;object-fit:contain;");
     img.alt = "";
     img.draggable = false;
     img.onerror = function () { dbg("last flash", "picture not found: " + name); };
-    img.onload = function () {          // only starts once the picture is here, so none of the flash is missed
+    function show() {
       if (mine !== flashRun) return;
       if (flashBlocked() || Date.now() - asked > FLASH_LATE_MS) { dbg("last flash", "skipped"); return; }
       flashShow(img);
+    }
+    img.onload = function () {
+      if (mine !== flashRun) return;
+      var wait = FLASH_GAP_MS - (Date.now() - flashShownAt);
+      if (wait > 0) flashTimer = setTimeout(show, wait);
+      else show();
     };
     img.src = assetUrl("../flashes/" + encodeURIComponent(name));
   }
 
   function flashShow(img) {
     flashRemove();
-    var total = FLASH_POP_MS + FLASH_FADE_MS;
     flashEl = el("sn-flash", "position:fixed;top:0;left:0;right:0;bottom:0;display:block;width:100%;height:100%;" +
       "max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:transparent;" +
       "pointer-events:none;z-index:" + Z + ";");
@@ -1604,14 +1652,12 @@
     // the browser's top layer, so it also covers anything that is full screen
     try { flashEl.setAttribute("popover", "manual"); flashEl.showPopover(); } catch (e) { flashEl.removeAttribute("popover"); }
     try {
-      img.animate([
-        { opacity: 1, transform: "scale(.8)", easing: "ease-out" },
-        { opacity: 1, transform: "scale(1)", offset: FLASH_POP_MS / total, easing: "ease-in" },
-        { opacity: 0, transform: "scale(1.04)" }
-      ], { duration: total, fill: "forwards" });
+      img.animate([{ transform: "scale(.8)" }, { transform: "scale(1)" }],
+        { duration: FLASH_POP_MS, easing: "ease-out" });
     } catch (e) {}
     flashShownAt = Date.now();
-    flashTimer = setTimeout(flashRemove, total);
+    // Older panels still send a single picture without a hold token.
+    if (!flashToken) flashTimer = setTimeout(flashFade, FLASH_POP_MS);
     dbg("last flash", "shown");
   }
 
@@ -2485,6 +2531,7 @@
   var offTimer = null;
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) {
+      flashStop();
       offTimer = setTimeout(function () { if (live) live.goOffline(live.db); }, 30000);
     } else {
       clearTimeout(offTimer);

@@ -1,8 +1,9 @@
 # Image flash pictures
 
 Every picture in this folder gets a button in the admin panel, under
-**Lock page screens > Image flash**. Clicking it pops the picture up on everyone's
-screen, then it fades away.
+**Effects > Flash a picture**. Choose your audience, then hold a picture to
+show it. Release to fade it out. You can also focus the button and hold
+Space or Enter. Animated GIFs keep playing while you hold them.
 
 - To add one, upload it into this folder and save it to the `main` branch. There's no list to edit.
 - Allowed types: png, jpg, jpeg, gif, webp, avif, svg, bmp.

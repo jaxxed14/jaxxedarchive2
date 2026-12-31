@@ -395,6 +395,10 @@
   }
   .flashBtn {
     display: flex;
+    touch-action: pan-y pinch-zoom;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
     flex-direction: column;
     gap: 6px;
     min-width: 0;
@@ -407,6 +411,7 @@
   }
   .flashBtn:hover { background: #272727; border-color: #8a8a8a; }
   .flashBtn:active { background: #333333; }
+  .flashBtn[aria-pressed="true"] { border-color: #8ee4cb; box-shadow: inset 0 0 0 1px #8ee4cb; }
   .flashBtn img { display: block; width: 100%; height: 80px; object-fit: contain; }
   .flashBtn span { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .linkBtn {
@@ -1025,11 +1030,12 @@
 
         <div class="block" id="flashSection">
           <h2>Flash a picture <span id="flashCount"></span></h2>
+          <div class="hint">Hold a picture to show it to <span id="flashAudience">Everyone</span>. Release to fade it out.</div>
           <input id="flashSearch" type="search" placeholder="Search pictures..." aria-label="Search pictures"
                  autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
           <div id="flashList"></div>
           <div id="flashNote" role="status"></div>
-          <div class="hint"><span id="flashAudience">Everyone</span> · Tap a picture to flash it to this audience. To add more, upload images to the <code>flashes</code> folder, wait a minute or two, then press refresh.
+          <div class="hint">New uploads can take a minute or two to appear.
             <button id="flashRefreshBtn" class="linkBtn" type="button">refresh</button>
             <button id="flashRenameBtn" class="linkBtn" type="button" aria-pressed="false">rename</button></div>
           <div id="flashUpload">
@@ -1323,8 +1329,7 @@
   const BLINK_SIGNAL = "__blink__.mp3";
   const BANG_SIGNAL = "__flashbang__.mp3";
 
-  // Image flash: "__flash__/cat.png.mp3" makes pages flash the picture cat.png from the "flashes"
-  // folder (the one next to "shared"). Must match lock.js.
+  // Silent hold, keep and end signals for pictures. Must match lock.js.
   const FLASH_SIGNAL = "__flash__/";
   const FLASH_TYPES = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
   const FLASH_FOLDER = "../flashes/";
@@ -2357,6 +2362,7 @@
     const tabAllowed = (name) => name === "chat" ? owner : role === "admin" || name === "message" || name === "traffic";
     function showTab(name) {
       if (!tabAllowed(name) || !$("pane-" + name)) name = "message";
+      if (name !== "effects") endFlash();
       for (const t of allTabs) {
         const on = t.dataset.tab === name;
         t.setAttribute("aria-selected", String(on));
@@ -2445,6 +2451,7 @@
     }
 
     function signOut() {
+      endFlash();
       forgetSession();
       stopAccessWatch();
       authApi.signOut(auth).catch(() => {});
@@ -3265,16 +3272,22 @@
       const name = user.displayName?.toLowerCase() === login ? user.displayName : login;
       return { name, role: owner ? "owner" : role };
     }
+    let lastSoundId = 0;
     async function publish(node, publicData, okText, deniedText) {
+      // A release and another effect can share a millisecond. Listeners deduplicate by id.
+      if (node === "sound") {
+        lastSoundId = Math.max(publicData.id, lastSoundId + 1);
+        publicData.id = lastSoundId;
+      }
       if (node === "message" && publicData?.text && publicData.id === msgState?.id && msgState?.sender) {
         publicData.sender = msgState.sender;
       }
-      setStatus("Sending...");
+      if (okText !== null) setStatus("Sending...");
       try {
         goOnline(db);
         const direct=()=>withTimeout(set(ref(db, node), { key, public: publicData }), 8000);
         await (window.JXRealtime ? JXRealtime.publish(auth?.currentUser,node,publicData,key,direct) : direct());
-        setStatus(okText, "ok");
+        if (okText !== null) setStatus(okText, "ok");
         return true;
       } catch (e) {
         setStatus(
@@ -3395,12 +3408,13 @@
       }
       return ids;
     }
-    function sendEffect(file,label){
+    function sendEffect(file,label,ids=audience()){
       if(role!=="admin")return;
-      const ids=audience();
       if(ids===false)return;
-      const data=ids?{file:"fx:targeted",selectedFile:file,audience:ids,id:Date.now()}:{file,id:Date.now()};
-      return publish("sound",data,label+" sent to "+(ids?ids.split(",").length+" selected":"everyone")+".",soundDenied);
+      const id=Date.now();
+      const data=ids?{file:"fx:targeted",selectedFile:file,audience:ids,id}:{file,id};
+      const note=label===null?null:label+" sent to "+(ids?ids.split(",").length+" selected":"everyone")+".";
+      return publish("sound",data,note,soundDenied);
     }
     function ongoing(kind){
       return msgState?.[kind]===true || !!msgState?.[kind+"For"];
@@ -4352,7 +4366,65 @@
 
     let flashAll = [];          // every picture in the folder
     let flashBaseNote = "";     // a problem to show under the pictures, if any
+    let heldFlash = null;
+    function flashSignal(hold, action) {
+      const file = FLASH_SIGNAL + action + "." + hold.token + (action === "hold" ? "." + hold.name : "") + ".mp3";
+      return sendEffect(file, null, hold.ids);
+    }
+    function endFlash() {
+      const hold = heldFlash;
+      if (!hold) return;
+      heldFlash = null;
+      clearTimeout(hold.delay);
+      clearInterval(hold.timer);
+      hold.button.setAttribute("aria-pressed", "false");
+      if (hold.timer) flashSignal(hold, "end");
+    }
+    function beginFlash(button, name, input, touch) {
+      if (role !== "admin" || renaming || heldFlash) return;
+      const ids = audience();
+      if (ids === false) return;
+      const token = Array.from(crypto.getRandomValues(new Uint32Array(2)), n => n.toString(16).padStart(8, "0")).join("");
+      const hold = heldFlash = { button, name, input, ids, token };
+      function start() {
+        button.setAttribute("aria-pressed", "true");
+        flashSignal(hold, "hold");
+        // Only renew a live hold. Players expire it if this panel disappears.
+        hold.timer = setInterval(() => flashSignal(hold, "keep"), 2000);
+      }
+      // Give a swipe time to turn into a scroll before sending anything.
+      if (touch) hold.delay = setTimeout(start, 140);
+      else start();
+    }
+    function bindFlash(button, name) {
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("pointerdown", e => {
+        if (renaming || !e.isPrimary || e.button !== 0) return;
+        button.setPointerCapture(e.pointerId);
+        beginFlash(button, name, e.pointerId, e.pointerType === "touch");
+      });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        button.addEventListener(type, e => {
+          if (heldFlash?.button === button && heldFlash.input === e.pointerId) endFlash();
+        });
+      }
+      button.addEventListener("contextmenu", e => { if (!renaming) e.preventDefault(); });
+      button.addEventListener("keydown", e => {
+        if (renaming || (e.key !== " " && e.key !== "Enter")) return;
+        e.preventDefault();
+        if (!e.repeat) beginFlash(button, name, e.key);
+      });
+      button.addEventListener("keyup", e => {
+        if (heldFlash?.button === button && heldFlash.input === e.key) endFlash();
+      });
+      button.addEventListener("blur", () => { if (heldFlash?.button === button) endFlash(); });
+      button.addEventListener("click", () => { if (role === "admin" && renaming) renameFlash(name); });
+    }
+    window.addEventListener("blur", endFlash);
+    window.addEventListener("pagehide", endFlash);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) endFlash(); });
     function renderFlashes(names, note) {
+      endFlash();
       if (names) { flashAll = names.slice().sort((a, b) => a.localeCompare(b)); flashBaseNote = note || ""; }
       const query = $("flashSearch").value.trim();
       const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -4367,15 +4439,12 @@
         const img = document.createElement("img");
         img.src = FLASH_FOLDER + encodeURIComponent(name);
         img.alt = "";
+        img.draggable = false;
         img.loading = "lazy";
         const label = document.createElement("span");
         label.textContent = name;
         b.append(img, label);
-        b.addEventListener("click", () => {
-          if (role !== "admin") return;
-          if (renaming) { renameFlash(name); return; }
-          sendEffect(FLASH_SIGNAL + name + ".mp3",name);
-        });
+        bindFlash(b, name);
         list.appendChild(b);
       });
       $("flashCount").textContent = "\u00b7 " + (terms.length ? hits.length + " of " + flashAll.length : flashAll.length);
@@ -4524,6 +4593,7 @@
     // one commit that gives the same picture a new name (GitHub has no "rename", so: add the new path, drop the old)
     let renaming = false, renameBusy = false;
     function setRenaming(on) {
+      endFlash();
       renaming = on;
       $("flashRenameBtn").textContent = on ? "done renaming" : "rename";
       $("flashRenameBtn").setAttribute("aria-pressed", String(on));
@@ -4643,7 +4713,7 @@
         const r = await fetch(FLASH_FOLDER + encodeURIComponent(name), { cache: "no-store" }).catch(() => null);
         if (r && r.ok && /^image\//.test(r.headers.get("content-type") || "")) {
           if (!flashAll.includes(name)) renderFlashes(flashAll.concat(name));
-          uploadNote(name + " is ready. Tap it to flash it.");
+          uploadNote(name + " is ready. Hold it to show it.");
           return;
         }
       }
@@ -5449,6 +5519,7 @@
     });
     $("stopSoundBtn").addEventListener("click", () => {
       if (role !== "admin") return;
+      endFlash();
       publish("sound", { file: "", id: Date.now() }, "Stopped.", soundDenied);
     });
 
@@ -5456,6 +5527,7 @@
     $("stopAllBtn").addEventListener("click", async () => {
       const btn = $("stopAllBtn");
       if (role !== "admin" || btn.disabled) return;
+      endFlash();
       btn.disabled = true;
       setStatus("Stopping everything...");
       const results = [];
