@@ -152,7 +152,11 @@
   }
 
   var me = document.currentScript;
-  function siteFile(name) { return new URL('../' + name, me.src).href; }
+  function siteFile(name) {
+    // The outer preview tab is outside the staged iframe's service worker scope.
+    if (name === 'favicon-small.gif' && me.src.includes('/preview/run/')) return new URL('/' + name, me.src).href;
+    return new URL('../' + name, me.src).href;
+  }
   var gifCache = {};
   /* "turn" is only used by the Rainbow theme, which asks for one colour at a time */
   function iconUrl(file, themeId, turn) {

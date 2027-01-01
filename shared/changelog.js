@@ -187,8 +187,8 @@
   var newest = UPDATES[0];
   window.addEventListener('jx-season', function () {
     var season = window.jxSeason;
-    if (!season || newest.date > season.date) return;
-    newest.date = season.date;
+    if (!season || newest.version !== '2.0.0' || newest.note !== 'MERRY CHRISTMAS! ENJOY THE NEW GAMES') return;
+    if (newest.date < season.date) newest.date = season.date;
     newest.note = season.note;
     if (dialog) {
       var date = dialog.querySelector('.jx-cl-date'), note = dialog.querySelector('.jx-cl-note');

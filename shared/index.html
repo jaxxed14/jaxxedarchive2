@@ -636,6 +636,14 @@
   #pollBarFill { height: 100%; width: 100%; background: #f1f1f1; transition: width .25s linear; }
 
   /* ---------- Poll results (admin panel) ---------- */
+  #releaseList > div { padding:10px 0; border-bottom:1px solid #39343f; overflow-wrap:anywhere; }
+  #releaseList label { display:flex; align-items:center; gap:9px; font-weight:600; cursor:pointer; }
+  #releaseList input { width:18px; height:18px; accent-color:#b393ff; flex:none; }
+  #releaseList details { margin:6px 0 0 27px; font:12px/1.6 system-ui; color:#c7bbdb; }
+  #releaseList summary { cursor:pointer; }
+  #releaseList details div { white-space:pre-wrap; }
+  #releaseOpen { text-decoration:none; display:inline-flex; align-items:center; }
+  #releaseSection button:disabled { opacity:.5; cursor:default; }
   #loadingCount { font-weight: 600; color: #a0a0a0; }
   #loadingSection .btn:disabled { opacity: .6; cursor: default; }
   #specialCount { font-weight: 600; color: #a0a0a0; }
@@ -1203,6 +1211,16 @@
 
       <!-- SITE: loading screen sentences, how-to notes, version -->
       <section class="tabPane" id="pane-site" role="tabpanel" aria-labelledby="tab-site" hidden>
+        <div class="block hidden" id="releaseSection">
+          <h2>Private updates</h2>
+          <div id="releaseList"></div>
+          <div class="row">
+            <a id="releaseOpen" class="btn" href="/preview/" target="_blank" rel="noopener">Open preview</a>
+            <button id="releaseRefresh" type="button" class="btn">Refresh</button>
+            <button id="releasePublish" type="button" class="btn primary" disabled>Publish selected</button>
+          </div>
+          <div class="hint" id="releaseNote" role="status"></div>
+        </div>
         <div class="block hidden" id="loadingSection">
           <h2 id="loadingTitle">Loading screen sentences <span id="loadingCount"></span></h2>
           <textarea id="loadingList" aria-labelledby="loadingTitle" rows="7" maxlength="10000" disabled
@@ -2360,9 +2378,21 @@
     const TAB_KEY = "adminTab";
     const allTabs = Array.from(document.querySelectorAll("#tabs .tab"));
     const tabAllowed = (name) => name === "chat" ? owner : role === "admin" || name === "message" || name === "traffic";
+    let publisher;
+    async function loadPublisher() {
+      if (!owner) return;
+      try {
+        const {attach}=await import('../preview/panel.mjs');
+        if (!owner) return;
+        publisher ||= attach({owner:()=>owner && role==='admin' && auth.currentUser?.uid===OWNER_UID,
+          user:()=>auth.currentUser, key:()=>uploadKey});
+        publisher.load();
+      } catch { $('releaseNote').textContent='The publisher could not load. Refresh the panel.'; }
+    }
     function showTab(name) {
       if (!tabAllowed(name) || !$("pane-" + name)) name = "message";
       if (name !== "effects") endFlash();
+      if (name === "site" && owner) loadPublisher();
       for (const t of allTabs) {
         const on = t.dataset.tab === name;
         t.setAttribute("aria-selected", String(on));
@@ -2440,6 +2470,7 @@
       showTab(saved);   // the tab this browser had open last time (Message if that one isn't allowed)
       $("whoName").textContent = owner ? "Owner" : isAdmin ? "Admin" : "Moderator";
       $("buildTag").textContent = BUILD;
+      $("releaseSection").classList.toggle("hidden", !owner);
       $("loadingSection").classList.toggle("hidden", !isAdmin);
       $("pickSection").classList.toggle("hidden", !isAdmin);
       $("lateSection").classList.toggle("hidden", !owner);
@@ -2451,6 +2482,7 @@
     }
 
     function signOut() {
+      publisher?.reset();
       endFlash();
       forgetSession();
       stopAccessWatch();
