@@ -36,15 +36,17 @@ export async function openPreview(user,frame) {
   try {
     const pending=await catalog(user);
     const selected=new URLSearchParams(location.hash.slice(1)).get('updates')?.split(',');
-    const changes=selected?pending.filter(u=>selected.includes(u.id)):pending;
-    if(selected && changes.length!==selected.length)throw Error('Selections changed. Refresh the admin panel.');
+    if(selected&&!selected.includes('season'))delete window.__jxPreview;
+    const files=selected?.filter(id=>id!=='season');
+    const changes=files?pending.filter(u=>files.includes(u.id)):pending;
+    if(files && changes.length!==files.length)throw Error('Selections changed. Refresh the admin panel.');
     if(changes.length)base=await Promise.race([
       mount(user,compose(changes)),
       new Promise((_,reject)=>setTimeout(()=>reject(Error('Preview did not start. Reload this tab.')),12000))
     ]);
   } catch(e) {
     const warning=document.getElementById('warning');
-    warning.textContent='Theme preview is active. Other files are from the live site. '+e.message;
+    warning.textContent=(window.__jxPreview?'Theme preview is active. Other files are from the live site. ':'Showing live files. ')+e.message;
     warning.hidden=false;
   }
   if(!JXAccount.isOwner())return;

@@ -48,7 +48,7 @@
       frame = document.createElement('iframe');
       frame.title = 'Website preview';
       frame.allow = 'autoplay; fullscreen; clipboard-read; clipboard-write';
-      const {openPreview} = await import('./view.mjs?v=homepage-2');
+      const {openPreview} = await import('./view.mjs?v=calendar1');
       await openPreview(user,frame);
     } catch { close(); }
   });

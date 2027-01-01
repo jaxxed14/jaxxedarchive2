@@ -42,7 +42,9 @@ export function compose(updates) {
   return plan;
 }
 export async function draft(user,file) {
-  const bytes=await (await read(user,file.source)).arrayBuffer();
+  return checkBytes(file,await (await read(user,file.source)).arrayBuffer());
+}
+export async function checkBytes(file,bytes) {
   const header=new TextEncoder().encode('blob '+bytes.byteLength+'\0');
   const blob=await new Blob([header,bytes]).arrayBuffer();
   const digest=await crypto.subtle.digest('SHA-1',blob);
@@ -56,12 +58,13 @@ function base64(bytes) {
   for(let i=0;i<data.length;i+=8192)s+=String.fromCharCode(...data.subarray(i,i+8192));
   return btoa(s);
 }
-export function github(token,active) {
+export function github(token,active,server=false) {
   return async(path,method='GET',body)=>{
     if(!active())throw Error('The owner session changed.');
     const r=await fetch('https://api.github.com/repos/jaxxed14/jaxxedarchive2'+path,{
-      method,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},
-      body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000)
+      method,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',
+        ...(server?{'User-Agent':'JaxxedArchive-Releases'}:{})},
+      body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:server?'manual':'error',signal:AbortSignal.timeout(60000)
     });
     if(!r.ok) {
       if([401,403].includes(r.status))throw Error('Check the saved GitHub key and its Contents read and write permission.');

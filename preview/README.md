@@ -8,10 +8,26 @@ a browser that supports service workers.
 
 In **Admin panel → Site → Private updates**, check one or more entries, open
 **Preview selected**, then choose **Publish selected** and review the confirmation.
-The owner’s GitHub upload key under Effects needs Contents read and write access
-to jaxxed14/jaxxedarchive2. Only the owner’s browser sends the key to GitHub.
-Publication writes a single commit to main. The panel checks original file
-versions and records published IDs in `preview/published.json`.
+
+For a timed release, select **Next midnight** or enter a date and time, then
+choose **Schedule selected** and confirm. Times use America/Chicago with
+daylight saving. Choose **Cancel schedule** before the deadline to reschedule.
+The calendar runs in Cloudflare even if the browser is closed.
+
+The seasonal menu theme can be released directly without GitHub. Until the
+owner publishes or schedules it, only the owner preview receives its artwork.
+The public theme service checks the release calendar on every request.
+For a theme-only schedule the server checks the exact deadline even if the
+alarm runs late. In a combined release the theme waits for the file commit.
+
+File publication requires a GitHub key saved under Effects with Contents read
+and write access to jaxxed14/jaxxedarchive2. Immediate file publication sends it
+directly to GitHub. Scheduling files sends it to the updates Worker, which keeps
+an encrypted copy per job until completion, failure or cancellation. Use a
+repository-scoped key valid through the scheduled date. Publication checks
+the selected revisions and writes a single commit to main, including published
+IDs in `preview/published.json`. GitHub Pages deployment may take extra time.
+Check the calendar for failures before retrying.
 
 ## Staging a change with Codex
 
@@ -46,4 +62,6 @@ files using a private Cloudflare secret. The public recipient key alone can seal
 future drafts. Only changes to the Worker itself require a Worker deployment.
 Keep its key while there are pending drafts. Run
 `node --test preview/service/releases.test.mjs` after installing dependencies.
-The separate scheduled theme service runs independently of this queue.
+Keep the RELEASES Durable Object namespace and its migration history across
+deployments. The seasonal Worker uses the UPDATES service binding. Its release
+flag belongs to this artwork. Version the flag before replacing a live theme.

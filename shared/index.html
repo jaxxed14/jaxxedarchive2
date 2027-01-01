@@ -643,6 +643,13 @@
   #releaseList summary { cursor:pointer; }
   #releaseList details div { white-space:pre-wrap; }
   #releaseOpen { text-decoration:none; display:inline-flex; align-items:center; }
+  #releaseWhen { color-scheme:dark; width:100%; box-sizing:border-box; margin-top:6px; border:1px solid #484450;
+    border-radius:8px; background:#19181d; font:inherit; color:inherit; padding:9px; }
+  #releaseSection .schedule { margin-top:14px; padding:12px; border-radius:10px; background:#211e29; }
+  #releaseSection .schedule label { font-size:14px; font-weight:600; }
+  #releaseJobs > div { border-top:1px solid #423e48; padding-top:10px; margin-top:10px; overflow-wrap:anywhere; }
+  #releaseJobs .btn { margin-top:7px; }
+  #releaseSection .hint { color:#c2bdcc; line-height:1.4; }
   #releaseSection button:disabled { opacity:.5; cursor:default; }
   #loadingCount { font-weight: 600; color: #a0a0a0; }
   #loadingSection .btn:disabled { opacity: .6; cursor: default; }
@@ -1219,6 +1226,16 @@
             <button id="releaseRefresh" type="button" class="btn">Refresh</button>
             <button id="releasePublish" type="button" class="btn primary" disabled>Publish selected</button>
           </div>
+          <div class="schedule">
+            <label for="releaseWhen">Schedule in Central time (Chicago)</label>
+            <input id="releaseWhen" type="datetime-local" step="60">
+            <div class="row">
+              <button id="releaseMidnight" type="button" class="btn">Next midnight</button>
+              <button id="releaseSchedule" type="button" class="btn primary" disabled>Schedule selected</button>
+            </div>
+            <div class="hint" id="releaseTime"></div>
+          </div>
+          <div id="releaseJobs"></div>
           <div class="hint" id="releaseNote" role="status"></div>
         </div>
         <div class="block hidden" id="loadingSection">
@@ -2382,7 +2399,7 @@
     async function loadPublisher() {
       if (!owner) return;
       try {
-        const {attach}=await import('../preview/panel.mjs');
+        const {attach}=await import('/preview/panel.mjs?v=calendar1');
         if (!owner) return;
         publisher ||= attach({owner:()=>owner && role==='admin' && auth.currentUser?.uid===OWNER_UID,
           user:()=>auth.currentUser, key:()=>uploadKey});
