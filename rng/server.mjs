@@ -4,7 +4,6 @@ export const HOUR = 3600000;
 export const OWNER = 'NuyMrQIZfeMc0x1mk3eY8CwZsHa2';
 // Upgrades unlock by total rolls (the list players see is in game.js). Only these two matter here.
 export const AUTO_ROLLS = 25, HISTORY_ROLLS = 15;
-const autoEvery = uid => uid === OWNER ? HOUR : 5 * HOUR;
 const ready = new WeakSet();
 export async function setup(db) {
   if (ready.has(db)) return;
@@ -17,16 +16,16 @@ export async function setup(db) {
 export async function autoRoll(db, now = Date.now(), banned = async () => false, only = null) {
   const { results: due } = await db.prepare(
     'SELECT p.uid,p.name,p.last_at,a.since FROM rng_auto a JOIN rng_players p ON p.uid=a.uid WHERE a.enabled=1 ' +
-    'AND MAX(p.last_at+CASE WHEN p.uid=? THEN ? ELSE ? END,a.since)<=? AND (? IS NULL OR p.uid=?) ORDER BY p.last_at LIMIT 10'
-  ).bind(OWNER,HOUR,5*HOUR,now,only,only).all();
+    'AND MAX(p.last_at+?,a.since)<=? AND (? IS NULL OR p.uid=?) ORDER BY p.last_at LIMIT 10'
+  ).bind(HOUR,now,only,only).all();
   for (const p of due) {
     if (await banned(p.uid)) {
       await db.prepare('UPDATE rng_auto SET enabled=0 WHERE uid=?').bind(p.uid).run();
       continue;
     }
-    const every = autoEvery(p.uid), first = Math.max(p.last_at + every, p.since);
-    const missed = Math.floor((now - first) / every) + 1, count = Math.min(200, missed);
-    const rolls = Array.from({length:count}, (_,i) => [draw(), first + (missed - count + i) * every]);
+    const first = Math.max(p.last_at + HOUR, p.since);
+    const missed = Math.floor((now - first) / HOUR) + 1, count = Math.min(200, missed);
+    const rolls = Array.from({length:count}, (_,i) => [draw(), first + (missed - count + i) * HOUR]);
     // Does nothing if another request got there first.
     await db.prepare("INSERT INTO rng_scores(uid,name,value,at) SELECT ?,?,json_extract(j.value,'$[0]'),json_extract(j.value,'$[1]') " +
       'FROM json_each(?) j WHERE (SELECT last_at FROM rng_players WHERE uid=?)=?')
@@ -94,8 +93,8 @@ export async function playerState(db, player, roll, now = Date.now()) {
     "SUM(instr(value,'.')>7) AS millions FROM rng_scores WHERE uid=?").bind(player.uid).first() : null;
   await setup(db);
   const auto = await db.prepare('SELECT enabled,since FROM rng_auto WHERE uid=?').bind(player.uid).first();
-  const autoNext = auto?.enabled && state ? Math.max(state.last_at + autoEvery(player.uid), auto.since) : 0;
-  return {now,accepted,rolls,stats,auto:!!auto?.enabled,autoNext,autoHours:autoEvery(player.uid)/HOUR,latest:state?.last_value||null,best:state?.best||null,
+  const autoNext = auto?.enabled && state ? Math.max(state.last_at + HOUR, auto.since) : 0;
+  return {now,accepted,rolls,stats,auto:!!auto?.enabled,autoNext,autoHours:1,latest:state?.last_value||null,best:state?.best||null,
     low:state?.low||null,next:state ? state.last_at+HOUR : 0,recent};
 }
 
