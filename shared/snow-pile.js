@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   if (/[?&]snow=(off|0|no|false)(&|#|$)/i.test(location.search)) return;
-  const off = () => !!window.jxSeason || document.documentElement.classList.contains('jx-no-snow');
+  const off = () => document.documentElement.classList.contains('jx-no-snow');
   const rand = (a, b) => a + Math.random() * (b - a);
   const flakes = [], bits = [], falling = [], surfaces = [];
   const MAX_RADIUS = 26, GRAVITY = 700;
@@ -110,7 +110,7 @@
       const u = (i * s.step - x) / radius;
       if (Math.abs(u) >= 1) continue;
       const rise = (1 - u * u) ** 2 * amount * rand(.83, 1.17);
-      const limit = s === bank || natural ? s.limits[i] : (s.snowLimit ?? s.max);
+      const limit = s === bank || natural ? s.limits[i] : s.max;
       if (s.depth[i] >= limit) continue;
       const next = s.depth[i] + rise * (1 - s.depth[i] / limit);
       s.depth[i] = limit - next < .05 ? limit : next;
@@ -260,9 +260,7 @@
     const host = el.closest('.card, .search') || el;
     const canvas = layer(host, 'position:absolute;z-index:2');
     canvas.className = 'jx-drift';
-    // Leave room above the natural snow line for a ridge pushed by the shovel.
-    const snowLimit = el === search ? 22 : 8;
-    const s = {el, canvas, menu: el.closest('.jx-dock-items'), snowLimit, max: snowLimit + 10, melt: 0};
+    const s = {el, canvas, menu: el.closest('.jx-dock-items'), max: el === search ? 22 : 8, melt: 0};
     s.rollable = el === search || el.matches('.suggest');
     if (el === search) bar = s;
     else {
@@ -397,69 +395,6 @@
     bank.nextPaint = 0;
   }
 
-  // Push the snow under the blade into a tapered ridge ahead of it. Only
-  // remove what fits, so a full ridge or the end of a ledge stops the plow.
-  function plow(s, x, dx) {
-    const dir = Math.sign(dx);
-    if (!dir) return;
-    const distance = Math.abs(dx);
-    const edge = x + 13 * dir;
-    if (s === bank) {
-      const ball = onBank(edge) || onBank(x);
-      if (ball && (ball.x - x) * dir >= 0) {
-        // A blade lowered onto a ball must not snap it out of the way.
-        const overlap = (edge - ball.x) * dir + ball.r;
-        if (overlap > 0) {
-          parked.splice(parked.indexOf(ball), 1);
-          roll(ball, ball.x + dir * Math.min(distance, overlap));
-          park(ball);
-        }
-      }
-    } else if (s.ball && (s.ball.x - x) * dir >= 0) {
-      const contact = s.ball.x - dir * (s.ball.r + 3);
-      push(s, contact + dir * Math.min(distance, (edge - contact) * dir), ballY(s), dx);
-    }
-
-    const last = s.depth.length - 2;
-    const front = Math.round((x + 7 * dir) / s.step);
-    if (front < 1 || front > last) return;
-    const back = Math.min(last, Math.max(1, front - dir * Math.ceil(14 / s.step)));
-    let available = 0;
-    for (let i = front; i !== back; i -= dir) available += s.depth[i];
-    if (available < .01) return;
-
-    // Displace a fraction per pixel of travel, independent of pointer event rate.
-    const displaced = available * (1 - Math.exp(-distance / 4.5));
-    const span = Math.ceil(56 / s.step);
-    let moved = 0;
-    for (let k = 1; k <= span && moved < displaced; k++) {
-      const i = front + dir * k;
-      if (i < 1 || i > last) break;
-      const room = s.max - s.depth[i];
-      const share = (displaced - moved) * Math.min(1, 2 / Math.min(7, span - k + 1));
-      const amount = Math.min(room, share);
-      s.depth[i] += amount;
-      moved += amount;
-    }
-    if (!moved) return;
-    // Let steep faces slump forward, preserving the snow in adjacent samples.
-    const settle = Math.min(.5, distance / 4);
-    for (let pass = 0; pass < 2; pass++) {
-      for (let k = 1; k <= span + 6; k++) {
-        const i = front + dir * k, next = i + dir;
-        if (next < 1 || next > last) break;
-        const excess = s.depth[i] - s.depth[next] - s.step * .65;
-        if (excess <= 0) continue;
-        s.depth[i] -= excess * settle;
-        s.depth[next] += excess * settle;
-      }
-    }
-    const keep = 1 - moved / available;
-    for (let i = front; i !== back; i -= dir) s.depth[i] *= keep;
-    s.dirty = true;
-    if (s === bank) bank.nextPaint = 0;
-  }
-
   function moveGrip(e) {
     const x = e.clientX + 8, ball = grip.ball;
     const y = e.clientY + grip.offset;
@@ -534,198 +469,6 @@
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) strip.addEventListener(type, release);
   window.addEventListener('blur', () => release());
 
-  // The handle and blade are linked masses. Contact at one end tips the
-  // other down onto the bank. Once both settle there's no per-frame work.
-  let stepShovel;
-  function initShovel() {
-    const panel = document.querySelector('dialog.jx-panel');
-    const row = panel?.querySelector('input[data-name="snow"]')?.closest('label');
-    if (!row) return;
-    const shelf = document.createElement('div');
-    shelf.className = 'jx-snow-row';
-    row.before(shelf);
-    const tool = document.createElement('button');
-    tool.className = 'jx-shovel';
-    tool.type = 'button';
-    tool.title = 'Drag the shovel onto the snow';
-    tool.setAttribute('aria-label', tool.title);
-    tool.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><g stroke="#182c39" stroke-width="1.4"><path fill="#daae76" d="M16 8h4v17h-4z"/><path fill="#e95649" d="M11 1h14v4q-7 11-14 0z"/><path fill="#add6e9" d="M7 21h22v10q-11 7-22 0z"/><path stroke="#6792ab" d="M12 23v7m6-7v9m6-9v7"/></g></svg>';
-    shelf.append(row, tool);
-
-    const handle = {r: 10}, blade = {r: 16};
-    const ends = [handle, blade], length = 38;
-    let drag = null, moving = false, still = 0;
-
-    function draw() {
-      const angle = Math.atan2(handle.x - blade.x, blade.y - handle.y);
-      const x = handle.x + (blade.x - handle.x) * .56;
-      const y = handle.y + (blade.y - handle.y) * .56;
-      tool.style.transform = 'translate(' + (x - 32) + 'px,' + (y - 32) + 'px) rotate(' + angle + 'rad)';
-    }
-
-    function putBack() {
-      drag = null;
-      moving = false;
-      tool.removeAttribute('style');
-      shelf.appendChild(tool);
-    }
-
-    function collide(p) {
-      if (p.x < p.r || p.x > width - p.r) {
-        p.x = Math.max(p.r, Math.min(width - p.r, p.x));
-        p.vx *= -.32;
-      }
-      const ceiling = p.r - ground.clientHeight;
-      if (p.y < ceiling) {
-        p.y = ceiling;
-        p.vy = Math.abs(p.vy) * .25;
-      }
-      const floor = -depth(bank, p.x + 8) - p.r + 2;
-      if (p.y >= floor) {
-        p.y = floor;
-        if (p.vy > 0) p.vy = p.vy > 55 ? -p.vy * .23 : 0;
-        p.vx *= .76;
-      }
-    }
-
-    stepShovel = dt => {
-      if (!moving || drag || !dt) return;
-      const steps = Math.ceil(dt * 120), t = dt / steps;
-      for (let i = 0; i < steps; i++) {
-        for (const p of ends) {
-          p.vy += 1350 * t;
-          p.x += p.vx * t;
-          p.y += p.vy * t;
-          collide(p);
-        }
-        const dx = blade.x - handle.x, dy = blade.y - handle.y;
-        const distance = Math.hypot(dx, dy) || 1;
-        const nx = dx / distance, ny = dy / distance;
-        const stretch = distance - length;
-        const speed = nx * (blade.vx - handle.vx) + ny * (blade.vy - handle.vy);
-        for (const p of ends) {
-          const weight = p === handle ? .65 : -.35;
-          p.x += nx * stretch * weight;
-          p.y += ny * stretch * weight;
-          p.vx += nx * speed * weight;
-          p.vy += ny * speed * weight;
-          collide(p);
-        }
-      }
-      draw();
-      still = ends.every(p => Math.hypot(p.vx, p.vy) < 6) ? still + dt : 0;
-      if (still > .2) moving = false;
-    };
-
-    // Start each contact at rest. A small amount of play filters hand jitter
-    // on placement and reversal while still accumulating slow, deliberate drags.
-    function contact(s, x) {
-      if (drag.surface !== s) {
-        drag.surface = s;
-        drag.anchor = drag.lastX = x;
-        drag.direction = 0;
-        return;
-      }
-      const dx = x - drag.lastX;
-      if (dx * drag.direction < 0) {
-        drag.anchor = drag.lastX;
-        drag.direction = 0;
-      }
-      drag.lastX = x;
-      if (drag.direction) return plow(s, x, dx);
-      const delta = x - drag.anchor;
-      if (Math.abs(delta) <= 3) return;
-      drag.direction = Math.sign(delta);
-      plow(s, x, delta - 3 * drag.direction);
-    }
-
-    function sweep(x, y) {
-      if (y >= groundY - bank.max) return contact(bank, x + 8);
-      for (const s of visible) {
-        const b = s.box;
-        if (x < b.left || x > b.right) continue;
-        const local = (x - b.left) * s.w / b.width;
-        const edge = b.top + rim(s, local);
-        if (y < edge - s.max - 5 || y > edge + 8) continue;
-        return contact(s, local);
-      }
-      drag.surface = null;
-    }
-
-    function hold(e) {
-      const dt = Math.max(12, e.timeStamp - drag.time);
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      const oldX = blade.x || 0, oldY = blade.y || 0;
-      // A steady grip keeps the blade aligned with the pointer even at low speeds.
-      const angle = .46;
-      handle.x = e.clientX;
-      handle.y = Math.min(groundY - length * Math.cos(angle) - blade.r, e.clientY);
-      blade.x = handle.x - length * Math.sin(angle);
-      blade.y = handle.y + length * Math.cos(angle);
-      for (const p of ends) {
-        p.vx = Math.max(-680, Math.min(680, dx * 1000 / dt));
-        p.vy = Math.max(-680, Math.min(680, dy * 1000 / dt));
-      }
-      draw();
-      // Sample the swept blade on fast drags without digging from the last drop.
-      const x = blade.x;
-      if (!drag.moved || Math.abs(dx) < Math.abs(dy) * .3) {
-        drag.surface = null;
-        sweep(x, blade.y + 11);
-      } else {
-        const steps = Math.max(1, Math.ceil(Math.hypot(x - oldX, blade.y - oldY) / 2));
-        for (let i = 1; i <= steps; i++) {
-          const u = i / steps;
-          sweep(oldX + (x - oldX) * u, oldY + 11 + (blade.y - oldY) * u);
-        }
-      }
-      Object.assign(drag, {x: e.clientX, y: e.clientY, time: e.timeStamp, moved: true});
-    }
-
-    tool.addEventListener('pointerdown', e => {
-      if (off() || grip || drag || !e.isPrimary || e.button !== 0) return;
-      e.preventDefault();
-      tool.setPointerCapture(e.pointerId);
-      drag = {id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, moved: false};
-    });
-    tool.addEventListener('pointermove', e => {
-      if (drag?.id !== e.pointerId) return;
-      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
-      if (tool.parentNode !== document.body) {
-        if (panel.open) panel.close();
-        document.body.appendChild(tool);
-        tool.style.width = tool.style.height = '64px';
-        tool.setPointerCapture(e.pointerId);
-      }
-      hold(e);
-    });
-    function drop(e) {
-      if (!drag || (e && drag.id !== e.pointerId)) return;
-      const last = drag;
-      drag = null;
-      if (!last.moved) return;
-      if (e && (e.clientX <= 0 || e.clientX >= width || e.clientY <= 0)) return putBack();
-      if (!e || e.timeStamp - last.time > 80) {
-        for (const p of ends) p.vx = p.vy = 0;
-      }
-      // Held positions follow the pointer. On release switch to coordinates
-      // measured up from the page bottom, including while falling offscreen.
-      const bottom = ground.getBoundingClientRect().bottom;
-      for (const p of ends) p.y -= bottom;
-      ground.appendChild(tool);
-      draw();
-      still = 0;
-      moving = true;
-    }
-    window.addEventListener('pointerup', drop);
-    window.addEventListener('pointercancel', drop);
-    window.addEventListener('blur', () => drop());
-    window.addEventListener('resize', () => {
-      if (!panel.contains(tool) && !drag) { moving = true; still = 0; }
-    });
-    window.addEventListener('jx-settings', () => { if (off()) putBack(); });
-  }
-
   // Only a sideways sweep against the trailing face can move a ball. No
   // capture or held state: leaving it alone or moving away leaves it in place.
   function push(s, x, y, dx) {
@@ -775,108 +518,7 @@
     }
   }
 
-  // The tree lives behind the snowbank. Store each branch in SVG units so
-  // its snow stays on the same needles across viewport changes.
-  const tree = document.querySelector('.holiday-tree');
-  const branches = [];
-  let treeBox;
-
-  function initTree() {
-    if (!tree) return;
-    const overlay = tree.querySelector('.tree-snow');
-    overlay.classList.add('jx-drift');
-    const boughs = tree.querySelector('.boughs');
-    treeBox = tree.getBoundingClientRect();
-
-    // Follow the exposed part of each fir tier's quadratic edge
-    // (M0 0 Q15 28 44 47), mirrored on the left.
-    const tiers = [...boughs.querySelectorAll('use')].reverse();
-    tiers.forEach((tier, level) => {
-      const {a, d, e, f} = tier.transform.baseVal.consolidate().matrix;
-      const inner = [5, 15, 23][level];
-      const span = 44 * a - inner;
-      const n = Math.ceil(span / 2);
-      for (const side of [-1, 1]) {
-        const path = document.createElementNS(overlay.namespaceURI, 'path');
-        overlay.appendChild(path);
-        const s = {path, side, inner, span, step: span / n, center: e, max: 7,
-          depth: new Float32Array(n + 1), edge: []};
-        for (let i = 0; i <= n; i++) {
-          const x = (inner + i * s.step) / a;
-          const t = (Math.sqrt(900 + 56 * x) - 30) / 28;
-          s.edge.push(f + d * (56 * t - 9 * t * t));
-        }
-        deposit(s, span * .54, span * .6, rand(3, 5));
-        branches.push(s);
-      }
-    });
-
-    const syncTree = () => { tree.disabled = off(); };
-    syncTree();
-    window.addEventListener('jx-settings', syncTree);
-    tree.addEventListener('click', () => {
-      if (off()) return;
-      treeBox = tree.getBoundingClientRect();
-      if (!document.documentElement.classList.contains('jx-still') &&
-          !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        boughs.getAnimations().forEach(anim => anim.cancel());
-        boughs.animate([0, -6, 5, -3, 2, 0].map(deg => ({transform: 'rotate(' + deg + 'deg)'})),
-          {duration: 440, easing: 'ease-out'});
-      }
-      for (const s of branches) {
-        for (let i = 1; i < s.depth.length - 1; i++) {
-          const h = s.depth[i];
-          if (h < .15 || bits.length >= 220) continue;
-          const x = s.center + s.side * (s.inner + i * s.step);
-          bits.push({source: tree, x: treeBox.left + (x - 37) * treeBox.width / 132,
-            y: treeBox.top + (s.edge[i] - h) * treeBox.height / 122,
-            vx: s.side * rand(20, 130), vy: rand(-145, -25), r: rand(1, 2.7), amount: h * s.step});
-        }
-        s.depth.fill(0);
-        s.path.removeAttribute('d');
-        s.dirty = false;
-      }
-    });
-  }
-
-  function paintBranch(s) {
-    const x = i => s.center + s.side * (s.inner + i * s.step);
-    let path = 'M' + x(0) + ' ' + s.edge[0];
-    for (let i = 1; i < s.depth.length; i++) {
-      path += 'L' + x(i) + ' ' + (s.edge[i] - s.depth[i]);
-    }
-    for (let i = s.depth.length - 2; i > 0; i--) {
-      path += 'L' + x(i) + ' ' + (s.edge[i] + s.depth[i] * .38);
-    }
-    s.path.setAttribute('d', path + 'Z');
-    s.dirty = false;
-  }
-
-  function catchOnTree(p, previousY, radius) {
-    if (!treeBox || p.source === tree || p.y + radius < treeBox.top ||
-        p.x + radius < treeBox.left || p.x - radius > treeBox.right) return false;
-    const scale = treeBox.width / 132;
-    const x = (p.x - treeBox.left) / scale + 37;
-    for (const s of branches) {
-      const at = (x - s.center) * s.side - s.inner;
-      if (at < -radius / scale || at > s.span + radius / scale) continue;
-      const local = Math.max(0, Math.min(s.span, at));
-      const i = Math.round(local / s.step);
-      const y = treeBox.top + (s.edge[i] - s.depth[i]) * treeBox.height / 122 - radius;
-      if (previousY >= y || p.y < y) continue;
-      if (radius) {
-        p.y = y;
-        burst(p, s, local);
-      } else {
-        deposit(s, local, 6 + p.r * 3, p.source ? p.amount / 6 : 1 + p.r);
-      }
-      return true;
-    }
-    return false;
-  }
-
   function land(f, previousY, radius = 0) {
-    if (catchOnTree(f, previousY, radius)) return true;
     for (const s of visible) {
       if (s === f.source) continue;
       const b = s.box;
@@ -923,13 +565,11 @@
   }
 
   function frame(ms) {
-    if (window.jxSeason) return;
     requestAnimationFrame(frame);
     const now = ms / 1000, dt = Math.min(.05, now - last);
     last = now;
     if (off()) return;
     groundY = ground.getBoundingClientRect().bottom;
-    if (tree) treeBox = tree.getBoundingClientRect();
     visible = surfaces.filter(s => {
       if (!s.depth || (s.menu && !s.menu.closest('.jx-dock.open'))) return false;
       const b = s.box = s.el.getBoundingClientRect();
@@ -947,8 +587,6 @@
       else streak(f, vx, f.alpha);
     }
     fall(dt);
-    stepShovel?.(dt);
-    for (const s of branches) if (s.dirty) paintBranch(s);
     if (grip?.ball) {
       const ball = grip.ball;
       const h = depth(bank, ball.x);
@@ -1019,7 +657,7 @@
     const dy = before ? e.clientY - before.y : 0;
     before = {x: e.clientX, y: e.clientY};
     if (off() || grip?.ball || (!dx && !dy)) return;
-    if (e.target === strip || e.target.closest('.jx-shovel')) return;
+    if (e.target === strip) return;
     if (e.target.closest('dialog,[role="dialog"],.aiinfo-panel,.jx-panel')) return;
     const dock = e.target.closest('.jx-dock');
     for (let i = visible.length - 1; i >= 0; i--) {
@@ -1038,10 +676,7 @@
   }, {passive: true});
 
   document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => {
-    if (window.jxSeason) return;
     resize();
-    initShovel();
-    initTree();
     const targets = '#site-search, .card-media, .suggest, .jx-dock-btn, .jx-dock-items > button, .jx-dock .aiinfo-btn';
     document.querySelectorAll(targets).forEach(attach);
     window.addEventListener('resize', resize);
