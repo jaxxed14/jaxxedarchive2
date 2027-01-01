@@ -2526,6 +2526,16 @@
         dbg("visit total", "counted for " + name);
       }).catch(function (e) { dbg("visit total", "failed: " + ((e && e.message) || e)); });
     } catch (e) { dbg("visit total", "failed: " + ((e && e.message) || e)); }
+    // One number per day (Chicago time) for the admin panel's visits graph. The menu isn't a visit there.
+    if (/^([a-z]+[ _-]?)?menu$/i.test(name)) return;
+    try {
+      var day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }).replace(/-/g, "");
+      fetch(DB_URL + "/visitTotals/day-" + day + ".json", {
+        method: "PUT",
+        body: JSON.stringify({ ".sv": { "increment": 1 } }),
+        keepalive: true
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   // ===========================================================================

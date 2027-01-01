@@ -823,7 +823,7 @@
     }
     if (!(Math.abs(now - v.seen) < gap)) {
       v.start = now;
-      v.recent = v.total = false;
+      v.recent = v.total = v.day = false;
     }
     v.seen = now;
     // Reserve each write before sending so reloads and tabs share the same visit.
@@ -841,6 +841,8 @@
     send('recent', 'visits/Coverup/-v' + v.id + '-' + v.start.toString(36), 'timestamp');
     send('total', 'visitTotals/Coverup', { increment: 1 });
     send('person', 'visitTotals/CoverupPeople', { increment: 1 });
+    const day = new Date(v.start).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }).replace(/-/g, '');
+    send('day', 'visitTotals/coverday-' + day, { increment: 1 });
     write(v);
   }
   record();
