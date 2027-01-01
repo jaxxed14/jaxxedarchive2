@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f0f0f">
+<title>Jaxxed Archive</title>
+<style>
+  body { margin:0; background:#0f0f0f; }
+  iframe { position:fixed; inset:0; width:100%; height:100%; border:0; }
+</style>
+<noscript><meta http-equiv="refresh" content="0;url=/"></noscript>
+</head>
+<body>
+<script src="/shared/account.js?v=account-device-1" data-site-access></script>
+<script>
+(() => {
+  let frame;
+  function close() {
+    frame?.remove();
+    window.__jxShell = false;
+    delete window.__jxPreview;
+    location.replace('/');
+  }
+  if (window !== top || !window.JXAccount) return close();
+  const timeout = setTimeout(close, 15000);
+  JXAccount.onChange(async () => {
+    if (!JXAccount.isOwner()) return close();
+    if (frame) return;
+    try {
+      const user = firebase.app('inkriot').auth().currentUser;
+      const token = await user.getIdToken();
+      const response = await fetch('https://jaxxed-season.jaxxed4rea1-business.workers.dev/preview', {
+        method:'POST', headers:{Authorization:'Bearer ' + token},
+        cache:'no-store', redirect:'error', signal:AbortSignal.timeout(10000)
+      });
+      if (!response.ok) return close();
+      const theme = await response.json();
+      if (!theme.css || !JXAccount.isOwner() || document.querySelector('dialog[data-ban]')) return close();
+      if (frame) return;
+      clearTimeout(timeout);
+      window.__jxPreview = theme;
+      window.__jxShell = true;
+      frame = document.createElement('iframe');
+      frame.title = 'Menu preview';
+      frame.allow = 'autoplay; fullscreen; clipboard-read; clipboard-write';
+      frame.src = '/archive/?v=' + Date.now();
+      document.body.appendChild(frame);
+    } catch { close(); }
+  });
+  window.addEventListener('pagehide', () => {
+    frame?.remove();
+    delete window.__jxPreview;
+  });
+  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+})();
+</script>
+</body>
+</html>

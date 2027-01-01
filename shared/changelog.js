@@ -185,6 +185,17 @@
   // The window opens by itself when the top version is DIFFERENT from the one this browser last closed.
   // (Not "bigger": merging or renumbering updates can't hide a new one that way.)
   var newest = UPDATES[0];
+  window.addEventListener('jx-season', function () {
+    var season = window.jxSeason;
+    if (!season || newest.date > season.date) return;
+    newest.date = season.date;
+    newest.note = season.note;
+    if (dialog) {
+      var date = dialog.querySelector('.jx-cl-date'), note = dialog.querySelector('.jx-cl-note');
+      if (date) date.textContent = 'Updated ' + niceDate(newest.date);
+      if (note) note.textContent = newest.note;
+    }
+  });
   var seen = read(SEEN_KEY);
   var seenAt = -1;   // where in UPDATES the last closed version is; -1 = first visit, or a version that's no longer listed
   for (var i = 0; i < UPDATES.length; i++) if (same(UPDATES[i].version, seen)) { seenAt = i; break; }

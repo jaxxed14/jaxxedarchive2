@@ -443,7 +443,7 @@
       }
       function greet() {
         document.getElementById('rngChampion').hidden = !user || user.uid !== window.jxRngChampion;
-        var base = h.getAttribute('data-greeting') || 'Welcome!';
+        var base = window.jxSeason?.greeting || h.getAttribute('data-greeting') || 'Welcome!';
         // "Ahoy!" becomes "Ahoy, name!"
         write(user ? base.replace(/^(.*?)([!.?]*)$/, function (all, words, end) { return words + ', ' + user.name + end; }) : base);
       }
@@ -1653,7 +1653,7 @@
 <!-- ===== End AI Info Button Embed ===== -->
 
 <!-- Falling and settled snow share the same theme filter. -->
-<script src="../shared/snow-pile.js?v=14"></script>
+<script src="../shared/snow-pile.js?v=15"></script>
 
 <script>
 /* Always open the newest copy of a page: a new address each visit skips the browser's saved (old) one. */
@@ -1739,7 +1739,8 @@ Array.prototype.forEach.call(document.querySelectorAll('.catalog a.card'), funct
 
 <!-- "What's new" window: opens after the loading screen on someone's first visit and after each update.
      The updates are listed at the top of shared/changelog.js (change the ?v= below when you edit it). -->
-<script src="../shared/changelog.js?v=20261231ink2"></script>
+<script src="../shared/changelog.js?v=20261231menu"></script>
+<script defer src="../shared/season.js?v=1"></script>
 
 <!-- One button, bottom left, that opens into Account, What's new, Settings and Info. The last three are the same
      buttons as before, moved inside it (Holding that button also pops out a hidden one for the admin page. -->

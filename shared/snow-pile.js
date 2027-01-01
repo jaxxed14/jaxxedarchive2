@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   if (/[?&]snow=(off|0|no|false)(&|#|$)/i.test(location.search)) return;
-  const off = () => document.documentElement.classList.contains('jx-no-snow');
+  const off = () => !!window.jxSeason || document.documentElement.classList.contains('jx-no-snow');
   const rand = (a, b) => a + Math.random() * (b - a);
   const flakes = [], bits = [], falling = [], surfaces = [];
   const MAX_RADIUS = 26, GRAVITY = 700;
@@ -923,6 +923,7 @@
   }
 
   function frame(ms) {
+    if (window.jxSeason) return;
     requestAnimationFrame(frame);
     const now = ms / 1000, dt = Math.min(.05, now - last);
     last = now;
@@ -1037,6 +1038,7 @@
   }, {passive: true});
 
   document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => {
+    if (window.jxSeason) return;
     resize();
     initShovel();
     initTree();
