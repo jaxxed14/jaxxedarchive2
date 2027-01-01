@@ -44,7 +44,7 @@ export async function openPreview(user,frame) {
     ]);
   } catch(e) {
     const warning=document.getElementById('warning');
-    warning.textContent='Showing live files. '+e.message;
+    warning.textContent='Theme preview is active. Other files are from the live site. '+e.message;
     warning.hidden=false;
   }
   if(!JXAccount.isOwner())return;

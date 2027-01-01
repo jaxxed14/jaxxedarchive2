@@ -10,6 +10,20 @@ import {serve} from './worker.mjs';
 import {OWNER_UID} from '../../ink-riot/arena.mjs';
 import {compose,draft,publish,validPath} from '../releases.mjs';
 
+test('empty preview queue loads in Workers and redirects fail closed',async()=>{
+  const keys=await generateKeyPair('RSA-OAEP-256',{extractable:true});
+  const env={PREVIEW_KEY:JSON.stringify(await exportJWK(keys.privateKey))};
+  const request=new Request('https://test.invalid/catalog',{method:'POST',headers:{Origin:'https://jaxxedarchive.com'}});
+  const call=response=>serve(request,env,async()=>({uid:OWNER_UID}),async(url,options)=>{
+    assert.equal(options.redirect,'manual');
+    return response;
+  });
+  const empty=await call(Response.json([]));
+  assert.equal(empty.status,200);
+  assert.deepEqual(await empty.json(),[]);
+  assert.equal((await call(Response.redirect('https://example.org/'))).status,503);
+});
+
 test('a staging commit has no plaintext or private parents and the owner recovers exact bytes',async t=>{
   const cwd=mkdtempSync(join(tmpdir(),'preview-test-'));
   t.after(()=>rmSync(cwd,{recursive:true,force:true}));

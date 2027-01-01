@@ -29,7 +29,9 @@ export async function serve(request, env, verify = accountFor, read = fetch) {
       return result.plaintext;
     }
     const file = async name => {
-      const r=await read(repo+name,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
+      // Workers at our compatibility date only allow manual or follow.
+      // Leave redirects unfollowed so the status check rejects them.
+      const r=await read(repo+name,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw Error('Preview unavailable');
       return r.text();
     };
