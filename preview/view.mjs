@@ -32,24 +32,7 @@ async function mount(user,plan) {
 }
 
 export async function openPreview(user,frame) {
-  let base='/', status=document.getElementById('summary');
-  const bar=document.querySelector('nav');
-  const setPage=path=>{frame.src=base+path+'?v='+Date.now();};
-  const show=()=>{
-    if(!JXAccount.isOwner())return;
-    bar.hidden=false;
-    document.body.appendChild(frame);
-    setPage('archive/');
-  };
-  for(const button of bar.querySelectorAll('button')){
-    button.onclick=()=>{
-      if(button.dataset.path==='log'){
-        const open=()=>frame.contentDocument?.querySelector('.jx-cl-btn')?.click();
-        if(frame.contentDocument?.querySelector('.jx-cl-btn'))open();
-        else {frame.addEventListener('load',open,{once:true});setPage('archive/');}
-      }else setPage(button.dataset.path);
-    };
-  }
+  let base='/';
   try {
     const pending=await catalog(user);
     const selected=new URLSearchParams(location.hash.slice(1)).get('updates')?.split(',');
@@ -59,11 +42,27 @@ export async function openPreview(user,frame) {
       mount(user,compose(changes)),
       new Promise((_,reject)=>setTimeout(()=>reject(Error('Preview did not start. Reload this tab.')),12000))
     ]);
-    status.textContent=changes.length?changes.length+' staged':'Preview';
-    status.title=changes.map(u=>u.title).join(', ');
   } catch(e) {
-    status.textContent='Live files only';
-    status.title=e.message;
+    const warning=document.getElementById('warning');
+    warning.textContent='Showing live files. '+e.message;
+    warning.hidden=false;
   }
-  show();
+  if(!JXAccount.isOwner())return;
+  // The menu's Refresh action saves its URL before reloading the tab. A new
+  // service worker client has a different preview root, so rebase that URL.
+  try {
+    const resume=JSON.parse(sessionStorage.getItem('jxResume'));
+    if(resume?.url){
+      const url=new URL(resume.url,location.href);
+      if(url.origin===location.origin){
+        url.pathname=base+url.pathname.replace(/^\/(?:preview\/run\/[^/]+\/)?/,'');
+        sessionStorage.setItem('jxResume',JSON.stringify({...resume,url:url.href}));
+      }
+    }
+  } catch { /* The homepage also works without session storage. */ }
+  // The homepage owns the site's navigation. Let it load the menu and admin
+  // panel relative to the same preview root, including any selected updates.
+  frame.src=base+'?v='+Date.now();
+  frame.addEventListener('load',()=>frame.contentWindow?.focus(),{once:true});
+  document.body.appendChild(frame);
 }

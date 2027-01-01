@@ -1,6 +1,7 @@
 # Private website updates
 
-The owner opens `/preview/` on the site. Guests and other accounts go home.
+The owner's `/preview/` starts at the homepage with the site's normal navigation.
+Guests and other accounts return to the public homepage.
 The preview uses live accounts and services. Real admin actions still affect
 the live site. The file preview is isolated under `/preview/run/` and requires
 a browser that supports service workers.
