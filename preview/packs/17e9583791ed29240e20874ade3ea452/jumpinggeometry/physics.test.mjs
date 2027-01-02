@@ -516,28 +516,72 @@ test('Impossible chains jumps and drops with stable geometry and solid wrong exi
   for(const check of checks)assert.equal(check.failed,check.wrong,JSON.stringify(check));
 });
 
-test('Impossible plunge eases out of frame, then settles before the corridor', () => {
+
+test('Impossible uses solid supports, including the walls behind side spikes', () => {
   const run=game();
-  const result=run(`
-    lv=BONUS;L=build(BONUS);practice=true;st='play';dead=0;hold=false;buf=0;
-    const {height,lip}=L.plunge;
-    const view=height+HEIGHT-4.6;
-    P={x:lip+.2,y:height+HEIGHT,view,panY:view,focusY:view,vy:0,m:'c',rot:0,tilt:0};
-    let speed=0,offscreen=0,delta=0,acceleration=0,settled=false;
-    for(let i=0;i<400&&!dead&&!P.g;i++){
-      const last=P.view;
-      cubeStep();followHeight();
-      const shift=last-P.view;
-      acceleration=Math.max(acceleration,Math.abs(shift-delta));
-      delta=shift;
-      if(BONUS_FLOOR+(P.view-P.y-1)*B>H)offscreen++;
-      if(P.y>1&&P.view===0)settled=true;
-      speed=Math.max(speed,-P.vy);
+  run(`
+    lv=BONUS; L=build(BONUS); practice=true; st='play';
+    const objects=[...new Set(Object.values(L.bk).flat())];
+    const supports=objects.filter(o=>o.support);
+    const spikes=objects.filter(o=>o.t==='s');
+    function supported(o){
+      if(o.side){
+        return L.bk[o.x-o.side]?.some(b=>b.t==='b'&&b.y<=o.y&&b.y+b.h>=o.y+1);
+      }
+      return !o.down&&!o.y || L.bk[o.x].some(b=>b.t==='b'&&
+        (o.down?b.y===o.y+1:b.y+b.h===o.y));
     }
-    ({speed,offscreen,acceleration,settled,alive:!dead&&P.g,angle:Math.atan(speed/S)*180/Math.PI})
   `);
-  assert.ok(result.alive && result.settled);
-  assert.ok(result.angle>68 && result.angle<70);
-  assert.ok(result.offscreen>12 && result.offscreen<65);
-  assert.ok(result.acceleration<.012);
+  assert.ok(run("supports.length>0&&supports.every(o=>o.t==='b'&&!o.fake)"));
+  assert.ok(run("spikes.every(supported)"));
+  assert.ok(run(`
+    [-1,1].every(dir=>{
+      const o=spikes.find(s=>s.side===dir);
+      P={x:o.x+.5,y:o.y};
+      if(!hitsSpike(o,HALF))return false;
+      P.x+=dir;
+      return !hitsSpike(o,HALF);
+    })
+  `));
+  assert.ok(run(`
+    const wall=supports.find(o=>o.h>=3);
+    P={x:wall.x-.16,y:wall.y+1,vy:0,g:0,m:'c',rot:0,tilt:0};
+    dead=0;buf=0;hold=false;cubeStep();dead===1
+  `));
+});
+
+test('Impossible has two eased drops with a steep trail and a visible landing', () => {
+  const run=game();
+  const results=run(`
+    lv=BONUS;L=build(BONUS);practice=true;st='play';hold=false;buf=0;
+    L.plunges.map(({height,lip,exit})=>{
+      const view=height+HEIGHT-4.6;
+      P={x:lip+.2,y:height+HEIGHT,view,panY:view,focusY:view,vy:0,m:'c',rot:0,tilt:0};
+      dead=0;
+      let speed=0,clipped=0,delta=0,acceleration=0,settled=false,maxY=0;
+      for(let i=0;i<400&&!dead&&!P.g;i++){
+        const last=P.view;
+        cubeStep();followHeight();
+        const shift=last-P.view;
+        acceleration=Math.max(acceleration,Math.abs(shift-delta));
+        delta=shift;
+        const screen=BONUS_FLOOR+(P.view-P.y-.5)*B;
+        maxY=Math.max(maxY,screen);
+        if(screen>H)clipped++;
+        if(P.y>1&&P.view===0)settled=true;
+        speed=Math.max(speed,-P.vy);
+      }
+      return {time:runTime(lip),clipped,maxY,acceleration,settled,
+        alive:!dead&&P.g&&P.x<exit,angle:Math.atan(speed/S)*180/Math.PI};
+    })
+  `);
+  assert.equal(results.length,2);
+  assert.ok(Math.abs(results[0].time-38.5)<.2 && Math.abs(results[1].time-61.7)<.2);
+  for(const r of results){
+    assert.ok(r.alive && r.settled);
+    assert.ok(r.angle>68.8 && r.angle<69.3);
+    assert.ok(r.clipped>25 && r.clipped<90);
+    assert.ok(r.maxY>555 && r.maxY<568);
+    assert.ok(r.acceleration<.015);
+  }
 });

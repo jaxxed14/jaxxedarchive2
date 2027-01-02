@@ -475,9 +475,7 @@ function build(n){
   const tooth=(at,base)=>{const o=spike(at,base-1);o.down=true;return o};
   const cap=(at,w,base,depth=1)=>{
    block(at,w,depth,base);
-   const first=tooth(at,base);
-   for(let i=1;i<w;i++)tooth(at+i,base);
-   return first;
+   for(let i=0;i<w;i++)tooth(at+i,base);
   };
   // The ascent, skyline and plunge lead into the low corridor.
   const teeth=(at,n,h=0)=>{for(let k=0;k<n;k++)spike(at+k,h)};
@@ -527,6 +525,12 @@ function build(n){
    if(upper)block(wall,1,4);
    else block(wall,1,6,5);
   }
+  L.plunges=[];
+  function shaft(lip,exit){
+   L.plunges.push({lip:x+lip,exit:x+exit,height:27,maxSpeed:27.2});
+   spike(lip-1,27);
+   teeth(lip,11);
+  }
   const passages={
    // Gain height gradually over the entire intro. Each passage hands
    // the cube to the next at its new elevation, with room to time the exit.
@@ -540,37 +544,41 @@ function build(n){
     island(10,6,7);island(19,4,7);island(26,6,8);
     teeth(29,2,8);island(34,10,8);teeth(1,43);
    },
-   // Two final steps across floating platforms before the quiet runway.
    ascent(){
-    island(1,6,12);spike(4,12);island(9,5,12);
-    island(17,7,13);teeth(21,2,13);island(26,4,13);
-    island(33,7,14);spike(37,14);teeth(1,39);
+    // Eight closely spaced steps leave the last beat clear above the shaft.
+    const steps=[12,14,16,18,20,22,24,26,27];
+    for(let j=0;j<steps.length;j++){
+     const a=j*5,h=steps[j];
+     island(a,j===8?7:3,h);
+     if(j%2===1)spike(a+2,h-2);
+    }
+    teeth(0,40);
    },
-   // Pairs of beats on the 12.8 second phrase grid. Round the absolute
-   // beat, never the stride, so fractional tiles don't accumulate drift.
    skyline(span){
-    const heights=[14,15,16,16,17,19,18,17,19,20,20,21,22,21,20,22,23,24,24,23,25,26,25,24,25,26,27,26,27,27];
-    teeth(0,span);
+    // Leave the high road at 38.5s. The short tunnel starts on the drop.
+    shaft(7,24);
+    block(24,4,2,4);cap(25,2,4);teeth(30,2);
+    block(34,5,2,4);tooth(36,4);spike(41);
+    block(44,4,2,4);tooth(45,4);
+    // Rebuild elevation in two-beat steps without moving the later drop.
+    const heights=[0,2,3,5,6,7,9,8,10,12,13,14,16,17,19,18,20,21,23,24,24,26,27,27];
+    teeth(54,span-54);
     for(let j=0;j<heights.length-1;j++){
-     const a=Math.round(j*S*.8),b=Math.round((j+1)*S*.8);
+     const a=49+Math.round(j*S*.8),b=49+Math.round((j+1)*S*.8);
      const y=heights[j],rise=heights[j+1]-y;
      const gap=rise===2?2:rise===1?3:4;
-     island(a,b-a-gap,y);
-     // Switch between narrow overhangs, spiked supports and low arches.
-     if(j%5===1){block(a+1,2,5,y-6);teeth(a+3,2,y-3)}
-     if(j%5===3){block(a-1,3,3,y+5);tooth(a,y+5)}
-     if(j%5===0){island(a+2,4,y-4);spike(a+4,y-4)}
-     if(j%4===1||j%4===3)teeth(b-gap,Math.min(gap,2),y-1);
+     if(y)island(a,b-a-gap,y);
+     if(j%5===1&&y>=6){block(a+1,2,5,y-6);block(a+3,2,1,y-4);teeth(a+3,2,y-3)}
+     if(j%5===3)cap(a-1,3,y+5,3);
+     if(j%5===0&&y>=5){island(a+2,4,y-4);spike(a+4,y-4)}
+     if(j%2===1){block(b-gap,2,1,y-2);teeth(b-gap,2,y-1)}
      if(j%4===2)cap(a,1,y+4);
     }
    },
    overlook(){
-    island(0,7,27);teeth(0,6);cap(1,2,30);
+    island(0,8,27);teeth(0,7);cap(1,4,30);
    },
-   plunge(span){
-    L.plunge={lip:x+1,exit:x+span,height:27,maxSpeed:27};
-    spike(1,27);teeth(0,13);
-   },
+   plunge(span){shaft(2,span)},
    corridor(){
     block(0,4,3,3);tooth(1,3);teeth(6,2);
     block(10,5,3,3);tooth(12,3);spike(17);
@@ -664,25 +672,95 @@ function build(n){
    }
    x+=span;
   }
-  // Scenery is separate from the collision and hitbox buckets. Anchor
-  // each pier to the local course so it stays in place as the camera pans.
-  L.scenery={};
-  for(let c=6;c<L.end;c+=3){
-   if(c>L.plunge.lip-7&&c<L.plunge.exit+1)continue;
-   const objects=L.bk[c]||[];
-   const anchor=objects.filter(o=>o.t==='b').sort((a,b)=>b.w-a.w)[0];
-   if(!anchor)continue;
-   const group=L.scenery[c]=[],k=(c/3)%7;
-   const y=anchor.y+anchor.h;
-   if(anchor.y>2){
-    const h=Math.min(7,anchor.y-1);
-    group.push([0,anchor.y-h,1,h],[k%2?-1:0,anchor.y-h,2,1]);
-    if(k%2===0)group.push([-1,anchor.y-h+1,1,1,1]);
+  // Build the architecture in the same collision buckets as the route.
+  // First attach any loose teeth; then grow supports away from the lane.
+  const course=[...new Set(Object.values(L.bk).flat())];
+  const column=c=>L.bk[c]||[];
+  const open=(c,y,h=1)=>y>=0&&!column(c).some(o=>y<o.y+o.h&&y+h>o.y);
+  const shaftAt=c=>L.plunges.some(d=>c>=d.lip&&c<d.exit+4);
+  const brick=(c,y,w=1,h=1)=>{
+   const part=add('b',c,y,w,h);part.support=true;return part;
+  };
+  const needle=(c,y,down)=>{
+   if(!open(c,y))return;
+   const o=add('s',c,y);o.down=down;
+  };
+  const side=(c,y,dir)=>{
+   if(!open(c,y))return;
+   const o=add('s',c,y);o.side=dir;
+  };
+  for(const o of course){
+   if(o.t!=='s'||(!o.y&&!o.down))continue;
+   const y=o.down?o.y+1:o.y-1;
+   if(open(o.x,y))brick(o.x,y);
+  }
+  // Outer silhouette before supports, so one tower never raises the next.
+  const crown=Array.from({length:L.end},(_,c)=>
+   Math.max(0,...column(c).map(o=>o.y+o.h)));
+  const towers=new Set();
+  const crowded=c=>{for(let j=-3;j<=3;j++)if(towers.has(c+j))return true;return false};
+  // Each bend shares an edge with the preceding stem. Extend far enough
+  // past the top of the view even during vertical camera movement.
+  function hanging(c,y,dir,form){
+   if(shaftAt(c))return;
+   const run=form%3===0?2:1;
+   let col=c;
+   for(let j=0;j<3;j++){
+    const rise=j===2?7:1+(form+j)%3;
+    if(!open(col,y,rise))return;
+    brick(col,y,1,rise);
+    if(j===2)return;
+    if(j===0&&form%2)side(col-dir,y,-dir);
+    y+=rise;
+    const next=col+dir*run,lo=Math.min(col,next);
+    for(let i=lo;i<=lo+run;i++)if(!open(i,y)||shaftAt(i))return;
+    brick(lo,y,run+1);
+    if(j===0&&form%3!==1)needle(next,y-1,true);
+    col=next;y++;dir=-dir;
    }
-   const roof=y+4+k%3;
-   group.push([0,roof,1,5],[k%2?-1:0,roof,2,1],[0,roof-1,1,1,-1]);
-   if(k%3===0)group.push([-1,roof+2,3,1],[1,roof+1,1,1]);
-   if(k%3===1)group.push([-2,roof-2,1,1],[-2,roof-1,1,1,1]);
+  }
+  // A low ceiling lip continues up into a stepped column. Never bridge
+  // over a lane where the cube must travel along the top of a shelf.
+  for(const o of course){
+   if(o.t!=='s'||!o.down||shaftAt(o.x))continue;
+   const c=o.x,roof=column(c).find(b=>b.t==='b'&&b.y===o.y+1);
+   if(!roof||roof.y+roof.h!==crown[c]||roof.w>5||roof.y%1)continue;
+   if(crowded(c))continue;
+   if(L.routes.some(r=>c>=r.x&&c<r.x+r.span))continue;
+   towers.add(c);hanging(c,crown[c],c%2?1:-1,c%7);
+  }
+  for(let c=12,i=0;c<L.end-5;c+=[8,7,11,6,9][i++%5]){
+   if(shaftAt(c)||crowded(c))continue;
+   const form=(c*13)%11,dir=form%2?1:-1;
+   const high=Math.max(...crown.slice(c-4,c+5));
+   const y=Math.ceil(high)+(form%3===1?4:5);
+   if(!open(c,y-1,2))continue;
+   const width=form%4===1?3:form%4===2?2:1;
+   const left=dir>0?c:c-width+1;
+   if(Array.from({length:width},(_,i)=>left+i).some(i=>shaftAt(i)||!open(i,y)))continue;
+   brick(left,y,width);needle(c,y-1,true);
+   if(width>1)needle(c+dir,y-1,true);
+   hanging(c,y+1,dir,form);
+   towers.add(c);
+  }
+  // Fill the underside of selected high roads with stepped piers and
+  // spike-lined alcoves. Keep both levels of split corridors open.
+  for(const o of course){
+   if(o.t!=='b'||o.y<3||o.w<2||o.y%1||shaftAt(o.x))continue;
+   const c=o.x+Math.floor(o.w/2);
+   if(![-1,0,1].every(j=>column(c+j).some(a=>a.t==='s'&&!a.y&&!a.down)))continue;
+   if(L.routes.some(r=>c>=r.x-2&&c<r.x+r.span+2))continue;
+   if(!open(c,1,o.y-1))continue;
+   const dir=c%2?1:-1;
+   const bend=Math.max(2,o.y-2);
+   brick(c,bend,1,o.y-bend);
+   if(open(c+dir,bend)&&open(c+dir,1,bend-1)&&!shaftAt(c+dir)){
+    brick(c+dir,bend);brick(c+dir,1,1,bend-1);
+    side(c-dir,bend,-dir);
+    if(open(c+2*dir,bend)&&!shaftAt(c+2*dir)&&crown[c+2*dir]>=o.y+1){
+     brick(c+2*dir,bend);needle(c+2*dir,bend+1,false);
+    }
+   }else brick(c,1,1,bend-1);
   }
   return L;
  }
@@ -993,6 +1071,10 @@ const spikeCenterX=o=>o.x+.5+Math.sin(o.angle)*(SPIKE_INSET+SPIKE_HEIGHT/2);
 const spikeCenterY=o=>o.y+Math.cos(o.angle)*(SPIKE_INSET+SPIKE_HEIGHT/2);
 function hitsSpike(o,half,bottomY=P.y){
  const w=SPIKE_WIDTH/2,h=SPIKE_HEIGHT/2;
+ if(o.side){
+  const center=o.x+.5-o.side*(.5-SPIKE_INSET-h);
+  return Math.abs(P.x-center)<half+h&&Math.abs(bottomY+half-o.y-.5)<half+w;
+ }
  if(!o.angle){
   const bottom=spikeBottom(o);
   return Math.abs(P.x-o.x-.5)<half+w&&bottomY<bottom+SPIKE_HEIGHT&&bottomY+2*half>bottom;
@@ -1049,8 +1131,8 @@ function cubeStep(){
  }
  const oldY=P.y;
  // The launch uses the usual arc. The long plunge has a steeper terminal slope.
- const drop=L.plunge;
- if(drop&&P.x>drop.lip&&P.x<drop.exit&&P.vy<=0&&P.y>0){
+ const drop=L.plunges?.find(d=>P.x>d.lip&&P.x<d.exit);
+ if(drop&&P.vy<=0&&P.y>0){
   const v=Math.max(-drop.maxSpeed,P.vy-G*DT);
   P.y+=(P.vy+v)*DT/2;P.vy=v;
  }else{
@@ -1208,20 +1290,29 @@ function flyStep(dt=DT){
 // Only move the focus when the cube leaves a vertical band wider than
 // a full jump. A second easing stage rounds off the start and end of a pan.
 // Fixed-tick updates keep the same framing on slow displays and after retries.
+// Shift the framing gradually before the ledge and unwind after landing.
+function cameraX(){
+ if(lv!==BONUS)return PLAYER_X;
+ for(const d of L.plunges){
+  const u=clamp(Math.min((P.x-d.lip+16)/16,(d.exit+15-P.x)/16),0,1);
+  if(u>0)return PLAYER_X+(355-PLAYER_X)*u*u*(3-2*u);
+ }
+ return PLAYER_X;
+}
 function followHeight(){
  // Hold the skyline briefly, then ease down and brake before touchdown.
  // This depends only on altitude so practice restores the same camera curve.
- const drop=L.plunge;
- if(drop&&P.x>drop.lip&&P.x<drop.exit&&P.vy<0){
+ const drop=L.plunges?.find(d=>P.x>d.lip&&P.x<d.exit);
+ if(drop&&P.vy<0){
   const peak=drop.height+HEIGHT;
-  // Accelerate to the cube's speed over five tiles, track just below
-  // the lower edge, then use a cubic with matching slopes at both ends.
-  const distance=peak-P.y;
-  const ramp=clamp((distance-6.4)/5,0,1);
-  const track=peak-4.6-5*ramp*ramp/2-Math.max(0,distance-11.4);
-  const span=peak-14.7-1.8,t=clamp((distance-14.7)/span,0,1);
-  const start=peak-4.6-2.5-(14.7-11.4);
-  const target=distance<14.7?track:(1-t)**2*(start*(1+2*t)-span*t);
+  // Ease into a constant camera speed, with the cube skimming the
+  // bottom edge. The second curve matches that speed and brakes to zero.
+  const distance=peak-P.y,delay=6.18,rise=5,catchAt=16.7;
+  const ramp=clamp((distance-delay)/rise,0,1);
+  const track=peak-4.6-rise*ramp*ramp/2-Math.max(0,distance-delay-rise);
+  const span=peak-catchAt-1.8,t=clamp((distance-catchAt)/span,0,1);
+  const start=peak-4.6+delay+rise/2-catchAt;
+  const target=distance<catchAt?track:(1-t)**2*(start*(1+2*t)-span*t);
   P.view=P.panY=P.focusY=Math.min(P.view,target);
   return;
  }
@@ -1246,7 +1337,7 @@ function playerBox(){
 }
 function step(dt=DT,frame=playerBox()){
  boxHistory.push(frame);
- const left=P.x-PLAYER_X/B;
+ const left=P.x-cameraX()/B;
  while(boxHistory[0].x+boxHistory[0].extent<left)boxHistory.shift();
  if(P.m==='c'){
   tr.push([P.x,frame.y]);
@@ -1784,7 +1875,7 @@ function zipper(x,y,paint){
 }
 // Colors follow the song clock. Practice restores the same palette on any beat.
 const scenes=[
- [0,216,100,58],[64,216,100,58],[76.8,198,73,41],[89.6,142,12,43],
+ [0,216,100,58],[25.6,216,100,58],[35.2,354,78,34],[38.4,355,60,7],[40,223,96,38],[47,270,77,28],[55,216,100,58],[64,216,100,58],[76.8,198,73,41],[89.6,142,12,43],
  [102.4,167,13,32],[115.2,220,90,38],[140.8,225,100,36],[166.4,246,55,33],
  [192,211,68,42],[217.6,221,46,22],[230.4,230,8,13],[243.2,230,8,12],
  [256,233,51,20],[268.8,222,62,36],[281.6,208,36,29],[307.2,220,5,13],
@@ -1794,7 +1885,7 @@ const scenes=[
 function sceneAt(t){
  let i=1;
  while(i<scenes.length-1&&scenes[i][0]<t)i++;
- const a=scenes[i-1],b=scenes[i],u=clamp(1+(t-b[0])/2.4,0,1);
+ const a=scenes[i-1],b=scenes[i],u=clamp(1+(t-b[0])/Math.min(2.4,b[0]-a[0]),0,1);
  const mix=j=>a[j]+(b[j]-a[j])*u*u*(3-2*u);
  const pulse=(1-(t/.4%1))**4;
  const hue=mix(1),sat=mix(2),light=mix(3)+pulse*3;
@@ -1812,23 +1903,12 @@ function gdBack(cam,tint){
    cx.fillRect(t+x,row+y+h-4,w,4);
   }
 }
-function drawStructures(cam,X,Y){
- cx.save();cx.globalAlpha=.29;
- for(let c=Math.max(0,Math.floor(cam)-3);c<cam+W/B+3;c++){
-  for(const [dx,y,w,h,dir] of L.scenery[c]||[]){
-   const left=X(c+dx),top=Y(y+h);
-   if(top>H||Y(y)<0)continue;
-   if(dir){
-    cx.save();cx.translate(left,dir<0?top:Y(y));cx.scale(1,dir);
-    spikeArt(0,0,B);cx.restore();
-   }else bonusBlock({x:c+dx,y,w,h},left,top,w*B,h*B);
-  }
- }
- cx.restore();
-}
+let bonusInk;
 function bonusBlock(o,x,y,w,h){
  // Black grid inside white lines. Some structures get gradient blocks along the top.
- const cap=((o.x|0)*7+o.y*3+o.h)%4<2,top=cap?B:0;
+ const cap=o.support?o.h===1:((o.x|0)*7+o.y*3+o.h)%4<2,top=cap?B:0;
+ // Opaque underpainting keeps the reflected course behind gameplay.
+ cx.fillStyle=bonusInk;cx.fillRect(x,y,w,h);
  const ctx=cx;
  const edge=(bx,by,bw,bh)=>{ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(bx+1.5,by+1.5,bw-3,bh-3)};
 
@@ -1850,19 +1930,20 @@ function bonusBlock(o,x,y,w,h){
 // The second course is drawn with the same geometry at half scale. At the
 // player's x it shows the route ten tiles ahead, including the far seals.
 function drawEcho(){
- const unit=24,lead=10,origin=P.x+lead-PLAYER_X/unit;
- const drop=L.plunge;
- if(P.x>drop.lip-2&&P.x<drop.exit-3)return;
- cx.save();cx.translate(PLAYER_X-lead*unit,244+P.view*unit);
+ const unit=24,lead=10,origin=P.x+lead-cameraX()/unit,base=244+P.view*unit;
+ if(L.plunges.some(d=>P.x>d.lip-2&&P.x<d.exit-3))return;
+ cx.save();cx.translate(cameraX()-lead*unit,base);
  cx.scale(unit/B,unit/B);
- cx.globalAlpha=.44;
+ cx.globalAlpha=.26;
  const first=Math.max(0,Math.floor(origin));
  cx.fillStyle='#ebf6ff';cx.fillRect((origin-P.x)*B,0,W*B/unit,2);
  for(let c=first;c<=origin+W/unit;c++)for(const o of L.bk[c]||[]){
   if(Math.max(first,Math.floor(o.x))!==c)continue;
+  if(base-o.y*unit<0||base-(o.y+o.h)*unit>H)continue;
   const x=(o.x-P.x)*B,y=-o.y*B;
   if(o.t==='b')bonusBlock(o,x,y-o.h*B,o.w*B,o.h*B);
   else if(o.t==='s'){
+   if(o.side){sideArt(o,x,y);continue}
    cx.save();cx.translate(x,o.down?y-B:y);
    if(o.down)cx.scale(1,-1);
    spikeArt(0,0,B);cx.restore();
@@ -1872,8 +1953,12 @@ function drawEcho(){
 }
 const shade=(top,bottom,ctx=cx)=>{const g=ctx.createLinearGradient(0,top,0,bottom);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,.12)');return g};
 // White outline, black fading down. (x,y) is the bottom left corner, h the height.
+function sideArt(o,x,y){
+ cx.save();cx.translate(x+(o.side>0?0:B),y-B/2);
+ cx.rotate(o.side*HP);spikeArt(-B/2,0,B);cx.restore();
+}
 function spikeArt(x,y,h,angle=0){
- const g=cx.createLinearGradient(0,y-h,0,y);g.addColorStop(0,'#000');g.addColorStop(.6,'#000');g.addColorStop(1,'rgba(0,0,0,.55)');
+ const g=cx.createLinearGradient(0,y-h,0,y);g.addColorStop(0,'#000');g.addColorStop(.6,'#000');g.addColorStop(1,lv===BONUS?'#111829':'rgba(0,0,0,.55)');
  cx.fillStyle=g;cx.strokeStyle='#fff';cx.lineWidth=2.5;
  cx.beginPath();cx.moveTo(x+2,y);cx.lineTo(x+B/2+Math.tan(angle)*(h-3),y-h+3);cx.lineTo(x+B-2,y);cx.closePath();cx.fill();cx.stroke();
 }
@@ -1926,6 +2011,11 @@ function drawHitboxes(cam,X,Y){
   if(o.t==='b')box(o.x,o.y,o.w,o.h,BOX_COLOR.solid);
   else if(o.t==='o')box(o.x+.5-ORB_REACH,o.y+.5-ORB_REACH,2*ORB_REACH,2*ORB_REACH,BOX_COLOR.special);
   else if(o.t==='s'){
+   if(o.side){
+    const x=o.x+(o.side>0?SPIKE_INSET:1-SPIKE_INSET-SPIKE_HEIGHT);
+    box(x,o.y+.5-SPIKE_WIDTH/2,SPIKE_HEIGHT,SPIKE_WIDTH,BOX_COLOR.hazard);
+    continue;
+   }
    const x=o.angle?spikeCenterX(o):o.x+.5,y=o.angle?spikeCenterY(o):spikeBottom(o)+SPIKE_HEIGHT/2;
    box(x-SPIKE_WIDTH/2,y-SPIKE_HEIGHT/2,SPIKE_WIDTH,SPIKE_HEIGHT,BOX_COLOR.hazard);
    if(o.angle)rotatedBox(x,y,SPIKE_WIDTH,SPIKE_HEIGHT,o.angle);
@@ -2033,17 +2123,23 @@ function obsidian(edge,X,Y,dir){
 // Taper the cosmetic trail independently of the frame-by-frame hitboxes.
 function drawRibbon(X,Y){
  if(tr.length<2)return;
- const ship=P.m==='s',radius=B*sizeOf(P)*(ship ? .075 : .066);
+ const falling=lv===BONUS&&L.plunges.some(d=>P.x>d.lip&&P.x<d.exit)&&P.vy<-20;
+ const ship=P.m==='s',radius=B*sizeOf(P)*(ship ? .075 : falling ? .077 : .066);
  const length=tr.at(-1)[0]-tr[0][0];
  if(length<=0)return;
  cx.save();cx.fillStyle=DETAIL[icon.detail]||'#fff';cx.globalAlpha=ship ? .56 : lv===BONUS ? .68 : .28;
+ if(falling){
+  const trail=cx.createLinearGradient(0,0,0,H);
+  trail.addColorStop(0,'#639aff');trail.addColorStop(1,'#b6f5ff');
+  cx.fillStyle=trail;cx.globalAlpha=.9;
+ }
  cx.beginPath();
  for(const side of [1,-1]){
   for(let n=0;n<tr.length;n++){
    const i=side===1?n:tr.length-1-n;
    const [x,y]=tr[i],a=tr[Math.max(0,i-1)],b=tr[Math.min(tr.length-1,i+1)];
    const dx=b[0]-a[0],dy=b[1]-a[1];
-   const taper=ship?(x-tr[0][0])/length:lv===BONUS?i/132:i/72;
+   const taper=ship?(x-tr[0][0])/length:falling?Math.sqrt(i/132):lv===BONUS?i/132:i/72;
    const width=side*radius*taper/Math.hypot(dx,dy);
    cx.lineTo(X(x)+dy*width,Y(y)+dx*width);
   }
@@ -2057,12 +2153,12 @@ function draw(){
   cx.save();cx.translate(x,y);cx.scale(scale,scale);
  }
  GY=lv===BONUS?BONUS_FLOOR+P.view*B:P.floorY;
- const cam=P.x-PLAYER_X/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
+ const cam=P.x-cameraX()/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
  const hell=lv===19;
  const mono=lv===FINAL,beat=mono?beatPulse():0,col=(s,l,white)=>mono?white:`hsl(${hue},${s}%,${l}%)`;
  const gd=lv===BONUS,tint=gd?sceneAt(runTime(P.x)):null;
  if(hell)inferno(cam);
- else if(gd){gdBack(cam,tint);drawStructures(cam,X,Y);drawEcho()}
+ else if(gd){bonusInk=tint(.55);gdBack(cam,tint);drawEcho()}
  else if(mono){
   cx.fillStyle='#000';cx.fillRect(0,0,W,H);
   cx.fillStyle=`rgba(255,255,255,${.32*beat})`;cx.fillRect(0,0,W,H);
@@ -2133,6 +2229,7 @@ function draw(){
     cx.lineWidth=3;cx.beginPath();cx.arc(x,y,B*(.4+.03*Math.sin(P.x*4)),0,Math.PI*2);cx.stroke();
     cx.restore();
    }
+   else if(o.side)sideArt(o,X(o.x),Y(o.y));
    else if(o.down){
     cx.save();cx.translate(X(o.x),Y(o.y+1));cx.scale(1,-1);spikeArt(0,0,B);cx.restore();
    }else spikeArt(X(o.x),Y(o.y),B,o.angle);}}
@@ -2222,7 +2319,8 @@ function draw(){
  cx.fillText(stageName(lv)+'   /   Attempt '+att,20,H-14,260);
  cx.textAlign='center';cx.fillStyle=mono?'#fff':modes[P.m][1];
  const hint={c:lv===BONUS?(L.routes.some(f=>P.x>f.x-12&&P.x<f.x+f.span)?'Remember the route  /  Jump or drop':'Tap to jump'):'Tap to jump  /  Tap again on an orb',s:'Hold for thrust  /  Release to descend',w:'Hold to rise  /  Release to dive'};
- cx.fillText((P.mini?'MINI ':'')+modes[P.m][0]+'   /   '+hint[P.m],W/2,H-14,340);
+ if(!gd||!L.plunges.some(d=>P.x>d.lip&&P.x<d.exit))
+  cx.fillText((P.mini?'MINI ':'')+modes[P.m][0]+'   /   '+hint[P.m],W/2,H-14,340);
  if(lv===BONUS){
   const seconds=Math.min(447,Math.floor(pc*447));
   cx.fillStyle='#fff';cx.textAlign='right';
