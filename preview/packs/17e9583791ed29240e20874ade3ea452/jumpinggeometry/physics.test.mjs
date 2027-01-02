@@ -38,7 +38,7 @@ function game(storage = new Map()) {
   return code => runInContext(code, ctx);
 }
 
-test('flat jumps keep the course rhythm, with a smaller mini arc and a boost on repeat', () => {
+test('standard jumps travel 4.51 tiles, with a smaller mini arc and a boost on repeat', () => {
   const run = game();
   run(`
     function jump() {
@@ -49,9 +49,10 @@ test('flat jumps keep the course rhythm, with a smaller mini arc and a boost on 
     start(1); L.bk={}; hold=1;
   `);
   const first = run('jump()');
-  assert.equal(first.ticks, 116);
-  assert.ok(Math.abs(first.peak - 2.14) < .001);
-  assert.ok(Math.abs(run('jump().peak') - 2.24) < .01);
+  assert.equal(first.ticks, 104);
+  assert.ok(Math.abs(first.peak - 2.18) < .001);
+  assert.ok(Math.abs(run('P.x-4')-4.51)<.005);
+  assert.ok(Math.abs(run('jump().peak') - 2.29) < .01);
   assert.ok(Math.abs(run('reset(); P.mini=true; hold=1; jump().peak') - 1.36) < .001);
 });
 
@@ -479,7 +480,7 @@ test('an orb jumps again only on a fresh press while touching it', () => {
       cubeStep(); return P.vy;
     }
   `);
-  assert.ok(run('touch(true)===V0 && !P.armed'));
+  assert.ok(run('touch(true)===cubeArc.velocity && !P.armed'));
   assert.ok(run('touch(false)<0'));
   assert.ok(run('hold=1; buf=0; P.y=1; P.vy=-1; P.g=0; cubeStep(); P.vy<0'));
 });
@@ -499,11 +500,65 @@ test('Impossible stays on the tile grid and opens with four isolated spikes', ()
   assert.ok(run('parts.every(o=>[o.x,o.y,o.w,o.h].every(Number.isInteger)&&o.w>0&&o.h>0)'));
   assert.ok(run("intro.length===4&&intro.every(o=>o.t==='s'&&o.y===0)"));
   assert.equal(run("intro.map(o=>o.x).join(',')"),'21,33,46,60');
-  for(const start of [38.4,40]){
-    assert.equal(run(`opening(${start},${start})`),0);
-    assert.ok(Math.abs(run(`opening(${start}+.8,${start})`)-.5)<1e-8);
-    assert.equal(run(`opening(${start}+2,${start})`),1);
-  }
+  run('const reveal=4+(L.end-4)*.0125');
+  assert.equal(run('echoOpacity(4)'),0);
+  assert.equal(run('echoOpacity(reveal)'),0);
+  assert.ok(Math.abs(run('echoOpacity(reveal+S*.4)')-.13)<1e-8);
+  assert.equal(run('echoOpacity(reveal+S)'),.26);
+});
+
+test('Live hitboxes invalidate a normal attempt, even if disabled before the finish', () => {
+  const run=game();
+  run(`
+    function finish(){
+      L.end=P.x+.01; L.bk={}; step();
+    }
+    start(1);openSettings();prefs.liveBoxes=true;savePrefs();
+    prefs.liveBoxes=false;savePrefs();closeSettings();finish();
+  `);
+  assert.ok(run("st==='win'&&usedHitboxes&&!best[1]&&prog===1"));
+  run('advance()');
+  assert.ok(run("st==='menu'&&lv===1"));
+  run("prefs.liveBoxes=true; start(1);finish()");
+  assert.ok(run('!best[1]&&prog===1'));
+  run("prefs.liveBoxes=false;prefs.deathBoxes=true;start(1);finish()");
+  assert.ok(run("st==='win'&&!usedHitboxes&&best[1]===100&&prog===2"));
+  run("prefs.liveBoxes=true;start(BONUS);finish()");
+  assert.ok(run("usedHitboxes&&!best[BONUS]"));
+});
+
+test('Death outlines do not block bests and restarting clears the hitbox flag', () => {
+  const run=game();
+  run("prefs.liveBoxes=true;start(2);P.x=L.end/2;die()");
+  assert.ok(run('!newBest&&!best[2]'));
+  run('prefs.liveBoxes=false;reset();P.x=L.end/2;die()');
+  assert.ok(run('!usedHitboxes&&prefs.deathBoxes&&newBest>0&&best[2]===newBest'));
+});
+
+test('Both climbs at 35% allow held jumps and separate taps', () => {
+  const run=game();
+  const checks=run(`
+    start(BONUS); practice=true;
+    function climb(first,rises,sustained){
+      const step=L.routes[1].steps[first];
+      const firstTick=Math.floor((step.at-1.5-4)/(S*DT));
+      let valid=0;
+      for(let tick=firstTick;tick<firstTick+35;tick++){
+        P={x:4+tick*S*DT,y:step.y,g:1,vy:0,tilt:0,rot:0,m:'c',mini:false};
+        dead=0;buf=0;
+        for(let i=0;i<rises&&!dead;i++){
+          hold=true;
+          do{cubeStep();hold=sustained&&i<rises-1}while(!dead&&!P.g);
+        }
+        const high=P.y;
+        while(!dead&&P.x<L.routes[1].steps[first+rises].end-1)cubeStep();
+        if(!dead&&high===6&&P.g&&P.y===4)valid++;
+      }
+      return valid;
+    }
+    [true,false].flatMap(held=>[climb(0,3,held),climb(5,2,held)])
+  `);
+  assert.ok(checks.every(ticks=>ticks>=8),JSON.stringify(checks));
 });
 
 test('Impossible triple climbs allow a precise first tap and two immediate re-jumps', () => {
@@ -528,7 +583,7 @@ test('Impossible triple climbs allow a precise first tap and two immediate re-ju
     const triples=L.routes.filter(r=>r.steps[1].end===r.x+6);
     [...triples.map(r=>r.x),4634].map(countStarts)
   `);
-  assert.deepEqual(Array.from(windows),[2,1,1,2]);
+  assert.deepEqual(Array.from(windows),[6,6,5]);
 });
 
 test('Impossible chains jumps and drops with stable geometry and solid wrong exits', () => {
@@ -543,11 +598,11 @@ test('Impossible chains jumps and drops with stable geometry and solid wrong exi
       dead=0;hold=false;buf=0;
       for(const [i,step] of route.steps.entries()){
         // On the three-tile steps, press again as soon as the cube lands.
-        while(!dead&&P.x<step.end&&(!P.g||P.x<step.at-.845))cubeStep();
+        while(!dead&&P.x<step.end&&(!P.g||P.x<step.at-.60))cubeStep();
         hold=i===wrong?!step.up:step.up;
         if(!dead)cubeStep();
         hold=false;
-        while(!dead&&P.x<step.end-.85)cubeStep();
+        while(!dead&&P.x<step.end-.61)cubeStep();
         if(dead)return i;
       }
       return -1;

@@ -100,7 +100,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex
  <label>Show hitboxes on death<input id="deathBoxes" type="checkbox" role="switch"></label>
  <label>Hitbox trail<input id="boxTrail" type="checkbox" role="switch"></label>
  <label>Show clicks<input id="showClicks" type="checkbox" role="switch"></label>
- <p>Every frame stays until it scrolls off screen. Purple marks held clicks.</p>
+ <p>Live hitboxes disable bests and clears until you restart with them off. Death-only hitboxes are safe.</p>
+ <p>Purple marks held clicks.</p>
  </section>
  </div>
  <button id="settingsDone">Done</button>
@@ -122,10 +123,13 @@ const cv=document.getElementById('c'),cx=cv.getContext('2d'),W=960,H=540,B=46,S=
 const CUBE_FLOOR=420,FLIGHT_FLOOR=494,BONUS_FLOOR=396,PLAYER_X=248;
 let GY=CUBE_FLOOR,fade=0;
 document.fonts?.load('20px GD');
-// World distances are measured in tiles. One flat jump turns through 180 degrees.
-// Keep the five-tile stride the courses were built around. Heights in tiles.
-// Reference for normal, mini and sustained jumps: https://geometrydash.wiki.gg/wiki/Portals
-const AIR=116*DT, HEIGHT=2.14, G=8*HEIGHT/(AIR*AIR), V0=G*AIR/2, HALF=.5;
+// A flat jump travels 4.51 tiles and turns through 180 degrees.
+const HEIGHT=2.18,HALF=.5;
+function jumpArc(ticks,height){
+ const air=ticks*DT;
+ return {air,gravity:8*height/(air*air),velocity:4*height/air};
+}
+const cubeArc=jumpArc(104,HEIGHT);
 const MINI_JUMP=Math.sqrt(1.36/HEIGHT),CHAIN_BOOST=1.024,FALL_LIMIT=24;
 const modes={c:['CUBE','#a4ff81'],s:['SHIP','#ffaf74'],w:['WAVE','#63edff']};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -133,7 +137,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const FINAL=20, BONUS=21;
 const lastChoice=()=>prog>=FINAL?BONUS:prog;
 const stageName=n=>n===BONUS?'IMPOSSIBLE':n===FINAL?'Acheron':'Level '+n;
-let practice=false,checkpoints=[];
+let practice=false,checkpoints=[],usedHitboxes=false;
 let toast='',tt=0,ci=0,st='menu',lv=1,sel=1,prog=1,att=1,L,P,hold=0,buf=0,dead=0,dt0=0,tr=[],hue=0;
 const KEY='cubedash_v1',IB=[W-140,12,124,30],SETTINGS_BUTTON=[W-140,86,124,28];let storageOK=true;
 // Guests use the plain keys. Each account has its own copy on this device, so two people sharing
@@ -327,6 +331,8 @@ function build(n){
   return L;
  }
  if(n===FINAL){
+  // The four-tooth opener and timed portals use a five-tile jump.
+  L.arc=jumpArc(116,2.14);
   // A short, fixed sprint. The two flight sections share a portal.
   // Keep the teeth centered on the maw and preserve the four-tick takeoff window.
   x=12.048;
@@ -482,15 +488,17 @@ function build(n){
   const island=(at,w,h)=>block(at,w,1,h-1);
   // A low lip limits how early the cube can rise. The next block
   // catches late jumps. These are ordinary solids, even above a gap.
-  function squeeze(at,y,rise,style,split=false){
+  function squeeze(at,y,rise,style,split=false,rebound=false){
    if(rise===2){
-    block(at-1,1,1,y+2);
+    // On the wider staircase a held jump reaches the next lip early.
+    // Raise that lintel so both the held arc and fresh taps fit.
+    block(at-1,1,1,rebound?y+3:y+2);
     if(split)island(at+1,2,y+2);
     else block(at+1,2,2,y);
     // The next block sits one left and three above the foot of the wall.
-    if(style%2)block(at,1,1,y+3);
+    if(style%2)block(at,1,split?1:8,y+3);
    }else{
-    block(at-1,1,1+style%2,y+2);
+    block(at-1,1,style%4===2?8:1+style%2,y+2);
     block(at,rise===1?4:1,1,y);
    }
   }
@@ -512,7 +520,7 @@ function build(n){
   // Each letter starts at the edge of the last landing. Both shelves
   // are real. The wrong landing runs into a stop before the next choice.
   L.routes=[];
-  function weave(span,pattern){
+  function weave(span,pattern,stride=3){
    let y=0;
    const route={x,span,steps:[]};
    L.routes.push(route);
@@ -521,11 +529,11 @@ function build(n){
    const fast=[...pattern].map((_,i)=>pattern.startsWith('JJ',i)&&
     (i<2||!pattern.startsWith('JJJ',i-2)));
    const short=fast.filter(Boolean).length;
-   const unit=(span-3*short)/(pattern.length-short);
+   const unit=(span-stride*short)/(pattern.length-short);
    let previous=0,compressed=0;
    for(let k=0;k<pattern.length;k++){
     if(fast[k])compressed++;
-    const at=previous,end=3*compressed+Math.round((k+1-compressed)*unit);
+    const at=previous,end=stride*compressed+Math.round((k+1-compressed)*unit);
     previous=end;
     const up=pattern[k]==='J',top=y+2,low=y-2;
     route.steps.push({at:x+at,end:x+end,y,up});
@@ -533,7 +541,7 @@ function build(n){
     if(end-at>3)island(at+3,end-at-3,top);
     if(low>0)island(at+2,end-at-2,low);
     if(up){
-     squeeze(at,y,2,k,true);
+     squeeze(at,y,2,k,true,stride===4&&fast[k-1]);
      const base=Math.max(0,low);
      block(end-1,1,top-1-base,base);
      if(low>=0&&end-at>5)tooth(at+4,top-1);
@@ -559,6 +567,9 @@ function build(n){
     teeth(j,2,5);teeth(j+1,2);
     block(j-3,2,3,9);tooth(j-2,9);
    }
+   // A low arcade under the high route. Clear the pairs on the floor,
+   // land between the piers and run beneath the teeth.
+   for(let j=17;j<wall-3;j+=8)cap(j,1,2,2);
    if(upper)block(wall,1,4);
    else block(wall,1,6,5);
   }
@@ -574,6 +585,7 @@ function build(n){
    runway(){
     spike(0);spike(12);spike(25);spike(39);
     block(48,9,1);block(57,6,2);block(63,7,3);
+    cap(51,2,3,2);
    },
    doors(){
     island(1,8,6);cap(2,3,9);spike(7,6);
@@ -626,7 +638,7 @@ function build(n){
    viaduct(){gallery(56,true)},
    gallery(){gallery(35,false)},
    pulse(){weave(60,'JJFJJFFJFJFF')},
-   wire(){weave(66,'JJJFFJJFFJFF')},
+   wire(){weave(66,'JJJFFJJFFJFF',4)},
    hush(){weave(58,'JJFJFJJFFJFF')},
    split(){weave(48,'JJJFFJFJFF')},
    crossing(){weave(61,'JJJJFFJFJFFF')},
@@ -675,6 +687,9 @@ function build(n){
     if(dy===0&&span>=7&&next.kind!=='!'&&!L.bk[x-2]?.some(o=>o.down))dive(0,y,i);
     else if(dy>0&&i%2)stair(y,dy);
     else squeeze(0,y,dy,i);
+    // One tile of headroom above long straight landings. Leave the
+    // runway before the next takeoff clear of the hanging spikes.
+    if(span>=9&&dy>=-1&&next.kind!=='!')cap(span-3,1,next.y+2,2);
     x+=span;continue;
    }
    if(kind==='!'){
@@ -772,7 +787,7 @@ function build(n){
   // A low ceiling lip continues up into a stepped column. Never bridge
   // over a lane where the cube must travel along the top of a shelf.
   for(const o of course){
-   if(o.x<L.plunges[0].lip||o.t!=='s'||!o.down||shaftAt(o.x))continue;
+   if(o.x<70||o.t!=='s'||!o.down||shaftAt(o.x))continue;
    const c=o.x,roof=column(c).find(b=>b.t==='b'&&b.y===o.y+1);
    if(!roof||roof.y+roof.h!==crown[c]||roof.w>5||roof.y%1)continue;
    if(crowded(c))continue;
@@ -780,7 +795,7 @@ function build(n){
    towers.add(c);hanging(c,crown[c],c%2?1:-1,c%7);
   }
   for(let c=12,i=0;c<L.end-5;c+=[8,7,11,6,9][i++%5]){
-   if(c<L.plunges[0].lip||shaftAt(c)||crowded(c))continue;
+   if(c<70||shaftAt(c)||crowded(c))continue;
    const form=(c*13)%11,dir=form%2?1:-1;
    const high=Math.max(...crown.slice(c-4,c+5));
    const y=Math.ceil(high)+(form%3===1?4:5);
@@ -1073,6 +1088,7 @@ function syncMusic(){
 }
 function reset(){
  resetInputClock();boxHistory.length=0;
+ usedHitboxes=prefs.liveBoxes;
  const point=practice && checkpoints.at(-1);
  P=point?{...point}:{x:4,y:0,vy:0,g:1,m:'c',mini:false,rot:0,tilt:0};
  // Practice points copy the complete camera state along with the cube.
@@ -1095,7 +1111,7 @@ function storeBest(){try{localStorage.setItem(mine(BEST_KEY),JSON.stringify(best
 function recordBest(percent){
  // Levels already beaten before bests were saved count as 100%.
  const old=lv<prog?100:Number(best[lv])||0;
- if(practice||percent<=old)return 0;
+ if(practice||usedHitboxes||percent<=old)return 0;
  best[lv]=percent;
  storeBest();
  return percent;
@@ -1163,6 +1179,7 @@ function enterMode(m,mini=false){
  }
 }
 function cubeStep(){
+ const {air,gravity,velocity}=L.arc||cubeArc;
  const size=sizeOf(P),half=HALF*size,core=CORE*size;
  // A press stays ready for an orb while it is held, until a jump uses it.
  if(buf>0)P.armed=1;else if(!hold)P.armed=0;
@@ -1173,8 +1190,8 @@ function cubeStep(){
   // Holding through touchdown gives the next jump a small extra kick.
   if(hold||buf>0){
    const launch=P.mini?MINI_JUMP:1;
-   P.vy=V0*launch*(P.chain&&hold?CHAIN_BOOST:1);
-   P.spin=Math.PI*G/(2*P.vy);
+   P.vy=velocity*launch*(P.chain&&hold?CHAIN_BOOST:1);
+   P.spin=Math.PI*gravity/(2*P.vy);
    buf=0;P.g=0;P.armed=0;
   }
   P.chain=false;
@@ -1183,13 +1200,13 @@ function cubeStep(){
  // The launch uses the usual arc. The long plunge has a steeper terminal slope.
  const drop=L.plunges?.find(d=>P.x>d.lip&&P.x<d.exit);
  if(drop&&P.vy<=0&&P.y>0){
-  const v=Math.max(-drop.maxSpeed,P.vy-G*DT);
+  const v=Math.max(-drop.maxSpeed,P.vy-gravity*DT);
   P.y+=(P.vy+v)*DT/2;P.vy=v;
  }else{
-  const v=Math.max(-FALL_LIMIT,P.vy-G*DT);
+  const v=Math.max(-FALL_LIMIT,P.vy-gravity*DT);
   P.y+=(P.vy+v)*DT/2;P.vy=v;
  }
- if(!P.g)P.rot+=(P.spin||Math.PI/AIR)*DT;
+ if(!P.g)P.rot+=(P.spin||Math.PI/air)*DT;
  P.x+=S*DT;P.g=0;
  let floor=0;
  for(const o of near()){
@@ -1200,8 +1217,8 @@ function cubeStep(){
    if(hitsSpike(o,half))return die();
   }else if(o.t==='o'){
    if(P.armed&&hitsOrb(o,half)){
-    P.vy=V0*(o.pink?PINK_ORB:1)*(P.mini?MINI_JUMP:1);
-    P.spin=Math.PI/AIR;P.chain=false;P.armed=0;buf=0;
+    P.vy=velocity*(o.pink?PINK_ORB:1)*(P.mini?MINI_JUMP:1);
+    P.spin=Math.PI/air;P.chain=false;P.armed=0;buf=0;
    }
   }else if(P.x+half>o.x&&P.x-half<o.x+o.w&&P.y<o.y+o.h&&P.y+size>o.y){
    const top=o.y+o.h,mid=P.y+half;
@@ -1386,6 +1403,7 @@ function playerBox(){
  return {x:P.x,y,r,angle,extent,core:wave?0:CORE*size,pressed:!!(dead?P.deathHold:hold)};
 }
 function step(dt=DT,frame=playerBox()){
+ if(prefs.liveBoxes)usedHitboxes=true;
  boxHistory.push(frame);
  const left=P.x-cameraX()/B;
  while(boxHistory[0].x+boxHistory[0].extent<left)boxHistory.shift();
@@ -1405,7 +1423,11 @@ function step(dt=DT,frame=playerBox()){
  for(const p of L.pt)if(!p.d&&P.x>=p.x){p.d=1;crossPortal(p)}
  if(P.x>=L.end){
   if(practice)return pauseRun(true);
-  st='win';syncMusic();winSound();recordBest(100);if(lv<FINAL&&prog<lv+1)prog=lv+1;save();sync()
+  st='win';syncMusic();
+  if(usedHitboxes)return;
+  winSound();recordBest(100);
+  if(lv<FINAL&&prog<lv+1)prog=lv+1;
+  save();sync();
  }
 }
 
@@ -1548,6 +1570,8 @@ function refreshSettings(message){
   'Press a new key. Backspace clears this slot. Esc cancels.');
 }
 function savePrefs(){
+ // Turning the overlay off cannot restore eligibility mid-attempt.
+ if(!dead&&(st==='play'||st==='paused')&&prefs.liveBoxes)usedHitboxes=true;
  let error='';
  try{localStorage.setItem(PREFS_KEY,JSON.stringify(prefs))}catch{error='Settings will only last for this session.'}
  binding=-1;refreshSettings(error);
@@ -1590,7 +1614,7 @@ function captureBinding(e){
  savePrefs();
 }
 refreshSettings();
-function advance(){if(lv<FINAL)start(lv+1);else toMenu()}
+function advance(){if(!usedHitboxes&&lv<FINAL)start(lv+1);else toMenu()}
 // Click Between Frames. Event timestamps and animation frames use the same clock.
 const controls=new Set(),changes=[];
 let simulatedUntil=0;
@@ -1941,17 +1965,14 @@ function sceneAt(t){
  const hue=mix(1),sat=mix(2),light=mix(3)+pulse*3;
  return factor=>'hsl('+hue+','+sat+'%,'+light*factor+'%)';
 }
-// The first downbeat brings in the tile field over four beats.
-// The smaller route opens as the cube clears the first shaft.
-function opening(t,start){
- const u=clamp((t-start)/1.6,0,1);
- return u*u*(3-2*u);
+// The tile field is always visible. Only the miniature route fades in,
+// starting at 1.25% and reaching full strength two beats later.
+function echoOpacity(x){
+ const start=4+(L.end-4)*.0125;
+ const u=clamp((x-start)/(.8*S),0,1);
+ return .26*u*u*(3-2*u);
 }
-function gdBack(cam,tint,t){
- const opacity=opening(t,38.4);
- cx.fillStyle='#050916';cx.fillRect(0,0,W,H);
- if(!opacity)return;
- cx.save();cx.globalAlpha=opacity;
+function gdBack(cam,tint){
  const g=cx.createLinearGradient(0,0,0,H);
  g.addColorStop(0,tint(.7));g.addColorStop(.72,tint(1));
  cx.fillStyle=g;cx.fillRect(0,0,W,H);
@@ -1962,7 +1983,6 @@ function gdBack(cam,tint,t){
    cx.fillStyle='rgba(0,0,20,.16)';cx.fillRect(t+x+w-4,row+y,4,h);
    cx.fillRect(t+x,row+y+h-4,w,4);
   }
- cx.restore();
 }
 let bonusInk;
 function bonusBlock(o,x,y,w,h){
@@ -1990,14 +2010,14 @@ function bonusBlock(o,x,y,w,h){
 }
 // The second course is drawn with the same geometry at half scale. At the
 // player's x it shows the route ten tiles ahead, including the far seals.
-function drawEcho(t){
- const opacity=opening(t,40);
+function drawEcho(){
+ const opacity=echoOpacity(P.x);
  if(!opacity)return;
  const unit=24,lead=10,origin=P.x+lead-cameraX()/unit,base=244+P.view*unit;
  if(L.plunges.some(d=>P.x>d.lip-2&&P.x<d.exit-3))return;
  cx.save();cx.translate(cameraX()-lead*unit,base);
  cx.scale(unit/B,unit/B);
- cx.globalAlpha=.26*opacity;
+ cx.globalAlpha=opacity;
  const first=Math.max(0,Math.floor(origin));
  cx.fillStyle='#ebf6ff';cx.fillRect((origin-P.x)*B,0,W*B/unit,2);
  for(let c=first;c<=origin+W/unit;c++)for(const o of L.bk[c]||[]){
@@ -2221,7 +2241,7 @@ function draw(){
  const mono=lv===FINAL,beat=mono?beatPulse():0,col=(s,l,white)=>mono?white:`hsl(${hue},${s}%,${l}%)`;
  const gd=lv===BONUS,time=gd?runTime(P.x):0,tint=gd?sceneAt(time):null;
  if(hell)inferno(cam);
- else if(gd){bonusInk=tint(.55);gdBack(cam,tint,time);drawEcho(time)}
+ else if(gd){bonusInk=tint(.55);gdBack(cam,tint);drawEcho()}
  else if(mono){
   cx.fillStyle='#000';cx.fillRect(0,0,W,H);
   cx.fillStyle=`rgba(255,255,255,${.32*beat})`;cx.fillRect(0,0,W,H);
@@ -2335,8 +2355,7 @@ function draw(){
   cx.restore();
  }else drawRibbon(X,Y);
  const showHitboxes=dead?prefs.deathBoxes:prefs.liveBoxes;
- if(showHitboxes&&prefs.boxTrail)drawBoxHistory(cam,X,Y);
- // Pins sit above the entire trail, but the player stays visible at respawn.
+ // Keep checkpoint pins behind the player.
  if(practice){
   for(let i=checkpoints.length-1;i>=0;i--){
    const point=checkpoints[i],x=X(point.x);
@@ -2363,7 +2382,10 @@ function draw(){
   }
   cx.restore()
  }
- if(showHitboxes)drawHitboxes(cam,X,Y);
+ if(showHitboxes){
+  if(prefs.boxTrail)drawBoxHistory(cam,X,Y);
+  drawHitboxes(cam,X,Y);
+ }
  if(pauseZoom){
   cx.restore();
   cx.save();cx.textAlign='right';cx.font='bold 13px GD,system-ui';
@@ -2404,7 +2426,19 @@ function draw(){
   }
   cx.restore();
  }
+ if(usedHitboxes&&!practice&&st!=='win'){
+  cx.fillStyle='#ffdb71';cx.textAlign='center';
+  cx.fillText('Hitboxes used  /  No credit',W/2,49,300);
+ }
  if(st=='win'){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,0,W,H);cx.fillStyle='#fff';cx.textAlign='center';
+  if(usedHitboxes){
+   cx.fillStyle='#ffdb71';cx.font='bold 38px GD,system-ui';
+   cx.fillText('HITBOXES USED',W/2,221);
+   cx.fillStyle='#fff';cx.font='18px GD,system-ui';
+   cx.fillText('No clear recorded. Turn off live hitboxes and restart.',W/2,271,W-72);
+   cx.fillText('R to retry   /   Space for menu',W/2,318);
+   return;
+  }
   cx.font='900 54px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillText(lv===BONUS?'IMPOSSIBLE CLEARED':lv===FINAL?'ALL 20 LEVELS CLEARED':'LEVEL '+lv+' COMPLETE',W/2,240);
   cx.font='20px GD,"Trebuchet MS",Verdana,sans-serif';cx.fillText('Attempts: '+att+'   -   press Space to '+(lv<FINAL?'continue':'return to menu'),W/2,290)}}
 
