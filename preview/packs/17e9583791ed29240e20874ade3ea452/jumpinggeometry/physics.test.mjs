@@ -1,0 +1,543 @@
+// Run with node --test jumpinggeometry/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+
+// Exercise the game's own simulation without animation frames, audio or account I/O.
+const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+function game(storage = new Map()) {
+  const noop = () => {};
+  const listeners = {};
+  const element = {
+    showModal() { this.open = true; }, close() { this.open = false; },
+    hidden: true, classList: { contains: () => false }, style: {}, focus: noop, setAttribute: noop, addEventListener: noop,
+    querySelector: () => element,
+    getBoundingClientRect: () => ({ left: 20, top: 10, width: 480, height: 270 }),
+    getContext: () => ({ setTransform: noop })
+  };
+  const ctx = createContext({
+    document: { hidden: true, getElementById: () => element, querySelectorAll: () => [],
+      createElement: () => element, addEventListener: noop },
+    window: {}, performance, innerWidth: 960, innerHeight: 540, devicePixelRatio: 1,
+    localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v) },
+    addEventListener: (name, fn) => (listeners[name] ??= []).push(fn),
+    wheel(deltaY, options = {}) {
+      let handled = false;
+      for (const fn of listeners.wheel) fn({ deltaY, deltaMode: 0, clientX: 140, clientY: 100,
+        preventDefault() { handled = true; }, ...options });
+      return handled;
+    },
+    press(code, options = {}) {
+      for (const fn of listeners.keydown) fn({ code, key: code, preventDefault: noop, timeStamp: performance.now(), ...options });
+    },
+    setInterval: noop, requestAnimationFrame: noop
+  });
+  runInContext(script, ctx);
+  return code => runInContext(code, ctx);
+}
+
+test('flat jumps keep the course rhythm, with a smaller mini arc and a boost on repeat', () => {
+  const run = game();
+  run(`
+    function jump() {
+      let peak=0, ticks=0;
+      do { cubeStep(); peak=Math.max(peak,P.y); ticks++ } while(!P.g && ticks<200);
+      return {peak,ticks};
+    }
+    start(1); L.bk={}; hold=1;
+  `);
+  const first = run('jump()');
+  assert.equal(first.ticks, 116);
+  assert.ok(Math.abs(first.peak - 2.14) < .001);
+  assert.ok(Math.abs(run('jump().peak') - 2.24) < .01);
+  assert.ok(Math.abs(run('reset(); P.mini=true; hold=1; jump().peak') - 1.36) < .001);
+});
+
+test('spikes have a fixed inset strip, including inverted spikes and mini players', () => {
+  const run = game();
+  run(`
+    function spike(mini,down,y,x=4.5) {
+      start(1); P.mini=mini; P.x=x-S*DT; P.y=y;
+      L.bk={4:[{t:'s',x:4,y:0,down}]};
+      cubeStep(); return dead;
+    }
+  `);
+  for (const mini of [true, false]) {
+    assert.equal(run(`spike(${mini},false,.59)`), 0);
+    assert.equal(run(`spike(${mini},false,.57)`), 1);
+  }
+  assert.equal(run('spike(true,true,.23)'), 1);
+  assert.equal(run('spike(true,true,.83)'), 0);
+  assert.equal(run('spike(true,false,0,4.09)'), 0);
+  assert.equal(run('spike(true,false,0,4.11)'), 1);
+});
+
+test('outside corners can land while a block through the inner square kills', () => {
+  const run = game();
+  run(`
+    function edge(y) {
+      start(1); P.x=4.9; P.y=y; P.vy=-1;
+      L.bk={5:[{t:'b',x:5,y:0,w:1,h:1}]};
+      cubeStep();
+    }
+  `);
+  assert.ok(run('edge(.8); !dead && P.g && P.y===1'));
+  assert.ok(run('edge(.5); dead'));
+});
+
+test('ship coasts through reversals, dives promptly and can sustain a level tap pattern', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s'); P.y=5;
+    function fly(pressed,ticks) { hold=pressed; while(ticks--)flyStep() }
+  `);
+  assert.ok(run('fly(1,24); fly(0,12); P.vy>0'));
+  assert.ok(run('fly(0,48); P.vy < -3'));
+  // A centered 5:7 duty cycle balances near-level thrust and pull.
+  run('P.vy=0; P.y=5; for(let i=0;i<12;i++){fly(1,10); fly(0,28); fly(1,10)}');
+  assert.ok(run('Math.abs(P.y-5)<1e-7 && Math.abs(P.vy)<1e-7'));
+  assert.ok(run('fly(0,156); P.y===flightHalf() && P.vy===0'));
+  assert.ok(run('fly(1,360); P.y===CE-flightHalf() && P.vy===0'));
+});
+
+test('ship motion at terminal speed is independent of a split input tick', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s'); P.y=4; P.vy=12.95; hold=1;
+    const initial={...P}; flyStep(); const whole={...P};
+    P={...initial}; flyStep(DT*.4); flyStep(DT*.6);
+  `);
+  assert.ok(run('Math.abs(P.y-whole.y)<1e-9 && P.vy===whole.vy'));
+});
+
+test('a sharp wave wall catches a full wave and leaves a mini wave room', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('w'); P.y=5;
+    L.ws=[{x0:3,x1:6,F:[[3,0],[4.1,4.9],[6,0]],C:[[3,10],[6,10]]}];
+  `);
+  assert.ok(run('hitsChannel(flightHalf())'));
+  assert.ok(run('P.mini=true; !hitsChannel(flightHalf())'));
+  assert.ok(run('L.islands=[{x:4.15,y:5,w:.1,h:.2}]; hitsChannel(flightHalf())'));
+});
+
+test('all ship sections have flat blocks and spikes on both sides with no wave walls', () => {
+  const run = game();
+  const sections = run(`
+    const sections=[];
+    for(let level=1;level<=BONUS;level++){
+      const course=build(level);
+      for(const [i,portal] of course.pt.entries()){
+        if(portal.m!=='s')continue;
+        const start=portal.x,end=course.pt[i+1].x;
+        const objects=[...new Set(Object.values(course.bk).flat())].filter(o=>o.x>=start&&o.x<end);
+        const blocks=objects.filter(o=>o.t==='b'),spikes=objects.filter(o=>o.t==='s');
+        sections.push({level, start,
+          clear:course.ws.every(w=>w.x1<=start||w.x0>=end),
+          floor:spikes.some(o=>!o.down),ceiling:spikes.some(o=>o.down),
+          supported:spikes.every(o=>blocks.some(b=>b.x<=o.x && o.x+1<=b.x+b.w &&
+            (o.down ? b.y===o.y+1 : b.y+b.h===o.y)))
+        });
+      }
+    }
+    sections
+  `);
+  assert.equal(sections.length,13);
+  for(const s of sections){
+    assert.ok(s.clear && s.floor && s.ceiling && s.supported, `Level ${s.level} at ${s.start}`);
+  }
+});
+
+test('Acheron has a playable climb, dive and return through the spike gates into wave', () => {
+  const run = game();
+  // At 240 Hz this route allows at least 125 ms between ship inputs.
+  run(`
+    start(20);
+    const changesAt=new Set([174,288,354,528,564,1050,1170,1296,1398,1458,1608,1692,1764,1812,1980]);
+    let climbed=false,dived=false,returned=false;
+    for(let t=0;t<2070&&!dead;t++){
+      if(changesAt.has(t)){hold=1-hold;if(hold)buf=.05}
+      step();
+      if(P.m!=='s')continue;
+      if(P.y>6)climbed=true;
+      if(climbed&&P.y<3)dived=true;
+      if(dived&&P.y>6)returned=true;
+    }
+  `);
+  assert.ok(run("returned && !dead && P.m==='w' && P.x>=89"));
+});
+
+test('level 20 keeps the original four-tick takeoff window over the opening teeth', () => {
+  const run = game();
+  const window = run(`
+    function clears(takeoff) {
+      start(20);
+      for(let tick=0; P.x<17 && !dead; tick++) {
+        hold=Number(tick===takeoff); cubeStep();
+      }
+      return !dead;
+    }
+    Array.from({length:45},(_,i)=>150+i).filter(clears)
+  `);
+  assert.deepEqual([...window], [172, 173, 174, 175]);
+});
+
+test('click keys and overlay settings survive reload and reserved keys stay free', () => {
+  const storage = new Map();
+  const run = game(storage);
+  run(`
+    settings.open=true;
+    binding=0;
+    press('KeyR');
+  `);
+  assert.ok(run("binding===0 && prefs.keys[0]==='Space'"));
+  run("press('KeyF'); prefs.liveBoxes=true; prefs.deathBoxes=false; prefs.showClicks=false; savePrefs()");
+  const reload = game(storage);
+  assert.ok(reload("prefs.liveBoxes && !prefs.deathBoxes && !prefs.showClicks && prefs.keys[0]==='KeyF'"));
+  assert.ok(reload("start(1); press('Space'); !controls.size"));
+  assert.ok(reload("press('KeyF'); controls.has('KeyF') && changes.length===1"));
+});
+
+test('R restores the latest practice checkpoint and keeps earlier checkpoints available', () => {
+  const run = game();
+  run(`
+    start(4); practice=true;
+    for(let i=0;i<60;i++) step();
+    checkpoint(false);
+    enterMode('s'); hold=1;
+    for(let i=0;i<40;i++) step();
+    checkpoint(false);
+    const saved=JSON.stringify(checkpoints);
+    for(let i=0;i<8;i++) step();
+    press('Space'); press('KeyR');
+  `);
+  assert.ok(run("practice && st==='play' && checkpoints.length===2 && att===2"));
+  assert.ok(run("P!==checkpoints[1] && JSON.stringify(P)===JSON.stringify(checkpoints[1])"));
+  assert.ok(run('!controls.size && !changes.length && !boxHistory.length'));
+  assert.ok(run("press('KeyR',{repeat:true}); att===2"));
+  assert.ok(run("step(); die(); press('KeyR'); !dead && P.x===checkpoints[1].x && att===3"));
+  assert.ok(run("JSON.stringify(checkpoints)===saved"));
+  assert.ok(run("press('KeyX'); press('KeyR'); checkpoints.length===1 && P.x===checkpoints[0].x && P.m==='c'"));
+  assert.ok(run("press('KeyX'); press('KeyR'); !checkpoints.length && P.x===4"));
+});
+
+test('R in normal mode still restarts the level and counts each attempt once', () => {
+  const run = game();
+  assert.ok(run("start(1); step(); press('KeyR'); P.x===4 && att===2"));
+  assert.ok(run("step(); die(); press('KeyR'); !dead && P.x===4 && att===3"));
+});
+
+test('death-only trails retain every visible frame through portals and clear on respawn', () => {
+  const run = game();
+  run(`
+    start(1);
+    for(let i=0;i<120;i++) step();
+    enterMode('s',true);
+    step();
+  `);
+  assert.ok(run("!prefs.liveBoxes && boxHistory.length===121 && boxHistory[0].r===.5"));
+  assert.ok(run('boxHistory.at(-1).r===.3 && boxHistory.at(-1).core===.09'));
+  run('for(let i=0;i<200;i++) step(); die()');
+  assert.ok(run('boxHistory.length>120 && boxHistory.length<150'));
+  assert.ok(run('boxHistory.every((p,i)=>!i || Math.abs(p.x-boxHistory[i-1].x-S*DT)<1e-8)'));
+  assert.ok(run('reset(); !boxHistory.length'));
+});
+
+test('ordinary spikes test the upright square and tilted teeth also require rotated overlap', () => {
+  const run = game();
+  run(`
+    start(1);
+    const ordinary={x:4,y:0}, tilted={...ordinary,angle:Math.PI/15};
+    P.rot=Math.PI/4; P.x=5.02; P.y=.46;
+  `);
+  assert.ok(run('hitsSpike(ordinary,.5)'));
+  run('P.x=spikeCenterX(tilted)+.52; P.y=spikeCenterY(tilted)+.08');
+  assert.ok(run('!hitsSpike(tilted,.5)'));
+  assert.ok(run('P.rot=0; hitsSpike(tilted,.5)'));
+  assert.ok(run('P.rot=Math.PI/4; P.x=spikeCenterX(tilted)+.61; P.y=0; !hitsSpike(tilted,.5)'));
+});
+
+test('Tab suspends active play, restores it and leaves an existing pause alone', () => {
+  const run = game();
+  assert.ok(run("start(1); press('Tab'); settings.open && st==='paused'"));
+  assert.ok(run("press('Tab',{repeat:true}); settings.open"));
+  assert.ok(run("press('Tab'); !settings.open && st==='play'"));
+  assert.ok(run("st='paused'; press('Tab'); press('Tab'); st==='paused'"));
+});
+
+test('pause wheel zoom keeps the cursor anchored and returns to the paused menu at 1x', () => {
+  const run = game();
+  assert.ok(run("start(1); !wheel(-100) && !pauseZoom"));
+  run("step(); press('Escape')");
+  assert.ok(run("st==='paused' && !pausePanel.hidden && !wheel(100) && !wheel(-100,{ctrlKey:true})"));
+  // The mock canvas is half-size with an offset. The pointer maps to (240,180).
+  assert.ok(run("wheel(-300) && pauseZoom.scale===2 && pauseZoom.x===-240 && pauseZoom.y===-180"));
+  assert.ok(run("pausePanel.hidden && practiceTools.inert && st==='paused'"));
+  assert.ok(run("wheel(-3000) && pauseZoom.scale===8"));
+  assert.ok(run("wheel(600) && pausePanel.hidden && pauseZoom.scale===2"));
+  assert.ok(run("wheel(300) && !pauseZoom && !pausePanel.hidden && st==='paused'"));
+  assert.ok(run("press('Escape'); st==='play' && !practiceTools.inert"));
+});
+
+test('inspection freezes the death timer and leaves settings, Esc and practice retries usable', () => {
+  const run = game();
+  run(`
+    start(1); practice=true; step(); checkpoint(false); step(); die();
+    press('Escape'); wheel(-3,{deltaMode:1});
+    const frozen=JSON.stringify([P,boxHistory,tr,dt0,att,checkpoints]);
+    draw=()=>{}; fade=0;
+    press('Space'); loop(performance.now()+1000);
+  `);
+  assert.ok(run("pauseZoom && !changes.length && frozen===JSON.stringify([P,boxHistory,tr,dt0,att,checkpoints])"));
+  assert.ok(run("press('Tab'); settings.open && !wheel(600)"));
+  assert.ok(run("press('Tab'); pauseZoom && st==='paused'"));
+  assert.ok(run("press('Escape'); !pauseZoom && !pausePanel.hidden && st==='paused'"));
+  assert.ok(run("wheel(-150); press('KeyR'); !pauseZoom && st==='play' && checkpoints.length===1 && P.x===checkpoints[0].x"));
+});
+
+test('cube death preserves its pose and cosmetic trail without spawning particles', () => {
+  const run = game();
+  run('start(1); P.x=13.8; hold=1; for(let i=0;i<8&&!dead;i++)step()');
+  assert.ok(run('dead && tr.length && P.rot>0 && playerBox().angle===P.rot+P.tilt'));
+  assert.ok(run('reset(); tr.length===0 && !dead'));
+});
+
+test('the ship center stays inside the blue core when jumping into Acheron flight', () => {
+  const run = game();
+  run(`
+    start(20); P.x=L.pt[0].x-1.9; hold=1;
+    for(let i=0;i<50&&P.m==='c'&&!dead;i++)step();
+  `);
+  assert.ok(run("P.m==='s' && P.y>2 && P.vy>0"));
+  run(`
+    hold=0;
+    for(let i=0;i<78&&!dead;i++)step();
+  `);
+  assert.ok(run("P.rot>.35 && P.m==='s'"));
+  // The default hull's center sits .56 tiles ahead of and .16 above the nozzle.
+  assert.ok(run(`
+    const [rx,ry]=shipRear(),c=Math.cos(P.rot),s=Math.sin(P.rot);
+    const box=playerBox();
+    Math.hypot(rx+.56*c+.16*s-box.x,ry-.56*s+.16*c-box.y)<box.core
+  `));
+});
+
+test('the nose turns gradually around a point above the default exhaust', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s'); P.y=2; P.vy=13; hold=1;
+    const hinge=shipPivot(),nozzle=shipRear();
+  `);
+  assert.ok(run('hinge.x===nozzle[0] && Math.abs(hinge.y-nozzle[1]-.26)<1e-9'));
+  // At a fixed position, rotating the nose alone should leave the hinge in place.
+  assert.ok(run('P.rot=-.5; shipPivot().x===hinge.x && shipPivot().y===hinge.y'));
+  run('P.rot=0; for(let i=0;i<12;i++)flyStep()');
+  assert.ok(run('P.rot<-.3 && P.rot>-.4 && P.rot<P.rearAngle && P.rearAngle<0'));
+});
+
+test('the ship eases flat on either side of blocks and at both flight limits', () => {
+  const run = game();
+  run(`
+    function levelsOut(up,platform){
+      start(1); enterMode('s');
+      const block={t:'b',x:4,y:3,w:16,h:1};
+      L.bk={}; if(platform)for(let x=4;x<20;x++)L.bk[x]=[block];
+      const contact=platform?(up?2.5:4.5):(up?9.5:.5);
+      const dir=up?1:-1;
+      P.y=contact-dir*.01; P.vy=dir*6; hold=Number(up);
+      P.rot=P.rearAngle=-dir*.5;
+      for(let i=0;i<120;i++){
+        const before=-dir*P.rot;
+        flyStep();
+        const after=-dir*P.rot;
+        if(dead || P.y!==contact || P.vy!==0)return false;
+        if(after>=before || after<before*.9)return false;
+      }
+      return Math.abs(P.rot)<.005;
+    }
+  `);
+  for (const up of [false,true]) {
+    for (const platform of [false,true]) {
+      assert.ok(run(`levelsOut(${up},${platform})`));
+    }
+  }
+});
+
+test('every ship keeps the trail at the nozzle and its center inside the blue core', () => {
+  const run = game();
+  run(`
+    function aligned(skin,mini){
+      start(4); icon.ship=skin; enterMode('s',mini); P.y=3;
+      const size=sizeOf(P),lift=skin===0 ? .16 : 0;
+      let min=0,max=0;
+      for(let i=0;i<300;i++){
+        hold=Number(i<90);
+        flyStep();
+        min=Math.min(min,P.rot);max=Math.max(max,P.rot);
+        const [x,y]=tr.at(-1),box=playerBox();
+        if(!shipRear().every((v,j)=>v===tr.at(-1)[j]))return false;
+        // Transform the rendered hull center from ship space to the world.
+        const c=Math.cos(box.angle),s=Math.sin(box.angle);
+        const cx=x+size*(.56*c+lift*s),cy=y+size*(lift*c-.56*s);
+        if(Math.hypot(cx-box.x,cy-box.y)>box.core)return false;
+        const pivot=shipPivot(),rise=pivot.rise*size;
+        if(Math.hypot(x+rise*s-pivot.x,y+rise*c-pivot.y)>1e-9)return false;
+      }
+      return min<-.6 && max>.6;
+    }
+  `);
+  for (const mini of [true, false]) {
+    for (let skin = 0; skin < 4; skin++) {
+      assert.ok(run(`aligned(${skin},${mini})`));
+    }
+  }
+});
+
+test('the recorded takeoff rises about 2.7 tiles on thrust and coasts another two', () => {
+  const run = game();
+  // The first purple stretch spans about 3.75 tiles at normal speed.
+  run("start(1); enterMode('s'); hold=1; for(let i=0;i<86;i++)flyStep()");
+  assert.ok(run('Math.abs(P.y-.5-2.7)<.1 && P.vy===13'));
+  run('const release=P.y; hold=0; for(let i=0;i<83;i++)flyStep()');
+  assert.ok(run('Math.abs(P.y-release-2)<.1 && Math.abs(P.vy)<.2'));
+  run('for(let i=0;i<95;i++)flyStep()');
+  assert.ok(run('P.vy===-11.5 && P.y>flightHalf()'));
+});
+
+test('sub-tick taps mark exactly one purple frame without shifting the trail', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s'); P.y=5;
+    const tick=DT*1000,t0=simulatedUntil;
+    control({timeStamp:t0+tick*1.2},'key',true);
+    control({timeStamp:t0+tick*1.7},'key',false);
+    simulateUntil(t0+3*tick);
+  `);
+  assert.deepEqual([...run('boxHistory.map(f=>f.pressed)')], [false,true,false]);
+  assert.ok(run('boxHistory.every((f,i)=>Math.abs(f.x-4-i*S*DT)<1e-9)'));
+  assert.ok(run('boxHistory[2].angle!==0 && !hold'));
+});
+
+test('ship and wave freeze their pose and input on impact until reset', () => {
+  for (const mode of ['s','w']) {
+    const run = game();
+    run(`
+      start(1); enterMode('${mode}'); P.y=5; hold=1;
+      if(P.m==='s')L.bk={5:[{t:'s',x:5,y:5}]};
+      else L.islands=[{x:4.8,y:5.3,w:.15,h:1}];
+      for(let i=0;!dead&&i<25;i++)step();
+      const contact=JSON.stringify([P,tr,boxHistory,playerBox()]);
+      clearControls(); simulateUntil(performance.now()+100);
+    `);
+    assert.ok(run('dead && playerBox().pressed && tr.length && playerBox().angle!==0'));
+    assert.ok(run('contact===JSON.stringify([P,tr,boxHistory,playerBox()])'));
+    assert.ok(run('reset(); !dead && !playerBox().pressed && !boxHistory.length'));
+  }
+});
+
+test('player outlines use the one-tile ship box, pitch and blue core even without history', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s'); P.y=5; hold=1; flyStep();
+    const strokes=[];
+    Object.assign(cx,{save(){},restore(){},translate(){},rotate(){},
+      strokeRect(x,y,w,h){strokes.push([this.strokeStyle,w,h])}
+    });
+    function outlines(){
+      strokes.length=0;
+      drawPlayerBox(playerBox(),x=>x,y=>y);
+      return strokes.map(s=>s[0]).join(',');
+    }
+    prefs.boxTrail=false;
+  `);
+  assert.equal(run('outlines()'), '#9c0000,#ff0000,#0000ff');
+  assert.ok(run('strokes[1][1]===B && strokes[1][2]===B && strokes[2][1]===B*.3'));
+  assert.equal(run('prefs.boxTrail=true; outlines()'), '#5900b3,#8000ff,#0000ff');
+  assert.equal(run('prefs.showClicks=false; outlines()'), '#9c0000,#ff0000,#0000ff');
+});
+
+test('the ship can skim solid faces but its core catches a wall and its outer box catches a spike', () => {
+  const run = game();
+  run(`
+    start(1); enterMode('s');
+    L.bk={4:[{t:'b',x:4,y:3,w:1,h:1}]};
+  `);
+  assert.ok(run('P.y=4.46; P.vy=-1; flyStep(); !dead && P.y===4.5 && P.vy===0'));
+  assert.ok(run('P.y=2.54; hold=1; flyStep(); !dead && P.y===2.5 && P.vy===0'));
+  assert.ok(run('P.y=3.5; flyStep(); dead'));
+  assert.ok(run("reset(); enterMode('s'); L.bk={4:[{t:'s',x:4,y:1}]}; P.y=2.05; flyStep(); dead"));
+});
+
+test('an orb jumps again only on a fresh press while touching it', () => {
+  const run = game();
+  run(`
+    function touch(presses) {
+      start(1); P.x=5; P.y=1; P.vy=-1; P.g=0; L.bk={5:[{t:'o',x:5,y:1,w:1,h:1}]};
+      hold=buf=presses?1:0; if(buf)buf=.05;
+      cubeStep(); return P.vy;
+    }
+  `);
+  assert.ok(run('touch(true)===V0 && !P.armed'));
+  assert.ok(run('touch(false)<0'));
+  assert.ok(run('hold=1; buf=0; P.y=1; P.vy=-1; P.g=0; cubeStep(); P.vy<0'));
+});
+
+test('Acheron finishes as its 18.02 second song does', () => {
+  const seconds = game()('start(20); runTime(L.end)');
+  assert.ok(seconds > 17.5 && seconds <= 18.02);
+});
+
+test('Impossible chains jumps and drops with stable geometry and solid wrong exits', () => {
+  const run = game();
+  run('lv=BONUS; L=build(BONUS); practice=true; st="play";');
+  assert.ok(run('Object.values(L.bk).flat().every(o=>!o.hid&&!o.fake)'));
+  assert.equal(run('L.routes.length'),7);
+  assert.equal(run('L.routes.flatMap(r=>r.steps).length'),68);
+  const checks=run(`
+    function playChain(route,wrong){
+      P={x:route.x-1,y:0,g:1,vy:0,m:'c',mini:false,rot:0,tilt:0};
+      dead=0;hold=false;buf=0;
+      for(const [i,step] of route.steps.entries()){
+        while(!dead&&P.x<step.at-.5)cubeStep();
+        hold=i===wrong?!step.up:step.up;
+        if(!dead)cubeStep();
+        hold=false;
+        while(!dead&&P.x<step.end-1)cubeStep();
+        if(dead)return i;
+      }
+      return -1;
+    }
+    L.routes.flatMap(r=>[-1,...r.steps.map((_,i)=>i)].map(wrong=>({
+      x:r.x,wrong,failed:playChain(r,wrong)
+    })))
+  `);
+  for(const check of checks)assert.equal(check.failed,check.wrong,JSON.stringify(check));
+});
+
+test('Impossible plunge eases out of frame, then settles before the corridor', () => {
+  const run=game();
+  const result=run(`
+    lv=BONUS;L=build(BONUS);practice=true;st='play';dead=0;hold=false;buf=0;
+    const {height,lip}=L.plunge;
+    const view=height+HEIGHT-4.6;
+    P={x:lip+.2,y:height+HEIGHT,view,panY:view,focusY:view,vy:0,m:'c',rot:0,tilt:0};
+    let speed=0,offscreen=0,delta=0,acceleration=0,settled=false;
+    for(let i=0;i<400&&!dead&&!P.g;i++){
+      const last=P.view;
+      cubeStep();followHeight();
+      const shift=last-P.view;
+      acceleration=Math.max(acceleration,Math.abs(shift-delta));
+      delta=shift;
+      if(BONUS_FLOOR+(P.view-P.y-1)*B>H)offscreen++;
+      if(P.y>1&&P.view===0)settled=true;
+      speed=Math.max(speed,-P.vy);
+    }
+    ({speed,offscreen,acceleration,settled,alive:!dead&&P.g,angle:Math.atan(speed/S)*180/Math.PI})
+  `);
+  assert.ok(result.alive && result.settled);
+  assert.ok(result.angle>68 && result.angle<70);
+  assert.ok(result.offscreen>12 && result.offscreen<65);
+  assert.ok(result.acceleration<.012);
+});

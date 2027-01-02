@@ -80,5 +80,22 @@
         "after": "2056f7c0696fe44c95ee727375762028881def74"
       }
     ]
+  },
+  {
+    "id": "17e9583791ed29240e20874ade3ea452",
+    "title": "Jumping Geometry - Impossible routes and camera",
+    "requires": [],
+    "files": [
+      {
+        "path": "jumpinggeometry/index.html",
+        "before": "cf4e6523f2e6422ee5acabeb68d5a7a941e35f33",
+        "after": "a239ff5a76d5cd0a33582bd267150042bec8aca3"
+      },
+      {
+        "path": "jumpinggeometry/physics.test.mjs",
+        "before": "4afadbc10d1ecec6b3090f05141b18c21e27c0c7",
+        "after": "158a4521ca75bfc8a8dc0b964f10c440bfdc3688"
+      }
+    ]
   }
 ]
