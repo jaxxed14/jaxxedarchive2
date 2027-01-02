@@ -10,7 +10,7 @@ async function read(user,path) {
   const token=await user.getIdToken();
   const response=await fetch(service+path,{method:'POST',headers:{Authorization:'Bearer '+token},
     redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});
-  if (!response.ok) throw Error(response.status===403?'Sign in with the owner account.':'Could not load the private updates. Try refreshing.');
+  if (!response.ok) throw Error(response.status===403?'Sign in with the owner account.':'Could not load the preview updates. Try refreshing.');
   return response;
 }
 export async function catalog(user) {

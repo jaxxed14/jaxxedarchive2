@@ -8,12 +8,12 @@
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta charset="utf-8"/>
 
-        <link rel="shortcut icon" type="image/png" href="../img/icon.png">
+        <link rel="shortcut icon" type="image/png" href="img/icon.png">
         <title>Retro Bowl</title>
 
         <style>
             body {
-              background: #888;
+              background: #101016;
               color:#cccccc;
               margin: 0px;
               padding: 0px;
@@ -77,10 +77,22 @@
         </div>
 
 
-        <script type="text/javascript" src="html5game/RetroBowl.js"></script>
+        <div id="boot" role="status" style="position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#101016;color:white;font:18px system-ui">
+            <p>Loading Retro Bowl…</p>
+            <button hidden style="font:inherit;padding:10px;cursor:pointer">Retry</button>
+        </div>
 
 
 <script>(function() {
+    const boot = document.getElementById('boot');
+    const retry = boot.querySelector('button');
+    retry.onclick = () => location.reload();
+    function failed() {
+        boot.querySelector('p').textContent = 'Retro Bowl couldn’t start. Check your connection and try again.';
+        retry.hidden = false;
+        boot.style.display = 'grid';
+    }
+    const timer = setTimeout(failed, 25000);
     function fin(ok) {
 (function checkInit() {
     var _0x151adb = ['bG9jYWxob3N0', 'LnBva2kuY29t', 'LnBva2ktZ2RuLmNvbQ=='];
@@ -101,9 +113,16 @@
     }
 }());
         window.PokiSDK_OK = ok;
-        GameMaker_Init();
+        clearTimeout(timer);
+        try {
+            GameMaker_Init();
+            boot.style.display = 'none';
+        } catch (error) {
+            console.error(error);
+            failed();
+        }
     }
-    window.addEventListener("load", function(_) {
+    function start() {
         window.PokiSDK_loadState = 0;
         if (window.PokiSDK) {
             PokiSDK.init().then(function() {
@@ -115,7 +134,25 @@
             window.PokiSDK = null;
             fin(false);
         }
-    });
+    }
+    // Start once the runtime is ready, without waiting on every image or frame.
+    function loadRuntime(secondAttempt) {
+        const script = document.createElement('script');
+        script.src = 'html5game/RetroBowl.js?v=start2' + (secondAttempt ? '&retry=' + Date.now() : '');
+        function unavailable() {
+            script.remove();
+            if (secondAttempt) {
+                clearTimeout(timer);
+                failed();
+            } else {
+                loadRuntime(true);
+            }
+        }
+        script.onerror = unavailable;
+        script.onload = () => typeof window.GameMaker_Init === 'function' ? start() : unavailable();
+        document.body.appendChild(script);
+    }
+    loadRuntime(false);
     })();
 </script>
 

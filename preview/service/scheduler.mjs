@@ -22,7 +22,7 @@ async function selection(drafts,api,ids) {
   const seen=new Set(JSON.parse(atob(history.content)));
   const updates=catalog.filter(u=>ids.includes(u.id)&&!seen.has(u.id))
     .map(u=>({...u,requires:u.requires.filter(id=>!seen.has(id))}));
-  if(updates.length!==ids.length)fail('The private updates changed. Refresh and reselect them.');
+  if(updates.length!==ids.length)fail('The preview updates changed. Refresh and reselect them.');
   for(const file of compose(updates).values()){
     if(!validPath(file.path))fail('Unsupported file in selection.');
   }

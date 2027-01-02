@@ -74,7 +74,7 @@ export function attach({owner,user,key}) {
     const mine=++generation,current=user();
     updates=[];state={jobs:[]};draw();
     if(!when.value)$('releaseMidnight').click();
-    note.textContent='Checking private updates…';refresh.disabled=true;
+    note.textContent='Checking preview updates…';refresh.disabled=true;
     try{
       const [data,calendarState,title]=await Promise.all([catalog(current).catch(e=>e),calendar(current,'list'),themeTitle(current)]);
       if(mine!==generation||!owner())return;

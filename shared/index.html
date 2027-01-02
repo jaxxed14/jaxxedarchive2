@@ -1235,7 +1235,8 @@
       <!-- SITE: loading screen sentences, how-to notes, version -->
       <section class="tabPane" id="pane-site" role="tabpanel" aria-labelledby="tab-site" hidden>
         <div class="block hidden" id="releaseSection">
-          <h2>Private updates</h2>
+          <h2>Preview updates</h2>
+          <p>Draft files are public on the GitHub preview branch. Only the owner can publish them here.</p>
           <div id="releaseList"></div>
           <div class="row">
             <a id="releaseOpen" class="btn" href="/preview/" target="_blank" rel="noopener">Open preview</a>
@@ -2419,7 +2420,7 @@
     async function loadPublisher() {
       if (!owner) return;
       try {
-        const {attach}=await import('/preview/panel.mjs?v=calendar1');
+        const {attach}=await import('/preview/panel.mjs?v=public1');
         if (!owner) return;
         publisher ||= attach({owner:()=>owner && role==='admin' && auth.currentUser?.uid===OWNER_UID,
           user:()=>auth.currentUser, key:()=>uploadKey});

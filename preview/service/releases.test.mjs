@@ -4,8 +4,7 @@ import {generateKeyPair,exportJWK} from 'jose';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {mkdtempSync, mkdirSync, writeFileSync, rmSync, copyFileSync, symlinkSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
+import {mkdtempSync, mkdirSync, writeFileSync, rmSync, copyFileSync} from 'node:fs';
 import {serve} from './worker.mjs';
 import {OWNER_UID} from '../../ink-riot/arena.mjs';
 import {compose,draft,publish,validPath} from '../releases.mjs';
@@ -24,13 +23,13 @@ test('empty preview queue loads in Workers and redirects fail closed',async()=>{
   assert.equal((await call(Response.redirect('https://example.org/'))).status,503);
 });
 
-test('a staging commit has no plaintext or private parents and the owner recovers exact bytes',async t=>{
+test('a public preview keeps readable paths and a single preview parent and the owner recovers exact bytes',async t=>{
   const cwd=mkdtempSync(join(tmpdir(),'preview-test-'));
   t.after(()=>rmSync(cwd,{recursive:true,force:true}));
   const run=(cmd,...args)=>execFileSync(cmd,args,{cwd}).toString().trim();
   const git=(...args)=>run('git',...args);
   const write=(name,data)=>writeFileSync(join(cwd,name),data);
-  git('init','-q');git('config','user.email','test@example.org');git('config','user.name','test');
+  git('init','-q');git('config','core.autocrlf','false');git('config','user.email','test@example.org');git('config','user.name','test');
   mkdirSync(join(cwd,'preview/service'),{recursive:true});
   write('preview/queue.json','[]');write('index.html','old');write('remove.txt','old');
   git('add','.');git('commit','-qm','Public baseline');
@@ -39,18 +38,20 @@ test('a staging commit has no plaintext or private parents and the owner recover
   git('rm','-q','remove.txt');git('add','.');git('commit','-qm','Unreleased title');
   const source=git('rev-parse','HEAD');
   const keys=await generateKeyPair('RSA-OAEP-256',{extractable:true});
-  write('preview/service/recipient.json',JSON.stringify(await exportJWK(keys.publicKey)));
+
   for(const name of ['stage.mjs','../releases.mjs'])copyFileSync(new URL(name,import.meta.url),join(cwd,'preview/service',name));
-  symlinkSync(fileURLToPath(new URL('node_modules',import.meta.url)),join(cwd,'preview/service/node_modules'),'dir');
+
   const log=run(process.execPath,'preview/service/stage.mjs',source,'Unreleased title');
-  const sealed=log.match(/sealed commit ([a-f0-9]{40})/)[1];
-  assert.equal(git('rev-parse',sealed+'^'),head);
-  assert.doesNotMatch(git('diff',head,sealed),/Upcoming menu|Unreleased title|cover.png/);
+  const staged=log.match(/preview commit ([a-f0-9]{40})/)[1];
+  assert.equal(git('rev-parse',staged+'^'),head);
+  assert.match(git('diff',head,staged),/Upcoming menu|Unreleased title|cover.png/);
   const env={PREVIEW_KEY:JSON.stringify(await exportJWK(keys.privateKey))};
   const call=(path,uid=OWNER_UID)=>serve(new Request('https://test.invalid/'+path,{method:'POST',headers:{Origin:'https://jaxxedarchive.com'}}),
-    env,async()=>({uid}),async url=>new Response(git('show',sealed+':preview/'+url.split('/preview/preview/')[1])));
+    env,async()=>({uid}),async url=>new Response(execFileSync('git',['show',staged+':preview/'+url.split('/preview/preview/')[1]],{cwd})));
   assert.equal((await call('catalog','admin')).status,403);
   const [update]=await (await call('catalog')).json();
+  assert.equal(git('show',staged+':preview/packs/'+update.id+'/index.html'),'Upcoming menu');
+  assert.equal(JSON.parse(git('show',staged+':preview/queue.json'))[0].title,'Unreleased title');
   assert.equal(update.title,'Unreleased title');
   const files=compose([update]);assert.equal(files.get('remove.txt').after,null);
   assert.equal((await call(files.get('index.html').source,'someone')).status,403);
