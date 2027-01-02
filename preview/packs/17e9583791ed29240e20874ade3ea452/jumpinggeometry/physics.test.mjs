@@ -583,37 +583,82 @@ test('Impossible triple climbs allow a precise first tap and two immediate re-ju
     const triples=L.routes.filter(r=>r.steps[1].end===r.x+6);
     [...triples.map(r=>r.x),4634].map(countStarts)
   `);
-  assert.deepEqual(Array.from(windows),[6,6,5]);
+  assert.deepEqual(Array.from(windows),[6,5]);
 });
 
-test('Impossible chains jumps and drops with stable geometry and solid wrong exits', () => {
+test('Impossible uses one winning sequence of jump and drop choices per chain', () => {
   const run = game();
   run('lv=BONUS; L=build(BONUS); practice=true; st="play";');
   assert.ok(run('Object.values(L.bk).flat().every(o=>!o.hid&&!o.fake)'));
   assert.equal(run('L.routes.length'),7);
-  assert.equal(run('L.routes.flatMap(r=>r.steps).length'),82);
+  assert.equal(run('L.routes.flatMap(r=>r.steps).length'),86);
   const checks=run(`
-    function playChain(route,wrong){
-      P={x:route.x-1,y:0,g:1,vy:0,m:'c',mini:false,rot:0,tilt:0};
-      dead=0;hold=false;buf=0;
-      for(const [i,step] of route.steps.entries()){
-        // On the three-tile steps, press again as soon as the cube lands.
-        while(!dead&&P.x<step.end&&(!P.g||P.x<step.at-.60))cubeStep();
-        hold=i===wrong?!step.up:step.up;
-        if(!dead)cubeStep();
-        hold=false;
-        while(!dead&&P.x<step.end-.61)cubeStep();
-        if(dead)return i;
+    // Branch at each decision, sharing common prefixes. A wrong choice can
+    // survive several more inputs, so only evaluate success at the exit.
+    function paths(route){
+      const wins=[];
+      function walk(i,player,choices){
+        if(i===route.steps.length){wins.push(choices);return}
+        const step=route.steps[i];
+        for(const jump of [true,false]){
+          P={...player};dead=0;hold=false;buf=0;
+          while(!dead&&P.x<step.end&&(!P.g||P.x<step.at-.60))cubeStep();
+          hold=jump;
+          if(!dead)cubeStep();
+          hold=false;
+          while(!dead&&P.x<step.end-.61)cubeStep();
+          if(!dead)walk(i+1,P,choices+(jump?'J':'F'));
+        }
       }
-      return -1;
+      walk(0,{x:route.x-1,y:0,g:1,vy:0,m:'c',mini:false,rot:0,tilt:0},'');
+      return {wins,x:route.x,expected:route.steps.map(s=>s.up?'J':'F').join('')};
     }
-    L.routes.flatMap(r=>[-1,...r.steps.map((_,i)=>i)].map(wrong=>({
-      x:r.x,wrong,failed:playChain(r,wrong)
-    })))
+    L.routes.map(paths)
   `);
-  for(const check of checks)assert.equal(check.failed,check.wrong,JSON.stringify(check));
+  for(const {wins,x,expected} of checks){
+    assert.deepEqual([...wins],[expected],String(x));
+  }
+  assert.equal(checks.find(c=>c.x===2457).expected.length,16);
 });
 
+test('The lower detour at 62% reaches a real ledge but cannot reach the exit', () => {
+  const run=game();
+  run(`
+    start(BONUS);practice=true;
+    const crossing=L.routes.find(r=>r.x===2862);
+    // Drop off the lower shelf onto the short post under the main route.
+    P={x:crossing.x+39,y:4,g:1,vy:0,m:'c',mini:false,rot:0,tilt:0};
+    hold=false;buf=0;
+    while(!dead&&P.x<crossing.x+42)cubeStep();
+    const ledge={...P};
+  `);
+  assert.ok(run('!dead&&ledge.g&&ledge.y===3'));
+  assert.ok(run(`
+    function escapeLow(){
+      for(let delay=0;delay<85;delay++)for(const boosted of [false,true]){
+        P={...ledge};dead=0;buf=0;
+        for(let i=0;!dead&&P.x<crossing.x+48;i++){
+          hold=i===delay;
+          if(hold)P.chain=boosted;
+          cubeStep();
+          if(!dead&&P.g&&P.y>=6)return true;
+        }
+      }
+      return false;
+    }
+    !escapeLow()
+  `));
+});
+
+test('Impossible afterimages begin on the first drop and follow the music clock', () => {
+  const run=game();
+  run('start(BONUS)');
+  assert.ok(run('!trailActive(38.39)&&trailActive(38.4)&&trailActive(61.7)'));
+  assert.ok(run('!trailActive(76.8)&&trailActive(102.4)'));
+  assert.ok(run('trailActive(358.39)&&!trailActive(358.4)&&trailActive(384)'));
+  assert.ok(run('trailCues.flat().every(t=>Math.abs(t/.4-Math.round(t/.4))<1e-8)'));
+  assert.ok(run('hold=true;step();hold=false;step();tr[1][2]>0&&!tr[1][3]'));
+});
 
 test('Impossible uses solid supports, including the walls behind side spikes', () => {
   const run=game();
