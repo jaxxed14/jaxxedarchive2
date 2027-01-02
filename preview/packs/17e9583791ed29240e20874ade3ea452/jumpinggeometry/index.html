@@ -426,7 +426,7 @@ function build(n){
   // > walk off, ! low exit, ^ spiked post, t triple, - suspended crossing,
   // * and ? mark doubles. Rows join directly, including at height.
   const score=[
-   '0c 15t 27 26> runway:39:1 3b 49 47> 3a 46t 57 59 55',
+   'runway:69 3b 49 47> 3a 46t 57 59 55',
    '66 66> 57! 6c 69 doors:43:6 89! 88 98^ 97 a9 a9',
    'a9- a5- b6 b9^ abt b5> a5! b6? b7 c8t ascent:40:12 skyline:241:14 overlook:6:27 plunge:20:27 corridor:21',
    '05! 17 36> 1b! tunnel:53 05 23> 16^ 25 45 66t 74> 6b 66',
@@ -480,6 +480,35 @@ function build(n){
   // The ascent, skyline and plunge lead into the low corridor.
   const teeth=(at,n,h=0)=>{for(let k=0;k<n;k++)spike(at+k,h)};
   const island=(at,w,h)=>block(at,w,1,h-1);
+  // A low lip limits how early the cube can rise. The next block
+  // catches late jumps. These are ordinary solids, even above a gap.
+  function squeeze(at,y,rise,style,split=false){
+   if(rise===2){
+    block(at-1,1,1,y+2);
+    if(split)island(at+1,2,y+2);
+    else block(at+1,2,2,y);
+    // The next block sits one left and three above the foot of the wall.
+    if(style%2)block(at,1,1,y+3);
+   }else{
+    block(at-1,1,1+style%2,y+2);
+    block(at,rise===1?4:1,1,y);
+   }
+  }
+  // Clear two posts in one jump, then duck under the far lintel.
+  function dive(at,y,style){
+   block(at-1,1,2,y+2);
+   block(at,1,1,y);
+   block(at+3,1,1,y);
+   block(at+4,1,1+style%3,y+2);
+  }
+  // Climb two offset steps through a narrow gap, or clear a short
+  // pedestal and land on the detached shelf behind it.
+  function stair(y,rise){
+   block(-1,1,2,y+2);
+   block(0,1,1,y);
+   if(rise===2)block(1,2,2,y);
+   else island(3,1,y+1);
+  }
   // Each letter starts at the edge of the last landing. Both shelves
   // are real. The wrong landing runs into a stop before the next choice.
   L.routes=[];
@@ -487,24 +516,32 @@ function build(n){
    let y=0;
    const route={x,span,steps:[]};
    L.routes.push(route);
-   const unit=span/pattern.length;
+   // Compress up to three consecutive rises to three-tile intervals. Each new jump
+   // has to wait for touchdown, using up part of the next opening.
+   const fast=[...pattern].map((_,i)=>pattern.startsWith('JJ',i)&&
+    (i<2||!pattern.startsWith('JJJ',i-2)));
+   const short=fast.filter(Boolean).length;
+   const unit=(span-3*short)/(pattern.length-short);
+   let previous=0,compressed=0;
    for(let k=0;k<pattern.length;k++){
-    const at=Math.round(k*unit),end=Math.round((k+1)*unit);
+    if(fast[k])compressed++;
+    const at=previous,end=3*compressed+Math.round((k+1-compressed)*unit);
+    previous=end;
     const up=pattern[k]==='J',top=y+2,low=y-2;
     route.steps.push({at:x+at,end:x+end,y,up});
     // Jump into the high opening or drop through the short gap below it.
-    island(at+3,end-at-3,top);
+    if(end-at>3)island(at+3,end-at-3,top);
     if(low>0)island(at+2,end-at-2,low);
     if(up){
+     squeeze(at,y,2,k,true);
      const base=Math.max(0,low);
      block(end-1,1,top-1-base,base);
-     if(low>=0)tooth(at+4,top-1);
-     if(!y)teeth(at+2,2);
-     if(k%3===0)block(at+2,2,2,top+3);
+     if(low>=0&&end-at>5)tooth(at+4,top-1);
+     if(!fast[k]&&k%3===0)block(at+2,2,2,top+3);
     }else{
-     block(at,2,1,y+1.5);
+     block(at,2,1,y+1);
      block(end-1,1,4+k%3,top);
-     if(k%2)spike(at+4,top);
+     if(k%2&&end-at>=5)spike(at+3,top);
      if(k%3===0)tooth(at+3,top-1);
     }
     if(y>=4)teeth(at,end-at);
@@ -535,9 +572,8 @@ function build(n){
    // Gain height gradually over the entire intro. Each passage hands
    // the cube to the next at its new elevation, with room to time the exit.
    runway(){
-    block(1,8,1);spike(4,1);block(9,8,2);teeth(13,2,2);
-    block(17,6,3);cap(19,3,6);teeth(23,4);
-    island(27,4,3);teeth(31,3);block(34,6,3);
+    spike(0);spike(12);spike(25);spike(39);
+    block(48,9,1);block(57,6,2);block(63,7,3);
    },
    doors(){
     island(1,8,6);cap(2,3,9);spike(7,6);
@@ -557,9 +593,10 @@ function build(n){
    skyline(span){
     // Leave the high road at 38.5s. The short tunnel starts on the drop.
     shaft(7,24);
-    block(24,4,2,4);cap(25,2,4);teeth(30,2);
-    block(34,5,2,4);tooth(36,4);spike(41);
-    block(44,4,2,4);tooth(45,4);
+    block(24,4,2,4);cap(25,2,4);
+    squeeze(31,0,2,1);island(34,3,2);
+    block(37,2,2,3);
+    dive(43,0,0);
     // Rebuild elevation in two-beat steps without moving the later drop.
     const heights=[0,2,3,5,6,7,9,8,10,12,13,14,16,17,19,18,20,21,23,24,24,26,27,27];
     teeth(54,span-54);
@@ -571,7 +608,9 @@ function build(n){
      if(j%5===1&&y>=6){block(a+1,2,5,y-6);block(a+3,2,1,y-4);teeth(a+3,2,y-3)}
      if(j%5===3)cap(a-1,3,y+5,3);
      if(j%5===0&&y>=5){island(a+2,4,y-4);spike(a+4,y-4)}
-     if(j%2===1){block(b-gap,2,1,y-2);teeth(b-gap,2,y-1)}
+     // Alternating solid steps close the gaps on the two-beat climb.
+     if(rise===2||rise===1&&j%2===0)squeeze(b-(rise===2?3:4),y,rise,j);
+     else if(j%2===1){block(b-gap,2,1,y-2);teeth(b-gap,2,y-1)}
      if(j%4===2)cap(a,1,y+4);
     }
    },
@@ -580,19 +619,19 @@ function build(n){
    },
    plunge(span){shaft(2,span)},
    corridor(){
-    block(0,4,3,3);tooth(1,3);teeth(6,2);
-    block(10,5,3,3);tooth(12,3);spike(17);
+    block(0,4,3,3);tooth(1,3);
+    dive(7,0,2);squeeze(15,0,1,1);
    },
    tunnel(){gallery(53,false)},
    viaduct(){gallery(56,true)},
    gallery(){gallery(35,false)},
-   pulse(){weave(60,'JJFJJFFJFF')},
-   wire(){weave(66,'JJJFFJFJFF')},
-   hush(){weave(58,'JJFJFJJFFF')},
-   split(){weave(48,'JJJFFFJF')},
-   crossing(){weave(61,'JJJJFFJFFF')},
-   terraces(){weave(64,'JFJJJFFJFF')},
-   mirrors(){weave(57,'JJFJJFFFJF')},
+   pulse(){weave(60,'JJFJJFFJFJFF')},
+   wire(){weave(66,'JJJFFJJFFJFF')},
+   hush(){weave(58,'JJFJFJJFFJFF')},
+   split(){weave(48,'JJJFFJFJFF')},
+   crossing(){weave(61,'JJJJFFJFJFFF')},
+   terraces(){weave(64,'JFJJJFFJJFFF')},
+   mirrors(){weave(57,'JJFJJFFFJJFF')},
    // The highest route has no flat reset between its two crests.
    peaks(){
     block(2,2,2);teeth(4,30);island(7,2,3);
@@ -610,8 +649,8 @@ function build(n){
   };
   for(let index=0;index<notes.length-1;index++){
    const {y,span,kind,bar}=notes[index],next=notes[index+1];
-   // Preserve the later obstacle variations after compressing 30 intro notes.
-   const i=index+(bar>=3?30:0)+(bar>=19?4:0),dy=next.y-y;
+   // Keep the later variations in phase with the original score.
+   const i=index+4+(bar>=3?30:0)+(bar>=19?4:0),dy=next.y-y;
    if(notes[index].name){passages[notes[index].name](span);x+=span;continue}
    const fall=kind==='>',edge=next.kind==='>'?0:1;
    // Some landings continue as a raised road, others break into islands.
@@ -629,6 +668,13 @@ function build(n){
     // A jump at the lip goes into the ceiling. Walk straight off instead.
     const length=Math.min(3,span-2);
     cap(1,length,y+2);
+    x+=span;continue;
+   }
+   // Keep marked posts, low exits and triples between block sequences.
+   if(bar>=5&&kind!=='^'&&kind!=='!'&&kind!=='t'&&dy>=-2){
+    if(dy===0&&span>=7&&next.kind!=='!'&&!L.bk[x-2]?.some(o=>o.down))dive(0,y,i);
+    else if(dy>0&&i%2)stair(y,dy);
+    else squeeze(0,y,dy,i);
     x+=span;continue;
    }
    if(kind==='!'){
@@ -672,6 +718,10 @@ function build(n){
    }
    x+=span;
   }
+  // One last three-step climb, a forced release and a final hurdle.
+  squeeze(4,0,0,1);
+  for(let k=0;k<3;k++)squeeze(12+3*k,2*k,2,k);
+  block(21,2,1,7);squeeze(27,0,0,2);
   // Build the architecture in the same collision buckets as the route.
   // First attach any loose teeth; then grow supports away from the lane.
   const course=[...new Set(Object.values(L.bk).flat())];
@@ -722,7 +772,7 @@ function build(n){
   // A low ceiling lip continues up into a stepped column. Never bridge
   // over a lane where the cube must travel along the top of a shelf.
   for(const o of course){
-   if(o.t!=='s'||!o.down||shaftAt(o.x))continue;
+   if(o.x<L.plunges[0].lip||o.t!=='s'||!o.down||shaftAt(o.x))continue;
    const c=o.x,roof=column(c).find(b=>b.t==='b'&&b.y===o.y+1);
    if(!roof||roof.y+roof.h!==crown[c]||roof.w>5||roof.y%1)continue;
    if(crowded(c))continue;
@@ -730,7 +780,7 @@ function build(n){
    towers.add(c);hanging(c,crown[c],c%2?1:-1,c%7);
   }
   for(let c=12,i=0;c<L.end-5;c+=[8,7,11,6,9][i++%5]){
-   if(shaftAt(c)||crowded(c))continue;
+   if(c<L.plunges[0].lip||shaftAt(c)||crowded(c))continue;
    const form=(c*13)%11,dir=form%2?1:-1;
    const high=Math.max(...crown.slice(c-4,c+5));
    const y=Math.ceil(high)+(form%3===1?4:5);
@@ -746,7 +796,7 @@ function build(n){
   // Fill the underside of selected high roads with stepped piers and
   // spike-lined alcoves. Keep both levels of split corridors open.
   for(const o of course){
-   if(o.t!=='b'||o.y<3||o.w<2||o.y%1||shaftAt(o.x))continue;
+   if(o.x<L.plunges[0].lip||o.t!=='b'||o.y<3||o.w<2||o.y%1||shaftAt(o.x))continue;
    const c=o.x+Math.floor(o.w/2);
    if(![-1,0,1].every(j=>column(c+j).some(a=>a.t==='s'&&!a.y&&!a.down)))continue;
    if(L.routes.some(r=>c>=r.x-2&&c<r.x+r.span+2))continue;
@@ -1891,7 +1941,17 @@ function sceneAt(t){
  const hue=mix(1),sat=mix(2),light=mix(3)+pulse*3;
  return factor=>'hsl('+hue+','+sat+'%,'+light*factor+'%)';
 }
-function gdBack(cam,tint){
+// The first downbeat brings in the tile field over four beats.
+// The smaller route opens as the cube clears the first shaft.
+function opening(t,start){
+ const u=clamp((t-start)/1.6,0,1);
+ return u*u*(3-2*u);
+}
+function gdBack(cam,tint,t){
+ const opacity=opening(t,38.4);
+ cx.fillStyle='#050916';cx.fillRect(0,0,W,H);
+ if(!opacity)return;
+ cx.save();cx.globalAlpha=opacity;
  const g=cx.createLinearGradient(0,0,0,H);
  g.addColorStop(0,tint(.7));g.addColorStop(.72,tint(1));
  cx.fillStyle=g;cx.fillRect(0,0,W,H);
@@ -1902,6 +1962,7 @@ function gdBack(cam,tint){
    cx.fillStyle='rgba(0,0,20,.16)';cx.fillRect(t+x+w-4,row+y,4,h);
    cx.fillRect(t+x,row+y+h-4,w,4);
   }
+ cx.restore();
 }
 let bonusInk;
 function bonusBlock(o,x,y,w,h){
@@ -1929,12 +1990,14 @@ function bonusBlock(o,x,y,w,h){
 }
 // The second course is drawn with the same geometry at half scale. At the
 // player's x it shows the route ten tiles ahead, including the far seals.
-function drawEcho(){
+function drawEcho(t){
+ const opacity=opening(t,40);
+ if(!opacity)return;
  const unit=24,lead=10,origin=P.x+lead-cameraX()/unit,base=244+P.view*unit;
  if(L.plunges.some(d=>P.x>d.lip-2&&P.x<d.exit-3))return;
  cx.save();cx.translate(cameraX()-lead*unit,base);
  cx.scale(unit/B,unit/B);
- cx.globalAlpha=.26;
+ cx.globalAlpha=.26*opacity;
  const first=Math.max(0,Math.floor(origin));
  cx.fillStyle='#ebf6ff';cx.fillRect((origin-P.x)*B,0,W*B/unit,2);
  for(let c=first;c<=origin+W/unit;c++)for(const o of L.bk[c]||[]){
@@ -2156,9 +2219,9 @@ function draw(){
  const cam=P.x-cameraX()/B,X=x=>(x-cam)*B,Y=y=>GY-y*B;
  const hell=lv===19;
  const mono=lv===FINAL,beat=mono?beatPulse():0,col=(s,l,white)=>mono?white:`hsl(${hue},${s}%,${l}%)`;
- const gd=lv===BONUS,tint=gd?sceneAt(runTime(P.x)):null;
+ const gd=lv===BONUS,time=gd?runTime(P.x):0,tint=gd?sceneAt(time):null;
  if(hell)inferno(cam);
- else if(gd){bonusInk=tint(.55);gdBack(cam,tint);drawEcho()}
+ else if(gd){bonusInk=tint(.55);gdBack(cam,tint,time);drawEcho(time)}
  else if(mono){
   cx.fillStyle='#000';cx.fillRect(0,0,W,H);
   cx.fillStyle=`rgba(255,255,255,${.32*beat})`;cx.fillRect(0,0,W,H);

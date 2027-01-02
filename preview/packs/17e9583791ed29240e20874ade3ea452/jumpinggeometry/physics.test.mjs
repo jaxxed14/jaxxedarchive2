@@ -489,22 +489,65 @@ test('Acheron finishes as its 18.02 second song does', () => {
   assert.ok(seconds > 17.5 && seconds <= 18.02);
 });
 
+test('Impossible stays on the tile grid and opens with four isolated spikes', () => {
+  const run=game();
+  run(`
+    lv=BONUS; L=build(lv);
+    const parts=[...new Set(Object.values(L.bk).flat())];
+    const intro=parts.filter(o=>o.x<69);
+  `);
+  assert.ok(run('parts.every(o=>[o.x,o.y,o.w,o.h].every(Number.isInteger)&&o.w>0&&o.h>0)'));
+  assert.ok(run("intro.length===4&&intro.every(o=>o.t==='s'&&o.y===0)"));
+  assert.equal(run("intro.map(o=>o.x).join(',')"),'21,33,46,60');
+  for(const start of [38.4,40]){
+    assert.equal(run(`opening(${start},${start})`),0);
+    assert.ok(Math.abs(run(`opening(${start}+.8,${start})`)-.5)<1e-8);
+    assert.equal(run(`opening(${start}+2,${start})`),1);
+  }
+});
+
+test('Impossible triple climbs allow a precise first tap and two immediate re-jumps', () => {
+  const run=game();
+  const windows=run(`
+    lv=BONUS; L=build(lv); practice=true; st='play';
+    function countStarts(target){
+      // Step through the actual 240 Hz positions on the approach.
+      const first=Math.floor((target-1.5-4)/(S*DT));
+      let valid=0;
+      for(let tick=first;tick<first+35;tick++){
+        P={x:4+tick*S*DT,y:0,g:1,vy:0,tilt:0,rot:0,m:'c',mini:false};
+        dead=0;buf=0;
+        for(let i=0;i<3&&!dead;i++){
+          hold=true;
+          do{cubeStep();hold=false}while(!dead&&!P.g);
+        }
+        if(!dead&&P.y===6)valid++;
+      }
+      return valid;
+    }
+    const triples=L.routes.filter(r=>r.steps[1].end===r.x+6);
+    [...triples.map(r=>r.x),4634].map(countStarts)
+  `);
+  assert.deepEqual(Array.from(windows),[2,1,1,2]);
+});
+
 test('Impossible chains jumps and drops with stable geometry and solid wrong exits', () => {
   const run = game();
   run('lv=BONUS; L=build(BONUS); practice=true; st="play";');
   assert.ok(run('Object.values(L.bk).flat().every(o=>!o.hid&&!o.fake)'));
   assert.equal(run('L.routes.length'),7);
-  assert.equal(run('L.routes.flatMap(r=>r.steps).length'),68);
+  assert.equal(run('L.routes.flatMap(r=>r.steps).length'),82);
   const checks=run(`
     function playChain(route,wrong){
       P={x:route.x-1,y:0,g:1,vy:0,m:'c',mini:false,rot:0,tilt:0};
       dead=0;hold=false;buf=0;
       for(const [i,step] of route.steps.entries()){
-        while(!dead&&P.x<step.at-.5)cubeStep();
+        // On the three-tile steps, press again as soon as the cube lands.
+        while(!dead&&P.x<step.end&&(!P.g||P.x<step.at-.845))cubeStep();
         hold=i===wrong?!step.up:step.up;
         if(!dead)cubeStep();
         hold=false;
-        while(!dead&&P.x<step.end-1)cubeStep();
+        while(!dead&&P.x<step.end-.85)cubeStep();
         if(dead)return i;
       }
       return -1;
